@@ -26,6 +26,7 @@ Phase 3: Azure Planning
         │
         ▼
 Phase 4: Implementation
+  └─ implement (spec → feature branch from develop, one commit per sub-issue)
   └─ plan-first-instruction · nextjs-api-route-scaffold · nextjs-service-layer
   └─ nextjs-middleware-scaffold · shadcn-component-integration · nextjs-hooks-pattern
   └─ Agents: api-route-builder · service-layer-designer · auth-guard · component-scaffolder · api-integrator · error-handler
@@ -37,6 +38,7 @@ Phase 5: Testing & Quality
         │
         ▼
 Phase 6: Git & PR
+  └─ ship-check (verify spec, tick issues, docs/dev + docs/DEVELOPMENT.md, PR → develop)
   └─ git-branch-workflow · feature-commit · commit-message-formatter
   └─ git-pr-preparation · pr-description-generator · pr-raise · code-review-checklist
   └─ Agents: pr-reviewer
@@ -144,6 +146,8 @@ Phase 4: Implementation
 **Goal:** Build the feature following project conventions — service layer → API route → hooks → component — then guard with auth.
 
 > Always start with `plan-first-instruction` before touching code.
+>
+> **Wayfinder specs:** run `/implement <spec #>` to build a whole spec on a `feat/<name>` or `fix/<name>` branch cut from `develop`, with one commit per sub-issue and no PR. Then run `/ship-check` (Phase 6).
 
 | Step | Type | Name | Trigger Phrase | Output | Feeds Into |
 |------|------|------|---------------|--------|------------|
@@ -223,6 +227,7 @@ Phase 6: Git & PR
 
 | Step | Type | Name | Trigger Phrase | Output | Feeds Into |
 |------|------|------|---------------|--------|------------|
+| 6.0 | Skill | `ship-check` | "/ship-check" / "validate the implementation" | Verified spec, ticked issues, `docs/dev/<feature>/`, `docs/DEVELOPMENT.md`, one PR to `develop` | Review, then merge `develop` → `main` |
 | 6.1 | Skill | `git-branch-workflow` | "git branch" / "branching strategy" / "create branch" | Branch naming convention and workflow | Step 6.2 |
 | 6.2 | Skill | `git-stash-workflow` | "git stash" / "stash my changes" | Stash management steps | Step 6.3 |
 | 6.3 | Skill | `git-merge-conflicts` | "merge conflict" / "resolve conflict" | Conflict resolution workflow | Step 6.4 |

@@ -33,5 +33,4 @@ The plan lives in GitHub Issues. `docs/wayfinder/` is a local copy; refresh it w
 | [`docs/wayfinder/`](docs/wayfinder/) | Local copy of the v2 plan from GitHub Issues, plus its sync script. |
 | [`docs/adr/`](docs/adr/) | v2 architecture decision records. |
 | [`docs/legacy-v1/`](docs/legacy-v1/) | v1 plans, guides and ADRs (reference only). |
-| [`.claude/`](.claude/) | Claude Code agents, skills, workflow guide and Azure DevOps helper scripts. |
-| [`.agents/skills/wayfinder/`](.agents/skills/wayfinder/SKILL.md) | The wayfinder planning skill (pinned in `skills-lock.json`). |
+| [`.claude/`](.claude/) | Claude Code agents, skills, workflow guide and Azure DevOps helper scripts. Includes [`/wayfinder`](.claude/skills/wayfinder/SKILL.md) (pinned in `skills-lock.json`), [`/implement`](.claude/skills/implement/SKILL.md) and [`/ship-check`](.claude/skills/ship-check/SKILL.md). |
