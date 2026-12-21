@@ -1,0 +1,78 @@
+---
+issue: 69
+title: "[Spec] Orchestrator and workflow engine"
+url: https://github.com/Rajnish-J/ADLC/issues/69
+state: open
+labels: [wayfinder:task]
+assignees: []
+parent: "#58 [Epic] Orchestrator and workflow engine"
+blocked_by: []
+blocking: []
+---
+
+# [Spec] Orchestrator and workflow engine
+
+> Generated from GitHub issue [#69](https://github.com/Rajnish-J/ADLC/issues/69). Do not edit here: edit the issue, then run `node docs/wayfinder/sync.mjs`.
+
+## Goal
+
+Run governed workflows as durable LangGraph graphs on the server, with every agent step handed to the right VS Code harness and every wait checkpointed.
+
+## In scope
+
+- FastAPI service skeleton and schema parity
+- workflow spec models and validation
+- LangGraph compiler
+- run lifecycle with Postgres checkpoints
+- harness assignment protocol
+- catalog ownership
+- provider-agnostic gate evaluator
+
+## Out of scope
+
+- Foundry, Azure Durable Functions or Azure-hosted agents
+- running workflow logic inside the editor
+- a visual editor in the orchestrator
+
+## Specification
+
+### Service
+
+Python 3.12, FastAPI, SQLAlchemy Core and psycopg. Shared-token auth on every gateway call. A parity test checks the Python table mirror against Drizzle.
+
+### Spec and compiler
+
+Pydantic models match `packages/core`. Validation rejects unknown nodes, dangling edges, bad conditions and missing agents. The compiler emits a `StateGraph` with conditional edges and native cycles. Agent nodes expand to request, approve and execute with side-effect-free replay.
+
+### Lifecycle
+
+Request, claim, cancel, approve and reject. `AsyncPostgresSaver` checkpoints into the `orchestrator` schema. A restart resumes paused runs; a sweeper recovers runs whose process died mid-step. Terminal state deletes checkpoints.
+
+### Harness protocol
+
+Steps may pin a harness. A run starts only if one online window has every required harness. Missing harnesses return 409. Handoff ends the current harness turn.
+
+### Gate
+
+The gate builds a dataset from a step output and calls the AI client as judge. Required and advisory evaluators have thresholds. Verdicts are stored in `run_evaluations`.
+
+## Acceptance criteria
+
+- [ ] A run survives an orchestrator restart.
+- [ ] Every node runs as a real LangGraph node.
+- [ ] Per-step harness pinning works.
+- [ ] Gate verdicts are stored without Foundry.
+
+## Tasks
+
+- [ ] #27 [Orchestrator] FastAPI service skeleton and schema parity
+- [ ] #28 [Orchestrator] Workflow spec models, validation and LangGraph compiler
+- [ ] #29 [Orchestrator] Run lifecycle with durable checkpoints
+- [ ] #30 [Orchestrator] Harness assignment protocol
+- [ ] #31 [Orchestrator] Catalog ownership
+- [ ] #32 [Orchestrator] Provider-agnostic gate evaluator
+
+## Risks and open questions
+
+- Shared cross-language fixtures are needed to keep TS and Python engines aligned.
+- Parallel branch semantics follow LangGraph supersteps.

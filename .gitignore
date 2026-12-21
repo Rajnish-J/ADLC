@@ -1,16 +1,29 @@
+# Dependencies and build output
 node_modules/
 dist/
-*.vsix
-.DS_Store
-*.log
-.vscode-test
-out
-orka
-*.tsbuildinfo
+out/
+build/
 .next/
 next-env.d.ts
+*.tsbuildinfo
+*.vsix
+.vscode-test/
+coverage/
+
+# Python (v2/services/orchestrator)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment: commit only the examples
 .env
 .env.*
 !.env.example
-# Monaco is copied from node_modules at dev/build time (apps/web/scripts/copy-monaco.mjs).
-apps/web/public/monaco/
+
+# OS / editor / logs
+.DS_Store
+Thumbs.db
+*.log

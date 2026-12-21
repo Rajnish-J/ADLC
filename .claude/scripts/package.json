@@ -1,0 +1,9 @@
+{
+  "name": "claude-devops-scripts",
+  "private": true,
+  "description": "Azure DevOps helper scripts used by the .claude agents. Run with Bun.",
+  "type": "module",
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  }
+}

@@ -1,0 +1,36 @@
+---
+issue: 23
+title: "[API] Catalog endpoints"
+url: https://github.com/Rajnish-J/ADLC/issues/23
+state: open
+labels: [wayfinder:task]
+assignees: []
+parent: "#57 [Epic] API gateway"
+blocked_by:
+  - "#7 [Data] Agents, skills, workflows and runs schema"
+  - "#15 [Auth] RBAC enforcement"
+  - "#19 [API] Gateway skeleton, identity middleware and SSE bus"
+blocking:
+  - "#37 [Web] Agents, skills and memory"
+  - "#43 [Extension] Agent and skill discovery plus catalog sync"
+---
+
+# [API] Catalog endpoints
+
+> Generated from GitHub issue [#23](https://github.com/Rajnish-J/ADLC/issues/23). Do not edit here: edit the issue, then run `node docs/wayfinder/sync.mjs`.
+
+## Story
+
+As a team member, I want catalog endpoints so that agents, skills and workflows can be discovered and configured.
+
+## Acceptance criteria
+
+- [ ] List and get agents, skills and workflows with source badges (builtin, platform, repository).
+- [ ] Create and update platform agents, skills and workflows.
+- [ ] Enable or disable agents per project.
+- [ ] Facades call the orchestrator with the shared token and user id.
+- [ ] Tests cover facade errors and permission checks.
+
+## Notes
+
+Reference: legacy `apps/api/src/catalogRoutes.ts` and the `services/{workflows,agents,sessions,stepSkills}.ts` facades.
