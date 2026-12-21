@@ -15,6 +15,7 @@ These docs are **reference only**. The v2 plan is in [`../wayfinder/`](../wayfin
 
 | Doc | What it was |
 |---|---|
+| [README-v1.md](README-v1.md) | The v1 root README: what each app did, how to run the stack locally, chat assistants, scripts. Its links point at files that now exist only at the tag. |
 | [SDLC_WORKFLOW_ORCHESTRATION.md](SDLC_WORKFLOW_ORCHESTRATION.md) | The v1 master plan: product summary, architecture, the five phases, the harvest map from `orka`, and the Foundry reference appendices. |
 | [PHASE_1_TASKS.md](PHASE_1_TASKS.md) | Phase 1 task list (T1 to T6): extension scaffold, Azure sign-in, SecretStorage, Foundry project list, build-vs-buy, ADR. |
 | [BUILD_VS_BUY.md](BUILD_VS_BUY.md) | T5: what the Microsoft Foundry Toolkit already does versus what to build. Its key finding still holds for v2: cross-ecosystem discovery of `.claude` / `SKILL.md` / `AGENTS.md` and org-specific gate policy are the differentiators. |

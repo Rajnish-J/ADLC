@@ -1,0 +1,11 @@
+{
+  "projects": [
+    {
+      "name": "Your Azure DevOps project",
+      "repositories": ["your-repo"],
+      "defaultRepo": "your-repo",
+      "defaultBranch": "main",
+      "team": []
+    }
+  ]
+}
