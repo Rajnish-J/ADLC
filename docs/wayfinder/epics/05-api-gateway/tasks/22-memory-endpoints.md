@@ -1,0 +1,35 @@
+---
+issue: 22
+title: "[API] Memory endpoints"
+url: https://github.com/Rajnish-J/ADLC/issues/22
+state: open
+labels: [wayfinder:task]
+assignees: []
+parent: "#57 [Epic] API gateway"
+blocked_by:
+  - "#18 [AI] Chat persistence and embeddings-backed memory search"
+  - "#19 [API] Gateway skeleton, identity middleware and SSE bus"
+  - "#8 [Data] Memory, embeddings and repository mirror schema"
+blocking:
+  - "#37 [Web] Agents, skills and memory"
+  - "#39 [Web] Code browser, connections, chat and work items"
+---
+
+# [API] Memory endpoints
+
+> Generated from GitHub issue [#22](https://github.com/Rajnish-J/ADLC/issues/22). Do not edit here: edit the issue, then run `node docs/wayfinder/sync.mjs`.
+
+## Story
+
+As a team member, I want memory endpoints so that project and story knowledge can be captured and searched.
+
+## Acceptance criteria
+
+- [ ] List, create, update, archive and search memory items.
+- [ ] Scope and kind filters; keyword and semantic search.
+- [ ] Permissions enforced; viewers can read, developers can write.
+- [ ] Tests cover filters, search and permissions.
+
+## Notes
+
+Reference: legacy `apps/api/src/memoryRoutes.ts`.

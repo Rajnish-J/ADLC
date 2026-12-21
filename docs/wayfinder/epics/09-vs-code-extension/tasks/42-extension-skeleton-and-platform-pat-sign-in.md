@@ -1,0 +1,35 @@
+---
+issue: 42
+title: "[Extension] Extension skeleton and platform PAT sign-in"
+url: https://github.com/Rajnish-J/ADLC/issues/42
+state: open
+labels: [wayfinder:task]
+assignees: []
+parent: "#61 [Epic] VS Code extension"
+blocked_by:
+  - "#2 [Foundation] Scaffold the v2 monorepo and toolchain"
+  - "#14 [Auth] Personal access tokens for the extension"
+blocking:
+  - "#43 [Extension] Agent and skill discovery plus catalog sync"
+  - "#44 [Extension] Governed runs, MCP server and platform views"
+---
+
+# [Extension] Extension skeleton and platform PAT sign-in
+
+> Generated from GitHub issue [#42](https://github.com/Rajnish-J/ADLC/issues/42). Do not edit here: edit the issue, then run `node docs/wayfinder/sync.mjs`.
+
+## Story
+
+As a developer, I want to sign in to the platform from VS Code with a PAT so that I can use governed runs without Microsoft or Azure auth.
+
+## Acceptance criteria
+
+- [ ] TypeScript extension with esbuild and VSIX packaging.
+- [ ] Sign in with platform URL + PAT; show connection state in the status bar.
+- [ ] Commands: sign in, sign out, open web.
+- [ ] All Microsoft/Entra/Foundry auth code is deleted, not disabled.
+- [ ] Tests cover token storage and connection state.
+
+## Notes
+
+Reference: legacy `apps/extension/src/auth`, `src/platform`; remove `src/foundry` and Azure auth.
