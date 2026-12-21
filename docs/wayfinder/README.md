@@ -17,7 +17,7 @@ epics/
   01-foundation-.../
     README.md                the epic: a short summary and its child tickets
     spec.md                  the spec: the source of truth for scope and acceptance criteria
-    tasks/02-....md          delivery tasks, each sized to one agent session
+    tasks/02-....md          delivery tasks (sub-issues of the spec), each one agent session
   ...
   11-research-.../
 ```

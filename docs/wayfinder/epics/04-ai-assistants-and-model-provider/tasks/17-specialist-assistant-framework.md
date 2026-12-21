@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/17
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#56 [Epic] AI assistants and model provider"
+parent: "#67 [Spec] AI assistants and model provider"
 blocked_by:
   - "#52 [AI] Provider-agnostic OpenAI-compatible model client"
   - "#6 [Data] Identity, org, project and membership schema"

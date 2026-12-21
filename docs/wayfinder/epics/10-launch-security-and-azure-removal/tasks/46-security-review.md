@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/46
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#62 [Epic] Launch, security and Azure removal"
+parent: "#73 [Spec] Launch, security and Azure removal"
 blocked_by:
   - "#15 [Auth] RBAC enforcement"
   - "#41 [Repo] Code editing, commit, branch and catalog import"

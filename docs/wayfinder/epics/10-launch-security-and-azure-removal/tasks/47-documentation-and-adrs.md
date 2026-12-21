@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/47
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#62 [Epic] Launch, security and Azure removal"
+parent: "#73 [Spec] Launch, security and Azure removal"
 blocked_by:
   - "#2 [Foundation] Scaffold the v2 monorepo and toolchain"
 blocking:

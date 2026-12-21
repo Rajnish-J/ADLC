@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/39
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#59 [Epic] Web application"
+parent: "#70 [Spec] Web application"
 blocked_by:
   - "#17 [AI] Specialist assistant framework"
   - "#26 [API] Repository endpoints (GitHub only)"

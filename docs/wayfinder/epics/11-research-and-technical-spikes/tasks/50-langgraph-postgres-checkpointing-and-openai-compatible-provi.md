@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/50
 state: open
 labels: [wayfinder:research]
 assignees: []
-parent: "#63 [Epic] Research and technical spikes"
+parent: "#74 [Spec] Research and technical spikes"
 blocked_by: []
 blocking:
   - "#29 [Orchestrator] Run lifecycle with durable checkpoints"

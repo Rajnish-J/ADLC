@@ -3,7 +3,7 @@ issue: 64
 title: "[Spec] Foundation and developer platform"
 url: https://github.com/Rajnish-J/ADLC/issues/64
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#53 [Epic] Foundation and developer platform"
 blocked_by: []

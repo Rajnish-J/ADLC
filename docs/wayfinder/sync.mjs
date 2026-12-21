@@ -9,8 +9,8 @@
 //   map.md                         the map issue
 //   execution-plan.md              any other `wayfinder:map` child of the map (the plan)
 //   epics/NN-<slug>/README.md      an epic
-//   epics/NN-<slug>/spec.md        the epic's [Spec] sub-issue
-//   epics/NN-<slug>/tasks/<n>-<slug>.md   the epic's other sub-issues
+//   epics/NN-<slug>/spec.md        the epic's [Spec] sub-issue (parent of the tasks)
+//   epics/NN-<slug>/tasks/<n>-<slug>.md   the spec's sub-issues
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -123,22 +123,29 @@ for (const [idx, p] of planIssues.entries()) {
 }
 
 let taskCount = 0;
+const covered = new Set([root.number, ...planIssues.map((p) => p.number), ...epics.map((e) => e.number)]);
 for (const [idx, epic] of epics.entries()) {
   const dir = join(OUT, "epics", `${String(idx + 1).padStart(2, "0")}-${slug(epic.title)}`);
   write(join(dir, "README.md"), render(epic));
+  // Hierarchy: epic -> spec -> tasks. Tasks still sitting directly under the epic are also accepted.
   const kids = children(epic.number).map((n) => byNumber.get(n)).filter(Boolean);
-  for (const k of kids.sort((a, b) => a.number - b.number)) {
+  const tasks = [];
+  for (const k of kids) {
     if (/^\[Spec\]/i.test(k.title)) {
       write(join(dir, "spec.md"), render(k));
+      covered.add(k.number);
+      for (const t of children(k.number)) if (byNumber.has(t)) tasks.push(byNumber.get(t));
     } else {
-      write(join(dir, "tasks", `${String(k.number).padStart(2, "0")}-${slug(k.title)}.md`), render(k));
-      taskCount++;
+      tasks.push(k);
     }
+  }
+  for (const t of tasks.sort((a, b) => a.number - b.number)) {
+    write(join(dir, "tasks", `${String(t.number).padStart(2, "0")}-${slug(t.title)}.md`), render(t));
+    covered.add(t.number);
+    taskCount++;
   }
 }
 
-const covered = new Set([root.number, ...planIssues.map((p) => p.number), ...epics.map((e) => e.number)]);
-for (const e of epics) for (const c of children(e.number)) covered.add(c);
 const orphans = issues.filter((i) => !covered.has(i.number) && labelsOf(i).some((l) => l.startsWith("wayfinder:")));
 
 console.log(`Synced ${repo}: map #${root.number}, ${planIssues.length} plan, ${epics.length} epics, ${taskCount} tasks.`);
