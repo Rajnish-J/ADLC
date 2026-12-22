@@ -25,8 +25,16 @@ adds the test that compares the mirrors with the database. "None" means the orch
 | `run_evaluations` | `run_evaluations` | Orchestrator | #32 |
 | `run_changes` | `run_changes` | API | #29 |
 | `run_feedback` | None | API | |
+| `stories` | `stories` | API | #29 |
+| `story_tasks` | `story_tasks` | API | #29 |
+| `project_boards` | None | API | |
+| `story_external_links` | None | API | |
+| `story_activity` | None | API | |
+| `audit_log` | `audit_log` | API and orchestrator | #31 |
 
 `db:seed` in the API also writes the built-in agents and the workflow templates.
+
+A trigger refuses every update, delete and truncate on `audit_log`, so both sides can only add entries.
 
 ## Types
 
@@ -35,10 +43,11 @@ adds the test that compares the mirrors with the database. "None" means the orch
 | `uuid` | `postgresql.UUID(as_uuid=False)` |
 | `text` | `Text` |
 | `text().array()` | `postgresql.ARRAY(Text)` |
-| `integer`, `smallint` | `Integer`, `SmallInteger` |
+| `integer`, `smallint`, `bigint` | `Integer`, `SmallInteger`, `BigInteger` |
 | `doublePrecision` | `Double` |
 | `boolean` | `Boolean` |
 | `timestamp(withTimezone)` | `DateTime(timezone=True)` |
+| `date` | `Date` |
 | `jsonb` | `postgresql.JSONB` |
 | `pgEnum` | `postgresql.ENUM(..., create_type=False)` |
 

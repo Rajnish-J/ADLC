@@ -3,6 +3,7 @@
 import {
   CATALOG_SOURCES,
   EXECUTION_TARGETS,
+  ISSUE_PROVIDERS,
   OAUTH_PROVIDERS,
   ORG_ROLES,
   PROJECT_ROLES,
@@ -12,8 +13,17 @@ import {
   RUN_STEP_STATUSES,
   STEP_ASSIGNMENT_STATUSES,
   STEP_PHASES,
+  STORY_ACTIVITY_KINDS,
+  STORY_PRIORITIES,
+  STORY_STATUSES,
+  TASK_STATUSES,
+  type AcceptanceCriterion,
   type ApprovalDecision,
+  type AuditClient,
+  type BoardColumn,
   type ChangedFile,
+  type IssueLink,
+  type IssueState,
   type NodeKind,
   type PendingApproval,
   type RunCommit,
@@ -24,8 +34,10 @@ import {
 } from '@adlc/contracts'
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   boolean,
   check,
+  date,
   doublePrecision,
   index,
   integer,
@@ -53,6 +65,11 @@ export const runDriver = pgEnum('run_driver', RUN_DRIVERS)
 export const runStepStatus = pgEnum('run_step_status', RUN_STEP_STATUSES)
 export const stepPhase = pgEnum('step_phase', STEP_PHASES)
 export const stepAssignmentStatus = pgEnum('step_assignment_status', STEP_ASSIGNMENT_STATUSES)
+export const storyStatus = pgEnum('story_status', STORY_STATUSES)
+export const storyPriority = pgEnum('story_priority', STORY_PRIORITIES)
+export const taskStatus = pgEnum('task_status', TASK_STATUSES)
+export const issueProvider = pgEnum('issue_provider', ISSUE_PROVIDERS)
+export const storyActivityKind = pgEnum('story_activity_kind', STORY_ACTIVITY_KINDS)
 
 /** Reserved for the checkpoints of LangGraph, which creates its own tables there. Never add a table to it here. */
 export const orchestratorSchema = pgSchema('orchestrator')
@@ -118,6 +135,8 @@ export const projects = pgTable(
     name: text('name').notNull(),
     description: text('description').notNull().default(''),
     settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
+    /** The number the next story gets. It only goes up, so the number of a deleted story is never used again. */
+    nextStoryNumber: integer('next_story_number').notNull().default(1),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt,
   },
@@ -224,7 +243,154 @@ export const workflows = pgTable(
   ],
 )
 
-// Runs. The link to a story and task comes with #51, which creates those tables.
+// Stories, their tasks, and the boards that show them.
+
+export const stories = pgTable(
+  'stories',
+  {
+    id,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** The 42 in DEMO-42. */
+    number: integer('number').notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    status: storyStatus('status').notNull().default('draft'),
+    priority: storyPriority('priority').notNull().default('medium'),
+    assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+    labels: text('labels').array().notNull().default([]),
+    acceptanceCriteria: jsonb('acceptance_criteria').$type<AcceptanceCriterion[]>().notNull().default([]),
+    isBlocked: boolean('is_blocked').notNull().default(false),
+    blockedReason: text('blocked_reason'),
+    dueDate: date('due_date', { mode: 'string' }),
+    /** The order of the cards in a column. A fraction fits between two neighbours, so a move changes one row. */
+    rank: doublePrecision('rank').notNull().default(0),
+    /** Goes up with every change, so that an edit of an older version can be refused. */
+    version: integer('version').notNull().default(1),
+    /** The number the next task gets. */
+    nextTaskNumber: integer('next_task_number').notNull().default(1),
+    createdById: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique('stories_project_id_number_unique').on(t.projectId, t.number),
+    index('stories_project_id_status_rank_idx').on(t.projectId, t.status, t.rank),
+    index('stories_assignee_id_status_idx').on(t.assigneeId, t.status),
+    check('stories_reason_needs_block', sql`${t.isBlocked} or ${t.blockedReason} is null`),
+  ],
+)
+
+const storyId = uuid('story_id')
+  .notNull()
+  .references(() => stories.id, { onDelete: 'cascade' })
+
+export const storyTasks = pgTable(
+  'story_tasks',
+  {
+    id,
+    storyId,
+    number: integer('number').notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    status: taskStatus('status').notNull().default('todo'),
+    assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+    issue: jsonb('issue').$type<IssueLink>(),
+    rank: doublePrecision('rank').notNull().default(0),
+    version: integer('version').notNull().default(1),
+    createdById: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique('story_tasks_story_id_number_unique').on(t.storyId, t.number),
+    index('story_tasks_assignee_id_status_idx').on(t.assigneeId, t.status),
+  ],
+)
+
+export const projectBoards = pgTable(
+  'project_boards',
+  {
+    id,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    columns: jsonb('columns').$type<BoardColumn[]>().notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('project_boards_project_id_idx').on(t.projectId),
+    uniqueIndex('project_boards_one_default_per_project')
+      .on(t.projectId)
+      .where(sql`${t.isDefault}`),
+  ],
+)
+
+/** The issues of another system that a story is linked to. */
+export const storyExternalLinks = pgTable(
+  'story_external_links',
+  {
+    storyId,
+    provider: issueProvider('provider').notNull(),
+    issueId: text('issue_id').notNull(),
+    url: text('url').notNull(),
+    title: text('title'),
+    state: text('state').$type<IssueState>(),
+    syncedAt: timestamp('synced_at', { withTimezone: true }),
+    createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.storyId, t.provider, t.issueId] }),
+    index('story_external_links_provider_issue_id_idx').on(t.provider, t.issueId),
+  ],
+)
+
+/** The history a team sees on a story. */
+export const storyActivity = pgTable(
+  'story_activity',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    storyId,
+    kind: storyActivityKind('kind').notNull(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt,
+  },
+  (t) => [index('story_activity_story_id_created_at_idx').on(t.storyId, t.createdAt)],
+)
+
+/**
+ * Who changed what. A trigger refuses every update, delete and truncate (migration 0004). The ids have no foreign keys,
+ * so that an entry outlives the user, project and target it names.
+ */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    orgId: uuid('org_id').notNull(),
+    projectId: uuid('project_id'),
+    actorId: uuid('actor_id'),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id').notNull(),
+    before: jsonb('before').$type<Record<string, unknown>>(),
+    after: jsonb('after').$type<Record<string, unknown>>(),
+    /** The contract checks it, so a new client needs no migration. */
+    client: text('client').$type<AuditClient>().notNull(),
+    createdAt,
+  },
+  (t) => [
+    index('audit_log_org_id_created_at_idx').on(t.orgId, t.createdAt),
+    index('audit_log_project_id_created_at_idx').on(t.projectId, t.createdAt),
+    index('audit_log_target_type_target_id_idx').on(t.targetType, t.targetId),
+  ],
+)
+
+// Runs.
 
 export const runs = pgTable(
   'runs',
@@ -233,6 +399,8 @@ export const runs = pgTable(
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
+    storyId: uuid('story_id').references(() => stories.id, { onDelete: 'set null' }),
+    taskId: uuid('task_id').references(() => storyTasks.id, { onDelete: 'set null' }),
     workflowId: uuid('workflow_id').references(() => workflows.id, { onDelete: 'set null' }),
     workflowVersion: integer('workflow_version'),
     workflowName: text('workflow_name').notNull(),
@@ -262,6 +430,8 @@ export const runs = pgTable(
     index('runs_project_id_created_at_idx').on(t.projectId, t.createdAt),
     index('runs_user_id_status_idx').on(t.userId, t.status),
     index('runs_workflow_id_idx').on(t.workflowId),
+    index('runs_story_id_idx').on(t.storyId),
+    index('runs_task_id_idx').on(t.taskId),
   ],
 )
 

@@ -1,9 +1,19 @@
+import { DEFAULT_BOARD_COLUMNS } from '@adlc/contracts'
 import { and, eq, isNull } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { BUILTIN_AGENTS, STORY_DELIVERY, WORKFLOW_TEMPLATES } from './catalog.js'
 import { withDb, type Db } from './client.js'
 import { runMigrations } from './migrate.js'
-import { agents, organizations, projectAgents, projectMembers, projects, users, workflows } from './schema.js'
+import {
+  agents,
+  organizations,
+  projectAgents,
+  projectBoards,
+  projectMembers,
+  projects,
+  users,
+  workflows,
+} from './schema.js'
 import { seed } from './seed.js'
 import { createTestDatabase } from './testDatabase.js'
 
@@ -17,6 +27,7 @@ const contents = async (db: Db) => ({
   agents: await db.select().from(agents).orderBy(agents.slug),
   projectAgents: await db.select().from(projectAgents).orderBy(projectAgents.agentId),
   workflows: await db.select().from(workflows).orderBy(workflows.id),
+  boards: await db.select().from(projectBoards),
 })
 
 beforeAll(async () => {
@@ -73,6 +84,24 @@ it('creates the workflow templates and copies them into the demo project', async
     ['Quick fix', false],
     ['Story delivery', true],
   ])
+})
+
+it('gives the demo project a default board with a column for every status', async () => {
+  const { boards } = await withDb(database.url, contents)
+  expect(boards).toMatchObject([{ name: 'Board', isDefault: true, columns: DEFAULT_BOARD_COLUMNS }])
+})
+
+it('keeps an edited board, and adds one to a database that was seeded before boards existed', async () => {
+  await withDb(database.url, async (db) => {
+    const columns = [{ status: 'done', name: 'Shipped' }] as const
+    await db.update(projectBoards).set({ name: 'Ours', columns: [...columns] })
+    await seed(db)
+    expect((await contents(db)).boards).toMatchObject([{ name: 'Ours', columns }])
+
+    await db.delete(projectBoards)
+    await seed(db)
+    expect((await contents(db)).boards).toMatchObject([{ name: 'Board', isDefault: true }])
+  })
 })
 
 it('keeps the choices of a project when it runs again', async () => {

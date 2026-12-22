@@ -1,6 +1,8 @@
 // The tables and the shared contracts describe the same data: seeded rows, sent as JSON, are valid DTOs.
 import {
   AgentSchema,
+  AuditEntrySchema,
+  BoardSchema,
   MemberSchema,
   MeSchema,
   ProjectAgentSchema,
@@ -13,6 +15,11 @@ import {
   RunStepSchema,
   SkillSchema,
   StepAssignmentSchema,
+  StoryActivitySchema,
+  StoryExternalLinkSchema,
+  storyKey,
+  StorySchema,
+  StoryTaskSchema,
   UserSchema,
   WorkflowSchema,
 } from '@adlc/contracts'
@@ -23,8 +30,10 @@ import { withDb } from './client.js'
 import { runMigrations } from './migrate.js'
 import {
   agents,
+  auditLog,
   organizations,
   projectAgents,
+  projectBoards,
   projectMembers,
   projects,
   runChanges,
@@ -35,6 +44,10 @@ import {
   runSteps,
   skills,
   stepAssignments,
+  stories,
+  storyActivity,
+  storyExternalLinks,
+  storyTasks,
   users,
   workflows,
 } from './schema.js'
@@ -197,5 +210,111 @@ it('run rows are valid run values, both nearly empty and filled in', async () =>
 
     const [feedback] = await db.insert(runFeedback).values({ runId, userId: user!.id, rating: -1 }).returning()
     RunFeedbackSchema.parse(asJson(feedback))
+  })
+})
+
+it('story rows are valid story, task, link, activity and run values, both nearly empty and filled in', async () => {
+  const now = new Date()
+  const issue = {
+    provider: 'github',
+    issueId: 'octocat/hello#1',
+    url: 'https://github.com/octocat/hello/issues/1',
+  } as const
+  await withDb(database.url, async (db) => {
+    const [project] = await db.select().from(projects)
+    const [user] = await db.select().from(users)
+    const projectId = project!.id
+    const people = { assigneeId: user!.id, createdById: user!.id }
+    const [empty, full] = await db
+      .insert(stories)
+      .values([
+        { projectId, number: 1, title: 'Nearly empty' },
+        {
+          ...people,
+          projectId,
+          number: 2,
+          title: 'Filled in',
+          status: 'in_progress',
+          priority: 'critical',
+          labels: ['api'],
+          acceptanceCriteria: [{ id: '1', text: 'It works', met: false }],
+          isBlocked: true,
+          blockedReason: 'Waiting for access',
+          dueDate: '2026-12-31',
+          rank: 1.5,
+        },
+      ])
+      .returning()
+    const storyDto = (row: typeof empty, person: typeof user | null) =>
+      StorySchema.parse(
+        asJson({ ...row, key: storyKey(project!.key, row!.number), assignee: person, createdBy: person }),
+      )
+    expect(storyDto(empty, null)).toMatchObject({ key: 'DEMO-1', status: 'draft', priority: 'medium', dueDate: null })
+    expect(storyDto(full, user!)).toMatchObject({ key: 'DEMO-2', dueDate: '2026-12-31', assignee: { id: user!.id } })
+
+    const storyId = full!.id
+    const tasks = await db
+      .insert(storyTasks)
+      .values([
+        { storyId, number: 1, title: 'Nearly empty' },
+        { ...people, storyId, number: 2, title: 'Filled in', status: 'done', issue },
+      ])
+      .returning()
+    const taskDtos = tasks.map((row) => StoryTaskSchema.parse(asJson({ ...row, assignee: null, createdBy: user })))
+    expect(taskDtos.map((task) => task.issue)).toEqual([null, issue])
+
+    const links = await db
+      .insert(storyExternalLinks)
+      .values([
+        { storyId, ...issue },
+        { storyId, ...issue, issueId: 'octocat/hello#2', title: 'Crash', state: 'open', syncedAt: now },
+      ])
+      .returning()
+    expect(links.map((row) => StoryExternalLinkSchema.parse(asJson(row)).state)).toEqual([null, 'open'])
+
+    const activity = await db
+      .insert(storyActivity)
+      .values([
+        { storyId, kind: 'run_finished' },
+        { storyId, kind: 'status_changed', actorId: user!.id, data: { from: 'ready', to: 'in_progress' } },
+      ])
+      .returning()
+    expect(activity.map((row) => StoryActivitySchema.parse(asJson(row)).kind)).toEqual([
+      'run_finished',
+      'status_changed',
+    ])
+
+    const [run] = await db
+      .insert(runs)
+      .values({
+        projectId,
+        storyId,
+        taskId: tasks[0]!.id,
+        workflowName: STORY_DELIVERY.name,
+        specSnapshot: STORY_DELIVERY,
+        driver: 'orchestrator',
+        origin: 'web',
+        status: 'requested',
+      })
+      .returning()
+    expect(RunSchema.parse(asJson(run))).toMatchObject({ storyId, taskId: tasks[0]!.id })
+  })
+})
+
+it('board and audit rows are valid Board and AuditEntry values', async () => {
+  await withDb(database.url, async (db) => {
+    const boards = await db.select().from(projectBoards)
+    expect(boards.map((row) => BoardSchema.parse(asJson(row)).isDefault)).toEqual([true])
+
+    const [project] = await db.select().from(projects)
+    const entry = { orgId: project!.orgId, targetType: 'story', targetId: '1', client: 'web' } as const
+    const entries = await db
+      .insert(auditLog)
+      .values([
+        { ...entry, action: 'story.created', after: { title: 'A' } },
+        { ...entry, action: 'story.deleted', projectId: project!.id, before: { title: 'A' }, client: 'api' },
+      ])
+      .returning()
+    expect(entries.map((row) => AuditEntrySchema.parse(asJson(row)).client)).toEqual(['web', 'api'])
   })
 })

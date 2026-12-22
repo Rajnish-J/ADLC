@@ -1,7 +1,17 @@
+import { DEFAULT_BOARD_COLUMNS } from '@adlc/contracts'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { BUILTIN_AGENTS, WORKFLOW_TEMPLATES } from './catalog.js'
 import type { Db } from './client.js'
-import { agents, organizations, projectAgents, projectMembers, projects, users, workflows } from './schema.js'
+import {
+  agents,
+  organizations,
+  projectAgents,
+  projectBoards,
+  projectMembers,
+  projects,
+  users,
+  workflows,
+} from './schema.js'
 
 const ORGANIZATION = { slug: 'demo', name: 'Demo Organization' }
 const ADMIN = { email: 'admin@adlc.local', displayName: 'Asha Admin', orgRole: 'org_admin' } as const
@@ -12,14 +22,15 @@ const PROJECT = { key: 'DEMO', name: 'Demo Project', description: 'A sample proj
 type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /**
- * Adds the demo organization, users and project, and the catalog that ships with the platform. Running it again changes
- * nothing, except that built-in agents and workflow templates follow their definition in catalog.ts.
+ * Adds the demo organization, users and project with its board, and the catalog that ships with the platform. Running it
+ * again changes nothing, except that built-in agents and workflow templates follow their definition in catalog.ts.
  */
 export async function seed(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
     const projectId = await seedDemoProject(tx)
     await seedCatalog(tx)
     await setUpCatalog(tx, projectId)
+    await setUpBoard(tx, projectId)
   })
 }
 
@@ -102,4 +113,13 @@ async function setUpCatalog(tx: Transaction, projectId: string): Promise<void> {
     .insert(projectAgents)
     .values(builtins.map(({ agentId }) => ({ projectId, agentId })))
     .onConflictDoNothing()
+}
+
+/** Gives a project the default board, unless it has a board. */
+async function setUpBoard(tx: Transaction, projectId: string): Promise<void> {
+  const [board] = await tx.select().from(projectBoards).where(eq(projectBoards.projectId, projectId)).limit(1)
+  if (board) return
+  await tx
+    .insert(projectBoards)
+    .values({ projectId, name: 'Board', isDefault: true, columns: [...DEFAULT_BOARD_COLUMNS] })
 }
