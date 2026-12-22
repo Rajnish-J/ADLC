@@ -27,7 +27,7 @@ A greenfield v2 rebuild of the SDLC platform - API gateway, web app, Python orch
 - AI: one OpenAI-compatible client configured by base URL, key and model. Cloud-specific providers (Azure OpenAI, Bedrock, Vertex) pending the multi-cloud decision below.
 - Repositories: GitHub first. Azure Repos / Boards and other providers pending the multi-cloud decision below.
 - CI/CD: GitHub Actions. The v1 `azure-pipelines.yml` is kept at `docs/legacy-v1/` as a starting point for Azure CI/CD.
-- Hierarchy: this map's direct children are the execution plan (#75) and 11 feature epics (#53-#63). Each epic's children are one spec issue and its delivery tasks. Open an epic to see its spec and task list.
+- Hierarchy: this map's direct children are the execution plan (#75) and 11 specs (#64-#74). Each spec's sub-issues are its delivery tasks. There is no epic level.
 - Execution plan #75 explains the spec index, the 7 one-week iterations and the order to work them.
 - Execution is in scope for this effort: every task is a delivery story, sized to one agent session, with acceptance criteria. This overrides wayfinder's decision-only default.
 - Every task lands with tests. Tasks that touch a boundary (auth, RBAC, repo tokens, orchestrator) also land with an ADR or a doc update.

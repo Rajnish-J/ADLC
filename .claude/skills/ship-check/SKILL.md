@@ -29,7 +29,8 @@ git log --oneline origin/develop..HEAD  # the implementation commits
 ```
 
 - Find the spec number from `$ARGUMENTS` or the commits' `Part of #<spec>` / `Refs #<n>` lines; confirm with the author if unsure.
-- Load the spec and each sub-issue exactly like `/implement` Step 1 (`gh issue view`, plus `docs/wayfinder/epics/NN-*/`).
+- Load the spec and each sub-issue exactly like `/implement` Step 1 (`gh issue view`, plus `docs/wayfinder/specs/NN-*/`).
+- If the branch covers only some of the spec's sub-issues, check those sub-issues in full. List the spec's other criteria as open; they do not stop the run.
 - Check that each implemented sub-issue has its own commit. Report missing or merged-together commits.
 - If `origin/develop` has moved ahead, ask whether to rebase or merge it in; on conflicts, stop and ask.
 
@@ -74,7 +75,7 @@ gh issue edit <n> --body-file "$TMP/issue-<n>.md"
 ```
 
 - Use the session scratchpad for the temp files. Change nothing in the body except those checkboxes, and diff before writing.
-- Leave the issues **open**; the PR's `Closes` lines close them on merge.
+- Leave the issues **open**. The author closes them after merging (Step 8): GitHub's `Closes` lines only act on merges into the default branch, not `develop`.
 - Then refresh the mirror and stage it:
 
 ```bash
@@ -135,7 +136,7 @@ The PR body (`pr.md`):
 - docs/dev/<feature-slug>/README.md
 - docs/DEVELOPMENT.md
 
-Closes #<sub-issue> · Closes #<sub-issue> · … · Closes #<spec>
+Closes #<sub-issue> · Closes #<sub-issue> · … · Closes #<spec> (the spec only when all its sub-issues are done; otherwise `Part of #<spec>`)
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
@@ -145,3 +146,14 @@ Use the PR footer the session gives you if it differs. If a PR for this branch a
 ## Step 8 — Report
 
 Give the author: the PR URL, the traceability summary (N/N criteria done), test results, the issues ticked, the docs paths, and any follow-ups. Remind them that `develop` → `main` is theirs to raise.
+
+Then tell them what to start next. Run this with every issue the PR completes, so it shows what opens once they are closed:
+
+```bash
+node docs/wayfinder/next.mjs --assume-closed <n>,<n>
+```
+
+End the report with these two parts:
+
+1. **After merging** — list the issues to close by hand. Blocked work opens only when its blocking issues are closed.
+2. **Start next** — recommend **one** sub-issue: its number and title, its spec, one line on why (prefer the current spec, then the sub-issue that unblocks the most other work), and the command `/implement <n>`. Below it, list any other ready sub-issues, and name a spec that newly opened because of this PR. If a spec appears under "Ready to close", say so.

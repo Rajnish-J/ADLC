@@ -1,15 +1,17 @@
 ---
 name: implement
-description: Implement a wayfinder spec end to end — clarify doubts with the author, branch from develop (feat/<name> or fix/<name>), write code and tests for every sub-issue, one commit per sub-issue, push. Never breaks existing behaviour without the author's approval and never opens a PR (that is /ship-check's job). Use when the user says "implement spec #64", "implement this spec", "build epic 03", or "/implement".
+description: Implement a wayfinder spec, or one of its sub-issues, end to end — clarify doubts with the author, branch from develop (feat/<name> or fix/<name>), write code and tests for every sub-issue, one commit per sub-issue, push. Never breaks existing behaviour without the author's approval and never opens a PR (that is /ship-check's job). Use when the user says "implement spec #64", "implement this spec", "implement issue #3", or "/implement".
 disable-model-invocation: true
-argument-hint: "<spec issue number | path to spec.md | epic folder>"
+argument-hint: "<spec or sub-issue number | path to spec.md | spec folder>"
 ---
 
 # Implement a spec
 
 You are implementing **everything a spec asks for**, one sub-issue at a time, on a fresh feature branch cut from `develop`. You write the code and the tests. You do not open a pull request: when you finish, the author runs `/ship-check`, which verifies the work, writes the docs and raises the PR.
 
-Input: `$ARGUMENTS` — a spec issue number (e.g. `64`), a path to a `spec.md`, or an epic folder under `docs/wayfinder/epics/`. If it is missing, ask which spec.
+Input: `$ARGUMENTS` — a spec issue number (e.g. `64`), a sub-issue number (e.g. `3`), a path to a `spec.md`, or a spec folder under `docs/wayfinder/specs/`. If it is missing, run `node docs/wayfinder/next.mjs`, show what is ready and ask which to implement.
+
+Given a sub-issue, implement **only that one**: load its parent spec for context, and treat the spec's other sub-issues as out of scope.
 
 ## Hard rules (never break these)
 
@@ -26,11 +28,15 @@ GitHub Issues is the source of truth; `docs/wayfinder/` is a read-only mirror of
 
 1. Resolve the spec:
    - issue number → `gh issue view <n> --json number,title,body,state,labels,url`
-   - path / epic folder → read `docs/wayfinder/epics/NN-*/spec.md`, take the `issue:` number from its front-matter and still fetch the live issue (the mirror may be stale).
+   - sub-issue number → its parent is the spec: `gh api repos/{owner}/{repo}/issues/<n>/parent --jq .number`
+   - path / spec folder → read `docs/wayfinder/specs/NN-*/spec.md`, take the `issue:` number from its front-matter and still fetch the live issue (the mirror may be stale).
 2. Read the spec's **Goal, In scope, Out of scope, Specification, Acceptance criteria, Tasks, Risks**.
-3. For every sub-issue in the `## Tasks` list: `gh issue view <n>` and the matching `docs/wayfinder/epics/NN-*/tasks/<n>-*.md`. Collect each one's acceptance criteria, notes and `blocked_by`.
+3. For every sub-issue in the `## Tasks` list: `gh issue view <n>` and the matching `docs/wayfinder/specs/NN-*/tasks/<n>-*.md`. Collect each one's acceptance criteria, notes and `blocked_by`.
 4. Skip sub-issues that are already closed or fully ticked, and say so.
-5. Order the remaining sub-issues by dependency (`blocked_by` first, then the order in the Tasks list). If a sub-issue is blocked by an open issue **outside** this spec, tell the author and ask how to proceed.
+5. **Check the blockers** before planning: `node docs/wayfinder/next.mjs` lists what is ready and what each blocked spec waits for.
+   - The requested spec or sub-issue is blocked → stop. Name the open issues it waits for, suggest what is ready instead, and ask the author how to proceed.
+   - A blocker's PR is already merged to `develop` but the issue is still open → say so and ask whether to close it. Merging to `develop` does not close issues.
+   - Otherwise order the remaining sub-issues by dependency (`blocked_by` first, then the order in the Tasks list).
 6. Read the code the spec touches: existing modules, conventions, test framework, scripts (`package.json`, `pyproject.toml`, CI workflows), ADRs in `docs/adr/`.
 
 ## Step 2 — Clarify before coding

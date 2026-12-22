@@ -31,6 +31,8 @@ Refreshing `docs/wayfinder/` for this work exposed a bug. On GitHub, tasks had m
 epic to being sub-issues of their spec. `sync.mjs` only read the epic's direct children, so it deleted all 51 task
 files. It now reads both levels. The refresh also picked up label, parent and assignee changes made on GitHub.
 
+The plan has since dropped the epic level, and the script was rewritten to read specs and their sub-issues only.
+
 ## Files changed
 
 | Area | Files |
@@ -151,5 +153,3 @@ Node (not inside VS Code).
 - **The import-boundary test covers TypeScript and JavaScript only,** not Python.
 - **TypeScript 7** has to wait for typescript-eslint support.
 - **The extension publisher is a placeholder** (`adlc`). Choose the real one before publishing.
-- **The wayfinder sync has no automated test,** and it still treats a failed GitHub API call as an empty list. Check
-  `git diff` after running it.

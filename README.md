@@ -16,7 +16,7 @@ packages. The product is designed to be **cloud-agnostic** (Azure, AWS and GCP p
 
 ## Where to start
 
-1. Read [`docs/wayfinder/README.md`](docs/wayfinder/README.md). It explains the plan (map, epics, specs,
+1. Read [`docs/wayfinder/README.md`](docs/wayfinder/README.md). It explains the plan (map, specs,
    tasks) and the order of work.
 2. Do the research tickets first: **#49** GitHub auth and token strategy, and **#50** LangGraph Postgres
    checkpointing and OpenAI-compatible providers.

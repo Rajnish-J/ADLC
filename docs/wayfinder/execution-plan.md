@@ -16,49 +16,51 @@ blocking: []
 
 ## Purpose
 
-This is the execution plan for the v2 rebuild. It explains how the map, feature epics, specs, tasks and project iterations fit together, and the order to work them.
+This is the execution plan for the v2 rebuild. It explains how the map, specs, tasks and project iterations fit together, and the order to work them.
 
 ## Hierarchy
 
 - Map #1 is the index and the destination.
-- The map has 11 feature epics (#53-#63).
-- Each epic has one spec issue and its delivery tasks.
-- Specs: #64 Foundation, #65 Data, #66 Auth, #67 AI, #68 API, #69 Orchestrator, #70 Web, #71 Repos, #72 Extension, #73 Launch, #74 Research.
+- The map has 11 specs (#64-#74) and this plan.
+- Each spec's sub-issues are its delivery tasks.
+- A task that fits no spec goes under one shared "[Spec] Common" issue, created when it is first needed.
 
 ## Spec index
 
-| Spec | Issue | Epic |
+| Spec | Issue | Opens when these close |
 |---|---|---|
-| Foundation and developer platform | #64 | #53 |
-| Data model and shared contracts | #65 | #54 |
-| Authentication and identity | #66 | #55 |
-| AI assistants and model provider | #67 | #56 |
-| API gateway | #68 | #57 |
-| Orchestrator and workflow engine | #69 | #58 |
-| Web application | #70 | #59 |
-| GitHub repository integration | #71 | #60 |
-| VS Code extension | #72 | #61 |
-| Launch, security and Azure removal | #73 | #62 |
-| Research and technical spikes | #74 | #63 |
+| Foundation and developer platform | #64 | open now |
+| Data model and shared contracts | #65 | #4 |
+| Authentication and identity | #66 | #49, #51 |
+| AI assistants and model provider | #67 | #8, #15, #50 |
+| API gateway | #68 | #7, #15, #18, #51 |
+| Orchestrator and workflow engine | #69 | #24, #52 |
+| Web application | #70 | #10, #11, #16, #17, #20-#26, #29 |
+| GitHub repository integration | #71 | #7, #8, #14, #15, #19, #49 |
+| VS Code extension | #72 | #14, #21, #23, #30 |
+| Launch, security and Azure removal | #73 | #16, #34, #35, #38, #41, #44 |
+| Research and technical spikes | #74 | open now |
+
+A blocked spec cannot be finished in full yet. Some of its tasks may open earlier.
 
 ## Iteration plan (7 one-week iterations)
 
-Start Monday 2026-12-07. Every epic, spec and task is assigned to exactly one iteration in the ADLC project. The map stays outside the iterations as the umbrella.
+Start Monday 2026-12-21. Every spec and task is assigned to exactly one iteration in the ADLC project. The map and this plan stay outside the iterations.
 
-| Iteration | Dates | Epics | Specs | Tasks |
-|---|---|---|---|---|
-| 1 - Foundation and research | Dec 7-13 | #53, #63 | #64, #74 | #2, #3, #4, #5, #49, #50 |
-| 2 - Data model | Dec 14-20 | #54 | #65 | #6, #51, #7, #8 |
-| 3 - Auth | Dec 21-27 | #55 | #66 | #9-#16 |
-| 4 - AI and API | Dec 28-Jan 3 | #56, #57 | #67, #68 | #52, #17, #18, #19-#26 |
-| 5 - Engine and repos | Jan 4-10 | #58, #60 | #69, #71 | #27-#32, #40, #41 |
-| 6 - Web and extension | Jan 11-17 | #59, #61 | #70, #72 | #33-#39, #42-#44 |
-| 7 - Launch | Jan 18-24 | #62 | #73 | #45-#48 |
+| Iteration | Dates | Specs | Tasks |
+|---|---|---|---|
+| 1 - Foundation and research | Dec 21-27 | #64, #74 | #2-#5, #49, #50 |
+| 2 - Data model | Dec 28-Jan 3 | #65 | #6, #51, #7, #8 |
+| 3 - Auth | Jan 4-10 | #66 | #9-#16 |
+| 4 - AI and API | Jan 11-17 | #67, #68 | #52, #17, #18, #19-#25 |
+| 5 - Engine and repos | Jan 18-24 | #69, #71 | #27-#32, #40, #26, #41 |
+| 6 - Web and extension | Jan 25-31 | #70, #72 | #33-#39, #42-#44 |
+| 7 - Launch | Feb 1-7 | #73 | #45-#48 |
 
 ## How work moves
 
 1. Open the current iteration in the ADLC project.
-2. Read the epic and its spec before starting a task.
+2. Read the spec before starting a task.
 3. Claim a task by assigning it, then work its acceptance criteria.
 4. Close the task and move it to the map Decisions so far when it resolves a decision.
 5. At iteration end, roll unfinished or blocked tasks into the next iteration and note why.
@@ -67,5 +69,5 @@ Start Monday 2026-12-07. Every epic, spec and task is assigned to exactly one it
 
 - Resolve #49 and #50 first so #11, #29 and #40 are not delayed.
 - A task that is still blocked at iteration start stays in the backlog.
-- The spec issue is the source of truth for scope; the epic is the summary.
-- The project contains the map, all epics, all specs and all tasks.
+- The spec issue is the source of truth for scope.
+- The project contains the map, this plan, all specs and all tasks.
