@@ -12,7 +12,7 @@ whole v2 data model now exists.
   [Catalog and runs schema](../catalog-and-runs-schema/README.md) and
   [Stories and boards schema](../stories-and-boards-schema/README.md). With #8, every sub-issue and every criterion of
   #65 is done.
-- Branch: `feat/memory-and-repository-schema`
+- Branch: `feat/memory-and-repository-schema`, [PR #85](https://github.com/Rajnish-J/ADLC/pull/85)
 
 No endpoint or screen uses these tables yet:
 
