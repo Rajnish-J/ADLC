@@ -33,10 +33,10 @@ How do Google and GitHub identities map to one platform user, and how is a sessi
 
 ## Acceptance criteria
 
-- [ ] An ADR in `docs/adr/` records the decision.
-- [ ] The ADR covers linking, duplicate emails, unverified emails, session lifetime, CSRF and cookie flags.
-- [ ] Issues #10 through #14 reference the ADR and need no further identity decisions.
-- [ ] Security review signs off on the model.
+- [x] An ADR in `docs/adr/` records the decision.
+- [x] The ADR covers linking, duplicate emails, unverified emails, session lifetime, CSRF and cookie flags.
+- [x] Issues #10 through #14 reference the ADR and need no further identity decisions.
+- [x] Security review signs off on the model.
 
 ## Notes
 
