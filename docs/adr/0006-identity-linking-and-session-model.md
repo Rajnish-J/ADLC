@@ -1,8 +1,8 @@
 # 0006: Identity linking and session model
 
-**Status:** proposed, 2026-12-22 ([#9](https://github.com/Rajnish-J/ADLC/issues/9), spec
-[#66](https://github.com/Rajnish-J/ADLC/issues/66)). Decided with the repo owner; the security review's changes are
-folded in. Becomes accepted when the repo owner signs off on this text.
+**Status:** accepted, 2026-12-22 ([#9](https://github.com/Rajnish-J/ADLC/issues/9), spec
+[#66](https://github.com/Rajnish-J/ADLC/issues/66)). Decided with and signed off by the repo owner; the security
+review's changes are folded in.
 
 ## Context
 
