@@ -6,7 +6,7 @@ import { seed } from './seed.js'
 
 const COMMANDS = {
   migrate: { run: runMigrations, done: 'Migrations are up to date.' },
-  seed: { run: seed, done: 'Demo data is in place.' },
+  seed: { run: seed, done: 'Demo data and catalog defaults are in place.' },
 }
 
 /** The error code from Postgres or the network. Drizzle wraps the original error in `cause`. */

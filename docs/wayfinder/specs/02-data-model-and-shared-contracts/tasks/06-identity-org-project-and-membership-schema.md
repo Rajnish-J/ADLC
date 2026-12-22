@@ -2,7 +2,7 @@
 issue: 6
 title: "[Data] Identity, org, project and membership schema"
 url: https://github.com/Rajnish-J/ADLC/issues/6
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#65 [Spec] Data model and shared contracts"

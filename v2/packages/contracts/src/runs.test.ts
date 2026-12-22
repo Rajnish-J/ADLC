@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CATALOG_SOURCES,
+  CatalogSourceSchema,
+  ChangedFileSchema,
+  RUN_STATUSES,
+  RunCommitSchema,
+  RunDriverSchema,
+  RunEventSchema,
+  RunOriginSchema,
+  RunRatingSchema,
+  RunStatusSchema,
+  RunStepStatusSchema,
+  STEP_ASSIGNMENT_STATUSES,
+  StepAssignmentStatusSchema,
+  StepPhaseSchema,
+  type RunEvent,
+} from '@adlc/contracts'
+
+const event: RunEvent = {
+  runId: '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33',
+  seq: 0,
+  at: '2026-12-22T09:00:00.000Z',
+  type: 'step.started',
+  stepId: 'plan',
+  agentName: null,
+  skill: null,
+  tool: null,
+  path: null,
+  summary: null,
+  data: {},
+}
+
+describe('value lists', () => {
+  it('hold the agreed values', () => {
+    expect(STEP_ASSIGNMENT_STATUSES).toEqual(['pending', 'delivered', 'submitted', 'cancelled'])
+    expect(CATALOG_SOURCES).toEqual(['builtin', 'platform', 'repository'])
+    expect(RUN_STATUSES).toEqual([
+      ...['requested', 'queued', 'running', 'awaiting_approval'],
+      ...['completed', 'failed', 'cancelled', 'expired'],
+    ])
+  })
+
+  it.each([
+    ['run status', RunStatusSchema, 'paused'],
+    ['origin', RunOriginSchema, 'cli'],
+    ['driver', RunDriverSchema, 'foundry'],
+    ['step status', RunStepStatusSchema, 'completed'],
+    ['phase', StepPhaseSchema, 'review'],
+    ['assignment status', StepAssignmentStatusSchema, 'expired'],
+    ['catalog source', CatalogSourceSchema, 'repo'],
+    ['rating', RunRatingSchema, 0],
+  ])('refuse an unknown %s', (_name, schema, value) => {
+    expect(schema.safeParse(value).success).toBe(false)
+  })
+})
+
+describe('RunEvent', () => {
+  it('accepts an event', () => {
+    expect(RunEventSchema.parse(event)).toEqual(event)
+  })
+
+  it.each([
+    ['an unknown type', { type: 'step.paused' }],
+    ['a negative position', { seq: -1 }],
+    ['a date that is not ISO 8601', { at: 'yesterday' }],
+  ])('refuses %s', (_name, change) => {
+    expect(RunEventSchema.safeParse({ ...event, ...change }).success).toBe(false)
+  })
+})
+
+describe('changes', () => {
+  const file = {
+    path: 'a.ts',
+    oldPath: null,
+    status: 'added',
+    additions: 1,
+    deletions: 0,
+    binary: false,
+    excluded: false,
+  }
+
+  it('refuse a negative line count and an unknown status', () => {
+    expect(ChangedFileSchema.safeParse(file).success).toBe(true)
+    expect(ChangedFileSchema.safeParse({ ...file, additions: -1 }).success).toBe(false)
+    expect(ChangedFileSchema.safeParse({ ...file, status: 'moved' }).success).toBe(false)
+  })
+
+  it('refuse a commit id that is not hexadecimal', () => {
+    const commit = { sha: 'de5bbc8', message: 'Fix', committedAt: null }
+    expect(RunCommitSchema.safeParse(commit).success).toBe(true)
+    expect(RunCommitSchema.safeParse({ ...commit, sha: 'HEAD' }).success).toBe(false)
+  })
+})

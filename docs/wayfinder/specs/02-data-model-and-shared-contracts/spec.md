@@ -70,7 +70,7 @@ Define the canonical Postgres schema and the shared contract package so identity
 
 - [x] #6 [Data] Identity, org, project and membership schema
 - [ ] #51 [Data] Stories, tasks, boards and activity schema
-- [ ] #7 [Data] Agents, skills, workflows and runs schema
+- [x] #7 [Data] Agents, skills, workflows and runs schema
 - [ ] #8 [Data] Memory, embeddings and repository mirror schema
 
 ## Risks and open questions
