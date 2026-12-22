@@ -14,8 +14,11 @@ beforeAll(() => {
 })
 afterAll(() => rmSync(dir, { recursive: true }))
 
-function run(code: string, { file = '.env', env = {} }: { file?: string; env?: Record<string, string> } = {}) {
-  return spawnSync(process.execPath, [script, `--file=${join(dir, file)}`, 'node', '-e', code], {
+function run(
+  code: string,
+  { file = '.env', env = {}, extra = [] }: { file?: string; env?: Record<string, string>; extra?: string[] } = {},
+) {
+  return spawnSync(process.execPath, [script, `--file=${join(dir, file)}`, 'node', '-e', code, ...extra], {
     env: { PATH: process.env.PATH, ...env },
     encoding: 'utf8',
   })
@@ -24,6 +27,12 @@ function run(code: string, { file = '.env', env = {} }: { file?: string; env?: R
 it('passes the file to the command, and real variables win', () => {
   const { stdout } = run('console.log(process.env.FROM_FILE, process.env.IN_BOTH)', { env: { IN_BOTH: 'real' } })
   expect(stdout.trim()).toBe('file real')
+})
+
+it('passes arguments with spaces, quotes and shell characters unchanged', () => {
+  const args = ['a b', 'say "hi"', 'x & y | z', 'C:\\dir\\', '(1) ^2 <3>', '50%', '']
+  const { status, stdout } = run('console.log(JSON.stringify(process.argv.slice(1)))', { extra: args })
+  expect([status, JSON.parse(stdout)]).toEqual([0, args])
 })
 
 it('runs without a file', () => {

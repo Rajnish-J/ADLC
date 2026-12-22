@@ -2,11 +2,25 @@
 // The enum values come from @adlc/contracts, so the database and the API contract always agree.
 import {
   CATALOG_SOURCES,
+  EMBEDDING_DIMENSIONS,
   EXECUTION_TARGETS,
+  GIT_CONNECTION_KINDS,
+  GIT_PROVIDERS,
+  GITHUB_ACCOUNT_TYPES,
+  GITHUB_REPOSITORY_SELECTIONS,
   ISSUE_PROVIDERS,
+  MEMORY_KINDS,
+  MEMORY_SCOPES,
+  MEMORY_SOURCES,
+  MEMORY_STATUSES,
   OAUTH_PROVIDERS,
   ORG_ROLES,
   PROJECT_ROLES,
+  REPO_ENTRY_TYPES,
+  REPO_FILE_STATUSES,
+  REPO_STATUSES,
+  REPO_SYNC_STATUSES,
+  REPO_SYNC_TRIGGERS,
   RUN_DRIVERS,
   RUN_ORIGINS,
   RUN_STATUSES,
@@ -22,10 +36,12 @@ import {
   type AuditClient,
   type BoardColumn,
   type ChangedFile,
+  type FileRef,
   type IssueLink,
   type IssueState,
   type NodeKind,
   type PendingApproval,
+  type RepoSyncStats,
   type RunCommit,
   type RunEventType,
   type RunRating,
@@ -34,9 +50,11 @@ import {
 } from '@adlc/contracts'
 import { sql } from 'drizzle-orm'
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
+  customType,
   date,
   doublePrecision,
   index,
@@ -52,6 +70,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  vector,
 } from 'drizzle-orm/pg-core'
 
 export const orgRole = pgEnum('org_role', ORG_ROLES)
@@ -70,6 +89,22 @@ export const storyPriority = pgEnum('story_priority', STORY_PRIORITIES)
 export const taskStatus = pgEnum('task_status', TASK_STATUSES)
 export const issueProvider = pgEnum('issue_provider', ISSUE_PROVIDERS)
 export const storyActivityKind = pgEnum('story_activity_kind', STORY_ACTIVITY_KINDS)
+export const memoryScope = pgEnum('memory_scope', MEMORY_SCOPES)
+export const memoryKind = pgEnum('memory_kind', MEMORY_KINDS)
+export const memoryStatus = pgEnum('memory_status', MEMORY_STATUSES)
+export const memorySource = pgEnum('memory_source', MEMORY_SOURCES)
+export const gitProvider = pgEnum('git_provider', GIT_PROVIDERS)
+export const gitConnectionKind = pgEnum('git_connection_kind', GIT_CONNECTION_KINDS)
+export const githubAccountType = pgEnum('github_account_type', GITHUB_ACCOUNT_TYPES)
+export const githubRepositorySelection = pgEnum('github_repository_selection', GITHUB_REPOSITORY_SELECTIONS)
+export const repoStatus = pgEnum('repo_status', REPO_STATUSES)
+export const repoSyncStatus = pgEnum('repo_sync_status', REPO_SYNC_STATUSES)
+export const repoSyncTrigger = pgEnum('repo_sync_trigger', REPO_SYNC_TRIGGERS)
+export const repoEntryType = pgEnum('repo_entry_type', REPO_ENTRY_TYPES)
+export const repoFileStatus = pgEnum('repo_file_status', REPO_FILE_STATUSES)
+
+/** Postgres full-text search terms. Drizzle has no built-in type for it. */
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
 
 /** Reserved for the checkpoints of LangGraph, which creates its own tables there. Never add a table to it here. */
 export const orchestratorSchema = pgSchema('orchestrator')
@@ -566,5 +601,290 @@ export const runFeedback = pgTable(
     primaryKey({ columns: [t.runId, t.userId] }),
     index('run_feedback_user_id_idx').on(t.userId),
     check('run_feedback_rating', sql`${t.rating} in (1, -1)`),
+  ],
+)
+
+// Memory.
+
+/**
+ * What a team and its agents learn about a story or a project. `embedding` holds the vector of the title and content
+ * for semantic search, and `search` the terms for keyword search when no embedding model is configured.
+ */
+export const memoryItems = pgTable(
+  'memory_items',
+  {
+    id,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    scope: memoryScope('scope').notNull(),
+    /** The story of a story item, or the story a project item came from. */
+    storyId: uuid('story_id').references(() => stories.id, { onDelete: 'set null' }),
+    kind: memoryKind('kind').notNull().default('note'),
+    status: memoryStatus('status').notNull().default('accepted'),
+    title: text('title').notNull(),
+    content: text('content').notNull().default(''),
+    tags: text('tags').array().notNull().default([]),
+    /** A pinned project item is always given to agents. */
+    pinned: boolean('pinned').notNull().default(false),
+    fileRefs: jsonb('file_refs').$type<FileRef[]>().notNull().default([]),
+    source: memorySource('source').notNull().default('manual'),
+    /** What a captured item was captured from. Capturing the same thing again changes nothing. */
+    sourceRef: text('source_ref'),
+    promotedFromId: uuid('promoted_from_id').references((): AnyPgColumn => memoryItems.id, { onDelete: 'set null' }),
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'set null' }),
+    createdById: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    decidedById: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionComment: text('decision_comment'),
+    /** Its size is EMBEDDING_DIMENSIONS in @adlc/contracts. Changing it needs a migration and a new embedding of every item. */
+    embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
+    /** The model that wrote the vector. Another model makes the vector stale. */
+    embeddingModel: text('embedding_model'),
+    /** A hash of what was embedded. A different hash makes the vector stale. */
+    embeddingHash: text('embedding_hash'),
+    embeddedAt: timestamp('embedded_at', { withTimezone: true }),
+    search: tsvector('search').generatedAlwaysAs(
+      sql`to_tsvector('english', coalesce("title", '') || ' ' || coalesce("content", ''))`,
+    ),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('memory_items_project_id_scope_status_idx').on(t.projectId, t.scope, t.status),
+    index('memory_items_story_id_idx').on(t.storyId),
+    index('memory_items_run_id_idx').on(t.runId),
+    index('memory_items_search_idx').using('gin', t.search),
+    index('memory_items_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
+    uniqueIndex('memory_items_project_id_source_source_ref_unique')
+      .on(t.projectId, t.source, t.sourceRef)
+      .where(sql`${t.sourceRef} is not null`),
+    check(
+      'memory_items_embedding_complete',
+      sql`(${t.embedding} is null) = (${t.embeddingModel} is null)
+        and (${t.embedding} is null) = (${t.embeddingHash} is null)
+        and (${t.embedding} is null) = (${t.embeddedAt} is null)`,
+    ),
+  ],
+)
+
+// GitHub repositories, mirrored in the database.
+
+/**
+ * How an organization reaches the repositories of one GitHub owner (docs/research/github-auth-and-token-strategy.md).
+ *
+ * - `app_installation`: an installation of the platform's GitHub App. Its tokens last an hour and are minted when
+ *   needed (#40), so the row holds no secret.
+ * - `pat`: a fine-grained personal access token, for development and for owners who will not install the app.
+ *   `credential_enc` holds only ciphertext, in a versioned envelope that starts with `v1:` (AES-256-GCM with
+ *   REPO_CREDENTIAL_KEY, #40). There is no column for the plain token.
+ */
+export const gitConnections = pgTable(
+  'git_connections',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    provider: gitProvider('provider').notNull().default('github'),
+    kind: gitConnectionKind('kind').notNull(),
+    /** The GitHub user or organization whose repositories the connection reaches. */
+    owner: text('owner').notNull(),
+    name: text('name').notNull(),
+    accountType: githubAccountType('account_type'),
+    installationId: bigint('installation_id', { mode: 'number' }),
+    repositorySelection: githubRepositorySelection('repository_selection'),
+    credentialEnc: text('credential_enc'),
+    credentialHint: text('credential_hint'),
+    /** The GitHub account that installed the app or owns the token. */
+    account: text('account'),
+    /** When a token stops working. Null for an installation, or a token that does not expire. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    /** Set when GitHub stopped accepting it: the app was uninstalled or the token was deleted. */
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdById: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('git_connections_org_id_provider_owner_idx').on(t.orgId, t.provider, sql`lower(${t.owner})`),
+    uniqueIndex('git_connections_org_id_installation_id_unique')
+      .on(t.orgId, t.installationId)
+      .where(sql`${t.installationId} is not null`),
+    check(
+      'git_connections_installation_fields',
+      sql`${t.kind} <> 'app_installation' or (${t.installationId} is not null and ${t.accountType} is not null
+        and ${t.repositorySelection} is not null and ${t.credentialEnc} is null and ${t.credentialHint} is null
+        and ${t.expiresAt} is null)`,
+    ),
+    check(
+      'git_connections_pat_fields',
+      sql`${t.kind} <> 'pat' or (${t.credentialEnc} is not null and ${t.credentialHint} is not null
+        and ${t.installationId} is null and ${t.repositorySelection} is null)`,
+    ),
+    check('git_connections_installation_id_positive', sql`${t.installationId} > 0`),
+    check('git_connections_credential_encrypted', sql`${t.credentialEnc} like 'v1:%'`),
+    check('git_connections_credential_hint_short', sql`char_length(${t.credentialHint}) between 1 and 4`),
+  ],
+)
+
+/**
+ * The GitHub App refresh token of a user, so that commits and branches are made as them (#41). Their access token
+ * lasts 8 hours and stays in memory. Each refresh replaces both tokens, so write the new one in the same transaction.
+ * `refresh_token_enc` holds only ciphertext, in the same `v1:` envelope as `git_connections`.
+ */
+export const githubUserTokens = pgTable(
+  'github_user_tokens',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The id GitHub gives the account, as in `oauth_identities.provider_account_id`. */
+    githubAccountId: text('github_account_id').notNull(),
+    refreshTokenEnc: text('refresh_token_enc').notNull(),
+    /** GitHub refresh tokens last 6 months. After this the user has to authorize the app again. */
+    refreshExpiresAt: timestamp('refresh_expires_at', { withTimezone: true }).notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [check('github_user_tokens_refresh_token_encrypted', sql`${t.refreshTokenEnc} like 'v1:%'`)],
+)
+
+/** The repository of a project. A project has at most one. */
+export const projectRepositories = pgTable('project_repositories', {
+  id,
+  projectId: uuid('project_id')
+    .notNull()
+    .unique()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  provider: gitProvider('provider').notNull().default('github'),
+  owner: text('owner').notNull(),
+  name: text('name').notNull(),
+  defaultBranch: text('default_branch'),
+  defaultBranchPinned: boolean('default_branch_pinned').notNull().default(false),
+  connectionId: uuid('connection_id').references(() => gitConnections.id, { onDelete: 'set null' }),
+  status: repoStatus('status').notNull().default('queued'),
+  lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  createdById: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt,
+  updatedAt,
+})
+
+const repositoryId = uuid('repository_id')
+  .notNull()
+  .references(() => projectRepositories.id, { onDelete: 'cascade' })
+
+/** Every branch on GitHub. Only the branches someone opened have files (`indexed_sha`). */
+export const repoBranches = pgTable(
+  'repo_branches',
+  {
+    id,
+    repositoryId,
+    name: text('name').notNull(),
+    remoteSha: text('remote_sha').notNull(),
+    indexedSha: text('indexed_sha'),
+    indexedAt: timestamp('indexed_at', { withTimezone: true }),
+    isDefault: boolean('is_default').notNull().default(false),
+    commitMessage: text('commit_message'),
+    commitAuthor: text('commit_author'),
+    committedAt: timestamp('committed_at', { withTimezone: true }),
+    fileCount: integer('file_count').notNull().default(0),
+    ignoredCount: integer('ignored_count').notNull().default(0),
+  },
+  (t) => [unique('repo_branches_repository_id_name_unique').on(t.repositoryId, t.name)],
+)
+
+/** The text of stored files, by git blob SHA, shared by every branch that has the file. */
+export const repoBlobs = pgTable(
+  'repo_blobs',
+  {
+    repositoryId,
+    sha: text('sha').notNull(),
+    size: integer('size').notNull(),
+    content: text('content').notNull(),
+    createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.repositoryId, t.sha] })],
+)
+
+/**
+ * The tree of an indexed branch: a row for every file and every folder, so a folder lists with `dir = $1`. Only
+ * `stored` files have a blob; binary files and the other statuses are listed with their size but not stored.
+ */
+export const repoFiles = pgTable(
+  'repo_files',
+  {
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => repoBranches.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    /** The folder it is in. Empty for the root. */
+    dir: text('dir').notNull(),
+    name: text('name').notNull(),
+    type: repoEntryType('type').notNull(),
+    mode: text('mode').notNull(),
+    blobSha: text('blob_sha'),
+    size: integer('size').notNull().default(0),
+    status: repoFileStatus('status'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.branchId, t.path] }),
+    index('repo_files_branch_id_dir_idx').on(t.branchId, t.dir),
+    check('repo_files_only_files_have_blob', sql`(${t.type} = 'dir') = (${t.blobSha} is null)`),
+    check('repo_files_only_files_have_status', sql`(${t.type} = 'dir') = (${t.status} is null)`),
+  ],
+)
+
+/** One person's edit of one file on one branch. A commit is refused while `conflict_blob_sha` is set. */
+export const repoFileDrafts = pgTable(
+  'repo_file_drafts',
+  {
+    id,
+    repositoryId,
+    branch: text('branch').notNull(),
+    path: text('path').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The blob the edit started from. */
+    baseBlobSha: text('base_blob_sha').notNull(),
+    content: text('content').notNull(),
+    /** The blob the file on the branch moved on to since the edit started. Null while there is no conflict. */
+    conflictBlobSha: text('conflict_blob_sha'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique('repo_file_drafts_repository_id_branch_path_user_id_unique').on(t.repositoryId, t.branch, t.path, t.userId),
+    index('repo_file_drafts_user_id_idx').on(t.userId),
+    check('repo_file_drafts_conflict_differs', sql`${t.conflictBlobSha} <> ${t.baseBlobSha}`),
+  ],
+)
+
+/** The syncs of a repository: the queue of the sync jobs, and their history. */
+export const repoSyncs = pgTable(
+  'repo_syncs',
+  {
+    id,
+    repositoryId,
+    trigger: repoSyncTrigger('trigger').notNull(),
+    /** The one branch the sync is for. Null for a full sync. */
+    branch: text('branch'),
+    status: repoSyncStatus('status').notNull().default('queued'),
+    requestedById: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    stats: jsonb('stats').$type<RepoSyncStats>(),
+    error: text('error'),
+    createdAt,
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('repo_syncs_repository_id_created_at_idx').on(t.repositoryId, t.createdAt),
+    index('repo_syncs_open_idx')
+      .on(t.status, t.createdAt)
+      .where(sql`${t.status} in ('queued', 'running')`),
   ],
 )
