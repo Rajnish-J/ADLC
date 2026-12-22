@@ -1,0 +1,34 @@
+"""Who is calling. Only the gateway (apps/api) may call this service: it signs the user in, then forwards the request
+with the shared token and the user's id. Looking the user up and checking project access come with the first routes
+that need them (#31).
+"""
+
+import hmac
+import uuid
+from dataclasses import dataclass
+
+from fastapi import Request
+
+from app.config import Config
+from app.errors import unauthorized
+
+TOKEN_HEADER = "x-adlc-internal-token"
+USER_HEADER = "x-adlc-user-id"
+
+
+@dataclass(frozen=True)
+class Caller:
+    user_id: str
+
+
+def require_gateway(request: Request) -> Caller:
+    """FastAPI dependency for every route the gateway calls."""
+    config: Config = request.app.state.config
+    sent = request.headers.get(TOKEN_HEADER, "")
+    if not hmac.compare_digest(sent.encode(), config.orchestrator_token.encode()):
+        raise unauthorized("This service only answers the platform gateway.")
+    user_id = request.headers.get(USER_HEADER, "")
+    try:
+        return Caller(user_id=str(uuid.UUID(user_id)))
+    except ValueError:
+        raise unauthorized() from None

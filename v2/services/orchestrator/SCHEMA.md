@@ -4,8 +4,10 @@ The API owns the database: [`apps/api/src/db/schema.ts`](../../apps/api/src/db/s
 migration. The orchestrator reads and writes some of the same tables through SQLAlchemy Core. This page says which ones,
 so that both sides stay in step.
 
-**No mirror exists yet.** The issue in the last column adds it, in `app/db/tables.py`, under the name given here. #27 also
-adds the test that compares the mirrors with the database. "None" means the orchestrator does not use the table.
+The mirrors live in `app/db/tables.py`, under the name given here. The issue in the last column adds a mirror that does not
+exist yet. "None" means the orchestrator does not use the table. `tests/test_schema_parity.py` compares every mirror with
+the latest Drizzle snapshot in `apps/api/migrations/meta`: table and column names, types, nullability, primary keys and
+enum values. It needs no database, because CI already fails when `schema.ts` and the snapshot disagree.
 
 | Table | Python mirror | Written by | Mirror added by |
 |---|---|---|---|

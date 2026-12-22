@@ -71,7 +71,7 @@ The gate builds a dataset from a step output and calls the AI client as judge. R
 
 ## Tasks
 
-- [ ] #27 [Orchestrator] FastAPI service skeleton and schema parity
+- [x] #27 [Orchestrator] FastAPI service skeleton and schema parity
 - [ ] #28 [Orchestrator] Workflow spec models, validation and LangGraph compiler
 - [ ] #29 [Orchestrator] Run lifecycle with durable checkpoints
 - [ ] #30 [Orchestrator] Harness assignment protocol

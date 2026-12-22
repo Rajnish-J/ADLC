@@ -1,3 +1,3 @@
-"""Workflow orchestrator. The FastAPI service is added by the service skeleton task (#27)."""
+"""Workflow orchestrator: a FastAPI service that only the platform gateway (apps/api) calls."""
 
 SERVICE_NAME = "adlc-orchestrator"

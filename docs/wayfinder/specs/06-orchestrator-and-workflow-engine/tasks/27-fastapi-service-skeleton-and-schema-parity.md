@@ -24,11 +24,11 @@ As a platform engineer, I want a FastAPI orchestrator skeleton that mirrors the 
 
 ## Acceptance criteria
 
-- [ ] FastAPI app with health, config and shared-token auth.
-- [ ] SQLAlchemy Core mirrors for the tables it uses.
-- [ ] A parity test compares the Python mirror with the Drizzle schema.
-- [ ] Dockerfile and `dev:orchestrator` script.
-- [ ] Tests and lint pass under the CI Python job.
+- [x] FastAPI app with health, config and shared-token auth.
+- [x] SQLAlchemy Core mirrors for the tables it uses.
+- [x] A parity test compares the Python mirror with the Drizzle schema.
+- [x] Dockerfile and `dev:orchestrator` script.
+- [x] Tests and lint pass under the CI Python job.
 
 ## Notes
 
