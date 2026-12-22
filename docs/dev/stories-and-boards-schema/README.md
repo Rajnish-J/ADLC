@@ -9,7 +9,7 @@ links runs to the story and task they work on, so work can be followed from the 
 - Parent spec: [#65 Data model and shared contracts](https://github.com/Rajnish-J/ADLC/issues/65). This work covers
   **only #51**. #6 and #7 are done, see [Identity schema and contracts](../identity-schema-and-contracts/README.md) and
   [Catalog and runs schema](../catalog-and-runs-schema/README.md). Memory and repositories (#8) are still to do.
-- Branch: `feat/stories-and-boards-schema`
+- Branch: `feat/stories-and-boards-schema`, [PR #82](https://github.com/Rajnish-J/ADLC/pull/82)
 
 No endpoint or screen uses these tables yet. #21 adds the endpoints, and #16 starts writing the audit log.
 
