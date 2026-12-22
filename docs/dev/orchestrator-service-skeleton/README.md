@@ -219,9 +219,8 @@ mypy && uv run pytest`.
 On Windows, these checks fail on the author's machine for a reason outside the code. A Windows Application Control
 policy blocks `pytest.exe`, mypy's compiled modules and psycopg's `pq` DLL inside `.venv`. The same policy makes
 `npm run dev:orchestrator` stop at startup there. Use `uv run python -m pytest`, Docker, or allow the folder in the
-policy. Two tests also fail on Windows at this branch's base: `with-env.test.ts`, fixed on develop by #83 and #85, and
-`test_missing_settings_stop_the_service_with_a_message`, which passes an empty environment without `SYSTEMROOT`. Linux
-CI is unaffected.
+policy. `test_missing_settings_stop_the_service_with_a_message` (older than this work) also fails on Windows, because it
+passes an empty environment without `SYSTEMROOT`. Linux CI is unaffected.
 
 ## Known limitations and follow-ups
 
@@ -229,5 +228,4 @@ CI is unaffected.
 - No business routes: catalog (#31), runs, approvals and checkpoints (#29), harness assignments (#30), gate (#32).
 - `/health` reports only that the process is up, not whether the database is reachable.
 - `python -m app` now rejects unknown arguments (argparse); before, it ignored them. Only `--reload` was ever used.
-- The branch was cut before #83, #84 and #85 merged into develop. It merges without conflicts and the three mirrored
-  tables are unchanged there. `SCHEMA.md` and `docs/DEVELOPMENT.md` may need a quick rebase.
+- `develop` (with #83 to #87) is merged into the branch. The three mirrored tables are unchanged by the new migrations.

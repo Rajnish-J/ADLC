@@ -52,7 +52,7 @@ Cover `AsyncPostgresSaver` setup, migrations, schema ownership and cleanup. Docu
 ## Tasks
 
 - [ ] #49 [Research] GitHub auth and token strategy
-- [ ] #50 [Research] LangGraph Postgres checkpointing and OpenAI-compatible providers
+- [x] #50 [Research] LangGraph Postgres checkpointing and OpenAI-compatible providers
 
 ## Risks and open questions
 

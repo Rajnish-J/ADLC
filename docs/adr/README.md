@@ -8,3 +8,16 @@ with an ADR here or a doc update.
 
 Suggested sections: **Status**, **Context**, **Decision**, **Consequences**, **Alternatives
 considered**.
+
+A *proposed* ADR records the intended design before the code exists. The task that builds it accepts the ADR, or
+replaces it if the design changes.
+
+## Index
+
+| ADR | Decision | Status | Accepted by |
+| --- | --- | --- | --- |
+| [0005](0005-environment-loading.md) | Environment loading and validation | accepted | [#3](https://github.com/Rajnish-J/ADLC/issues/3) |
+| [0006](0006-identity-linking-and-session-model.md) | Identity linking and session model | accepted | [#9](https://github.com/Rajnish-J/ADLC/issues/9) |
+| [0007](0007-ai-provider.md) | One OpenAI-compatible AI provider | proposed | [#52](https://github.com/Rajnish-J/ADLC/issues/52), with [#50](https://github.com/Rajnish-J/ADLC/issues/50) |
+| [0008](0008-orchestrator.md) | Python orchestrator on LangGraph with Postgres checkpoints | proposed | [#27](https://github.com/Rajnish-J/ADLC/issues/27) and [#29](https://github.com/Rajnish-J/ADLC/issues/29), with [#50](https://github.com/Rajnish-J/ADLC/issues/50) |
+| [0009](0009-github-integration.md) | One GitHub App for sign-in and repository access | proposed | [#11](https://github.com/Rajnish-J/ADLC/issues/11) and [#40](https://github.com/Rajnish-J/ADLC/issues/40), from [#49](https://github.com/Rajnish-J/ADLC/issues/49) |
