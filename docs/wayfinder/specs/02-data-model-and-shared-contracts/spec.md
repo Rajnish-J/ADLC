@@ -61,17 +61,17 @@ Define the canonical Postgres schema and the shared contract package so identity
 
 ## Acceptance criteria
 
-- [ ] All schemas migrate from empty to current.
-- [ ] `packages/contracts` is the only source of DTOs and enums.
-- [ ] The Python parity table is documented and tested.
-- [ ] Indexes cover board, my-stories and repository queries.
+- [x] All schemas migrate from empty to current.
+- [x] `packages/contracts` is the only source of DTOs and enums.
+- [x] The Python parity table is documented and tested.
+- [x] Indexes cover board, my-stories and repository queries.
 
 ## Tasks
 
 - [x] #6 [Data] Identity, org, project and membership schema
 - [x] #51 [Data] Stories, tasks, boards and activity schema
 - [x] #7 [Data] Agents, skills, workflows and runs schema
-- [ ] #8 [Data] Memory, embeddings and repository mirror schema
+- [x] #8 [Data] Memory, embeddings and repository mirror schema
 
 ## Risks and open questions
 

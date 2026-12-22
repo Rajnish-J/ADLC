@@ -1,3 +1,4 @@
+import { EMBEDDING_DIMENSIONS } from '@adlc/contracts'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { withDb } from './client.js'
@@ -25,8 +26,10 @@ describe('migrations', () => {
       await column(sql`select table_name as value from information_schema.tables
         where table_schema = 'public' order by table_name`),
     ).toEqual([
-      ...['agents', 'audit_log', 'oauth_identities', 'organizations'],
-      ...['project_agents', 'project_boards', 'project_members', 'projects'],
+      ...['agents', 'audit_log', 'git_connections', 'github_user_tokens', 'memory_items', 'oauth_identities'],
+      'organizations',
+      ...['project_agents', 'project_boards', 'project_members', 'project_repositories', 'projects'],
+      ...['repo_blobs', 'repo_branches', 'repo_file_drafts', 'repo_files', 'repo_syncs'],
       ...['run_changes', 'run_evaluations', 'run_events', 'run_feedback', 'run_steps', 'runs'],
       ...['skills', 'step_assignments', 'stories', 'story_activity', 'story_external_links', 'story_tasks'],
       ...['users', 'workflows'],
@@ -40,10 +43,23 @@ describe('migrations', () => {
     ).toEqual([
       'catalog_source: builtin, platform, repository',
       'execution_target: local, server',
+      'git_connection_kind: app_installation, pat',
+      'git_provider: github',
+      'github_account_type: user, organization',
+      'github_repository_selection: all, selected',
       'issue_provider: github',
+      'memory_kind: note, decision, convention, learning, summary',
+      'memory_scope: story, project',
+      'memory_source: manual, run, story_done, promotion, profile',
+      'memory_status: proposed, accepted, rejected, archived',
       'oauth_provider: google, github',
       'org_role: org_admin, member',
       'project_role: owner, lead, developer, viewer',
+      'repo_entry_type: file, dir',
+      'repo_file_status: stored, binary, too_large, non_utf8, secret, submodule, symlink',
+      'repo_status: queued, syncing, ready, failed',
+      'repo_sync_status: queued, running, succeeded, failed',
+      'repo_sync_trigger: link, manual, branch, commit, startup',
       'run_driver: extension, orchestrator',
       'run_origin: extension, server, web',
       'run_status: requested, queued, running, awaiting_approval, completed, failed, cancelled, expired',
@@ -104,6 +120,48 @@ describe('migrations', () => {
         'audit_log_target_type_target_id_idx',
         'runs_story_id_idx',
         'runs_task_id_idx',
+      ]),
+    )
+  })
+
+  it('install pgvector for the memory embeddings', async () => {
+    expect(await column(sql`select extname as value from pg_extension where extname = 'vector'`)).toEqual(['vector'])
+    expect(
+      await column(sql`select format_type(atttypid, atttypmod) as value from pg_attribute
+        where attrelid = 'memory_items'::regclass and attname = 'embedding'`),
+    ).toEqual([`vector(${EMBEDDING_DIMENSIONS})`])
+  })
+
+  it('index memory search and the repository mirror', async () => {
+    const indexes = await column(sql`select indexname || ' ' || indexdef as value from pg_indexes
+      where schemaname = 'public' and tablename in ('memory_items', 'git_connections', 'project_repositories',
+        'repo_branches', 'repo_blobs', 'repo_files', 'repo_file_drafts', 'repo_syncs')`)
+    const names = indexes.map((index) => String(index).split(' ')[0])
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'memory_items_project_id_scope_status_idx',
+        'memory_items_story_id_idx',
+        'memory_items_run_id_idx',
+        'memory_items_search_idx',
+        'memory_items_embedding_idx',
+        'memory_items_project_id_source_source_ref_unique',
+        'git_connections_org_id_provider_owner_idx',
+        'git_connections_org_id_installation_id_unique',
+        'project_repositories_project_id_unique',
+        'repo_branches_repository_id_name_unique',
+        'repo_blobs_repository_id_sha_pk',
+        'repo_files_branch_id_path_pk',
+        'repo_files_branch_id_dir_idx',
+        'repo_file_drafts_repository_id_branch_path_user_id_unique',
+        'repo_file_drafts_user_id_idx',
+        'repo_syncs_repository_id_created_at_idx',
+        'repo_syncs_open_idx',
+      ]),
+    )
+    expect(indexes).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^memory_items_embedding_idx .*USING hnsw \(embedding vector_cosine_ops\)/),
+        expect.stringMatching(/^memory_items_search_idx .*USING gin \(search\)/),
       ]),
     )
   })

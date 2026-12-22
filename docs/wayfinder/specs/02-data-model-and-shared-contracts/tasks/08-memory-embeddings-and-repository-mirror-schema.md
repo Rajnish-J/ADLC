@@ -27,12 +27,12 @@ As a backend engineer, I want memory, embedding and repository mirror tables so 
 
 ## Acceptance criteria
 
-- [ ] Tables: `memory_items` (scope, kind, status, source, embedding vector), `project_repositories`, `repo_branches`, `repo_blobs`, `repo_files`, `repo_file_drafts`, `repo_syncs`, `git_connections`.
-- [ ] `git_connections.provider` is `github` only; tokens are encrypted at rest.
-- [ ] File rows store blob SHA, path, size and text content; binaries are listed but not stored.
-- [ ] Drafts track base blob SHA and conflict state.
-- [ ] pgvector column dimension is configurable and documented.
-- [ ] Contracts export memory and repo DTOs; tests cover enums and indexes.
+- [x] Tables: `memory_items` (scope, kind, status, source, embedding vector), `project_repositories`, `repo_branches`, `repo_blobs`, `repo_files`, `repo_file_drafts`, `repo_syncs`, `git_connections`.
+- [x] `git_connections.provider` is `github` only; tokens are encrypted at rest.
+- [x] File rows store blob SHA, path, size and text content; binaries are listed but not stored.
+- [x] Drafts track base blob SHA and conflict state.
+- [x] pgvector column dimension is configurable and documented.
+- [x] Contracts export memory and repo DTOs; tests cover enums and indexes.
 
 ## Notes
 

@@ -1,0 +1,105 @@
+# Use ADLC v2
+
+This covers the day-to-day work on a development copy: running the services, the demo data, changing the schema and
+the contracts, and running the checks. Set up the copy with [INSTALL](INSTALL.md) first. Every command runs from `v2/`
+unless the text says otherwise.
+
+v2 is at an early stage. This page describes what works today, and each **Planned** note links the spec that adds
+the rest.
+
+## Run the services
+
+Start each one in its own terminal:
+
+| Command | Service | Address | What it does today |
+| --- | --- | --- | --- |
+| `npm run db:up` | Postgres 16 with pgvector | `127.0.0.1:5432` | Holds every table. Bound to localhost only. |
+| `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | `GET /health` returns `{"status":"ok","service":"adlc-api"}` |
+| `npm run dev:orchestrator` | Orchestrator (FastAPI) | `http://127.0.0.1:4100` | `GET /health` returns `{"status":"ok","service":"adlc-orchestrator"}` |
+| `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | Shows one page with the platform name |
+
+`dev:api` and `dev:web` build the shared packages first and reload when the code changes. `dev:orchestrator` runs
+uvicorn with `--reload`. Each service checks its environment before it starts and lists anything missing
+([ADR 0005](adr/0005-environment-loading.md)). On startup each service also logs which optional features are not
+configured.
+
+`npm run db:down` stops the database and keeps the data.
+
+### VS Code extension
+
+`npm run build -w adlc-extension` bundles the extension into `apps/extension/dist/extension.cjs`. It needs VS Code
+1.101 or later. Today it only activates. It has no commands or views yet.
+
+### Planned
+
+- Sign-in with Google and GitHub, sessions, personal access tokens, RBAC and the audit log:
+  [#66](https://github.com/Rajnish-J/ADLC/issues/66).
+- AI assistants, chat and memory search with any OpenAI-compatible model:
+  [#67](https://github.com/Rajnish-J/ADLC/issues/67).
+- The API routes for projects, stories, catalog, workflows and runs: [#68](https://github.com/Rajnish-J/ADLC/issues/68).
+- The workflow engine with durable runs and approvals: [#69](https://github.com/Rajnish-J/ADLC/issues/69).
+- The web app pages: [#70](https://github.com/Rajnish-J/ADLC/issues/70).
+- GitHub repository integration: [#71](https://github.com/Rajnish-J/ADLC/issues/71).
+- Extension views, governed runs and the MCP server: [#72](https://github.com/Rajnish-J/ADLC/issues/72).
+
+## Demo data
+
+`npm run db:seed` adds:
+
+- the organization **Demo Organization** (`demo`);
+- three users: `admin@adlc.local` (organization admin), `owner@adlc.local` and `developer@adlc.local`;
+- the project **Demo Project** (key `DEMO`), with the owner and the developer as members and a default board;
+- the built-in agents (Planner, Implementer, Tester, Reviewer and PR Author) and the built-in workflows, such as
+  **Story delivery**.
+
+Running the seed again changes nothing, except that it updates the built-in agents and workflows to match the code. No
+one can edit those in the platform. `AUTH_MODE=dev` in `.env` is for picking one of these seeded users once sign-in
+exists.
+
+## Change the database schema
+
+The schema is `apps/api/src/db/schema.ts` (Drizzle ORM). After you change it:
+
+```bash
+npm run db:generate -w @adlc/api   # writes a new SQL migration to apps/api/migrations/
+npm run db:migrate
+```
+
+Commit the new migration with the schema change. CI regenerates the migrations and fails if that produces anything
+uncommitted. Never edit a migration that has already been merged.
+
+## Change the contracts
+
+`packages/contracts/src/` holds the zod schemas that the API, the web app and the extension share. The database enums
+are built from the same lists. After you change a contract, regenerate the API reference and commit it:
+
+```bash
+npm run docs:api          # rewrites ../docs/api/contracts.md
+```
+
+The reference lists every exported schema with its fields, types and doc comments, plus the JSON Schema that zod
+derives from it. A `/** doc comment */` above an export or a property becomes its description. `npm test` and the
+CI `Docs` job fail when the committed reference is out of date.
+
+## Checks
+
+Run these before you push. CI runs the same ones.
+
+```bash
+# TypeScript workspace, from v2/
+npm run lint             # ESLint and Prettier; `npm run format` fixes formatting
+npm run typecheck
+npm test                 # unit tests, no database needed
+npm run test:db          # database tests; needs `npm run db:up`
+npm run build
+
+# Docs, from v2/
+npm run docs:lint        # markdownlint over README.md, docs/*.md, docs/adr and docs/api
+npm run docs:api:check   # fails if docs/api/contracts.md is out of date
+
+# Orchestrator, from v2/services/orchestrator
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+```
+
+Each database test file creates its own database and drops it afterwards, so `test:db` never touches your development
+data.
