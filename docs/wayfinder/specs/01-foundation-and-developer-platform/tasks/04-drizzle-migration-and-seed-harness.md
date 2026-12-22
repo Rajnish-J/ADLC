@@ -27,7 +27,7 @@ As a developer, I want repeatable migrations and seed data so that every environ
 - [x] Drizzle Kit config and a versioned `migrations/` directory under `apps/api`.
 - [x] `db:migrate` applies pending migrations and is safe to re-run.
 - [x] `db:seed` is idempotent: one organization, an org admin, two demo users and one demo project.
-- [ ] CI runs migrations and seed against a throwaway Postgres.
+- [x] CI runs migrations and seed against a throwaway Postgres.
 - [x] Migration tests assert the expected tables and enums exist.
 
 ## Notes

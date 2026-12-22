@@ -9,7 +9,7 @@ migrations with demo data, and CI. Later tasks add features to it instead of set
 - Sub-issues in this work: [#3](https://github.com/Rajnish-J/ADLC/issues/3) local stack,
   [#4](https://github.com/Rajnish-J/ADLC/issues/4) migrations and seed, [#5](https://github.com/Rajnish-J/ADLC/issues/5) CI
 - Done earlier: [#2](https://github.com/Rajnish-J/ADLC/issues/2), see [v2 monorepo scaffold](../v2-monorepo-scaffold/README.md)
-- Branch: `feat/foundation-developer-platform`
+- Branch: `feat/foundation-developer-platform`, [PR #79](https://github.com/Rajnish-J/ADLC/pull/79)
 
 ## What was built
 
@@ -148,16 +148,16 @@ To add a variable, change `.env.example`, both validators and `tests/env-cases.j
 | 7 | #4 | Drizzle Kit config and versioned `migrations/` | `drizzle.config.ts`, `migrations/` | `db:generate` finds nothing to add | Done |
 | 8 | #4 | `db:migrate` is safe to re-run | `src/db/migrate.ts` | `migrate.db.test.ts` | Done |
 | 9 | #4 | `db:seed` is idempotent, with the listed data | `src/db/seed.ts` | `seed.db.test.ts` | Done |
-| 10 | #4 | CI runs migrations and seed on a throwaway Postgres | `ci.yml`, JavaScript job | CI run on the pull request | Waiting for the CI run |
+| 10 | #4 | CI runs migrations and seed on a throwaway Postgres | `ci.yml`, JavaScript job | CI run on the pull request | Done |
 | 11 | #4 | Tests assert tables and enums | `migrate.db.test.ts` | The test itself | Done |
-| 12 | #5 | Runs on pull requests and `main` for `v2/**` | `ci.yml`, `on` | CI run on the pull request; `actionlint` | Waiting for the CI run |
-| 13 | #5 | JavaScript job | `ci.yml` | CI run on the pull request | Waiting for the CI run |
-| 14 | #5 | Python job | `ci.yml` | CI run on the pull request | Waiting for the CI run |
-| 15 | #5 | Postgres 16 and pgvector service | `ci.yml`, `services` | `test:db` in the CI run | Waiting for the CI run |
-| 16 | #5 | npm and uv caches | `ci.yml`, `setup-node` and `setup-uv` | Cache steps in the CI run | Waiting for the CI run |
+| 12 | #5 | Runs on pull requests and `main` for `v2/**` | `ci.yml`, `on` | CI run on the pull request; `actionlint` | Done |
+| 13 | #5 | JavaScript job | `ci.yml` | CI run on the pull request | Done |
+| 14 | #5 | Python job | `ci.yml` | CI run on the pull request | Done |
+| 15 | #5 | Postgres 16 and pgvector service | `ci.yml`, `services` | `test:db` in the CI run | Done |
+| 16 | #5 | npm and uv caches | `ci.yml`, `setup-node` and `setup-uv` | Cache steps in the CI run | Done |
 | 17 | #5 | Branch protection notes | `README.md`, "Branch protection" | Read through | Done |
 | 18 | #64 | A fresh clone installs, migrates, seeds and runs every service | All of the above | Done by hand in a clean clone | Done |
-| 19 | #64 | CI is green on a clean pull request | `ci.yml` | CI run on the pull request | Waiting for the CI run |
+| 19 | #64 | CI is green on a clean pull request | `ci.yml` | CI run on the pull request | Done |
 | 20 | #64 | Migrations and seed are idempotent | `src/db/` | Tests in rows 8 and 9; run twice in CI | Done |
 | 21 | #64 | No import from the legacy tree | No such imports | `workspace.test.ts` | Done (#2) |
 
@@ -179,6 +179,9 @@ Run on 2026-12-22 at `db32e3a` in a clean clone, with Node 24.22.2 and Python 3.
 | `uv run mypy` | Pass, 7 files | 4.5 s |
 | `uv run pytest` | 12 of 12 pass | 1.8 s |
 | `actionlint` on `ci.yml` | Pass | not recorded |
+
+The [first CI run](https://github.com/Rajnish-J/ADLC/actions/runs/51023478448) on
+[PR #79](https://github.com/Rajnish-J/ADLC/pull/79) passed with the same test counts: JavaScript in 52 s, Python in 12 s.
 
 Checked by hand: all three `dev:*` scripts start, answer and stop with Ctrl+C.
 

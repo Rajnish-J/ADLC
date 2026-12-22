@@ -62,7 +62,7 @@ GitHub Actions runs lint, typecheck, test and build for JS, and ruff, mypy and p
 ## Acceptance criteria
 
 - [x] A fresh clone installs, migrates, seeds and runs every service.
-- [ ] CI is green on a clean pull request.
+- [x] CI is green on a clean pull request.
 - [x] Migrations and seed are idempotent.
 - [x] No file under `v2/` imports the legacy tree.
 
@@ -70,8 +70,8 @@ GitHub Actions runs lint, typecheck, test and build for JS, and ruff, mypy and p
 
 - [x] #2 [Foundation] Scaffold the v2 monorepo and toolchain
 - [x] #3 [Foundation] Local dev stack, env loading and scripts
-- [ ] #4 [Foundation] Drizzle migration and seed harness
-- [ ] #5 [Foundation] GitHub Actions CI
+- [x] #4 [Foundation] Drizzle migration and seed harness
+- [x] #5 [Foundation] GitHub Actions CI
 
 ## Risks and open questions
 
