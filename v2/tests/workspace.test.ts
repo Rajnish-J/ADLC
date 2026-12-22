@@ -52,7 +52,10 @@ describe('root package.json', () => {
     expect(read('.nvmrc').trim()).toBe('24')
   })
 
-  it.each(['typecheck', 'lint', 'test', 'build'])('has a %s script', (script) => {
+  it.each([
+    ...['typecheck', 'lint', 'test', 'test:db', 'build'],
+    ...['db:up', 'db:down', 'db:migrate', 'db:seed', 'dev:api', 'dev:web', 'dev:orchestrator'],
+  ])('has a %s script', (script) => {
     expect(root.scripts[script]).toBeTruthy()
   })
 })

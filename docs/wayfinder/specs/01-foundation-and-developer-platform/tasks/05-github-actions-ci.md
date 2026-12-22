@@ -21,12 +21,12 @@ As a maintainer, I want GitHub Actions CI so that every change is linted, type-c
 
 ## Acceptance criteria
 
-- [ ] `.github/workflows/ci.yml` runs on pull requests and `main` for `v2/**`.
-- [ ] JS job: install, lint, typecheck, test, build for all workspaces.
-- [ ] Python job: `ruff check`, `ruff format --check`, `mypy`, `pytest`.
-- [ ] Postgres 16 + pgvector service for integration tests.
-- [ ] Caches npm and uv dependencies.
-- [ ] Branch protection notes documented in the README.
+- [x] `.github/workflows/ci.yml` runs on pull requests and `main` for `v2/**`.
+- [x] JS job: install, lint, typecheck, test, build for all workspaces.
+- [x] Python job: `ruff check`, `ruff format --check`, `mypy`, `pytest`.
+- [x] Postgres 16 + pgvector service for integration tests.
+- [x] Caches npm and uv dependencies.
+- [x] Branch protection notes documented in the README.
 
 ## Notes
 

@@ -35,6 +35,7 @@ As a backend engineer, I want the agent, skill, workflow and run schema plus con
 - [ ] The `orchestrator` schema is reserved for LangGraph checkpoints.
 - [ ] Contracts export workflow spec types, run DTOs and event types.
 - [ ] A documented parity table maps each table to its Python mirror.
+- [ ] `db:seed` creates any catalog defaults needed by the web app (moved from #4).
 
 ## Notes
 

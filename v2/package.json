@@ -20,7 +20,15 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "npm run build:packages && vitest run",
-    "build": "npm run build --workspaces --if-present"
+    "test:db": "npm run build:packages && node scripts/with-env.mjs vitest run --config vitest.db.config.ts",
+    "build": "npm run build --workspaces --if-present",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run build:packages && node scripts/with-env.mjs npm run db:migrate -w @adlc/api",
+    "db:seed": "npm run build:packages && node scripts/with-env.mjs npm run db:seed -w @adlc/api",
+    "dev:api": "npm run build:packages && node scripts/with-env.mjs npm run dev -w @adlc/api",
+    "dev:web": "npm run build:packages && node scripts/with-env.mjs npm run dev -w @adlc/web",
+    "dev:orchestrator": "node scripts/with-env.mjs uv run --directory services/orchestrator python -m app --reload"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

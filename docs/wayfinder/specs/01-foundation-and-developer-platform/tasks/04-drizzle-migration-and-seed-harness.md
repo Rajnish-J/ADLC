@@ -24,12 +24,11 @@ As a developer, I want repeatable migrations and seed data so that every environ
 
 ## Acceptance criteria
 
-- [ ] Drizzle Kit config and a versioned `migrations/` directory under `apps/api`.
-- [ ] `db:migrate` applies pending migrations and is safe to re-run.
-- [ ] `db:seed` is idempotent: one organization, an org admin, two demo users and one demo project.
-- [ ] Seed creates any catalog defaults needed by the web app.
-- [ ] CI runs migrations and seed against a throwaway Postgres.
-- [ ] Migration tests assert the expected tables and enums exist.
+- [x] Drizzle Kit config and a versioned `migrations/` directory under `apps/api`.
+- [x] `db:migrate` applies pending migrations and is safe to re-run.
+- [x] `db:seed` is idempotent: one organization, an org admin, two demo users and one demo project.
+- [x] CI runs migrations and seed against a throwaway Postgres.
+- [x] Migration tests assert the expected tables and enums exist.
 
 ## Notes
 
