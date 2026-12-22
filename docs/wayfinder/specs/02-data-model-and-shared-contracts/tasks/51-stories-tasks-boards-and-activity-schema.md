@@ -2,7 +2,7 @@
 issue: 51
 title: "[Data] Stories, tasks, boards and activity schema"
 url: https://github.com/Rajnish-J/ADLC/issues/51
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#65 [Spec] Data model and shared contracts"
