@@ -33,6 +33,7 @@ adds the test that compares the mirrors with the database. "None" means the orch
 | `audit_log` | `audit_log` | API and orchestrator | #31 |
 | `memory_items` | None | API | |
 | `git_connections` | None | API | |
+| `github_user_tokens` | None | API | |
 | `project_repositories` | None | API | |
 | `repo_branches` | None | API | |
 | `repo_blobs` | None | API | |

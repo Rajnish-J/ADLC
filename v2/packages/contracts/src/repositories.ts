@@ -86,36 +86,96 @@ export const GitHubRepoUrlSchema = z
   .max(500)
   .regex(GITHUB_REPO_URL, 'Only https://github.com/<owner>/<repository> addresses are supported.')
 
-// Git connections
+// Git connections (docs/research/github-auth-and-token-strategy.md, #49)
 
-/** A GitHub token that an org admin added. The token itself is stored encrypted and is never sent back. */
+/**
+ * How the platform reaches the repositories of one GitHub owner: an installation of the platform's GitHub App, whose
+ * tokens are minted when needed and never stored, or a fine-grained personal access token, stored encrypted, for
+ * development and for owners who will not install the app.
+ */
+export const GIT_CONNECTION_KINDS = ['app_installation', 'pat'] as const
+export const GitConnectionKindSchema = z.enum(GIT_CONNECTION_KINDS)
+export type GitConnectionKind = z.infer<typeof GitConnectionKindSchema>
+
+/** The kind of GitHub account a connection reaches. */
+export const GITHUB_ACCOUNT_TYPES = ['user', 'organization'] as const
+export const GitHubAccountTypeSchema = z.enum(GITHUB_ACCOUNT_TYPES)
+export type GitHubAccountType = z.infer<typeof GitHubAccountTypeSchema>
+
+/** Whether the owner gave an installation every repository or only the ones they picked. */
+export const GITHUB_REPOSITORY_SELECTIONS = ['all', 'selected'] as const
+export const GitHubRepositorySelectionSchema = z.enum(GITHUB_REPOSITORY_SELECTIONS)
+export type GitHubRepositorySelection = z.infer<typeof GitHubRepositorySelectionSchema>
+
+/** A GitHub App installation id. */
+export const GitHubInstallationIdSchema = z.int().positive()
+
+/** How an organization reaches one GitHub owner. A token is never sent back, not even encrypted. */
 export const GitConnectionSchema = z.object({
   id: z.uuid(),
   orgId: z.uuid(),
   provider: GitProviderSchema,
-  /** The GitHub owner the token is for. Null when it is used for every owner. */
-  owner: z.string().nullable(),
+  kind: GitConnectionKindSchema,
+  /** The GitHub user or organization whose repositories the connection reaches. */
+  owner: z.string(),
   name: z.string(),
-  /** The last characters of the token, so that people can recognize it. */
-  credentialHint: z.string().max(4),
-  /** The GitHub account GitHub reported for the token. */
+  /** Set for an installation. Null for a token. */
+  accountType: GitHubAccountTypeSchema.nullable(),
+  /** Set for an installation. Null for a token. */
+  installationId: GitHubInstallationIdSchema.nullable(),
+  /** Set for an installation. Null for a token. */
+  repositorySelection: GitHubRepositorySelectionSchema.nullable(),
+  /** The last characters of a token, so that people can recognize it. Null for an installation. */
+  credentialHint: z.string().max(4).nullable(),
+  /** The GitHub account that installed the app or owns the token. */
   account: z.string().nullable(),
+  /** When a token stops working. Null for an installation, or a token that does not expire. */
+  expiresAt: z.iso.datetime().nullable(),
   verifiedAt: z.iso.datetime(),
   lastUsedAt: z.iso.datetime().nullable(),
+  /** Set when GitHub stopped accepting it: the app was uninstalled or the token was deleted. */
+  revokedAt: z.iso.datetime().nullable(),
   createdById: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 })
 export type GitConnection = z.infer<typeof GitConnectionSchema>
 
-export const CreateGitConnectionInputSchema = z.strictObject({
-  name: z.string().trim().min(1).max(100),
-  /** Null: the token is used for every owner it can reach. */
-  owner: GitHubOwnerSchema.nullable().default(null),
-  /** Write-only. The API checks it with GitHub, then stores it encrypted. */
-  token: z.string().trim().min(8).max(1_000),
-})
+const connectionName = z.string().trim().min(1).max(100)
+
+export const CreateGitConnectionInputSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('app_installation'),
+    /** From the GitHub App setup redirect. The API reads the owner and repository selection from GitHub. */
+    installationId: GitHubInstallationIdSchema,
+    /** The owner's name when left out. */
+    name: connectionName.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('pat'),
+    name: connectionName,
+    /** A fine-grained token reaches the repositories of one owner. */
+    owner: GitHubOwnerSchema,
+    /** Write-only. The API checks it with GitHub, then stores it encrypted. */
+    token: z.string().trim().min(8).max(1_000),
+  }),
+])
 export type CreateGitConnectionInput = z.input<typeof CreateGitConnectionInputSchema>
+
+/**
+ * Whether a user let the platform act as them on GitHub, which commits and branches need (#41). Only the refresh token
+ * is stored, encrypted; it is never sent back.
+ */
+export const GitHubAuthorizationSchema = z.object({
+  userId: z.uuid(),
+  /** The id GitHub gives the account. It matches the GitHub identity the user signs in with. */
+  githubAccountId: z.string(),
+  /** After this the user has to authorize the app again. */
+  refreshExpiresAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+})
+export type GitHubAuthorization = z.infer<typeof GitHubAuthorizationSchema>
 
 // Repositories
 
@@ -131,7 +191,7 @@ export const ProjectRepositorySchema = z.object({
   defaultBranch: z.string().nullable(),
   /** True when an owner picked the default branch; false when it follows GitHub. */
   defaultBranchPinned: z.boolean(),
-  /** The connection the repository uses. Null: the newest connection for its owner. */
+  /** The connection the repository uses. Null: a working connection for its owner, an installation first. */
   connectionId: z.uuid().nullable(),
   status: RepoStatusSchema,
   lastSyncedAt: z.iso.datetime().nullable(),

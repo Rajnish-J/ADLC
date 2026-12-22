@@ -50,6 +50,13 @@
       "when": 1797950610107,
       "tag": "0006_memory_and_repositories",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797951423968,
+      "tag": "0007_github_app_connections",
+      "breakpoints": true
     }
   ]
 }

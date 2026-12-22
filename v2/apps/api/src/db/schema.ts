@@ -4,7 +4,10 @@ import {
   CATALOG_SOURCES,
   EMBEDDING_DIMENSIONS,
   EXECUTION_TARGETS,
+  GIT_CONNECTION_KINDS,
   GIT_PROVIDERS,
+  GITHUB_ACCOUNT_TYPES,
+  GITHUB_REPOSITORY_SELECTIONS,
   ISSUE_PROVIDERS,
   MEMORY_KINDS,
   MEMORY_SCOPES,
@@ -91,6 +94,9 @@ export const memoryKind = pgEnum('memory_kind', MEMORY_KINDS)
 export const memoryStatus = pgEnum('memory_status', MEMORY_STATUSES)
 export const memorySource = pgEnum('memory_source', MEMORY_SOURCES)
 export const gitProvider = pgEnum('git_provider', GIT_PROVIDERS)
+export const gitConnectionKind = pgEnum('git_connection_kind', GIT_CONNECTION_KINDS)
+export const githubAccountType = pgEnum('github_account_type', GITHUB_ACCOUNT_TYPES)
+export const githubRepositorySelection = pgEnum('github_repository_selection', GITHUB_REPOSITORY_SELECTIONS)
 export const repoStatus = pgEnum('repo_status', REPO_STATUSES)
 export const repoSyncStatus = pgEnum('repo_sync_status', REPO_SYNC_STATUSES)
 export const repoSyncTrigger = pgEnum('repo_sync_trigger', REPO_SYNC_TRIGGERS)
@@ -665,8 +671,13 @@ export const memoryItems = pgTable(
 // GitHub repositories, mirrored in the database.
 
 /**
- * The GitHub tokens of an organization. `credential_enc` holds only ciphertext, in a versioned envelope that starts
- * with `v1:` (AES-256-GCM with REPO_CREDENTIAL_KEY, #40). There is no column for the plain token.
+ * How an organization reaches the repositories of one GitHub owner (docs/research/github-auth-and-token-strategy.md).
+ *
+ * - `app_installation`: an installation of the platform's GitHub App. Its tokens last an hour and are minted when
+ *   needed (#40), so the row holds no secret.
+ * - `pat`: a fine-grained personal access token, for development and for owners who will not install the app.
+ *   `credential_enc` holds only ciphertext, in a versioned envelope that starts with `v1:` (AES-256-GCM with
+ *   REPO_CREDENTIAL_KEY, #40). There is no column for the plain token.
  */
 export const gitConnections = pgTable(
   'git_connections',
@@ -676,23 +687,69 @@ export const gitConnections = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: 'cascade' }),
     provider: gitProvider('provider').notNull().default('github'),
-    /** The GitHub owner the token is for. Null: every owner it can reach. */
-    owner: text('owner'),
+    kind: gitConnectionKind('kind').notNull(),
+    /** The GitHub user or organization whose repositories the connection reaches. */
+    owner: text('owner').notNull(),
     name: text('name').notNull(),
-    credentialEnc: text('credential_enc').notNull(),
-    credentialHint: text('credential_hint').notNull(),
+    accountType: githubAccountType('account_type'),
+    installationId: bigint('installation_id', { mode: 'number' }),
+    repositorySelection: githubRepositorySelection('repository_selection'),
+    credentialEnc: text('credential_enc'),
+    credentialHint: text('credential_hint'),
+    /** The GitHub account that installed the app or owns the token. */
     account: text('account'),
+    /** When a token stops working. Null for an installation, or a token that does not expire. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
     verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    /** Set when GitHub stopped accepting it: the app was uninstalled or the token was deleted. */
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
     createdById: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt,
     updatedAt,
   },
   (t) => [
-    index('git_connections_org_id_provider_owner_idx').on(t.orgId, t.provider, sql`lower(coalesce(${t.owner}, ''))`),
+    index('git_connections_org_id_provider_owner_idx').on(t.orgId, t.provider, sql`lower(${t.owner})`),
+    uniqueIndex('git_connections_org_id_installation_id_unique')
+      .on(t.orgId, t.installationId)
+      .where(sql`${t.installationId} is not null`),
+    check(
+      'git_connections_installation_fields',
+      sql`${t.kind} <> 'app_installation' or (${t.installationId} is not null and ${t.accountType} is not null
+        and ${t.repositorySelection} is not null and ${t.credentialEnc} is null and ${t.credentialHint} is null
+        and ${t.expiresAt} is null)`,
+    ),
+    check(
+      'git_connections_pat_fields',
+      sql`${t.kind} <> 'pat' or (${t.credentialEnc} is not null and ${t.credentialHint} is not null
+        and ${t.installationId} is null and ${t.repositorySelection} is null)`,
+    ),
+    check('git_connections_installation_id_positive', sql`${t.installationId} > 0`),
     check('git_connections_credential_encrypted', sql`${t.credentialEnc} like 'v1:%'`),
     check('git_connections_credential_hint_short', sql`char_length(${t.credentialHint}) between 1 and 4`),
   ],
+)
+
+/**
+ * The GitHub App refresh token of a user, so that commits and branches are made as them (#41). Their access token
+ * lasts 8 hours and stays in memory. Each refresh replaces both tokens, so write the new one in the same transaction.
+ * `refresh_token_enc` holds only ciphertext, in the same `v1:` envelope as `git_connections`.
+ */
+export const githubUserTokens = pgTable(
+  'github_user_tokens',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The id GitHub gives the account, as in `oauth_identities.provider_account_id`. */
+    githubAccountId: text('github_account_id').notNull(),
+    refreshTokenEnc: text('refresh_token_enc').notNull(),
+    /** GitHub refresh tokens last 6 months. After this the user has to authorize the app again. */
+    refreshExpiresAt: timestamp('refresh_expires_at', { withTimezone: true }).notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [check('github_user_tokens_refresh_token_encrypted', sql`${t.refreshTokenEnc} like 'v1:%'`)],
 )
 
 /** The repository of a project. A project has at most one. */

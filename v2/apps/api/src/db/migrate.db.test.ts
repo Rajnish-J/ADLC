@@ -26,7 +26,8 @@ describe('migrations', () => {
       await column(sql`select table_name as value from information_schema.tables
         where table_schema = 'public' order by table_name`),
     ).toEqual([
-      ...['agents', 'audit_log', 'git_connections', 'memory_items', 'oauth_identities', 'organizations'],
+      ...['agents', 'audit_log', 'git_connections', 'github_user_tokens', 'memory_items', 'oauth_identities'],
+      'organizations',
       ...['project_agents', 'project_boards', 'project_members', 'project_repositories', 'projects'],
       ...['repo_blobs', 'repo_branches', 'repo_file_drafts', 'repo_files', 'repo_syncs'],
       ...['run_changes', 'run_evaluations', 'run_events', 'run_feedback', 'run_steps', 'runs'],
@@ -42,7 +43,10 @@ describe('migrations', () => {
     ).toEqual([
       'catalog_source: builtin, platform, repository',
       'execution_target: local, server',
+      'git_connection_kind: app_installation, pat',
       'git_provider: github',
+      'github_account_type: user, organization',
+      'github_repository_selection: all, selected',
       'issue_provider: github',
       'memory_kind: note, decision, convention, learning, summary',
       'memory_scope: story, project',
@@ -142,6 +146,7 @@ describe('migrations', () => {
         'memory_items_embedding_idx',
         'memory_items_project_id_source_source_ref_unique',
         'git_connections_org_id_provider_owner_idx',
+        'git_connections_org_id_installation_id_unique',
         'project_repositories_project_id_unique',
         'repo_branches_repository_id_name_unique',
         'repo_blobs_repository_id_sha_pk',

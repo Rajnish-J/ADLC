@@ -5,6 +5,7 @@ import {
   BoardSchema,
   EMBEDDING_DIMENSIONS,
   GitConnectionSchema,
+  GitHubAuthorizationSchema,
   MemberSchema,
   MemoryItemSchema,
   MeSchema,
@@ -41,6 +42,7 @@ import {
   agents,
   auditLog,
   gitConnections,
+  githubUserTokens,
   memoryItems,
   organizations,
   projectAgents,
@@ -388,15 +390,44 @@ it('repository rows are valid connection, repository, branch, blob, file, draft 
       .insert(gitConnections)
       .values({
         orgId: project!.orgId,
+        kind: 'pat',
+        owner: 'octocat',
         name: 'Ops',
         credentialEnc: 'v1:x',
         credentialHint: '6789',
+        expiresAt: now,
         createdById: user!.id,
       })
       .returning()
     const dto = GitConnectionSchema.parse(asJson(connection))
-    expect(dto).toMatchObject({ owner: null, credentialHint: '6789' })
+    expect(dto).toMatchObject({ kind: 'pat', owner: 'octocat', credentialHint: '6789', expiresAt: now.toISOString() })
     expect(dto).not.toHaveProperty('credentialEnc')
+
+    const [installation] = await db
+      .insert(gitConnections)
+      .values({
+        orgId: project!.orgId,
+        kind: 'app_installation',
+        owner: 'octo-org',
+        name: 'octo-org',
+        accountType: 'organization',
+        installationId: 42,
+        repositorySelection: 'all',
+      })
+      .returning()
+    expect(GitConnectionSchema.parse(asJson(installation))).toMatchObject({
+      kind: 'app_installation',
+      installationId: 42,
+      credentialHint: null,
+    })
+
+    const [authorization] = await db
+      .insert(githubUserTokens)
+      .values({ userId: user!.id, githubAccountId: '583231', refreshTokenEnc: 'v1:x', refreshExpiresAt: now })
+      .returning()
+    const authorizationDto = GitHubAuthorizationSchema.parse(asJson(authorization))
+    expect(authorizationDto).toMatchObject({ userId: user!.id, refreshExpiresAt: now.toISOString() })
+    expect(authorizationDto).not.toHaveProperty('refreshTokenEnc')
 
     const [repository] = await db
       .insert(projectRepositories)

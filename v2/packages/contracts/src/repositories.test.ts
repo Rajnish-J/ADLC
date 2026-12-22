@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   BranchNameSchema,
   CreateGitConnectionInputSchema,
+  GIT_CONNECTION_KINDS,
   GIT_PROVIDERS,
+  GITHUB_ACCOUNT_TYPES,
+  GITHUB_REPOSITORY_SELECTIONS,
   GitConnectionSchema,
+  GitHubAuthorizationSchema,
   GitShaSchema,
   LinkRepositoryInputSchema,
   REPO_ENTRY_TYPES,
@@ -22,6 +26,9 @@ const sha = 'a'.repeat(40)
 describe('value lists', () => {
   it('hold the agreed values', () => {
     expect(GIT_PROVIDERS).toEqual(['github'])
+    expect(GIT_CONNECTION_KINDS).toEqual(['app_installation', 'pat'])
+    expect(GITHUB_ACCOUNT_TYPES).toEqual(['user', 'organization'])
+    expect(GITHUB_REPOSITORY_SELECTIONS).toEqual(['all', 'selected'])
     expect(REPO_STATUSES).toEqual(['queued', 'syncing', 'ready', 'failed'])
     expect(REPO_SYNC_STATUSES).toEqual(['queued', 'running', 'succeeded', 'failed'])
     expect(REPO_SYNC_TRIGGERS).toEqual(['link', 'manual', 'branch', 'commit', 'startup'])
@@ -126,35 +133,76 @@ describe('SaveDraftInputSchema', () => {
 })
 
 describe('git connections', () => {
-  it('take the token as input only', () => {
-    const input = CreateGitConnectionInputSchema.parse({ name: 'Ops', token: '  ghp_0123456789  ' })
-    expect(input).toEqual({ name: 'Ops', owner: null, token: 'ghp_0123456789' })
-    expect(CreateGitConnectionInputSchema.safeParse({ name: 'Ops', token: 'x' }).success).toBe(false)
+  it('take an installation id from the GitHub App setup redirect', () => {
+    expect(CreateGitConnectionInputSchema.parse({ kind: 'app_installation', installationId: 42 })).toEqual({
+      kind: 'app_installation',
+      installationId: 42,
+    })
+    for (const installationId of [0, -1, 1.5, '42']) {
+      expect(CreateGitConnectionInputSchema.safeParse({ kind: 'app_installation', installationId }).success).toBe(false)
+    }
     expect(
-      CreateGitConnectionInputSchema.safeParse({ name: 'Ops', owner: 'bad owner', token: 'ghp_01234567' }).success,
+      CreateGitConnectionInputSchema.safeParse({ kind: 'app_installation', installationId: 42, token: 'ghp_01234567' })
+        .success,
     ).toBe(false)
   })
 
-  it('never send the token or its ciphertext back', () => {
+  it('take a token for one owner as input only', () => {
+    const input = CreateGitConnectionInputSchema.parse({
+      kind: 'pat',
+      name: 'Ops',
+      owner: 'octo-org',
+      token: '  github_pat_0123456789  ',
+    })
+    expect(input).toEqual({ kind: 'pat', name: 'Ops', owner: 'octo-org', token: 'github_pat_0123456789' })
+    const pat = { kind: 'pat', name: 'Ops', owner: 'octo-org', token: 'github_pat_01234567' }
+    expect(CreateGitConnectionInputSchema.safeParse({ ...pat, token: 'x' }).success).toBe(false)
+    expect(CreateGitConnectionInputSchema.safeParse({ ...pat, owner: 'bad owner' }).success).toBe(false)
+    expect(CreateGitConnectionInputSchema.safeParse({ ...pat, owner: undefined }).success).toBe(false)
+    expect(CreateGitConnectionInputSchema.safeParse({ ...pat, kind: undefined }).success).toBe(false)
+  })
+
+  it('never send a token or its ciphertext back', () => {
     const now = new Date().toISOString()
     const id = '0b1c5a0e-3f5e-4c1a-9d1e-6a2b7c8d9e0f'
     const dto = GitConnectionSchema.parse({
       id,
       orgId: id,
       provider: 'github',
-      owner: null,
+      kind: 'pat',
+      owner: 'octo-org',
       name: 'Ops',
+      accountType: null,
+      installationId: null,
+      repositorySelection: null,
       credentialEnc: 'v1:secret',
       credentialHint: '6789',
       account: 'octocat',
+      expiresAt: now,
       verifiedAt: now,
       lastUsedAt: null,
+      revokedAt: null,
       createdById: null,
       createdAt: now,
       updatedAt: now,
     })
     expect(Object.keys(dto)).not.toContain('credentialEnc')
     expect(Object.keys(GitConnectionSchema.shape).some((key) => /token|credentialEnc/i.test(key))).toBe(false)
+  })
+
+  it('tell whether a user authorized the app, without the refresh token', () => {
+    const now = new Date().toISOString()
+    const userId = '0b1c5a0e-3f5e-4c1a-9d1e-6a2b7c8d9e0f'
+    const dto = GitHubAuthorizationSchema.parse({
+      userId,
+      githubAccountId: '583231',
+      refreshTokenEnc: 'v1:secret',
+      refreshExpiresAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+    expect(Object.keys(dto)).not.toContain('refreshTokenEnc')
+    expect(Object.keys(GitHubAuthorizationSchema.shape).some((key) => /token/i.test(key))).toBe(false)
   })
 })
 

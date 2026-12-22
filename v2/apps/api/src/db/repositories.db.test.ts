@@ -4,6 +4,7 @@ import { withDb, type Db } from './client.js'
 import { runMigrations } from './migrate.js'
 import {
   gitConnections,
+  githubUserTokens,
   organizations,
   projectRepositories,
   projects,
@@ -89,23 +90,46 @@ const connection = (values: Partial<typeof gitConnections.$inferInsert> = {}) =>
   run((db) =>
     db
       .insert(gitConnections)
-      .values({ orgId: ids.org, name: 'Ops', credentialEnc: 'v1:iv:tag:ciphertext', credentialHint: '6789', ...values })
+      .values({
+        orgId: ids.org,
+        kind: 'pat',
+        owner: 'octo-org',
+        name: 'Ops',
+        credentialEnc: 'v1:iv:tag:ciphertext',
+        credentialHint: '6789',
+        ...values,
+      })
       .returning(),
   )
 
+const installation = (values: Partial<typeof gitConnections.$inferInsert> = {}) =>
+  connection({
+    kind: 'app_installation',
+    installationId: 42,
+    accountType: 'organization',
+    repositorySelection: 'selected',
+    credentialEnc: null,
+    credentialHint: null,
+    ...values,
+  })
+
 describe('git_connections', () => {
-  it('are GitHub connections, for one owner or for every owner', async () => {
-    const [everyOwner] = await connection()
-    const [oneOwner] = await connection({ owner: 'octo-org' })
-    expect(everyOwner).toMatchObject({ provider: 'github', owner: null })
-    expect(oneOwner).toMatchObject({ provider: 'github', owner: 'octo-org' })
+  it('are GitHub App installations or tokens, each for one owner', async () => {
+    const [app] = await installation()
+    const [pat] = await connection()
+    expect(app).toMatchObject({ provider: 'github', kind: 'app_installation', owner: 'octo-org', installationId: 42 })
+    expect(app).toMatchObject({ credentialEnc: null, revokedAt: null })
+    expect(pat).toMatchObject({ provider: 'github', kind: 'pat', owner: 'octo-org', installationId: null })
+    await expect(connection({ owner: null as unknown as string })).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('null value in column "owner"') },
+    })
   })
 
   it('refuse any provider but GitHub', async () => {
     await expect(
       run((db) =>
-        db.execute(sql`insert into git_connections (org_id, provider, name, credential_enc, credential_hint)
-          values (${ids.org}, 'azure-repos', 'Azure', 'v1:x', '1234')`),
+        db.execute(sql`insert into git_connections (org_id, provider, kind, owner, name, credential_enc, credential_hint)
+          values (${ids.org}, 'azure-repos', 'pat', 'octo-org', 'Azure', 'v1:x', '1234')`),
       ),
     ).rejects.toMatchObject({
       cause: { message: expect.stringContaining('invalid input value for enum git_provider') },
@@ -122,6 +146,38 @@ describe('git_connections', () => {
     await expect(connection({ credentialHint: '' })).rejects.toMatchObject(
       violates('git_connections_credential_hint_short'),
     )
+  })
+
+  it('hold a token for a token connection, and nothing of an installation', async () => {
+    await expect(connection({ credentialEnc: null })).rejects.toMatchObject(violates('git_connections_pat_fields'))
+    await expect(connection({ credentialHint: null })).rejects.toMatchObject(violates('git_connections_pat_fields'))
+    await expect(connection({ installationId: 42 })).rejects.toMatchObject(violates('git_connections_pat_fields'))
+    await expect(connection({ repositorySelection: 'all' })).rejects.toMatchObject(
+      violates('git_connections_pat_fields'),
+    )
+  })
+
+  it('hold the installation and no secret for an installation', async () => {
+    const fields = 'git_connections_installation_fields'
+    await expect(installation({ installationId: null })).rejects.toMatchObject(violates(fields))
+    await expect(installation({ accountType: null })).rejects.toMatchObject(violates(fields))
+    await expect(installation({ repositorySelection: null })).rejects.toMatchObject(violates(fields))
+    await expect(installation({ credentialEnc: 'v1:x', credentialHint: '6789' })).rejects.toMatchObject(
+      violates(fields),
+    )
+    await expect(installation({ expiresAt: new Date() })).rejects.toMatchObject(violates(fields))
+    await expect(installation({ installationId: 0 })).rejects.toMatchObject(
+      violates('git_connections_installation_id_positive'),
+    )
+  })
+
+  it('link an installation once per organization', async () => {
+    await installation()
+    await expect(installation({ name: 'Again' })).rejects.toMatchObject(
+      violates('git_connections_org_id_installation_id_unique'),
+    )
+    const [other] = await installation({ installationId: 43, owner: 'octocat', accountType: 'user' })
+    expect(other).toMatchObject({ installationId: 43, accountType: 'user' })
   })
 
   it('leave a repository without its connection when the connection is deleted, and go with their organization', async () => {
@@ -142,6 +198,43 @@ describe('git_connections', () => {
       await db.delete(users)
       await db.delete(organizations)
       return db.select().from(gitConnections)
+    })
+    expect(left).toEqual([])
+  })
+})
+
+describe('github_user_tokens', () => {
+  const token = (values: Partial<typeof githubUserTokens.$inferInsert> = {}) =>
+    run((db) =>
+      db
+        .insert(githubUserTokens)
+        .values({
+          userId: ids.user,
+          githubAccountId: '583231',
+          refreshTokenEnc: 'v1:iv:tag:ciphertext',
+          refreshExpiresAt: new Date(Date.now() + 1000),
+          ...values,
+        })
+        .returning(),
+    )
+
+  it('keep one encrypted refresh token per user', async () => {
+    const [stored] = await token()
+    expect(stored).toMatchObject({ userId: ids.user, githubAccountId: '583231' })
+    await expect(token()).rejects.toMatchObject(violates('github_user_tokens_pkey'))
+  })
+
+  it('store only ciphertext', async () => {
+    await expect(token({ refreshTokenEnc: 'ghr_plaintexttoken' })).rejects.toMatchObject(
+      violates('github_user_tokens_refresh_token_encrypted'),
+    )
+  })
+
+  it('go with their user', async () => {
+    await token()
+    const left = await run(async (db) => {
+      await db.delete(users).where(eq(users.id, ids.user))
+      return db.select().from(githubUserTokens)
     })
     expect(left).toEqual([])
   })
