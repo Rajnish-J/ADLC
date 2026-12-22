@@ -8,7 +8,7 @@ web app and the extension can now use the same types and validation for that dat
 - Sub-issue: [#6 Identity, org, project and membership schema](https://github.com/Rajnish-J/ADLC/issues/6)
 - Parent spec: [#65 Data model and shared contracts](https://github.com/Rajnish-J/ADLC/issues/65). This work covers
   **only #6**. Stories (#51), agents and runs (#7), and memory and repositories (#8) are still to do.
-- Branch: `feat/identity-schema-and-contracts`
+- Branch: `feat/identity-schema-and-contracts`, [PR #80](https://github.com/Rajnish-J/ADLC/pull/80)
 
 ## What was built
 
