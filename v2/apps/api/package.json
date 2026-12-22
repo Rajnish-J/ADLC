@@ -6,11 +6,17 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@adlc/contracts": "*",
-    "@adlc/core": "*"
+    "@adlc/core": "*",
+    "fastify": "^5.12.10"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
   }
 }

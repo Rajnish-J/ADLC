@@ -1,0 +1,24 @@
+# Local development database. The port is bound to 127.0.0.1, so it is not reachable from the network.
+# Docker Compose reads overrides from v2/.env (see .env.example).
+name: adlc
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-adlc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-adlc_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-adlc}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

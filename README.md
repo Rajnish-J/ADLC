@@ -8,7 +8,8 @@ backend and two clients, a web app and a VS Code extension.
 
 **v2 is being rebuilt from scratch.** v1 was removed from the working tree and is kept at the git tag
 `legacy-v1` as reference only (`git show legacy-v1:<path>`). v2 lives under `v2/`. So far it holds the
-workspace and toolchain; the packages are placeholders until their own tasks fill them in.
+workspace, the toolchain and a local development stack. The API and the orchestrator only answer a health check, and
+the web app shows one page, until their own tasks fill them in.
 
 Planned v2 stack: npm workspaces, a Fastify + Postgres + Drizzle API, a Next.js web app, a Python 3.12
 FastAPI + LangGraph orchestrator, a TypeScript VS Code extension, and shared `core` / `contracts`
@@ -25,9 +26,38 @@ packages. The product is designed to be **cloud-agnostic** (Azure, AWS and GCP p
 The plan lives in GitHub Issues. `docs/wayfinder/` is a local copy; refresh it with
 `node docs/wayfinder/sync.mjs`.
 
+## Run it locally
+
+You need Node 24 (`v2/.nvmrc`), Docker, and [uv](https://docs.astral.sh/uv/) for the orchestrator.
+
+```bash
+cd v2
+npm install
+cp .env.example .env
+npm run db:up              # starts Postgres and waits until it is ready
+npm run db:migrate
+npm run db:seed
+```
+
+Then start each service in its own terminal:
+
+| Command | Service | Address |
+|---|---|---|
+| `npm run dev:api` | API | http://127.0.0.1:4000/health |
+| `npm run dev:web` | Web app | http://localhost:3000 |
+| `npm run dev:orchestrator` | Orchestrator | http://127.0.0.1:4100/health |
+| `npm run db:up` | Postgres 16 with pgvector | `127.0.0.1:5432` |
+
+`npm run db:down` stops the database and keeps its data. If port 5432 is taken, change both `POSTGRES_PORT` and
+`DATABASE_URL` in `.env`.
+
+Every service reads `v2/.env`, and variables already set in your shell win over it. A missing required value stops the
+service with a message that names it. Optional features (sign-in, AI, repo vault) are off until you set their variables.
+[ADR 0005](docs/adr/0005-environment-loading.md) has the full rules.
+
 ## Working in `v2/`
 
-Use Node 24 (`v2/.nvmrc`); 22.13 or later also satisfies `engines`.
+Node 22.13 or later also satisfies `engines`.
 
 ```bash
 cd v2

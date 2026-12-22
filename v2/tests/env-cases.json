@@ -1,0 +1,88 @@
+[
+  {
+    "name": "only the required values",
+    "env": { "DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db", "ORCHESTRATOR_TOKEN": "t" },
+    "problems": [],
+    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "AI", "repo vault"]
+  },
+  {
+    "name": "everything set",
+    "env": {
+      "DATABASE_URL": "postgresql://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "t",
+      "ORCHESTRATOR_URL": "https://orchestrator.example.com",
+      "API_URL": "https://api.example.com",
+      "WEB_URL": "https://example.com",
+      "AUTH_MODE": "oauth",
+      "AUTH_SESSION_SECRET": "s",
+      "GOOGLE_CLIENT_ID": "g",
+      "GOOGLE_CLIENT_SECRET": "gs",
+      "GITHUB_CLIENT_ID": "h",
+      "GITHUB_CLIENT_SECRET": "hs",
+      "AI_BASE_URL": "https://ai.example.com/v1",
+      "AI_API_KEY": "k",
+      "AI_CHAT_MODEL": "chat",
+      "AI_EMBEDDING_MODEL": "embed",
+      "AI_CONTEXT_WINDOW": "128000",
+      "REPO_CREDENTIAL_KEY": "r"
+    },
+    "problems": [],
+    "notConfigured": []
+  },
+  {
+    "name": "nothing set",
+    "env": {},
+    "problems": ["DATABASE_URL is required.", "ORCHESTRATOR_TOKEN is required."]
+  },
+  {
+    "name": "blank values count as not set",
+    "env": { "DATABASE_URL": "", "ORCHESTRATOR_TOKEN": "  ", "AI_API_KEY": "" },
+    "problems": ["DATABASE_URL is required.", "ORCHESTRATOR_TOKEN is required."]
+  },
+  {
+    "name": "half-filled groups",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "t",
+      "GOOGLE_CLIENT_ID": "g",
+      "GITHUB_CLIENT_SECRET": "hs",
+      "AI_API_KEY": "k"
+    },
+    "problems": [
+      "GOOGLE_CLIENT_SECRET is required because Google sign-in is partly configured.",
+      "GITHUB_CLIENT_ID is required because GitHub sign-in is partly configured.",
+      "AI_BASE_URL is required because AI is partly configured.",
+      "AI_CHAT_MODEL is required because AI is partly configured."
+    ]
+  },
+  {
+    "name": "AI extras alone do not switch AI on",
+    "env": { "DATABASE_URL": "postgres://u:p@db/db", "ORCHESTRATOR_TOKEN": "t", "AI_CONTEXT_WINDOW": "128000" },
+    "problems": [],
+    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "AI", "repo vault"]
+  },
+  {
+    "name": "malformed values",
+    "env": {
+      "DATABASE_URL": "mysql://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "t",
+      "API_URL": "127.0.0.1:4000",
+      "WEB_URL": "localhost:3000",
+      "ORCHESTRATOR_URL": "ftp://host",
+      "AUTH_MODE": "entra",
+      "AI_BASE_URL": "ai.example.com",
+      "AI_API_KEY": "k",
+      "AI_CHAT_MODEL": "chat",
+      "AI_CONTEXT_WINDOW": "0"
+    },
+    "problems": [
+      "DATABASE_URL must start with postgres://.",
+      "AUTH_MODE must be dev or oauth.",
+      "API_URL must start with http:// or https://.",
+      "WEB_URL must start with http:// or https://.",
+      "ORCHESTRATOR_URL must start with http:// or https://.",
+      "AI_BASE_URL must start with http:// or https://.",
+      "AI_CONTEXT_WINDOW must be a positive whole number."
+    ]
+  }
+]
