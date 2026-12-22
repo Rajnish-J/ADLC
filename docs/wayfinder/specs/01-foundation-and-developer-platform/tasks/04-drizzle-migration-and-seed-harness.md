@@ -2,7 +2,7 @@
 issue: 4
 title: "[Foundation] Drizzle migration and seed harness"
 url: https://github.com/Rajnish-J/ADLC/issues/4
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#64 [Spec] Foundation and developer platform"

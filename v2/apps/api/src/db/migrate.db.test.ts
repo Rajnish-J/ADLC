@@ -1,7 +1,8 @@
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { withDb } from './client.js'
 import { runMigrations } from './migrate.js'
+import { oauthIdentities, organizations, users } from './schema.js'
 import { createTestDatabase } from './testDatabase.js'
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>
@@ -23,14 +24,18 @@ describe('migrations', () => {
     expect(
       await column(sql`select table_name as value from information_schema.tables
         where table_schema = 'public' order by table_name`),
-    ).toEqual(['organizations', 'project_members', 'projects', 'users'])
+    ).toEqual(['oauth_identities', 'organizations', 'project_members', 'projects', 'users'])
   })
 
   it('create the expected enums', async () => {
     expect(
       await column(sql`select t.typname || ': ' || string_agg(e.enumlabel, ', ' order by e.enumsortorder) as value
         from pg_type t join pg_enum e on e.enumtypid = t.oid group by t.typname order by t.typname`),
-    ).toEqual(['org_role: org_admin, member', 'project_role: owner, lead, developer, viewer'])
+    ).toEqual([
+      'oauth_provider: google, github',
+      'org_role: org_admin, member',
+      'project_role: owner, lead, developer, viewer',
+    ])
   })
 
   it('index lookups by email, project key and membership', async () => {
@@ -41,6 +46,8 @@ describe('migrations', () => {
         'projects_org_id_key_unique',
         'project_members_project_id_user_id_pk',
         'project_members_user_id_idx',
+        'oauth_identities_provider_provider_account_id_pk',
+        'oauth_identities_user_id_idx',
       ]),
     )
   })
@@ -58,5 +65,51 @@ describe('migrations', () => {
         insert into users (org_id, email, display_name) select id, 'Mixed@Example.com', 'Mixed' from org`),
     )
     await expect(insert).rejects.toMatchObject({ cause: { constraint: 'users_email_lowercase' } })
+  })
+})
+
+describe('oauth_identities', () => {
+  let userId: string
+  const addIdentity = (identity: Omit<typeof oauthIdentities.$inferInsert, 'userId'>) =>
+    withDb(database.url, (db) => db.insert(oauthIdentities).values({ ...identity, userId }))
+
+  beforeAll(async () => {
+    userId = await withDb(database.url, async (db) => {
+      const [org] = await db.insert(organizations).values({ name: 'OAuth', slug: 'oauth' }).returning()
+      const [user] = await db
+        .insert(users)
+        .values({ orgId: org!.id, email: 'ada@example.com', displayName: 'Ada' })
+        .returning()
+      return user!.id
+    })
+    await addIdentity({ provider: 'google', providerAccountId: '1', email: 'ada@example.com' })
+  })
+
+  it('let one user sign in with Google and GitHub, even with the same account id', async () => {
+    await addIdentity({ provider: 'github', providerAccountId: '1', email: 'ada@users.example.com' })
+    const rows = await withDb(database.url, (db) =>
+      db.select().from(oauthIdentities).where(eq(oauthIdentities.userId, userId)),
+    )
+    expect(rows.map((row) => row.provider).sort()).toEqual(['github', 'google'])
+  })
+
+  it('refuse the same provider account twice', async () => {
+    await expect(
+      addIdentity({ provider: 'google', providerAccountId: '1', email: 'other@example.com' }),
+    ).rejects.toMatchObject({ cause: { constraint: 'oauth_identities_provider_provider_account_id_pk' } })
+  })
+
+  it('refuse an email that is not lowercase', async () => {
+    await expect(
+      addIdentity({ provider: 'google', providerAccountId: '2', email: 'Ada@Example.com' }),
+    ).rejects.toMatchObject({ cause: { constraint: 'oauth_identities_email_lowercase' } })
+  })
+
+  it('are removed with their user', async () => {
+    const left = await withDb(database.url, async (db) => {
+      await db.delete(users).where(eq(users.id, userId))
+      return db.select().from(oauthIdentities)
+    })
+    expect(left).toEqual([])
   })
 })

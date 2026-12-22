@@ -2,7 +2,7 @@
 issue: 5
 title: "[Foundation] GitHub Actions CI"
 url: https://github.com/Rajnish-J/ADLC/issues/5
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#64 [Spec] Foundation and developer platform"
