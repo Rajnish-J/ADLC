@@ -29,13 +29,13 @@ As a backend engineer, I want the agent, skill, workflow and run schema plus con
 
 ## Acceptance criteria
 
-- [ ] Tables: `agents`, `skills`, `project_agents`, `workflows`, `runs`, `run_steps`, `step_assignments`, `run_events`, `run_evaluations`, `run_changes`, `run_feedback`.
-- [ ] Workflows store a JSON spec snapshot; runs store driver, origin, status and timestamps.
-- [ ] `step_assignments` supports pending, delivered, submitted and cancelled.
-- [ ] The `orchestrator` schema is reserved for LangGraph checkpoints.
-- [ ] Contracts export workflow spec types, run DTOs and event types.
-- [ ] A documented parity table maps each table to its Python mirror.
-- [ ] `db:seed` creates any catalog defaults needed by the web app (moved from #4).
+- [x] Tables: `agents`, `skills`, `project_agents`, `workflows`, `runs`, `run_steps`, `step_assignments`, `run_events`, `run_evaluations`, `run_changes`, `run_feedback`.
+- [x] Workflows store a JSON spec snapshot; runs store driver, origin, status and timestamps.
+- [x] `step_assignments` supports pending, delivered, submitted and cancelled.
+- [x] The `orchestrator` schema is reserved for LangGraph checkpoints.
+- [x] Contracts export workflow spec types, run DTOs and event types.
+- [x] A documented parity table maps each table to its Python mirror.
+- [x] `db:seed` creates any catalog defaults needed by the web app (moved from #4).
 
 ## Notes
 
