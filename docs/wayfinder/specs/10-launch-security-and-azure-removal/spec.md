@@ -64,7 +64,7 @@ Delete legacy `apps/`, `packages/`, `services/`, `spike/`, `azure-pipelines.yml`
 
 - [ ] The smoke path passes in CI.
 - [ ] Security findings are fixed or ticketed.
-- [ ] Docs cover run, install, usage and deployment.
+- [x] Docs cover run, install, usage and deployment.
 - [ ] A grep gate proves no Azure reference remains.
 
 ## Tasks
