@@ -3,10 +3,19 @@ import {
   AgentSchema,
   AuditEntrySchema,
   BoardSchema,
+  EMBEDDING_DIMENSIONS,
+  GitConnectionSchema,
   MemberSchema,
+  MemoryItemSchema,
   MeSchema,
   ProjectAgentSchema,
+  ProjectRepositorySchema,
   ProjectSchema,
+  RepoBlobSchema,
+  RepoBranchSchema,
+  RepoFileDraftSchema,
+  RepoFileSchema,
+  RepoSyncSchema,
   RunChangesSchema,
   RunEvaluationSchema,
   RunEventSchema,
@@ -31,11 +40,19 @@ import { runMigrations } from './migrate.js'
 import {
   agents,
   auditLog,
+  gitConnections,
+  memoryItems,
   organizations,
   projectAgents,
   projectBoards,
   projectMembers,
+  projectRepositories,
   projects,
+  repoBlobs,
+  repoBranches,
+  repoFileDrafts,
+  repoFiles,
+  repoSyncs,
   runChanges,
   runEvaluations,
   runEvents,
@@ -316,5 +333,178 @@ it('board and audit rows are valid Board and AuditEntry values', async () => {
       ])
       .returning()
     expect(entries.map((row) => AuditEntrySchema.parse(asJson(row)).client)).toEqual(['web', 'api'])
+  })
+})
+
+it('memory rows are valid MemoryItem values, with and without an embedding', async () => {
+  const now = new Date()
+  await withDb(database.url, async (db) => {
+    const [project] = await db.select().from(projects)
+    const [user] = await db.select().from(users)
+    const [story] = await db.insert(stories).values({ projectId: project!.id, number: 99, title: 'Memory' }).returning()
+    const [empty] = await db
+      .insert(memoryItems)
+      .values({ projectId: project!.id, scope: 'project', title: 'A' })
+      .returning()
+    const [full] = await db
+      .insert(memoryItems)
+      .values({
+        projectId: project!.id,
+        scope: 'story',
+        storyId: story!.id,
+        kind: 'decision',
+        status: 'proposed',
+        title: 'Use pgvector',
+        content: 'For semantic search.',
+        tags: ['db'],
+        fileRefs: [{ path: 'apps/api/src/db/schema.ts', startLine: 1, endLine: 2 }],
+        source: 'run',
+        sourceRef: 'run:1',
+        promotedFromId: empty!.id,
+        createdById: user!.id,
+        decidedById: user!.id,
+        decidedAt: now,
+        decisionComment: 'Agreed',
+        embedding: new Array<number>(EMBEDDING_DIMENSIONS).fill(0.5),
+        embeddingModel: 'text-embedding-3-small',
+        embeddingHash: 'hash',
+        embeddedAt: now,
+      })
+      .returning()
+    expect(MemoryItemSchema.parse(asJson(empty))).toMatchObject({ scope: 'project', embeddingModel: null })
+    const item = MemoryItemSchema.parse(asJson(full))
+    expect(item).toMatchObject({ storyId: story!.id, embeddedAt: now.toISOString() })
+    expect(item).not.toHaveProperty('embedding')
+  })
+})
+
+it('repository rows are valid connection, repository, branch, blob, file, draft and sync values', async () => {
+  const now = new Date()
+  const sha = { a: 'a'.repeat(40), b: 'b'.repeat(40), c: 'c'.repeat(40) }
+  await withDb(database.url, async (db) => {
+    const [project] = await db.select().from(projects)
+    const [user] = await db.select().from(users)
+    const [connection] = await db
+      .insert(gitConnections)
+      .values({
+        orgId: project!.orgId,
+        name: 'Ops',
+        credentialEnc: 'v1:x',
+        credentialHint: '6789',
+        createdById: user!.id,
+      })
+      .returning()
+    const dto = GitConnectionSchema.parse(asJson(connection))
+    expect(dto).toMatchObject({ owner: null, credentialHint: '6789' })
+    expect(dto).not.toHaveProperty('credentialEnc')
+
+    const [repository] = await db
+      .insert(projectRepositories)
+      .values({ projectId: project!.id, owner: 'octocat', name: 'hello', connectionId: connection!.id })
+      .returning()
+    expect(ProjectRepositorySchema.parse(asJson(repository))).toMatchObject({ status: 'queued', defaultBranch: null })
+    const repositoryId = repository!.id
+
+    const branches = await db
+      .insert(repoBranches)
+      .values([
+        { repositoryId, name: 'dev', remoteSha: sha.a },
+        {
+          repositoryId,
+          name: 'main',
+          remoteSha: sha.a,
+          indexedSha: sha.a,
+          indexedAt: now,
+          isDefault: true,
+          commitMessage: 'Init',
+          commitAuthor: 'Ada',
+          committedAt: now,
+          fileCount: 2,
+          ignoredCount: 1,
+        },
+      ])
+      .returning()
+    for (const row of branches) RepoBranchSchema.parse(asJson(row))
+
+    const [blob] = await db.insert(repoBlobs).values({ repositoryId, sha: sha.b, size: 2, content: 'hi' }).returning()
+    RepoBlobSchema.parse(asJson(blob))
+
+    const branchId = branches[1]!.id
+    const files = await db
+      .insert(repoFiles)
+      .values([
+        { branchId, path: 'src', dir: '', name: 'src', type: 'dir', mode: '040000' },
+        {
+          branchId,
+          path: 'src/a.ts',
+          dir: 'src',
+          name: 'a.ts',
+          type: 'file',
+          mode: '100644',
+          blobSha: sha.b,
+          size: 2,
+          status: 'stored',
+        },
+        {
+          branchId,
+          path: 'logo.png',
+          dir: '',
+          name: 'logo.png',
+          type: 'file',
+          mode: '100644',
+          blobSha: sha.c,
+          size: 9,
+          status: 'binary',
+        },
+      ])
+      .returning()
+    expect(files.map((row) => RepoFileSchema.parse(asJson(row)).status)).toEqual([null, 'stored', 'binary'])
+
+    const [draft] = await db
+      .insert(repoFileDrafts)
+      .values({
+        repositoryId,
+        branch: 'main',
+        path: 'src/a.ts',
+        userId: user!.id,
+        baseBlobSha: sha.b,
+        content: 'hey',
+        conflictBlobSha: sha.c,
+      })
+      .returning()
+    expect(RepoFileDraftSchema.parse(asJson(draft))).toMatchObject({ baseBlobSha: sha.b, conflictBlobSha: sha.c })
+
+    const syncs = await db
+      .insert(repoSyncs)
+      .values([
+        { repositoryId, trigger: 'link' },
+        {
+          repositoryId,
+          trigger: 'branch',
+          branch: 'main',
+          status: 'succeeded',
+          requestedById: user!.id,
+          stats: {
+            branches: [
+              {
+                name: 'main',
+                sha: sha.a,
+                files: 2,
+                stored: 1,
+                added: 2,
+                changed: 0,
+                removed: 0,
+                ignored: 1,
+                notStored: { binary: 1 },
+              },
+            ],
+            catalog: { agents: 0, skills: 0, added: 0, updated: 0, removed: 0 },
+          },
+          startedAt: now,
+          finishedAt: now,
+        },
+      ])
+      .returning()
+    expect(syncs.map((row) => RepoSyncSchema.parse(asJson(row)).status)).toEqual(['queued', 'succeeded'])
   })
 })

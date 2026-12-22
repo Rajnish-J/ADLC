@@ -31,6 +31,14 @@ adds the test that compares the mirrors with the database. "None" means the orch
 | `story_external_links` | None | API | |
 | `story_activity` | None | API | |
 | `audit_log` | `audit_log` | API and orchestrator | #31 |
+| `memory_items` | None | API | |
+| `git_connections` | None | API | |
+| `project_repositories` | None | API | |
+| `repo_branches` | None | API | |
+| `repo_blobs` | None | API | |
+| `repo_files` | None | API | |
+| `repo_file_drafts` | None | API | |
+| `repo_syncs` | None | API | |
 
 `db:seed` in the API also writes the built-in agents and the workflow templates.
 
@@ -50,6 +58,15 @@ A trigger refuses every update, delete and truncate on `audit_log`, so both side
 | `date` | `Date` |
 | `jsonb` | `postgresql.JSONB` |
 | `pgEnum` | `postgresql.ENUM(..., create_type=False)` |
+| `vector(n)` (pgvector) | `pgvector.sqlalchemy.Vector(n)` |
+| `tsvector` | `postgresql.TSVECTOR` |
+
+## Embedding dimension
+
+`memory_items.embedding` is a `vector(1536)`. The size is `EMBEDDING_DIMENSIONS` in
+[`packages/contracts/src/memory.ts`](../../packages/contracts/src/memory.ts), and the model in `AI_EMBEDDING_MODEL` must
+return vectors of exactly that length. To change it, change the constant, generate and commit a migration, and embed
+every memory item again. A Python mirror must use the same size.
 
 ## The `orchestrator` schema
 
