@@ -8,6 +8,13 @@
       "when": 1797928728585,
       "tag": "0000_identity_and_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797933331970,
+      "tag": "0001_oauth_identities",
+      "breakpoints": true
     }
   ]
 }

@@ -1,10 +1,12 @@
 // The Postgres schema. After a change, run `npm run db:generate -w @adlc/api` and commit the new migration.
-// The data model tasks extend it, starting with #6 (OAuth identities and shared contracts).
+// The enum values come from @adlc/contracts, so the database and the API contract always agree.
+import { OAUTH_PROVIDERS, ORG_ROLES, PROJECT_ROLES } from '@adlc/contracts'
 import { sql } from 'drizzle-orm'
 import { check, index, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
-export const orgRole = pgEnum('org_role', ['org_admin', 'member'])
-export const projectRole = pgEnum('project_role', ['owner', 'lead', 'developer', 'viewer'])
+export const orgRole = pgEnum('org_role', ORG_ROLES)
+export const projectRole = pgEnum('project_role', PROJECT_ROLES)
+export const oauthProvider = pgEnum('oauth_provider', OAUTH_PROVIDERS)
 
 const id = uuid('id').primaryKey().defaultRandom()
 const createdAt = timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -31,6 +33,27 @@ export const users = pgTable(
     createdAt,
   },
   (t) => [check('users_email_lowercase', sql`${t.email} = lower(${t.email})`)],
+)
+
+/** The Google and GitHub accounts a user signs in with. */
+export const oauthIdentities = pgTable(
+  'oauth_identities',
+  {
+    provider: oauthProvider('provider').notNull(),
+    /** The provider's own id for the account. Unlike the email, it never changes. */
+    providerAccountId: text('provider_account_id').notNull(),
+    /** The address the provider reported, in lowercase. It can differ from the user's email. */
+    email: text('email').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.provider, t.providerAccountId] }),
+    index('oauth_identities_user_id_idx').on(t.userId),
+    check('oauth_identities_email_lowercase', sql`${t.email} = lower(${t.email})`),
+  ],
 )
 
 export const projects = pgTable(

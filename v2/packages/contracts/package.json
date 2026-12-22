@@ -19,6 +19,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@adlc/core": "*"
+    "@adlc/core": "*",
+    "zod": "^4.6.7"
   }
 }
