@@ -10,7 +10,7 @@ workflows.
 - Parent spec: [#65 Data model and shared contracts](https://github.com/Rajnish-J/ADLC/issues/65). This work covers
   **only #7**. #6 is done, see [Identity schema and contracts](../identity-schema-and-contracts/README.md). Stories (#51),
   and memory and repositories (#8), are still to do.
-- Branch: `feat/catalog-and-runs-schema`
+- Branch: `feat/catalog-and-runs-schema`, [PR #81](https://github.com/Rajnish-J/ADLC/pull/81)
 
 No endpoint, screen or engine uses these tables yet. #23, #24 and #27 to #32 add them.
 
