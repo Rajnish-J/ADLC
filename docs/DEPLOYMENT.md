@@ -1,0 +1,90 @@
+# Deploy ADLC v2
+
+v2 has no production deployment yet. This page covers what any deployment needs today: build outputs, configuration,
+the database, migrations, and the CI that guards every change. It also lists what is still open. Local setup is in
+[INSTALL](INSTALL.md).
+
+The platform is cloud-agnostic, so nothing here depends on one hosting vendor. Each piece is a plain Node or Python
+process, plus Postgres.
+
+## What runs
+
+| Component | Build | Start | Listens on today |
+| --- | --- | --- | --- |
+| API gateway (`apps/api`) | `npm run build -w @adlc/api` → `apps/api/dist/` | `npm run start -w @adlc/api` (`node dist/server.js`) | `127.0.0.1:4000` |
+| Web app (`apps/web`) | `npm run build -w @adlc/web` → `apps/web/.next/` | `npm run start -w @adlc/web` (`next start`) | port 3000 |
+| Orchestrator (`services/orchestrator`) | `uv sync --locked --no-dev` | `uv run python -m app` | `127.0.0.1:4100` |
+| VS Code extension (`apps/extension`) | `npm run build -w adlc-extension` → `dist/extension.cjs` | Installed in VS Code; packaging and publishing are planned | n/a |
+| Database | n/a | Postgres 16 with pgvector 0.8 available | your choice |
+
+`npm run build` from `v2/` builds every TypeScript workspace, including the shared `core` and `contracts` packages that
+the apps import.
+
+The API and the orchestrator bind to `127.0.0.1` on fixed ports. Today the address is set in `apps/api/src/server.ts`
+and `services/orchestrator/app/__main__.py`, not by environment variables. Until the gateway skeleton
+([#19](https://github.com/Rajnish-J/ADLC/issues/19)) and the orchestrator skeleton
+([#27](https://github.com/Rajnish-J/ADLC/issues/27)) make it configurable, put a reverse proxy on the same host in
+front of them.
+
+## Configuration
+
+In production, set every variable in the real environment of each process. `v2/.env` and `scripts/with-env.mjs` are
+for development only. The rules are the same everywhere ([ADR 0005](adr/0005-environment-loading.md)):
+
+- `DATABASE_URL` and `ORCHESTRATOR_TOKEN` are required by the API and the orchestrator. The service refuses to start
+  without them.
+- Optional features (sign-in, AI, repo vault) are off when none of their variables are set. A partly configured feature
+  stops the service.
+- Errors name the variable, never its value.
+
+`v2/.env.example` lists every variable with a comment. For production:
+
+- Use a long random `ORCHESTRATOR_TOKEN`, shared by the API and the orchestrator only.
+- Generate `AUTH_SESSION_SECRET` and `REPO_CREDENTIAL_KEY` with `openssl rand -base64 32`. Keep them in your platform's
+  secret store, not in files.
+- Never set `AUTH_MODE=dev`. It is for local development only, and the auth spec makes boot fail when it is combined with
+  `NODE_ENV=production`.
+
+## Database and migrations
+
+- Postgres 16, with the pgvector extension installed on the server. Migration `0005` runs `CREATE EXTENSION vector`
+  for the memory and embeddings tables, so the database user needs the right to create it, or an administrator creates
+  it beforehand. The local and CI images (`pgvector/pgvector:0.8.0-pg16`) include pgvector. The migrations create the
+  `orchestrator` schema themselves.
+- Apply migrations before a new API version starts: `npm run db:migrate -w @adlc/api` with `DATABASE_URL` set. It is
+  safe to run again and applies only what is missing.
+- Do not run `db:seed` in production. It creates demo users and a demo project.
+- Back up the database before each migration. Migrations go forward only.
+
+## Continuous integration
+
+[`ci.yml`](../.github/workflows/ci.yml) runs on every pull request, and on pushes to `main`, that change `v2/`, the docs
+or the workflow itself. It has three jobs:
+
+| Job | Steps |
+| --- | --- |
+| **JavaScript** | `npm ci`, lint, type-check, test, build; migrate and seed twice against Postgres 16 + pgvector; database tests; a check that every schema change has a migration |
+| **Python** | `uv sync --locked`, ruff, ruff format, mypy and pytest for the orchestrator |
+| **Docs** | markdownlint over the v2 docs, a check that [`docs/api/contracts.md`](api/contracts.md) matches the contracts, and an offline link check |
+
+### Branch protection
+
+This is not set up yet. In **Settings → Rules → Rulesets**, add a ruleset for `develop` and `main` that:
+
+- requires a pull request before merging;
+- requires the status checks `JavaScript`, `Python` and `Docs`;
+- blocks force pushes and deletions.
+
+A pull request that changes nothing in the paths above does not start the workflow, so its required checks stay pending
+and it cannot be merged. Either allow administrators to bypass the ruleset for those pull requests, or remove the
+`paths` filter from `pull_request` before you require the checks.
+
+## Planned
+
+- **Hosting target:** open until the multi-cloud decision on the [map](wayfinder/map.md) is made. The services stay
+  vendor-neutral either way.
+- **Container images and a release pipeline:** part of the launch spec
+  ([#73](https://github.com/Rajnish-J/ADLC/issues/73)).
+- **Security review and threat model** for the web app, API, orchestrator and extension:
+  [#46](https://github.com/Rajnish-J/ADLC/issues/46).
+- **Extension packaging and publishing:** [#72](https://github.com/Rajnish-J/ADLC/issues/72).
