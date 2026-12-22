@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { constants } from 'node:os'
+import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Not --env-file: Node reads that one itself, even after the script name.
@@ -50,4 +51,21 @@ child.on('error', (error) => {
   console.error(`Could not run ${command}: ${error.message}`)
   process.exit(127)
 })
-child.on('exit', (code, signal) => process.exit(code ?? 128 + constants.signals[signal]))
+
+/**
+ * Through cmd.exe a missing command only gives exit code 1, which a failing command also gives. When the command is
+ * not on PATH either, report it the way spawn does elsewhere: exit code 127.
+ */
+function isOnPath(name) {
+  const extensions = ['', ...(process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';')]
+  const dirs = /[\\/]/.test(name) ? [''] : (process.env.PATH ?? '').split(delimiter).filter(Boolean)
+  return dirs.some((dir) => extensions.some((extension) => existsSync(join(dir, name + extension))))
+}
+
+child.on('exit', (code, signal) => {
+  if (process.platform === 'win32' && code === 1 && !isOnPath(command)) {
+    console.error(`Could not run ${command}: not found on PATH`)
+    process.exit(127)
+  }
+  process.exit(code ?? 128 + constants.signals[signal])
+})
