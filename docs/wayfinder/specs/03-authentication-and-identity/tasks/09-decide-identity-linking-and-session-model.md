@@ -2,7 +2,7 @@
 issue: 9
 title: "[Auth] Decide identity linking and session model"
 url: https://github.com/Rajnish-J/ADLC/issues/9
-state: open
+state: closed
 labels: [wayfinder:grilling]
 assignees: []
 parent: "#66 [Spec] Authentication and identity"

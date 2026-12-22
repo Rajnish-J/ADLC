@@ -2,7 +2,7 @@
 issue: 27
 title: "[Orchestrator] FastAPI service skeleton and schema parity"
 url: https://github.com/Rajnish-J/ADLC/issues/27
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#69 [Spec] Orchestrator and workflow engine"

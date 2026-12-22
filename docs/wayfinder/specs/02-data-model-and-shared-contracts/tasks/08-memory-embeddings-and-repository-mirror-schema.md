@@ -2,7 +2,7 @@
 issue: 8
 title: "[Data] Memory, embeddings and repository mirror schema"
 url: https://github.com/Rajnish-J/ADLC/issues/8
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#65 [Spec] Data model and shared contracts"

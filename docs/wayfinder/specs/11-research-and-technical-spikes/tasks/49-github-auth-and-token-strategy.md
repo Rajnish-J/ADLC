@@ -32,10 +32,10 @@ Which GitHub authentication mechanism should v2 use for sign-in and repository a
 
 ## Acceptance criteria
 
-- [ ] A short report compares the options with a recommendation.
-- [ ] The report names exact scopes and API endpoints.
-- [ ] It unblocks #11 and #40.
-- [ ] Sources are cited.
+- [x] A short report compares the options with a recommendation.
+- [x] The report names exact scopes and API endpoints.
+- [x] It unblocks #11 and #40.
+- [x] Sources are cited.
 
 ## Notes
 

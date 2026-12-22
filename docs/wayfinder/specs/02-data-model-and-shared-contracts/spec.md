@@ -2,7 +2,7 @@
 issue: 65
 title: "[Spec] Data model and shared contracts"
 url: https://github.com/Rajnish-J/ADLC/issues/65
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"

@@ -50,8 +50,8 @@ The database enums are built from these lists. No DTO carries a vector, search t
 ### #8 GitHub App installations and user tokens (`48a3da0`)
 
 The [#49 research](https://github.com/Rajnish-J/ADLC/issues/49) recommends one GitHub App for sign-in and repository
-access, with fine-grained PATs only as a fallback. The report is `docs/research/github-auth-and-token-strategy.md` on
-`research/github-auth-token-strategy`. This commit fits the schema to that before anything writes to it:
+access, with fine-grained PATs only as a fallback. The report is
+[`docs/research/github-auth-and-token-strategy.md`](../../research/github-auth-and-token-strategy.md). This commit fits the schema to that before anything writes to it:
 
 - **`git_connections.kind`** is `app_installation` or `pat`.
   - An installation stores `installation_id`, `account_type` and `repository_selection`, and **no secret**: its tokens
@@ -213,7 +213,5 @@ To rerun them: `npm test`, and `npm run test:db` with the database running (`npm
 - **Tokens are encrypted by #40.** The schema only refuses plain text.
 - **#11 needs an edit.** It still says "Scopes are `read:user user:email`". Per #49 it should use the GitHub App's
   *Email addresses: read* permission instead.
-- **#40 still needs to check two details:** the GitHub App install URL and the webhook events. The #49 report lists both
-  as open.
-- **The #49 report isn't merged yet.** It's on `research/github-auth-token-strategy`.
+- **#40's install URL and webhook events** are now verified in the #49 report, under "Installation and webhooks".
 - **Changing the embedding size** needs a migration and a new embedding of every item.
