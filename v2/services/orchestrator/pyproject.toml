@@ -5,6 +5,8 @@ description = "Workflow orchestrator for the ADLC platform."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.4",
+    "psycopg[binary]>=3.3.10",
+    "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn>=0.58.0",
 ]
 
