@@ -82,6 +82,27 @@ uv sync
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
 
+## Continuous integration
+
+[`ci.yml`](.github/workflows/ci.yml) runs on every pull request, and on pushes to `main`, that change `v2/` or the workflow
+itself. It has two jobs:
+
+- **JavaScript:** lint, type-check, test and build, then migrations, seed and database tests against Postgres 16 with
+  pgvector.
+- **Python:** ruff, mypy and pytest for the orchestrator.
+
+### Branch protection
+
+This is not set up yet. In **Settings → Rules → Rulesets**, add a ruleset for `develop` and `main` that:
+
+- requires a pull request before merging,
+- requires the status checks `JavaScript` and `Python`,
+- blocks force pushes and deletions.
+
+A pull request that changes nothing under `v2/` does not start the workflow, so its required checks stay pending and it
+cannot be merged. Either allow administrators to bypass the ruleset for those pull requests, or remove the `paths` filter
+from `pull_request` before you require the checks.
+
 ## Repository layout
 
 | Path | What it is |
@@ -89,6 +110,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 | `v2/apps/` | `api` (gateway), `web` (Next.js) and `extension` (VS Code). |
 | `v2/packages/` | `core` and `contracts`, shared by every app. |
 | `v2/services/orchestrator/` | The Python orchestrator. |
+| [`.github/workflows/`](.github/workflows/) | GitHub Actions CI. |
 | [`docs/wayfinder/`](docs/wayfinder/) | Local copy of the v2 plan from GitHub Issues, plus its sync script. |
 | [`docs/adr/`](docs/adr/) | v2 architecture decision records. |
 | [`docs/legacy-v1/`](docs/legacy-v1/) | v1 plans, guides and ADRs (reference only). |
