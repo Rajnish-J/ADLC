@@ -40,6 +40,8 @@ const cleanDoc = (raw) =>
     .map((line) => line.replace(/^\s*\*\s?/, '').trim())
     .filter(Boolean)
     .join(' ')
+    // A bare URL becomes an <autolink>, without the punctuation that ends the sentence.
+    .replace(/(^|[\s(])(https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"])/g, '$1<$2>')
 
 /**
  * Finds the doc comments in a module source: one per export, and one per object property inside that export.

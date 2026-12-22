@@ -53,9 +53,10 @@ The deciding facts:
 - No long-lived GitHub secret sits in the database on the main path. Only the user's rotating refresh token is stored.
 - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` become the GitHub App's credentials. The provider core adds
   `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_SLUG` and `GITHUB_WEBHOOK_SECRET`.
-- The repository schema needs installation-aware connections (`kind`, `installation_id`, `account_type`,
-  `repository_selection`, `expires_at`) and a per-user store for refresh tokens. #49 lists the exact changes for
-  [#8](https://github.com/Rajnish-J/ADLC/issues/8).
+- The schema already follows this design ([#8](https://github.com/Rajnish-J/ADLC/issues/8), migration `0007`).
+  `git_connections` rows have a `kind` (`app_installation` or `pat`), with `installation_id`, `account_type` and
+  `repository_selection` for installations, and an encrypted credential only for PATs. Refresh tokens live encrypted in
+  `github_user_tokens`, one row per user.
 - Linking a repository means "install the app on the owner and pick the repository". Disconnecting revokes the grant.
 - Key rotation is a background re-encrypt under a new prefix (`v2:`). A KMS adapter can wrap the key later without a
   schema change, which keeps the design cloud-agnostic.

@@ -14,7 +14,9 @@ HTTP routes are not listed yet. The API answers only `GET /health` until the API
 - [boards](#boards)
 - [catalog](#catalog)
 - [identity](#identity)
+- [memory](#memory)
 - [projects](#projects)
+- [repositories](#repositories)
 - [roles](#roles)
 - [runEvents](#runevents)
 - [runs](#runs)
@@ -1824,6 +1826,656 @@ The signed-in user and their organization.
 
 </details>
 
+## memory
+
+Source: [`memory.ts`](../../v2/packages/contracts/src/memory.ts)
+
+### MEMORY_SCOPES
+
+Values: `story`, `project`
+
+### MemoryScopeSchema
+
+Type: `"story" | "project"`
+
+<details>
+<summary>JSON Schema of MemoryScopeSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "story",
+    "project"
+  ]
+}
+```
+
+</details>
+
+### MEMORY_KINDS
+
+Values: `note`, `decision`, `convention`, `learning`, `summary`
+
+### MemoryKindSchema
+
+Type: `"note" | "decision" | "convention" | "learning" | "summary"`
+
+<details>
+<summary>JSON Schema of MemoryKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "note",
+    "decision",
+    "convention",
+    "learning",
+    "summary"
+  ]
+}
+```
+
+</details>
+
+### MEMORY_STATUSES
+
+A proposed item waits for a lead to accept or reject it. Archived items are kept but no longer given to agents.
+
+Values: `proposed`, `accepted`, `rejected`, `archived`
+
+### MemoryStatusSchema
+
+Type: `"proposed" | "accepted" | "rejected" | "archived"`
+
+<details>
+<summary>JSON Schema of MemoryStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "proposed",
+    "accepted",
+    "rejected",
+    "archived"
+  ]
+}
+```
+
+</details>
+
+### MEMORY_SOURCES
+
+Where an item came from: written by a person, captured from an agent run, the summary written when a story is done, promoted from a story item, or the project profile.
+
+Values: `manual`, `run`, `story_done`, `promotion`, `profile`
+
+### MemorySourceSchema
+
+Type: `"manual" | "run" | "story_done" | "promotion" | "profile"`
+
+<details>
+<summary>JSON Schema of MemorySourceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "manual",
+    "run",
+    "story_done",
+    "promotion",
+    "profile"
+  ]
+}
+```
+
+</details>
+
+### EMBEDDING_DIMENSIONS
+
+The length of every stored embedding vector. The database column has this size, so the model in `AI_EMBEDDING_MODEL` must return vectors of exactly this length (1536 fits OpenAI text-embedding-3-small). To change it: change this number, run `npm run db:generate -w @adlc/api` and commit the migration, then embed every memory item again. The migration has to drop the old vectors, because vectors of two sizes cannot be compared.
+
+```json
+1536
+```
+
+### MAX_MEMORY_TAGS
+
+```json
+10
+```
+
+### MAX_MEMORY_FILE_REFS
+
+```json
+20
+```
+
+### FileRefSchema
+
+A place in the repository that an item is about.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | yes |  |
+| `startLine` | `integer` | no |  |
+| `endLine` | `integer` | no |  |
+
+<details>
+<summary>JSON Schema of FileRefSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "startLine": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "endLine": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MemoryItemSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `projectId` | `string (uuid)` | yes |  |
+| `scope` | `"story" \| "project"` | yes |  |
+| `storyId` | `string (uuid) \| null` | yes | The story a story item belongs to, or the story a project item came from. Null once that story is deleted. |
+| `kind` | `"note" \| "decision" \| "convention" \| "learning" \| "summary"` | yes |  |
+| `status` | `"proposed" \| "accepted" \| "rejected" \| "archived"` | yes |  |
+| `title` | `string` | yes |  |
+| `content` | `string` | yes |  |
+| `tags` | `string[]` | yes |  |
+| `pinned` | `boolean` | yes | A pinned project item is always given to agents. |
+| `fileRefs` | `object[]` | yes |  |
+| `source` | `"manual" \| "run" \| "story_done" \| "promotion" \| "profile"` | yes |  |
+| `sourceRef` | `string \| null` | yes | What a captured item was captured from, so that the same thing is never captured twice. |
+| `promotedFromId` | `string (uuid) \| null` | yes | The story item this project item was promoted from. |
+| `runId` | `string (uuid) \| null` | yes | The agent run that wrote the item. |
+| `createdById` | `string (uuid) \| null` | yes | Null when the platform wrote it, or once the user is deleted. |
+| `decidedById` | `string (uuid) \| null` | yes |  |
+| `decidedAt` | `string (date-time) \| null` | yes |  |
+| `decisionComment` | `string \| null` | yes |  |
+| `embeddingModel` | `string \| null` | yes | The model that embedded the item. Null until it is embedded; semantic search skips it until then. |
+| `embeddedAt` | `string (date-time) \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of MemoryItemSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "projectId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "story",
+        "project"
+      ]
+    },
+    "storyId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "note",
+        "decision",
+        "convention",
+        "learning",
+        "summary"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "accepted",
+        "rejected",
+        "archived"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "content": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "pinned": {
+      "type": "boolean"
+    },
+    "fileRefs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "startLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "endLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "run",
+        "story_done",
+        "promotion",
+        "profile"
+      ]
+    },
+    "sourceRef": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "promotedFromId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "runId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdById": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "decidedById": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "decidedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "decisionComment": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "embeddingModel": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "embeddedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "projectId",
+    "scope",
+    "storyId",
+    "kind",
+    "status",
+    "title",
+    "content",
+    "tags",
+    "pinned",
+    "fileRefs",
+    "source",
+    "sourceRef",
+    "promotedFromId",
+    "runId",
+    "createdById",
+    "decidedById",
+    "decidedAt",
+    "decisionComment",
+    "embeddingModel",
+    "embeddedAt",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CreateMemoryInputSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `scope` | `"story" \| "project"` | yes |  |
+| `storyId` | `string (uuid)` | no | Required for a story item. |
+| `kind` | `"note" \| "decision" \| "convention" \| "learning" \| "summary"` | yes |  |
+| `title` | `string` | yes |  |
+| `content` | `string` | yes |  |
+| `tags` | `string[]` | yes |  |
+| `fileRefs` | `object[]` | yes |  |
+| `pinned` | `boolean` | yes | Project items only. |
+| `runId` | `string (uuid)` | no | The agent run writing the item. |
+
+<details>
+<summary>JSON Schema of CreateMemoryInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "scope": {
+      "default": "project",
+      "type": "string",
+      "enum": [
+        "story",
+        "project"
+      ]
+    },
+    "storyId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "kind": {
+      "default": "note",
+      "type": "string",
+      "enum": [
+        "note",
+        "decision",
+        "convention",
+        "learning",
+        "summary"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "content": {
+      "default": "",
+      "type": "string",
+      "maxLength": 20000
+    },
+    "tags": {
+      "default": [],
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40
+      }
+    },
+    "fileRefs": {
+      "default": [],
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "startLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "endLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pinned": {
+      "default": false,
+      "type": "boolean"
+    },
+    "runId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "scope",
+    "kind",
+    "title",
+    "content",
+    "tags",
+    "fileRefs",
+    "pinned"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateMemoryInputSchema
+
+Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"note" \| "decision" \| "convention" \| "learning" \| "summary"` | no |  |
+| `title` | `string` | no |  |
+| `content` | `string` | no |  |
+| `tags` | `string[]` | no |  |
+| `fileRefs` | `object[]` | no |  |
+| `pinned` | `boolean` | no |  |
+
+<details>
+<summary>JSON Schema of UpdateMemoryInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "note",
+        "decision",
+        "convention",
+        "learning",
+        "summary"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "content": {
+      "type": "string",
+      "maxLength": 20000
+    },
+    "tags": {
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40
+      }
+    },
+    "fileRefs": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "startLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "endLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pinned": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## projects
 
 Source: [`projects.ts`](../../v2/packages/contracts/src/projects.ts)
@@ -1997,6 +2649,1822 @@ A user's membership of one project.
     "user",
     "role",
     "createdAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## repositories
+
+Source: [`repositories.ts`](../../v2/packages/contracts/src/repositories.ts)
+
+### GIT_PROVIDERS
+
+Values: `github`
+
+### GitProviderSchema
+
+Type: `"github"`
+
+<details>
+<summary>JSON Schema of GitProviderSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "github"
+  ]
+}
+```
+
+</details>
+
+### REPO_STATUSES
+
+The repository as a whole: waiting for its first sync, syncing, usable, or the last sync failed.
+
+Values: `queued`, `syncing`, `ready`, `failed`
+
+### RepoStatusSchema
+
+Type: `"queued" | "syncing" | "ready" | "failed"`
+
+<details>
+<summary>JSON Schema of RepoStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "queued",
+    "syncing",
+    "ready",
+    "failed"
+  ]
+}
+```
+
+</details>
+
+### REPO_SYNC_STATUSES
+
+Values: `queued`, `running`, `succeeded`, `failed`
+
+### RepoSyncStatusSchema
+
+Type: `"queued" | "running" | "succeeded" | "failed"`
+
+<details>
+<summary>JSON Schema of RepoSyncStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "queued",
+    "running",
+    "succeeded",
+    "failed"
+  ]
+}
+```
+
+</details>
+
+### REPO_SYNC_TRIGGERS
+
+Why a sync ran: the repository was linked, someone asked, a branch was opened, a commit, or the API started.
+
+Values: `link`, `manual`, `branch`, `commit`, `startup`
+
+### RepoSyncTriggerSchema
+
+Type: `"link" | "manual" | "branch" | "commit" | "startup"`
+
+<details>
+<summary>JSON Schema of RepoSyncTriggerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "link",
+    "manual",
+    "branch",
+    "commit",
+    "startup"
+  ]
+}
+```
+
+</details>
+
+### REPO_ENTRY_TYPES
+
+Values: `file`, `dir`
+
+### RepoEntryTypeSchema
+
+Type: `"file" | "dir"`
+
+<details>
+<summary>JSON Schema of RepoEntryTypeSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "file",
+    "dir"
+  ]
+}
+```
+
+</details>
+
+### REPO_FILE_STATUSES
+
+What the platform holds for a file. Only `stored` files have their text in the database. The others are listed with their size, so the tree is complete, but their content is never stored.
+
+Values: `stored`, `binary`, `too_large`, `non_utf8`, `secret`, `submodule`, `symlink`
+
+### RepoFileStatusSchema
+
+Type: `"stored" | "binary" | "too_large" | "non_utf8" | "secret" | "submodule" | "symlink"`
+
+<details>
+<summary>JSON Schema of RepoFileStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "stored",
+    "binary",
+    "too_large",
+    "non_utf8",
+    "secret",
+    "submodule",
+    "symlink"
+  ]
+}
+```
+
+</details>
+
+### REPO_MAX_FILE_BYTES
+
+A text file larger than this is listed but not stored.
+
+```json
+1048576
+```
+
+### GitShaSchema
+
+A git object id: SHA-1 (40 characters) or SHA-256 (64).
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of GitShaSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+}
+```
+
+</details>
+
+### GitHubOwnerSchema
+
+A GitHub user or organization name.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of GitHubOwnerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"
+}
+```
+
+</details>
+
+### BranchNameSchema
+
+Follows the rules of `git check-ref-format --branch`, without the rare ones.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of BranchNameSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 250
+}
+```
+
+</details>
+
+### RepoPathSchema
+
+A path inside the repository, such as src/index.ts: no leading slash, no `.` or `..` parts.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of RepoPathSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 1000
+}
+```
+
+</details>
+
+### GitHubRepoUrlSchema
+
+The web or clone address of a GitHub repository, for example <https://github.com/octocat/hello-world>.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of GitHubRepoUrlSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "maxLength": 500,
+  "pattern": "^https:\\/\\/github\\.com\\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\\/[\\w.-]{1,100}?(?:\\.git)?\\/?$"
+}
+```
+
+</details>
+
+### GIT_CONNECTION_KINDS
+
+How the platform reaches the repositories of one GitHub owner: an installation of the platform's GitHub App, whose tokens are minted when needed and never stored, or a fine-grained personal access token, stored encrypted, for development and for owners who will not install the app.
+
+Values: `app_installation`, `pat`
+
+### GitConnectionKindSchema
+
+Type: `"app_installation" | "pat"`
+
+<details>
+<summary>JSON Schema of GitConnectionKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "app_installation",
+    "pat"
+  ]
+}
+```
+
+</details>
+
+### GITHUB_ACCOUNT_TYPES
+
+The kind of GitHub account a connection reaches.
+
+Values: `user`, `organization`
+
+### GitHubAccountTypeSchema
+
+Type: `"user" | "organization"`
+
+<details>
+<summary>JSON Schema of GitHubAccountTypeSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "user",
+    "organization"
+  ]
+}
+```
+
+</details>
+
+### GITHUB_REPOSITORY_SELECTIONS
+
+Whether the owner gave an installation every repository or only the ones they picked.
+
+Values: `all`, `selected`
+
+### GitHubRepositorySelectionSchema
+
+Type: `"all" | "selected"`
+
+<details>
+<summary>JSON Schema of GitHubRepositorySelectionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "all",
+    "selected"
+  ]
+}
+```
+
+</details>
+
+### GitHubInstallationIdSchema
+
+A GitHub App installation id.
+
+Type: `integer`
+
+<details>
+<summary>JSON Schema of GitHubInstallationIdSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "integer",
+  "exclusiveMinimum": 0,
+  "maximum": 9007199254740991
+}
+```
+
+</details>
+
+### GitConnectionSchema
+
+How an organization reaches one GitHub owner. A token is never sent back, not even encrypted.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `orgId` | `string (uuid)` | yes |  |
+| `provider` | `"github"` | yes |  |
+| `kind` | `"app_installation" \| "pat"` | yes |  |
+| `owner` | `string` | yes | The GitHub user or organization whose repositories the connection reaches. |
+| `name` | `string` | yes |  |
+| `accountType` | `"user" \| "organization" \| null` | yes | Set for an installation. Null for a token. |
+| `installationId` | `integer \| null` | yes | Set for an installation. Null for a token. |
+| `repositorySelection` | `"all" \| "selected" \| null` | yes | Set for an installation. Null for a token. |
+| `credentialHint` | `string \| null` | yes | The last characters of a token, so that people can recognize it. Null for an installation. |
+| `account` | `string \| null` | yes | The GitHub account that installed the app or owns the token. |
+| `expiresAt` | `string (date-time) \| null` | yes | When a token stops working. Null for an installation, or a token that does not expire. |
+| `verifiedAt` | `string (date-time)` | yes |  |
+| `lastUsedAt` | `string (date-time) \| null` | yes |  |
+| `revokedAt` | `string (date-time) \| null` | yes | Set when GitHub stopped accepting it: the app was uninstalled or the token was deleted. |
+| `createdById` | `string (uuid) \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of GitConnectionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "orgId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "github"
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "app_installation",
+        "pat"
+      ]
+    },
+    "owner": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "accountType": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "user",
+            "organization"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "installationId": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "repositorySelection": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "all",
+            "selected"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "credentialHint": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 4
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "account": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "expiresAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "verifiedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "lastUsedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "revokedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdById": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "orgId",
+    "provider",
+    "kind",
+    "owner",
+    "name",
+    "accountType",
+    "installationId",
+    "repositorySelection",
+    "credentialHint",
+    "account",
+    "expiresAt",
+    "verifiedAt",
+    "lastUsedAt",
+    "revokedAt",
+    "createdById",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CreateGitConnectionInputSchema
+
+Type: `{ kind: "app_installation" } | { kind: "pat" }`
+
+<details>
+<summary>JSON Schema of CreateGitConnectionInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "app_installation"
+        },
+        "installationId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "kind",
+        "installationId"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "pat"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "owner": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "owner",
+        "token"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### GitHubAuthorizationSchema
+
+Whether a user let the platform act as them on GitHub, which commits and branches need (#41). Only the refresh token is stored, encrypted; it is never sent back.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `userId` | `string (uuid)` | yes |  |
+| `githubAccountId` | `string` | yes | The id GitHub gives the account. It matches the GitHub identity the user signs in with. |
+| `refreshExpiresAt` | `string (date-time)` | yes | After this the user has to authorize the app again. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of GitHubAuthorizationSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "userId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "githubAccountId": {
+      "type": "string"
+    },
+    "refreshExpiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "userId",
+    "githubAccountId",
+    "refreshExpiresAt",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ProjectRepositorySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `projectId` | `string (uuid)` | yes | A project has at most one repository. |
+| `provider` | `"github"` | yes |  |
+| `owner` | `string` | yes |  |
+| `name` | `string` | yes | The repository name, for example hello-world. |
+| `defaultBranch` | `string \| null` | yes | Null until the first sync reads the default branch of GitHub. |
+| `defaultBranchPinned` | `boolean` | yes | True when an owner picked the default branch; false when it follows GitHub. |
+| `connectionId` | `string (uuid) \| null` | yes | The connection the repository uses. Null: a working connection for its owner, an installation first. |
+| `status` | `"queued" \| "syncing" \| "ready" \| "failed"` | yes |  |
+| `lastSyncedAt` | `string (date-time) \| null` | yes |  |
+| `lastError` | `string \| null` | yes |  |
+| `createdById` | `string (uuid) \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of ProjectRepositorySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "projectId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "github"
+      ]
+    },
+    "owner": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "defaultBranch": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "defaultBranchPinned": {
+      "type": "boolean"
+    },
+    "connectionId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "syncing",
+        "ready",
+        "failed"
+      ]
+    },
+    "lastSyncedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lastError": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "createdById": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "projectId",
+    "provider",
+    "owner",
+    "name",
+    "defaultBranch",
+    "defaultBranchPinned",
+    "connectionId",
+    "status",
+    "lastSyncedAt",
+    "lastError",
+    "createdById",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### LinkRepositoryInputSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `url` | `string` | yes |  |
+| `defaultBranch` | `string` | no | The default branch of GitHub when left out. |
+| `connectionId` | `string (uuid)` | no |  |
+
+<details>
+<summary>JSON Schema of LinkRepositoryInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "url": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^https:\\/\\/github\\.com\\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\\/[\\w.-]{1,100}?(?:\\.git)?\\/?$"
+    },
+    "defaultBranch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "connectionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "url"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepoBranchSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `repositoryId` | `string (uuid)` | yes |  |
+| `name` | `string` | yes |  |
+| `remoteSha` | `string` | yes | The tip of the branch on GitHub at the last sync. |
+| `indexedSha` | `string \| null` | yes | The commit whose files the platform holds. Null until someone opens the branch. |
+| `indexedAt` | `string (date-time) \| null` | yes |  |
+| `isDefault` | `boolean` | yes |  |
+| `commitMessage` | `string \| null` | yes |  |
+| `commitAuthor` | `string \| null` | yes |  |
+| `committedAt` | `string (date-time) \| null` | yes |  |
+| `fileCount` | `integer` | yes |  |
+| `ignoredCount` | `integer` | yes | Files left out because of .gitignore. |
+
+<details>
+<summary>JSON Schema of RepoBranchSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "repositoryId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "remoteSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "indexedSha": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "indexedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "isDefault": {
+      "type": "boolean"
+    },
+    "commitMessage": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "commitAuthor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "committedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fileCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "ignoredCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "id",
+    "repositoryId",
+    "name",
+    "remoteSha",
+    "indexedSha",
+    "indexedAt",
+    "isDefault",
+    "commitMessage",
+    "commitAuthor",
+    "committedAt",
+    "fileCount",
+    "ignoredCount"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepoBlobSchema
+
+The text of a stored file. Branches that hold the same file share one blob.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repositoryId` | `string (uuid)` | yes |  |
+| `sha` | `string` | yes |  |
+| `size` | `integer` | yes |  |
+| `content` | `string` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of RepoBlobSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "repositoryId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "content": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "repositoryId",
+    "sha",
+    "size",
+    "content",
+    "createdAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepoFileSchema
+
+A file or folder of an indexed branch.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branchId` | `string (uuid)` | yes |  |
+| `path` | `string` | yes |  |
+| `dir` | `string` | yes | The folder it is in. Empty for the root. |
+| `name` | `string` | yes |  |
+| `type` | `"file" \| "dir"` | yes |  |
+| `mode` | `string` | yes | The git mode, for example 100644. Folders have 040000. |
+| `blobSha` | `string \| null` | yes | Null for a folder. |
+| `size` | `integer` | yes |  |
+| `status` | `"stored" \| "binary" \| "too_large" \| "non_utf8" \| "secret" \| "submodule" \| "symlink" \| null` | yes | Null for a folder. |
+
+<details>
+<summary>JSON Schema of RepoFileSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "branchId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "path": {
+      "type": "string"
+    },
+    "dir": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "file",
+        "dir"
+      ]
+    },
+    "mode": {
+      "type": "string"
+    },
+    "blobSha": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "status": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "stored",
+            "binary",
+            "too_large",
+            "non_utf8",
+            "secret",
+            "submodule",
+            "symlink"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "branchId",
+    "path",
+    "dir",
+    "name",
+    "type",
+    "mode",
+    "blobSha",
+    "size",
+    "status"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepoFileDraftSchema
+
+One person's edit of one file on one branch, kept until they commit or discard it. Only its author sees it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `repositoryId` | `string (uuid)` | yes |  |
+| `branch` | `string` | yes |  |
+| `path` | `string` | yes |  |
+| `userId` | `string (uuid)` | yes |  |
+| `baseBlobSha` | `string` | yes | The blob the edit started from. |
+| `content` | `string` | yes |  |
+| `conflictBlobSha` | `string \| null` | yes | Set when the file on the branch has moved on to this blob since the edit started. A commit is then refused. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of RepoFileDraftSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "repositoryId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "path": {
+      "type": "string"
+    },
+    "userId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "baseBlobSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "content": {
+      "type": "string"
+    },
+    "conflictBlobSha": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "repositoryId",
+    "branch",
+    "path",
+    "userId",
+    "baseBlobSha",
+    "content",
+    "conflictBlobSha",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SaveDraftInputSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branch` | `string` | yes |  |
+| `path` | `string` | yes |  |
+| `baseBlobSha` | `string` | yes |  |
+| `content` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of SaveDraftInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "baseBlobSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "content": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "branch",
+    "path",
+    "baseBlobSha",
+    "content"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepoBranchSyncStatsSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `sha` | `string` | yes |  |
+| `files` | `integer` | yes |  |
+| `stored` | `integer` | yes |  |
+| `added` | `integer` | yes |  |
+| `changed` | `integer` | yes |  |
+| `removed` | `integer` | yes |  |
+| `ignored` | `integer` | yes |  |
+| `notStored` | `record<string, integer>` | yes | Files listed but not stored, by reason. |
+
+<details>
+<summary>JSON Schema of RepoBranchSyncStatsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "files": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "stored": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "added": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "changed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "removed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "ignored": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "notStored": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "binary",
+          "too_large",
+          "non_utf8",
+          "secret",
+          "submodule",
+          "symlink"
+        ]
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    }
+  },
+  "required": [
+    "name",
+    "sha",
+    "files",
+    "stored",
+    "added",
+    "changed",
+    "removed",
+    "ignored",
+    "notStored"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepoSyncStatsSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branches` | `object[]` | yes |  |
+| `catalog` | `object \| null` | yes | Agents and skills imported from the default branch. Null when it did not change. |
+
+<details>
+<summary>JSON Schema of RepoSyncStatsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "branches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+          },
+          "files": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "stored": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "added": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "removed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "ignored": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "notStored": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "binary",
+                "too_large",
+                "non_utf8",
+                "secret",
+                "submodule",
+                "symlink"
+              ]
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "name",
+          "sha",
+          "files",
+          "stored",
+          "added",
+          "changed",
+          "removed",
+          "ignored",
+          "notStored"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "catalog": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "agents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "skills": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "added": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "updated": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "removed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "agents",
+            "skills",
+            "added",
+            "updated",
+            "removed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "branches",
+    "catalog"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepoSyncSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `repositoryId` | `string (uuid)` | yes |  |
+| `trigger` | `"link" \| "manual" \| "branch" \| "commit" \| "startup"` | yes |  |
+| `branch` | `string \| null` | yes | The one branch the sync is for. Null for a full sync. |
+| `status` | `"queued" \| "running" \| "succeeded" \| "failed"` | yes |  |
+| `requestedById` | `string (uuid) \| null` | yes |  |
+| `stats` | `object \| null` | yes |  |
+| `error` | `string \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `startedAt` | `string (date-time) \| null` | yes |  |
+| `finishedAt` | `string (date-time) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of RepoSyncSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "repositoryId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "trigger": {
+      "type": "string",
+      "enum": [
+        "link",
+        "manual",
+        "branch",
+        "commit",
+        "startup"
+      ]
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "running",
+        "succeeded",
+        "failed"
+      ]
+    },
+    "requestedById": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stats": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "branches": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "sha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+                  },
+                  "files": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "stored": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "added": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "changed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "ignored": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "notStored": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "binary",
+                        "too_large",
+                        "non_utf8",
+                        "secret",
+                        "submodule",
+                        "symlink"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "sha",
+                  "files",
+                  "stored",
+                  "added",
+                  "changed",
+                  "removed",
+                  "ignored",
+                  "notStored"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "catalog": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "agents": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "skills": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "added": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "updated": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "removed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "agents",
+                    "skills",
+                    "added",
+                    "updated",
+                    "removed"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "branches",
+            "catalog"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "startedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "finishedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "repositoryId",
+    "trigger",
+    "branch",
+    "status",
+    "requestedById",
+    "stats",
+    "error",
+    "createdAt",
+    "startedAt",
+    "finishedAt"
   ],
   "additionalProperties": false
 }

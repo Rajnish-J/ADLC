@@ -73,6 +73,18 @@ describe('readDocs', () => {
     expect(docs[2]?.doc).toBe('A widget on a board. Created by a user.')
     expect(docs[2]?.props).toEqual({ name: 'Unique per board.', archivedAt: 'Null until it is archived.' })
   })
+
+  it('turns bare URLs into autolinks without the punctuation after them', () => {
+    const source = [
+      '/** For example https://example.com/a-b, or (https://example.com/c). */',
+      'export const A = 1',
+      '/** Already linked: <https://example.com/d> and [docs](https://example.com/e). */',
+      'export const B = 2',
+    ].join('\n')
+    const [a, b] = readDocs(source)
+    expect(a?.doc).toBe('For example <https://example.com/a-b>, or (<https://example.com/c>).')
+    expect(b?.doc).toBe('Already linked: <https://example.com/d> and [docs](<https://example.com/e>).')
+  })
 })
 
 describe('describeType', () => {
