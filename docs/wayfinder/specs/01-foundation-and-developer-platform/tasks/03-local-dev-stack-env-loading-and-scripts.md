@@ -2,7 +2,7 @@
 issue: 3
 title: "[Foundation] Local dev stack, env loading and scripts"
 url: https://github.com/Rajnish-J/ADLC/issues/3
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#64 [Spec] Foundation and developer platform"

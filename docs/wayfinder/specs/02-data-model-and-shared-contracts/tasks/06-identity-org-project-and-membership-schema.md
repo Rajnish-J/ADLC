@@ -29,13 +29,13 @@ As a backend engineer, I want the identity, organization, project and membership
 
 ## Acceptance criteria
 
-- [ ] Tables: `organizations`, `users`, `oauth_identities` (provider, provider_account_id, email, user_id), `project_members`.
-- [ ] `users` has unique lowercase email, display name, avatar URL, org role.
-- [ ] `projects` has key, name, description, settings JSON, archived_at.
-- [ ] Enums: `org_role` (org_admin, member), `project_role` (owner, lead, developer, viewer).
-- [ ] `packages/contracts` exports `Me`, `User`, `Project`, `Member`, role unions and Zod schemas.
-- [ ] Indexes support lookup by email and by project membership.
-- [ ] Migration tests and contract tests pass.
+- [x] Tables: `organizations`, `users`, `oauth_identities` (provider, provider_account_id, email, user_id), `project_members`.
+- [x] `users` has unique lowercase email, display name, avatar URL, org role.
+- [x] `projects` has key, name, description, settings JSON, archived_at.
+- [x] Enums: `org_role` (org_admin, member), `project_role` (owner, lead, developer, viewer).
+- [x] `packages/contracts` exports `Me`, `User`, `Project`, `Member`, role unions and Zod schemas.
+- [x] Indexes support lookup by email and by project membership.
+- [x] Migration tests and contract tests pass.
 
 ## Notes
 
