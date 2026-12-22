@@ -32,7 +32,7 @@
   - a default `temperature`
 
   Check tool arguments with Zod on our side instead.
-- Embeddings are the weak point. `memory_items.embedding` is `vector(1536)` (added by #8 on `feat/memory-and-repository-schema`, not yet merged to `develop`), and several providers have no embeddings endpoint or cannot return 1536 values.
+- Embeddings are the weak point. `memory_items.embedding` is `vector(1536)` (added by #8; the size is `EMBEDDING_DIMENSIONS` in `packages/contracts/src/memory.ts`), and several providers have no embeddings endpoint or cannot return 1536 values.
   - The client checks the length of every vector it gets back.
   - When the length is wrong or embeddings are missing, memory falls back to keyword search. #67 already requires keyword search.
 - Anthropic's compatibility endpoint is described by Anthropic as not production-ready. Treat it as "works for chat, for testing".
