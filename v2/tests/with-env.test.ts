@@ -16,9 +16,9 @@ afterAll(() => rmSync(dir, { recursive: true }))
 
 function run(
   code: string,
-  { file = '.env', env = {}, args = [] }: { file?: string; env?: Record<string, string>; args?: string[] } = {},
+  { file = '.env', env = {}, extra = [] }: { file?: string; env?: Record<string, string>; extra?: string[] } = {},
 ) {
-  return spawnSync(process.execPath, [script, `--file=${join(dir, file)}`, 'node', '-e', code, ...args], {
+  return spawnSync(process.execPath, [script, `--file=${join(dir, file)}`, 'node', '-e', code, ...extra], {
     env: { PATH: process.env.PATH, ...env },
     encoding: 'utf8',
   })
@@ -29,6 +29,12 @@ it('passes the file to the command, and real variables win', () => {
   expect(stdout.trim()).toBe('file real')
 })
 
+it('passes arguments with spaces, quotes and shell characters unchanged', () => {
+  const args = ['a b', 'say "hi"', 'x & y | z', 'C:\\dir\\', '(1) ^2 <3>', '50%', '']
+  const { status, stdout } = run('console.log(JSON.stringify(process.argv.slice(1)))', { extra: args })
+  expect([status, JSON.parse(stdout)]).toEqual([0, args])
+})
+
 it('runs without a file', () => {
   const { status, stdout } = run('console.log(process.env.IN_BOTH)', { file: 'missing', env: { IN_BOTH: 'real' } })
   expect([status, stdout.trim()]).toEqual([0, 'real'])
@@ -36,12 +42,6 @@ it('runs without a file', () => {
 
 it('passes on the exit code', () => {
   expect(run('process.exit(3)').status).toBe(3)
-})
-
-it('passes each argument on whole, whatever it holds', () => {
-  const tricky = 'two words & "quotes" %PATH% (parens) | pipe'
-  const { stdout } = run('console.log(process.argv[1])', { args: [tricky] })
-  expect(stdout.trim()).toBe(tricky)
 })
 
 it('exits with 127 when the command does not exist', () => {
@@ -60,11 +60,15 @@ it('exits with 127 when the command does not exist', () => {
 // npm and npx are .cmd files on Windows, and cmd.exe parses their arguments again.
 it.runIf(process.platform === 'win32')('runs a .cmd file from PATH with its arguments whole', () => {
   writeFileSync(join(dir, 'adlc-echo.cmd'), '@echo off\r\necho %~1\r\n')
-  const { stdout } = spawnSync(process.execPath, [script, `--file=${join(dir, '.env')}`, 'adlc-echo', 'two words'], {
-    env: { PATH: `${dir};${process.env.PATH}` },
-    encoding: 'utf8',
-  })
-  expect(stdout.trim()).toBe('two words')
+  const { status, stdout } = spawnSync(
+    process.execPath,
+    [script, `--file=${join(dir, '.env')}`, 'adlc-echo', 'two words'],
+    {
+      env: { PATH: `${dir};${process.env.PATH}` },
+      encoding: 'utf8',
+    },
+  )
+  expect([status, stdout.trim()]).toEqual([0, 'two words'])
 })
 
 it('explains its usage when there is no command', () => {
