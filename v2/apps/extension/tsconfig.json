@@ -1,0 +1,10 @@
+{
+  // Type-check only: esbuild.mjs produces the bundle.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "vscode"],
+    "noEmit": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

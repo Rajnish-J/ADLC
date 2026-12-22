@@ -1,0 +1,6 @@
+**/dist/
+**/.next/
+**/coverage/
+**/next-env.d.ts
+package-lock.json
+services/orchestrator/

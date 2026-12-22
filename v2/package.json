@@ -1,0 +1,36 @@
+{
+  "name": "adlc",
+  "private": true,
+  "description": "ADLC v2: API gateway, web app, VS Code extension and shared packages (npm workspaces).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/contracts",
+    "apps/api",
+    "apps/web",
+    "apps/extension"
+  ],
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "scripts": {
+    "build:packages": "tsc -b packages/core packages/contracts",
+    "typecheck": "npm run build:packages && tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "npm run build:packages && vitest run",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}
