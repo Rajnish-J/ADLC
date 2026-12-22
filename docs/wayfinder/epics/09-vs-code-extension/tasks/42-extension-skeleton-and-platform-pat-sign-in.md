@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/42
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#61 [Epic] VS Code extension"
+parent: "#72 [Spec] VS Code extension"
 blocked_by:
   - "#2 [Foundation] Scaffold the v2 monorepo and toolchain"
   - "#14 [Auth] Personal access tokens for the extension"

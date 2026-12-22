@@ -3,7 +3,7 @@ issue: 72
 title: "[Spec] VS Code extension"
 url: https://github.com/Rajnish-J/ADLC/issues/72
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#61 [Epic] VS Code extension"
 blocked_by: []

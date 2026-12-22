@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/33
 state: open
 labels: [wayfinder:prototype]
 assignees: []
-parent: "#59 [Epic] Web application"
+parent: "#70 [Spec] Web application"
 blocked_by:
   - "#12 [Auth] BFF sessions and API bearer verification"
   - "#11 [Auth] GitHub OAuth sign-in"

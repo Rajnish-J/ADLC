@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/48
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#62 [Epic] Launch, security and Azure removal"
+parent: "#73 [Spec] Launch, security and Azure removal"
 blocked_by:
   - "#47 [Launch] Documentation and ADRs"
   - "#45 [Launch] End-to-end smoke path"

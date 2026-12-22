@@ -3,7 +3,7 @@ issue: 73
 title: "[Spec] Launch, security and Azure removal"
 url: https://github.com/Rajnish-J/ADLC/issues/73
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#62 [Epic] Launch, security and Azure removal"
 blocked_by: []

@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/15
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#55 [Epic] Authentication and identity"
+parent: "#66 [Spec] Authentication and identity"
 blocked_by:
   - "#12 [Auth] BFF sessions and API bearer verification"
   - "#6 [Data] Identity, org, project and membership schema"

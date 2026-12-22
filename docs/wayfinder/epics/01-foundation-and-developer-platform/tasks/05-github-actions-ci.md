@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/5
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#53 [Epic] Foundation and developer platform"
+parent: "#64 [Spec] Foundation and developer platform"
 blocked_by:
   - "#2 [Foundation] Scaffold the v2 monorepo and toolchain"
 blocking: []

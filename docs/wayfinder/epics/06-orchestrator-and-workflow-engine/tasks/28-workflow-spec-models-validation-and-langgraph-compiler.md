@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/28
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#58 [Epic] Orchestrator and workflow engine"
+parent: "#69 [Spec] Orchestrator and workflow engine"
 blocked_by:
   - "#27 [Orchestrator] FastAPI service skeleton and schema parity"
 blocking:

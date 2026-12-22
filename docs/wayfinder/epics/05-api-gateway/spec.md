@@ -3,7 +3,7 @@ issue: 68
 title: "[Spec] API gateway"
 url: https://github.com/Rajnish-J/ADLC/issues/68
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#57 [Epic] API gateway"
 blocked_by: []

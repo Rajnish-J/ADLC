@@ -3,7 +3,7 @@ issue: 64
 title: "[Spec] Foundation and developer platform"
 url: https://github.com/Rajnish-J/ADLC/issues/64
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#53 [Epic] Foundation and developer platform"
 blocked_by: []
@@ -60,11 +60,11 @@ GitHub Actions runs lint, typecheck, test and build for JS, and ruff, mypy and p
 - [ ] A fresh clone installs, migrates, seeds and runs every service.
 - [ ] CI is green on a clean pull request.
 - [ ] Migrations and seed are idempotent.
-- [ ] No file under `v2/` imports the legacy tree.
+- [x] No file under `v2/` imports the legacy tree.
 
 ## Tasks
 
-- [ ] #2 [Foundation] Scaffold the v2 monorepo and toolchain
+- [x] #2 [Foundation] Scaffold the v2 monorepo and toolchain
 - [ ] #3 [Foundation] Local dev stack, env loading and scripts
 - [ ] #4 [Foundation] Drizzle migration and seed harness
 - [ ] #5 [Foundation] GitHub Actions CI

@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/51
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#54 [Epic] Data model and shared contracts"
+parent: "#65 [Spec] Data model and shared contracts"
 blocked_by:
   - "#6 [Data] Identity, org, project and membership schema"
 blocking:

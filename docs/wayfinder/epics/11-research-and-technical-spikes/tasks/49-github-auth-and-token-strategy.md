@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/49
 state: open
 labels: [wayfinder:research]
 assignees: []
-parent: "#63 [Epic] Research and technical spikes"
+parent: "#74 [Spec] Research and technical spikes"
 blocked_by: []
 blocking:
   - "#11 [Auth] GitHub OAuth sign-in"

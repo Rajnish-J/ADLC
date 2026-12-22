@@ -3,7 +3,7 @@ issue: 71
 title: "[Spec] GitHub repository integration"
 url: https://github.com/Rajnish-J/ADLC/issues/71
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#60 [Epic] GitHub repository integration"
 blocked_by: []

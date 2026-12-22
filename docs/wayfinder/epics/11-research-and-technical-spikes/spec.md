@@ -3,7 +3,7 @@ issue: 74
 title: "[Spec] Research and technical spikes"
 url: https://github.com/Rajnish-J/ADLC/issues/74
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#63 [Epic] Research and technical spikes"
 blocked_by: []

@@ -3,7 +3,7 @@ issue: 67
 title: "[Spec] AI assistants and model provider"
 url: https://github.com/Rajnish-J/ADLC/issues/67
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#56 [Epic] AI assistants and model provider"
 blocked_by: []

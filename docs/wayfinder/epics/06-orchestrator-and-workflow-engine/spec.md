@@ -3,7 +3,7 @@ issue: 69
 title: "[Spec] Orchestrator and workflow engine"
 url: https://github.com/Rajnish-J/ADLC/issues/69
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#58 [Epic] Orchestrator and workflow engine"
 blocked_by: []
