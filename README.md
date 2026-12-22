@@ -71,7 +71,7 @@ npm run build
 
 The database schema is `v2/apps/api/src/db/schema.ts`. After changing it, run `npm run db:generate -w @adlc/api` and commit
 the new file in `v2/apps/api/migrations/`. `db:migrate` and `db:seed` are safe to run again. The seed adds one organization,
-an admin, two demo users, a demo project, and the built-in agents and workflows.
+an admin, two demo users, a demo project with a board, and the built-in agents and workflows.
 
 These scripts cover the TypeScript workspaces. The orchestrator is a Python 3.12 project managed with
 [uv](https://docs.astral.sh/uv/):

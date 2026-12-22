@@ -2,7 +2,7 @@
 issue: 7
 title: "[Data] Agents, skills, workflows and runs schema"
 url: https://github.com/Rajnish-J/ADLC/issues/7
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#65 [Spec] Data model and shared contracts"

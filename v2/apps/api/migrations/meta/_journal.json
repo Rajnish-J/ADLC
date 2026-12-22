@@ -22,6 +22,20 @@
       "when": 1797935142945,
       "tag": "0002_catalog_and_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797945280153,
+      "tag": "0003_stories_and_boards",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797945281235,
+      "tag": "0004_audit_log_append_only",
+      "breakpoints": true
     }
   ]
 }

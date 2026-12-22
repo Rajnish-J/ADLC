@@ -25,13 +25,13 @@ As a backend engineer, I want the story, task, board and activity schema plus co
 
 ## Acceptance criteria
 
-- [ ] Tables: `stories`, `story_tasks`, `project_boards`, `story_external_links`, `story_activity`, `audit_log`.
-- [ ] Stories have a per-project number, status, priority, assignee, labels, acceptance criteria and timestamps.
-- [ ] Tasks are native child items of a story and can link to a GitHub issue.
-- [ ] Board columns and ordering are persisted; one default board per project.
-- [ ] Enums for status, priority and activity kind; transition rules live in contracts.
-- [ ] Contracts export create/update/transition inputs and story DTOs.
-- [ ] Indexes support board queries and the my-stories view.
+- [x] Tables: `stories`, `story_tasks`, `project_boards`, `story_external_links`, `story_activity`, `audit_log`.
+- [x] Stories have a per-project number, status, priority, assignee, labels, acceptance criteria and timestamps.
+- [x] Tasks are native child items of a story and can link to a GitHub issue.
+- [x] Board columns and ordering are persisted; one default board per project.
+- [x] Enums for status, priority and activity kind; transition rules live in contracts.
+- [x] Contracts export create/update/transition inputs and story DTOs.
+- [x] Indexes support board queries and the my-stories view.
 
 ## Notes
 

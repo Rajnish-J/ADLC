@@ -25,9 +25,11 @@ describe('migrations', () => {
       await column(sql`select table_name as value from information_schema.tables
         where table_schema = 'public' order by table_name`),
     ).toEqual([
-      ...['agents', 'oauth_identities', 'organizations', 'project_agents', 'project_members', 'projects'],
+      ...['agents', 'audit_log', 'oauth_identities', 'organizations'],
+      ...['project_agents', 'project_boards', 'project_members', 'projects'],
       ...['run_changes', 'run_evaluations', 'run_events', 'run_feedback', 'run_steps', 'runs'],
-      ...['skills', 'step_assignments', 'users', 'workflows'],
+      ...['skills', 'step_assignments', 'stories', 'story_activity', 'story_external_links', 'story_tasks'],
+      ...['users', 'workflows'],
     ])
   })
 
@@ -38,6 +40,7 @@ describe('migrations', () => {
     ).toEqual([
       'catalog_source: builtin, platform, repository',
       'execution_target: local, server',
+      'issue_provider: github',
       'oauth_provider: google, github',
       'org_role: org_admin, member',
       'project_role: owner, lead, developer, viewer',
@@ -47,6 +50,11 @@ describe('migrations', () => {
       'run_step_status: running, succeeded, failed, skipped, blocked',
       'step_assignment_status: pending, delivered, submitted, cancelled',
       'step_phase: plan, execute',
+      'story_activity_kind: created, updated, status_changed, assigned, unassigned, blocked, unblocked, ' +
+        'task_added, task_updated, task_removed, link_added, link_removed, run_started, run_finished',
+      'story_priority: critical, high, medium, low',
+      'story_status: draft, ready, in_progress, in_review, done',
+      'task_status: todo, in_progress, done',
     ])
   })
 
@@ -80,6 +88,22 @@ describe('migrations', () => {
         'runs_user_id_status_idx',
         'step_assignments_run_id_status_idx',
         'workflows_project_id_idx',
+      ]),
+    )
+  })
+
+  it('index boards, assigned stories, story history and the audit log', async () => {
+    const indexes = await column(sql`select indexname as value from pg_indexes where schemaname = 'public'`)
+    expect(indexes).toEqual(
+      expect.arrayContaining([
+        'stories_project_id_status_rank_idx',
+        'stories_assignee_id_status_idx',
+        'story_activity_story_id_created_at_idx',
+        'audit_log_org_id_created_at_idx',
+        'audit_log_project_id_created_at_idx',
+        'audit_log_target_type_target_id_idx',
+        'runs_story_id_idx',
+        'runs_task_id_idx',
       ]),
     )
   })

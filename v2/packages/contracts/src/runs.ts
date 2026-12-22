@@ -57,6 +57,10 @@ export type PendingApproval = z.infer<typeof PendingApprovalSchema>
 export const RunSchema = z.object({
   id: z.uuid(),
   projectId: z.uuid(),
+  /** The story it works on. Null for a run without a story, or once the story is deleted. */
+  storyId: z.uuid().nullable(),
+  /** The task of that story it works on, if any. */
+  taskId: z.uuid().nullable(),
   /** Null once the workflow is deleted. */
   workflowId: z.uuid().nullable(),
   workflowVersion: z.int().positive().nullable(),
