@@ -30,10 +30,10 @@ How should LangGraph checkpoints be stored in Postgres, and what differs between
 
 ## Acceptance criteria
 
-- [ ] A short report with a recommended checkpoint setup and provider matrix.
-- [ ] It names the exact config and any migration needed.
-- [ ] It unblocks #29 and #52.
-- [ ] Sources are cited.
+- [x] A short report with a recommended checkpoint setup and provider matrix.
+- [x] It names the exact config and any migration needed.
+- [x] It unblocks #29 and #52.
+- [x] Sources are cited.
 
 ## Notes
 
