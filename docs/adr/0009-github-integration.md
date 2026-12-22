@@ -11,9 +11,8 @@
 v2 uses GitHub in two ways. People sign in with their GitHub account, and the platform reads, syncs and commits to
 repositories for them. GitHub offers three mechanisms: OAuth Apps, GitHub Apps and fine-grained personal access tokens.
 They differ in permission granularity, token lifetime, organization controls and what we would have to store. The full
-comparison, with GitHub's documentation as sources, is in the #49 research note
-(`docs/research/github-auth-and-token-strategy.md`, on the branch `research/github-auth-token-strategy` until it
-merges).
+comparison, with GitHub's documentation as sources, is in the #49 research note,
+[`docs/research/github-auth-and-token-strategy.md`](../research/github-auth-and-token-strategy.md).
 
 The deciding facts:
 

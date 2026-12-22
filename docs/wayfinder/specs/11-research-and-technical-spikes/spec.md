@@ -45,13 +45,13 @@ Cover `AsyncPostgresSaver` setup, migrations, schema ownership and cleanup. Docu
 
 ## Acceptance criteria
 
-- [ ] Both reports cite sources.
-- [ ] Auth and orchestration tickets can proceed without further research.
-- [ ] No code changes are made by the research itself.
+- [x] Both reports cite sources.
+- [x] Auth and orchestration tickets can proceed without further research.
+- [x] No code changes are made by the research itself.
 
 ## Tasks
 
-- [ ] #49 [Research] GitHub auth and token strategy
+- [x] #49 [Research] GitHub auth and token strategy
 - [x] #50 [Research] LangGraph Postgres checkpointing and OpenAI-compatible providers
 
 ## Risks and open questions

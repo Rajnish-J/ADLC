@@ -2,7 +2,7 @@
 issue: 50
 title: "[Research] LangGraph Postgres checkpointing and OpenAI-compatible providers"
 url: https://github.com/Rajnish-J/ADLC/issues/50
-state: open
+state: closed
 labels: [wayfinder:research]
 assignees: []
 parent: "#74 [Spec] Research and technical spikes"
