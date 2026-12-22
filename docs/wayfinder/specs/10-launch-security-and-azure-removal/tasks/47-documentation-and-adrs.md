@@ -26,7 +26,7 @@ As a new contributor, I want complete v2 docs so that I can run, deploy and exte
 - [ ] ADRs: identity/session, AI provider, orchestrator, GitHub integration.
 - [x] Azure removal note listing what was removed and why.
 - [x] API reference generated from contracts.
-- [ ] Docs build/lint passes in CI.
+- [x] Docs build/lint passes in CI.
 
 ## Notes
 

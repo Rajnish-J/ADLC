@@ -139,7 +139,7 @@ the [index](../../adr/README.md).
 | 2 | #47 | ADRs: identity/session, AI provider, orchestrator, GitHub integration | `docs/adr/0007`, `0008`, `0009`; index row for 0006 | `docs:lint`; link check. Identity ADR 0006 is in #9's PR #86, not on this branch | Partial |
 | 3 | #47 | Azure removal note listing what was removed and why | `docs/removed-in-v2.md` | Removed items checked against the `legacy-v1` tag (packages, files, env vars); the vendor-name search over the other v2 docs finds nothing | Done |
 | 4 | #47 | API reference generated from contracts | `v2/scripts/api-reference.mjs`, `docs/api/contracts.md` | `api-reference.test.ts` (23 tests, including committed = generated); `docs:api:check`; a deliberate contract edit made the check exit 1 | Done |
-| 5 | #47 | Docs build/lint passes in CI | `Docs` job in `ci.yml`; `docs:lint`, `docs:api:check` scripts | Both pass locally; the CI run on the PR is the proof (ticked only after it passes) | Pending CI |
+| 5 | #47 | Docs build/lint passes in CI | `Docs` job in `ci.yml`; `docs:lint`, `docs:api:check` scripts | Both pass locally; PR #87 CI: `Docs` passed (markdownlint 0 issues, reference up to date, lychee 84 local links, 0 errors) | Done |
 | 6 | #47 note | All docs Azure-free except the removal note | Vendor-neutral wording in every other doc | `grep -i -E "azure\|entra\|foundry\|msal"` over README, guides, ADRs and the reference: no match | Done |
 | 7 | #73 | Docs cover run, install, usage and deployment | As row 1 | As row 1 | Done |
 | 8 | #73 spec, Docs | Rewrite README, INSTALL, USAGE, DEPLOYMENT; ADRs for identity, AI, orchestrator, GitHub; removal note | Rows 1 to 3 | Rows 1 to 3 | Partial (identity ADR in #86) |
@@ -159,8 +159,8 @@ Run on Windows, Node 24.18, after rebasing on `develop` (`86f588d`):
 | `npm run docs:lint` | Pass: 12 files, 0 issues | 2 s |
 | `npm run docs:api:check` | Pass: up to date | 2 s |
 | Relative link check (script equivalent to lychee `--offline`) | Pass: every relative link resolves | <1 s |
-| `npm run test:db`, migrate and seed | Not run locally (Docker Desktop stopped); runs in CI's JavaScript job. No schema change on this branch | n/a |
-| `uv run ruff check . && ruff format --check && mypy && pytest` | Not run locally (uv not installed); runs in CI's Python job. No Python change on this branch | n/a |
+| `npm run test:db`, migrate and seed | Not run locally (Docker Desktop stopped). PR #87 CI `JavaScript` job: pass | 55 s in CI |
+| `uv run ruff check . && ruff format --check && mypy && pytest` | Not run locally (uv not installed). PR #87 CI `Python` job: pass | 16 s in CI |
 
 New tests, all in [`v2/tests/api-reference.test.ts`](../../../v2/tests/api-reference.test.ts):
 
