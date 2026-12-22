@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/32
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#58 [Epic] Orchestrator and workflow engine"
+parent: "#69 [Spec] Orchestrator and workflow engine"
 blocked_by:
   - "#52 [AI] Provider-agnostic OpenAI-compatible model client"
   - "#29 [Orchestrator] Run lifecycle with durable checkpoints"

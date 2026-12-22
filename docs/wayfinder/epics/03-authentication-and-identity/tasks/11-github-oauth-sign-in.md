@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/11
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#55 [Epic] Authentication and identity"
+parent: "#66 [Spec] Authentication and identity"
 blocked_by:
   - "#9 [Auth] Decide identity linking and session model"
   - "#49 [Research] GitHub auth and token strategy"

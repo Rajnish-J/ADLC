@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/52
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#56 [Epic] AI assistants and model provider"
+parent: "#67 [Spec] AI assistants and model provider"
 blocked_by:
   - "#2 [Foundation] Scaffold the v2 monorepo and toolchain"
   - "#50 [Research] LangGraph Postgres checkpointing and OpenAI-compatible providers"

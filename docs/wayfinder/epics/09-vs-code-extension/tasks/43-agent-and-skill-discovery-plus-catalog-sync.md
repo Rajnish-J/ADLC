@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/43
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#61 [Epic] VS Code extension"
+parent: "#72 [Spec] VS Code extension"
 blocked_by:
   - "#7 [Data] Agents, skills, workflows and runs schema"
   - "#23 [API] Catalog endpoints"

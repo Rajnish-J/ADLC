@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/45
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#62 [Epic] Launch, security and Azure removal"
+parent: "#73 [Spec] Launch, security and Azure removal"
 blocked_by:
   - "#34 [Web] Dashboard, projects and project home"
   - "#29 [Orchestrator] Run lifecycle with durable checkpoints"

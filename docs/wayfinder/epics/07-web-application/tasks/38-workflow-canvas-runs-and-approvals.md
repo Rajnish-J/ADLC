@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/38
 state: open
 labels: [wayfinder:prototype]
 assignees: []
-parent: "#59 [Epic] Web application"
+parent: "#70 [Spec] Web application"
 blocked_by:
   - "#24 [API] Runs, approvals and SSE"
   - "#29 [Orchestrator] Run lifecycle with durable checkpoints"

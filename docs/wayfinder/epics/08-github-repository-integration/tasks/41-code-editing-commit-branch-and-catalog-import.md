@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/41
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#60 [Epic] GitHub repository integration"
+parent: "#71 [Spec] GitHub repository integration"
 blocked_by:
   - "#7 [Data] Agents, skills, workflows and runs schema"
   - "#40 [Repo] GitHub provider core"

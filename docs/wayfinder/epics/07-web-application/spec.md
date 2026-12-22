@@ -3,7 +3,7 @@ issue: 70
 title: "[Spec] Web application"
 url: https://github.com/Rajnish-J/ADLC/issues/70
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#59 [Epic] Web application"
 blocked_by: []

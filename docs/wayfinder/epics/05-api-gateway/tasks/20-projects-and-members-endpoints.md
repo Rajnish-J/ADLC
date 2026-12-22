@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/20
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#57 [Epic] API gateway"
+parent: "#68 [Spec] API gateway"
 blocked_by:
   - "#15 [Auth] RBAC enforcement"
   - "#19 [API] Gateway skeleton, identity middleware and SSE bus"

@@ -4,8 +4,8 @@ title: "[Foundation] Scaffold the v2 monorepo and toolchain"
 url: https://github.com/Rajnish-J/ADLC/issues/2
 state: open
 labels: [wayfinder:task]
-assignees: []
-parent: "#53 [Epic] Foundation and developer platform"
+assignees: [Rajnish-J]
+parent: "#64 [Spec] Foundation and developer platform"
 blocked_by: []
 blocking:
   - "#3 [Foundation] Local dev stack, env loading and scripts"
@@ -25,12 +25,12 @@ As a platform engineer, I want a clean v2 workspace with shared tooling so that 
 
 ## Acceptance criteria
 
-- [ ] `v2/` contains `apps/api`, `apps/web`, `apps/extension`, `packages/core`, `packages/contracts`, `services/orchestrator`.
-- [ ] Root `package.json` uses npm workspaces; Node 20+ is pinned in `.nvmrc` and `engines`.
-- [ ] Shared `tsconfig.base.json`, ESLint, Prettier, `.editorconfig` and `.gitignore`.
-- [ ] Root scripts: `typecheck`, `lint`, `test`, `build`.
-- [ ] No file under `v2/` imports from the legacy `apps/`, `packages/`, `services/` or `spike/` trees.
-- [ ] `npm install` and `npm run typecheck` pass from a clean checkout.
+- [x] `v2/` contains `apps/api`, `apps/web`, `apps/extension`, `packages/core`, `packages/contracts`, `services/orchestrator`.
+- [x] Root `package.json` uses npm workspaces; Node 20+ is pinned in `.nvmrc` and `engines`.
+- [x] Shared `tsconfig.base.json`, ESLint, Prettier, `.editorconfig` and `.gitignore`.
+- [x] Root scripts: `typecheck`, `lint`, `test`, `build`.
+- [x] No file under `v2/` imports from the legacy `apps/`, `packages/`, `services/` or `spike/` trees.
+- [x] `npm install` and `npm run typecheck` pass from a clean checkout.
 
 ## Notes
 

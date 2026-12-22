@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/22
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#57 [Epic] API gateway"
+parent: "#68 [Spec] API gateway"
 blocked_by:
   - "#18 [AI] Chat persistence and embeddings-backed memory search"
   - "#19 [API] Gateway skeleton, identity middleware and SSE bus"

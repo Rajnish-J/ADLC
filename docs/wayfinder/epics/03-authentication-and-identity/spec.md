@@ -3,7 +3,7 @@ issue: 66
 title: "[Spec] Authentication and identity"
 url: https://github.com/Rajnish-J/ADLC/issues/66
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#55 [Epic] Authentication and identity"
 blocked_by: []

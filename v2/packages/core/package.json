@@ -1,0 +1,21 @@
+{
+  "name": "@adlc/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Platform model shared by every client and service. Runs in the browser and in Node.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@adlc/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API gateway for the web app and the VS Code extension.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@adlc/contracts": "*",
+    "@adlc/core": "*"
+  }
+}

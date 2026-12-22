@@ -5,7 +5,7 @@ url: https://github.com/Rajnish-J/ADLC/issues/36
 state: open
 labels: [wayfinder:task]
 assignees: []
-parent: "#59 [Epic] Web application"
+parent: "#70 [Spec] Web application"
 blocked_by:
   - "#16 [Auth] Audit log"
   - "#20 [API] Projects and members endpoints"

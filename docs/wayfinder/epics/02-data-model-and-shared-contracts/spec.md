@@ -3,7 +3,7 @@ issue: 65
 title: "[Spec] Data model and shared contracts"
 url: https://github.com/Rajnish-J/ADLC/issues/65
 state: open
-labels: [wayfinder:task]
+labels: [wayfinder:task, spec]
 assignees: []
 parent: "#54 [Epic] Data model and shared contracts"
 blocked_by: []
