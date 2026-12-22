@@ -22,12 +22,12 @@ As a developer, I want one command to bring up local dependencies and load confi
 
 ## Acceptance criteria
 
-- [ ] `v2/docker-compose.yml` runs Postgres 16 with pgvector on `127.0.0.1:5432`.
-- [ ] `.env.example` lists every v2 variable: database, auth, AI, repo vault, orchestrator token, web URL.
-- [ ] One env loader shared by API, web and orchestrator; real environment wins over `.env`.
-- [ ] Root scripts: `db:up`, `db:down`, `db:migrate`, `db:seed`, `dev:api`, `dev:web`, `dev:orchestrator`.
-- [ ] README section explains the first-run sequence and ports.
-- [ ] A missing optional variable produces a clear startup error, not a crash loop.
+- [x] `v2/docker-compose.yml` runs Postgres 16 with pgvector on `127.0.0.1:5432`.
+- [x] `.env.example` lists every v2 variable: database, auth, AI, repo vault, orchestrator token, web URL.
+- [x] One env loader shared by API, web and orchestrator; real environment wins over `.env`.
+- [x] Root scripts: `db:up`, `db:down`, `db:migrate`, `db:seed`, `dev:api`, `dev:web`, `dev:orchestrator`.
+- [x] README section explains the first-run sequence and ports.
+- [x] A missing optional variable produces a clear startup error, not a crash loop.
 
 ## Notes
 
