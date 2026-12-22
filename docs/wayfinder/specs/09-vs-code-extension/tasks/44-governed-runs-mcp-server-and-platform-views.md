@@ -1,0 +1,37 @@
+---
+issue: 44
+title: "[Extension] Governed runs, MCP server and platform views"
+url: https://github.com/Rajnish-J/ADLC/issues/44
+state: open
+labels: [wayfinder:task]
+assignees: []
+parent: "#72 [Spec] VS Code extension"
+blocked_by:
+  - "#21 [API] Stories, tasks and boards endpoints"
+  - "#24 [API] Runs, approvals and SSE"
+  - "#30 [Orchestrator] Harness assignment protocol"
+  - "#42 [Extension] Extension skeleton and platform PAT sign-in"
+blocking:
+  - "#45 [Launch] End-to-end smoke path"
+  - "#73 [Spec] Launch, security and Azure removal"
+---
+
+# [Extension] Governed runs, MCP server and platform views
+
+> Generated from GitHub issue [#44](https://github.com/Rajnish-J/ADLC/issues/44). Do not edit here: edit the issue, then run `node docs/wayfinder/sync.mjs`.
+
+## Story
+
+As a developer, I want governed runs and platform views inside VS Code so that I can execute workflows in my harness.
+
+## Acceptance criteria
+
+- [ ] Request and claim a run; open the browser handoff link.
+- [ ] Loopback MCP server exposes next-step, submit-plan, complete-step and memory tools.
+- [ ] Per-harness config for MCP/hooks; basic file checkpoints for others.
+- [ ] Platform stories view and chat participant.
+- [ ] Tests cover the protocol and handoff.
+
+## Notes
+
+Reference: legacy `src/runtime`, `src/chat`, `src/platform`; keep the MCP loopback-only.
