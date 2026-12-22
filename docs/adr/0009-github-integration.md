@@ -1,0 +1,72 @@
+# 0009: One GitHub App for sign-in and repository access
+
+**Status:** proposed, 2026-12-22 ([#47](https://github.com/Rajnish-J/ADLC/issues/47)), from the research in
+[#49](https://github.com/Rajnish-J/ADLC/issues/49). Accepted when GitHub sign-in
+([#11](https://github.com/Rajnish-J/ADLC/issues/11)) and the GitHub provider core
+([#40](https://github.com/Rajnish-J/ADLC/issues/40)) ship. Specs [#66](https://github.com/Rajnish-J/ADLC/issues/66) and
+[#71](https://github.com/Rajnish-J/ADLC/issues/71).
+
+## Context
+
+v2 uses GitHub in two ways. People sign in with their GitHub account, and the platform reads, syncs and commits to
+repositories for them. GitHub offers three mechanisms: OAuth Apps, GitHub Apps and fine-grained personal access tokens.
+They differ in permission granularity, token lifetime, organization controls and what we would have to store. The full
+comparison, with GitHub's documentation as sources, is in the #49 research note
+(`docs/research/github-auth-and-token-strategy.md`, on the branch `research/github-auth-token-strategy` until it
+merges).
+
+The deciding facts:
+
+- An OAuth App cannot read private code read-only: the only scope that covers it, `repo`, is full read and write.
+- New organizations restrict OAuth Apps by default. GitHub Apps are installed by the organization owner on the
+  repositories they pick.
+- From 2027-01-05, newly registered apps of both kinds get only expiring user tokens, so refresh handling is needed
+  either way.
+
+## Decision
+
+**Register one GitHub App, and use it for both sign-in and repository access.**
+
+| Use | Token | Stored? |
+| --- | --- | --- |
+| Sign-in | User access token from the app's web flow, with `state` and PKCE `S256` | No. Used once to read `/user` and the verified primary email, then dropped. |
+| Read and sync repositories | Installation token (1 hour), minted on demand with the app's JWT | No. Kept in memory only. |
+| Commit and branch as the user | User access token (8 hours), refreshed from the stored refresh token | Only the refresh token, encrypted |
+| Fallback (development, or an owner who will not install the app) | Fine-grained PAT, one owner per token | Yes, encrypted |
+
+- **Permissions:** Account → Email addresses (read), Repository → Metadata (read) and Contents (read and write).
+  Nothing else until a feature needs it (for example, Pull requests: write when v2 opens pull requests).
+- **Writes use the user's token.** GitHub then enforces the user's own repository rights and branch protection, and
+  commits are attributed to the user. When refresh fails, the user re-authorizes. There is no fallback to the
+  installation token for writes.
+- **Storage:** refresh tokens and PATs are encrypted with AES-256-GCM, with a random IV per value and a key-version
+  prefix (`v1:`), under `REPO_CREDENTIAL_KEY`. Refresh tokens are single-use, so the new pair is stored in the same
+  transaction and refreshes are serialized per user. The app private key lives in a secret store, or in an environment
+  variable in development only.
+- **One connection per GitHub owner:** one row per app installation (or per PAT), and a project's repository points at
+  the connection for its owner.
+- **Logs** redact anything that looks like a GitHub token (`gh[opusr]_…`, `github_pat_…`).
+- Classic PATs are never accepted.
+
+## Consequences
+
+- No long-lived GitHub secret sits in the database on the main path. Only the user's rotating refresh token is stored.
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` become the GitHub App's credentials. The provider core adds
+  `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_SLUG` and `GITHUB_WEBHOOK_SECRET`.
+- The repository schema needs installation-aware connections (`kind`, `installation_id`, `account_type`,
+  `repository_selection`, `expires_at`) and a per-user store for refresh tokens. #49 lists the exact changes for
+  [#8](https://github.com/Rajnish-J/ADLC/issues/8).
+- Linking a repository means "install the app on the owner and pick the repository". Disconnecting revokes the grant.
+- Key rotation is a background re-encrypt under a new prefix (`v2:`). A KMS adapter can wrap the key later without a
+  schema change, which keeps the design cloud-agnostic.
+- GitHub changes these rules often. Re-check lifetimes, install URLs and webhook events when #11 and #40 start.
+  GitHub Enterprise Server is not covered.
+
+## Alternatives considered
+
+- **OAuth App.** Simple sign-in, but repository access needs the full `repo` scope over everything the user can reach,
+  and it is blocked by default in new organizations.
+- **Fine-grained PATs only.** Narrow and simple, but the user creates and rotates one token per owner by hand, and
+  organizations require approval by default. Kept as a fallback only.
+- **A separate OAuth App for sign-in and a GitHub App for repositories.** Two registrations and two secret sets, with
+  no benefit: a GitHub App already supports "Sign in with GitHub".
