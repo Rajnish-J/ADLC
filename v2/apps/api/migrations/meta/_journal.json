@@ -15,6 +15,13 @@
       "when": 1797933331970,
       "tag": "0001_oauth_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797935142945,
+      "tag": "0002_catalog_and_runs",
+      "breakpoints": true
     }
   ]
 }

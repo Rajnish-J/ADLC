@@ -24,7 +24,11 @@ describe('migrations', () => {
     expect(
       await column(sql`select table_name as value from information_schema.tables
         where table_schema = 'public' order by table_name`),
-    ).toEqual(['oauth_identities', 'organizations', 'project_members', 'projects', 'users'])
+    ).toEqual([
+      ...['agents', 'oauth_identities', 'organizations', 'project_agents', 'project_members', 'projects'],
+      ...['run_changes', 'run_evaluations', 'run_events', 'run_feedback', 'run_steps', 'runs'],
+      ...['skills', 'step_assignments', 'users', 'workflows'],
+    ])
   })
 
   it('create the expected enums', async () => {
@@ -32,10 +36,25 @@ describe('migrations', () => {
       await column(sql`select t.typname || ': ' || string_agg(e.enumlabel, ', ' order by e.enumsortorder) as value
         from pg_type t join pg_enum e on e.enumtypid = t.oid group by t.typname order by t.typname`),
     ).toEqual([
+      'catalog_source: builtin, platform, repository',
+      'execution_target: local, server',
       'oauth_provider: google, github',
       'org_role: org_admin, member',
       'project_role: owner, lead, developer, viewer',
+      'run_driver: extension, orchestrator',
+      'run_origin: extension, server, web',
+      'run_status: requested, queued, running, awaiting_approval, completed, failed, cancelled, expired',
+      'run_step_status: running, succeeded, failed, skipped, blocked',
+      'step_assignment_status: pending, delivered, submitted, cancelled',
+      'step_phase: plan, execute',
     ])
+  })
+
+  it('reserve an empty orchestrator schema for LangGraph', async () => {
+    expect(
+      await column(sql`select n.nspname || ': ' || count(c.oid) as value from pg_namespace n
+        left join pg_class c on c.relnamespace = n.oid where n.nspname = 'orchestrator' group by n.nspname`),
+    ).toEqual(['orchestrator: 0'])
   })
 
   it('index lookups by email, project key and membership', async () => {
@@ -48,6 +67,19 @@ describe('migrations', () => {
         'project_members_user_id_idx',
         'oauth_identities_provider_provider_account_id_pk',
         'oauth_identities_user_id_idx',
+      ]),
+    )
+  })
+
+  it('index the run lists, open assignments and workflows of a project', async () => {
+    const indexes = await column(sql`select indexname as value from pg_indexes where schemaname = 'public'`)
+    expect(indexes).toEqual(
+      expect.arrayContaining([
+        'runs_project_id_status_idx',
+        'runs_project_id_created_at_idx',
+        'runs_user_id_status_idx',
+        'step_assignments_run_id_status_idx',
+        'workflows_project_id_idx',
       ]),
     )
   })
