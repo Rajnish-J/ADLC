@@ -44,6 +44,33 @@ it('passes on the exit code', () => {
   expect(run('process.exit(3)').status).toBe(3)
 })
 
+it('exits with 127 when the command does not exist', () => {
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    [script, `--file=${join(dir, '.env')}`, 'adlc-no-such-command'],
+    {
+      env: { PATH: process.env.PATH },
+      encoding: 'utf8',
+    },
+  )
+  expect(status).toBe(127)
+  expect(stderr).toContain('Could not run adlc-no-such-command')
+})
+
+// npm and npx are .cmd files on Windows, and cmd.exe parses their arguments again.
+it.runIf(process.platform === 'win32')('runs a .cmd file from PATH with its arguments whole', () => {
+  writeFileSync(join(dir, 'adlc-echo.cmd'), '@echo off\r\necho %~1\r\n')
+  const { status, stdout } = spawnSync(
+    process.execPath,
+    [script, `--file=${join(dir, '.env')}`, 'adlc-echo', 'two words'],
+    {
+      env: { PATH: `${dir};${process.env.PATH}` },
+      encoding: 'utf8',
+    },
+  )
+  expect([status, stdout.trim()]).toEqual([0, 'two words'])
+})
+
 it('explains its usage when there is no command', () => {
   const { status, stderr } = spawnSync(process.execPath, [script], { encoding: 'utf8' })
   expect(status).toBe(2)
