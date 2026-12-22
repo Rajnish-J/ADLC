@@ -20,6 +20,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "npm run build:packages && vitest run",
+    "test:db": "npm run build:packages && node scripts/with-env.mjs vitest run --config vitest.db.config.ts",
     "build": "npm run build --workspaces --if-present",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",

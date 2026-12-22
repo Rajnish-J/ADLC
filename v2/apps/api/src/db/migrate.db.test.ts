@@ -1,0 +1,62 @@
+import { sql } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { withDb } from './client.js'
+import { runMigrations } from './migrate.js'
+import { createTestDatabase } from './testDatabase.js'
+
+let database: Awaited<ReturnType<typeof createTestDatabase>>
+
+async function column(query: ReturnType<typeof sql>): Promise<unknown[]> {
+  const { rows } = await withDb(database.url, (db) => db.execute<{ value: unknown }>(query))
+  return rows.map((row) => row.value)
+}
+const applied = () => column(sql`select hash as value from drizzle.__drizzle_migrations order by id`)
+
+beforeAll(async () => {
+  database = await createTestDatabase()
+  await withDb(database.url, runMigrations)
+})
+afterAll(() => database?.drop())
+
+describe('migrations', () => {
+  it('create the expected tables', async () => {
+    expect(
+      await column(sql`select table_name as value from information_schema.tables
+        where table_schema = 'public' order by table_name`),
+    ).toEqual(['organizations', 'project_members', 'projects', 'users'])
+  })
+
+  it('create the expected enums', async () => {
+    expect(
+      await column(sql`select t.typname || ': ' || string_agg(e.enumlabel, ', ' order by e.enumsortorder) as value
+        from pg_type t join pg_enum e on e.enumtypid = t.oid group by t.typname order by t.typname`),
+    ).toEqual(['org_role: org_admin, member', 'project_role: owner, lead, developer, viewer'])
+  })
+
+  it('index lookups by email, project key and membership', async () => {
+    const indexes = await column(sql`select indexname as value from pg_indexes where schemaname = 'public'`)
+    expect(indexes).toEqual(
+      expect.arrayContaining([
+        'users_email_unique',
+        'projects_org_id_key_unique',
+        'project_members_project_id_user_id_pk',
+        'project_members_user_id_idx',
+      ]),
+    )
+  })
+
+  it('are safe to run again', async () => {
+    const before = await applied()
+    expect(before.length).toBeGreaterThan(0)
+    await withDb(database.url, runMigrations)
+    expect(await applied()).toEqual(before)
+  })
+
+  it('refuse an email that is not lowercase', async () => {
+    const insert = withDb(database.url, (db) =>
+      db.execute(sql`with org as (insert into organizations (name, slug) values ('Test', 'test') returning id)
+        insert into users (org_id, email, display_name) select id, 'Mixed@Example.com', 'Mixed' from org`),
+    )
+    await expect(insert).rejects.toMatchObject({ cause: { constraint: 'users_email_lowercase' } })
+  })
+})

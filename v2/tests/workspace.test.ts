@@ -53,7 +53,7 @@ describe('root package.json', () => {
   })
 
   it.each([
-    ...['typecheck', 'lint', 'test', 'build'],
+    ...['typecheck', 'lint', 'test', 'test:db', 'build'],
     ...['db:up', 'db:down', 'db:migrate', 'db:seed', 'dev:api', 'dev:web', 'dev:orchestrator'],
   ])('has a %s script', (script) => {
     expect(root.scripts[script]).toBeTruthy()

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
-import { EnvError, loadApiConfig, loadWebConfig, notConfigured, type Env } from '@adlc/core/env'
+import { EnvError, loadApiConfig, loadDatabaseUrl, loadWebConfig, notConfigured, type Env } from '@adlc/core/env'
 import { describe, expect, it } from 'vitest'
 
 interface Case {
@@ -72,6 +72,11 @@ describe('loadApiConfig', () => {
 it('the web app needs neither the database nor the orchestrator token', () => {
   expect(problemsOf(() => loadWebConfig({}))).toEqual([])
   expect(problemsOf(() => loadWebConfig({ AUTH_MODE: 'entra' }))).toEqual(['AUTH_MODE must be dev or oauth.'])
+})
+
+it('migrations and seed need only the database address', () => {
+  expect(loadDatabaseUrl({ DATABASE_URL: 'postgres://u:p@db/db' })).toBe('postgres://u:p@db/db')
+  expect(problemsOf(() => loadDatabaseUrl({}))).toEqual(['DATABASE_URL is required.'])
 })
 
 describe('.env.example', () => {
