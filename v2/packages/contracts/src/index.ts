@@ -1,6 +1,7 @@
 // Request and response schemas, enums and event types are added here by the data model tasks.
 import { PLATFORM_NAME } from '@adlc/core'
 
+export * from './accessTokens.js'
 export * from './activity.js'
 export * from './auth.js'
 export * from './boards.js'

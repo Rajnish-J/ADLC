@@ -81,7 +81,7 @@ Every auth, member, story, workflow, run and repository mutation writes actor, a
 - [x] #11 [Auth] GitHub OAuth sign-in
 - [x] #12 [Auth] BFF sessions and API bearer verification
 - [x] #13 [Auth] Env-gated dev bypass
-- [ ] #14 [Auth] Personal access tokens for the extension
+- [x] #14 [Auth] Personal access tokens for the extension
 - [ ] #15 [Auth] RBAC enforcement
 - [ ] #16 [Auth] Audit log
 

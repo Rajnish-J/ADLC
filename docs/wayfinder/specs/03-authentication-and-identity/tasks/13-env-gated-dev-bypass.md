@@ -2,7 +2,7 @@
 issue: 13
 title: "[Auth] Env-gated dev bypass"
 url: https://github.com/Rajnish-J/ADLC/issues/13
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: [Rajnish-J]
 parent: "#66 [Spec] Authentication and identity"

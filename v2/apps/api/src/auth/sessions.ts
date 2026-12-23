@@ -1,9 +1,10 @@
 // Server-side sessions (ADR 0006, Web sessions). The database's clock decides every expiry.
 import { createHash, randomBytes } from 'node:crypto'
-import { SESSION_IDLE_SECONDS, SESSION_MAX_SECONDS } from '@adlc/contracts'
+import { RECENT_SIGN_IN_SECONDS, SESSION_IDLE_SECONDS, SESSION_MAX_SECONDS } from '@adlc/contracts'
 import { and, eq, gt, isNull, lt, sql, type SQL } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
-import { organizations, sessions, users } from '../db/schema.js'
+import { auditLog, organizations, sessions, users } from '../db/schema.js'
+import { revokeUserAccessTokens } from './tokens.js'
 
 /** What the database stores for a session id, and what the `sid` claim carries. */
 export const hashSessionId = (sessionId: string): string => createHash('sha256').update(sessionId).digest('hex')
@@ -61,10 +62,45 @@ export async function revokeUserSessions(db: Pick<Db, 'update'>, userId: string)
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)))
 }
 
-/** The user of a live session and their organization, or null. Using a session slides its expiry. */
+/**
+ * Ends every session of the person behind a live session, and their personal access tokens too when asked. False when
+ * the session is not live, and then nothing changes.
+ */
+export function signOutEverywhere(db: Db, sid: string, revokeTokens: boolean): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [user] = await tx
+      .select({ id: users.id, orgId: users.orgId })
+      .from(sessions)
+      .innerJoin(users, eq(users.id, sessions.userId))
+      .where(and(eq(sessions.id, sid), isLive(), isNull(users.deletedAt)))
+    if (!user) return false
+    await revokeUserSessions(tx, user.id)
+    const tokensRevoked = revokeTokens ? await revokeUserAccessTokens(tx, user.id) : 0
+    await tx.insert(auditLog).values({
+      orgId: user.orgId,
+      actorId: user.id,
+      action: 'user.signed_out_everywhere',
+      targetType: 'user',
+      targetId: user.id,
+      after: { tokensRevoked, authMethod: 'session' },
+      client: 'web',
+    })
+    return true
+  })
+}
+
+/**
+ * The user of a live session, their organization and whether the sign-in is recent, or null. Using a session slides
+ * its expiry.
+ */
 export async function useSession(db: Db, sid: string, userId: string) {
   const [found] = await db
-    .select({ user: users, organization: organizations })
+    .select({
+      user: users,
+      organization: organizations,
+      // Rotation keeps the sign-in time, so it never makes an old sign-in recent.
+      recentSignIn: sql<boolean>`${sessions.createdAt} > now() - make_interval(secs => ${RECENT_SIGN_IN_SECONDS})`,
+    })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .innerJoin(organizations, eq(organizations.id, users.orgId))

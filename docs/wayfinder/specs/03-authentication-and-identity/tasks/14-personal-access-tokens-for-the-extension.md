@@ -4,7 +4,7 @@ title: "[Auth] Personal access tokens for the extension"
 url: https://github.com/Rajnish-J/ADLC/issues/14
 state: open
 labels: [wayfinder:task]
-assignees: []
+assignees: [Rajnish-J]
 parent: "#66 [Spec] Authentication and identity"
 blocked_by:
   - "#12 [Auth] BFF sessions and API bearer verification"
@@ -25,12 +25,12 @@ As a developer, I want personal access tokens so that the VS Code extension can 
 
 ## Acceptance criteria
 
-- [ ] Create, list and revoke PATs from the web settings page.
-- [ ] Tokens use the `sdlc_pat_` prefix, are hashed at rest and shown once.
-- [ ] PAT auth works on the API and records `authMethod = token`.
-- [ ] A PAT cannot list or mint other tokens; it can revoke itself.
-- [ ] Expiry and `last_used_at` are recorded.
-- [ ] Tests cover creation, use, revocation and privilege boundaries.
+- [x] Create, list and revoke PATs from the web settings page.
+- [x] Tokens use the `sdlc_pat_` prefix, are hashed at rest and shown once.
+- [x] PAT auth works on the API and records `authMethod = token`.
+- [x] A PAT cannot list or mint other tokens; it can revoke itself.
+- [x] Expiry and `last_used_at` are recorded.
+- [x] Tests cover creation, use, revocation and privilege boundaries.
 
 ## Notes
 

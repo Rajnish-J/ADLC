@@ -14,6 +14,7 @@ import {
   type DevUser,
   type SignInCall,
   type SignInResponse,
+  type SignOutEverywhereRequest,
 } from '@adlc/contracts'
 import type { SigningKey } from '@adlc/core/env'
 import { importJWK, SignJWT } from 'jose'
@@ -90,6 +91,19 @@ export async function signInAtApi(access: ApiAccess, call: SignInCall): Promise<
 export async function signOutAtApi(access: ApiAccess, { sessionId }: Session): Promise<void> {
   const response = await callInternal(access, '/internal/auth/sign-out', { sid: sessionHash(sessionId) })
   if (response.status !== 204) throw new Error(`the API answered ${response.status}`)
+}
+
+/** Ends every session of this person. False when this session is no longer live, so nothing was revoked. */
+export async function signOutEverywhereAtApi(
+  access: ApiAccess,
+  { sessionId }: Session,
+  revokeTokens: boolean,
+): Promise<boolean> {
+  const call: SignOutEverywhereRequest = { sid: sessionHash(sessionId), revokeTokens }
+  const response = await callInternal(access, '/internal/auth/sign-out-everywhere', call)
+  if (response.status === 401) return false
+  if (response.status !== 204) throw new Error(`the API answered ${response.status}`)
+  return true
 }
 
 /** The seeded users dev mode can sign in as. Throws when the API does not give them. */
