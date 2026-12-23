@@ -1,5 +1,5 @@
 // Starts the API. Settings are checked first, so a bad one stops it with a message.
-import { EnvError, loadApiConfig, loadPublicKeys, notConfigured } from '@adlc/core/env'
+import { EnvError, loadApiConfig, loadPublicKeys, notConfigured, requireOauthSecrets } from '@adlc/core/env'
 import { buildApp } from './app.js'
 import { openDb } from './db/client.js'
 
@@ -8,6 +8,7 @@ const PORT = 4000
 
 try {
   const config = loadApiConfig(process.env)
+  requireOauthSecrets(process.env, 'api')
   const publicKeys = loadPublicKeys(process.env)
   const missing = notConfigured(config)
   if (!publicKeys) missing.push('sign-in keys')

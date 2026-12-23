@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto'
+import { createHash, generateKeyPairSync } from 'node:crypto'
 import { decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { finishGoogleSignIn, startGoogleSignIn } from './google.ts'
@@ -8,7 +8,7 @@ vi.mock('server-only', () => ({}))
 const WEB = 'https://adlc.example.com'
 const SECRET = 'google-client-secret'
 const ACCESS_TOKEN = 'google-access-token'
-const USER = { userId: '7f0c1f0e-3a63-4a39-9f0c-0b7f1c1c2a11', outcome: 'created' }
+const USER = { userId: '7f0c1f0e-3a63-4a39-9f0c-0b7f1c1c2a11', outcome: 'created', sessionId: 's'.repeat(43) }
 const PERSON = {
   sub: '1234567890',
   email: 'Ada@example.com',
@@ -54,6 +54,7 @@ function signIdToken({ claims, issuer, audience, expires = 3600, key }: TokenCha
 beforeEach(async () => {
   const { x, d } = generateKeyPairSync('ed25519').privateKey.export({ format: 'jwk' })
   vi.stubEnv('AUTH_MODE', 'oauth')
+  vi.stubEnv('AUTH_SESSION_SECRET', 'a-session-secret-of-32-characters')
   vi.stubEnv('WEB_URL', WEB)
   vi.stubEnv('API_URL', 'http://api.internal:4000')
   vi.stubEnv('GOOGLE_CLIENT_ID', 'client-id')
@@ -261,4 +262,18 @@ it('never gives the browser or the log a secret or a token', async () => {
   for (const secret of [SECRET, ACCESS_TOKEN, idToken, internalToken, signingKey]) {
     expect(seen.join('\n') + log).not.toContain(secret)
   }
+})
+
+it('starts a session in an encrypted cookie, and replaces the one the browser had', async () => {
+  const first = await signIn()
+  const issued = first.headers.getSetCookie().find((value) => value.startsWith('__Host-adlc_session='))!
+  expect(issued).toMatch(/; Path=\/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure$/)
+  expect(issued).not.toContain(USER.sessionId)
+  expect(apiCalls[0]!.body).not.toHaveProperty('previousSid')
+
+  const { cookie, state } = await start()
+  const both = `${cookie.split(';')[0]}; ${issued.split(';')[0]}`
+  const url = `${WEB}/api/auth/google/callback?${new URLSearchParams({ state, code: 'the-code' })}`
+  await finishGoogleSignIn(new Request(url, { headers: { cookie: both } }))
+  expect(apiCalls[1]!.body).toHaveProperty('previousSid', createHash('sha256').update(USER.sessionId).digest('hex'))
 })

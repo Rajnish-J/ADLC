@@ -1,0 +1,26 @@
+// For pages: reads from the API as the signed-in person, and sends anyone without a live session to /login.
+// /login never calls this, so the redirect cannot loop.
+import 'server-only'
+import { headers } from 'next/headers.js'
+import { redirect } from 'next/navigation.js'
+import { mintBearer } from './apiClient.ts'
+import { safeReturnPath } from './returnPath.ts'
+import { readWebAuth, requestSession } from './webAuth.ts'
+
+const TIMEOUT_MS = 10_000
+
+/** GET `path` at the API. `returnTo` is the page to come back to after signing in. */
+export async function getFromApi(path: `/${string}`, returnTo = '/'): Promise<unknown> {
+  const login = `/login?${new URLSearchParams({ returnTo: safeReturnPath(returnTo) })}`
+  const auth = readWebAuth()
+  const session = auth && (await requestSession(auth, (await headers()).get('cookie')))
+  if (!auth || !session) redirect(login)
+  const response = await fetch(new URL(path, auth.apiUrl), {
+    headers: { authorization: `Bearer ${await mintBearer(auth, session)}` },
+    redirect: 'error',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+  if (response.status === 401) redirect(login)
+  if (!response.ok) throw new Error(`The API answered ${response.status}`)
+  return response.json()
+}

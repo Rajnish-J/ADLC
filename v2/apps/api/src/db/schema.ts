@@ -205,6 +205,23 @@ export const oauthIdentities = pgTable(
   ],
 )
 
+/** One row per signed-in browser (ADR 0006, Web sessions). */
+export const sessions = pgTable(
+  'sessions',
+  {
+    /** The SHA-256 of the session id, so a leak of this table yields no live session. */
+    id: text('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt,
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (table) => [index('sessions_user_id_idx').on(table.userId)],
+)
+
 export const projects = pgTable(
   'projects',
   {

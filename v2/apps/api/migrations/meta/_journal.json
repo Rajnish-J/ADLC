@@ -64,6 +64,13 @@
       "when": 1798006412642,
       "tag": "0008_sign_up_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798025774171,
+      "tag": "0009_sessions",
+      "breakpoints": true
     }
   ]
 }

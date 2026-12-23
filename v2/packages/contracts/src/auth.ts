@@ -1,4 +1,4 @@
-// Sign-in: what the web app sends to the API's internal auth routes after a provider has verified a person, and the
+// Sign-in and sessions: the tokens the web app signs for the API, what it sends to the internal auth routes, and the
 // errors a sign-in can end with. The rules are in docs/adr/0006-identity-linking-and-session-model.md.
 import { z } from 'zod'
 import { OAuthProviderSchema } from './roles.js'
@@ -9,6 +9,19 @@ export const INTERNAL_AUTH_AUDIENCE = 'adlc-api-auth'
 export const TOKEN_TYPE = 'adlc+jwt'
 /** The longest an internal auth token may live, in seconds. */
 export const INTERNAL_TOKEN_SECONDS = 60
+/** The audience of the bearer the web app sends to every other route, for a signed-in person. */
+export const API_AUDIENCE = 'adlc-api'
+/** The longest a bearer may live, in seconds. */
+export const API_TOKEN_SECONDS = 5 * 60
+
+/** A session ends this long after its last use, and at the latest this long after sign-in. */
+export const SESSION_IDLE_SECONDS = 7 * 24 * 60 * 60
+export const SESSION_MAX_SECONDS = 30 * 24 * 60 * 60
+
+/** The session id: 32 random bytes in base64url. Only the browser's encrypted cookie holds it. */
+export const SessionIdSchema = z.string().regex(/^[\w-]{43}$/)
+/** The SHA-256 of a session id in hex (the `sid` claim). It is what the database stores. */
+export const SessionHashSchema = z.string().regex(/^[0-9a-f]{64}$/)
 
 /** Emails are compared after this and nothing else: only A to Z change, and dots and +tags stay. */
 export function normalizeEmail(email: string): string {
@@ -45,6 +58,21 @@ export const SignInResultSchema = z.object({
   outcome: z.enum(SIGN_IN_OUTCOMES),
 })
 export type SignInResult = z.infer<typeof SignInResultSchema>
+
+/** The body of POST /internal/auth/sign-in. */
+export const SignInCallSchema = SignInRequestSchema.extend({
+  /** The session this browser had before. It is revoked. */
+  previousSid: SessionHashSchema.optional(),
+})
+export type SignInCall = z.infer<typeof SignInCallSchema>
+
+/** Its answer: who signed in, and the new session. */
+export const SignInResponseSchema = SignInResultSchema.extend({ sessionId: SessionIdSchema })
+export type SignInResponse = z.infer<typeof SignInResponseSchema>
+
+/** The body of POST /internal/auth/sign-out. */
+export const SignOutRequestSchema = z.object({ sid: SessionHashSchema })
+export type SignOutRequest = z.infer<typeof SignOutRequestSchema>
 
 export const SIGN_IN_ERRORS = [
   'consent_denied',

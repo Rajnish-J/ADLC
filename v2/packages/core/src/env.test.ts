@@ -8,6 +8,7 @@ import {
   loadSigningKey,
   loadWebConfig,
   notConfigured,
+  requireOauthSecrets,
   type Env,
 } from '@adlc/core/env'
 import { describe, expect, it } from 'vitest'
@@ -108,4 +109,18 @@ describe('.env.example', () => {
     loadPublicKeys(recording)
     expect(Object.keys(example).sort()).toEqual([...used].sort())
   })
+})
+
+it('requires the session secrets of each service in oauth mode only', () => {
+  expect(problemsOf(() => requireOauthSecrets({}, 'web'))).toEqual([
+    'AUTH_SESSION_SECRET is required.',
+    'AUTH_SIGNING_KEY is required.',
+  ])
+  expect(problemsOf(() => requireOauthSecrets({ AUTH_SESSION_SECRET: 'short', AUTH_SIGNING_KEY: 'k' }, 'web'))).toEqual(
+    ['AUTH_SESSION_SECRET must be at least 32 characters (openssl rand -base64 32).'],
+  )
+  expect(problemsOf(() => requireOauthSecrets({ AUTH_MODE: 'oauth' }, 'api'))).toEqual(['AUTH_JWKS is required.'])
+  expect(() => requireOauthSecrets({ AUTH_JWKS: '{}' }, 'api')).not.toThrow()
+  expect(() => requireOauthSecrets({ AUTH_MODE: 'dev' }, 'web')).not.toThrow()
+  expect(() => requireOauthSecrets({ AUTH_MODE: 'dev' }, 'api')).not.toThrow()
 })

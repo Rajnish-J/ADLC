@@ -338,6 +338,74 @@ The longest an internal auth token may live, in seconds.
 60
 ```
 
+### API_AUDIENCE
+
+The audience of the bearer the web app sends to every other route, for a signed-in person.
+
+```json
+"adlc-api"
+```
+
+### API_TOKEN_SECONDS
+
+The longest a bearer may live, in seconds.
+
+```json
+300
+```
+
+### SESSION_IDLE_SECONDS
+
+A session ends this long after its last use, and at the latest this long after sign-in.
+
+```json
+604800
+```
+
+### SESSION_MAX_SECONDS
+
+```json
+2592000
+```
+
+### SessionIdSchema
+
+The session id: 32 random bytes in base64url. Only the browser's encrypted cookie holds it.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of SessionIdSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "pattern": "^[\\w-]{43}$"
+}
+```
+
+</details>
+
+### SessionHashSchema
+
+The SHA-256 of a session id in hex (the `sid` claim). It is what the database stores.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of SessionHashSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "pattern": "^[0-9a-f]{64}$"
+}
+```
+
+</details>
+
 ### normalizeEmail()
 
 Emails are compared after this and nothing else: only A to Z change, and dots and +tags stay.
@@ -480,6 +548,182 @@ Values: `returning`, `created`, `linked`
   "required": [
     "userId",
     "outcome"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SignInCallSchema
+
+The body of POST /internal/auth/sign-in.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `provider` | `"google" \| "github"` | yes |  |
+| `providerAccountId` | `string` | yes |  |
+| `email` | `string (email)` | yes |  |
+| `emailVerified` | `boolean` | yes |  |
+| `hostedDomain` | `string \| null` | yes |  |
+| `displayName` | `string \| null` | yes |  |
+| `avatarUrl` | `string (uri) \| null` | yes |  |
+| `previousSid` | `string` | no | The session this browser had before. It is revoked. |
+
+<details>
+<summary>JSON Schema of SignInCallSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "google",
+        "github"
+      ]
+    },
+    "providerAccountId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "email": {
+      "type": "string",
+      "maxLength": 320,
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+    },
+    "emailVerified": {
+      "type": "boolean"
+    },
+    "hostedDomain": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 255
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "displayName": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "avatarUrl": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 2048,
+          "format": "uri"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "previousSid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "provider",
+    "providerAccountId",
+    "email",
+    "emailVerified",
+    "hostedDomain",
+    "displayName",
+    "avatarUrl"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SignInResponseSchema
+
+Its answer: who signed in, and the new session.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `userId` | `string (uuid)` | yes |  |
+| `outcome` | `"returning" \| "created" \| "linked"` | yes |  |
+| `sessionId` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of SignInResponseSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "userId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "returning",
+        "created",
+        "linked"
+      ]
+    },
+    "sessionId": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    }
+  },
+  "required": [
+    "userId",
+    "outcome",
+    "sessionId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SignOutRequestSchema
+
+The body of POST /internal/auth/sign-out.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sid` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of SignOutRequestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "sid"
   ],
   "additionalProperties": false
 }

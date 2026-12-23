@@ -8,7 +8,7 @@ vi.mock('server-only', () => ({}))
 const WEB = 'https://adlc.example.com'
 const SECRET = 'github-client-secret'
 const ACCESS_TOKEN = 'ghu_access-token'
-const USER = { userId: '7f0c1f0e-3a63-4a39-9f0c-0b7f1c1c2a11', outcome: 'created' }
+const USER = { userId: '7f0c1f0e-3a63-4a39-9f0c-0b7f1c1c2a11', outcome: 'created', sessionId: 's'.repeat(43) }
 const PROFILE = {
   id: 583231,
   login: 'ada',
@@ -32,6 +32,7 @@ let tokenRequest: URLSearchParams
 beforeEach(() => {
   const { x, d } = generateKeyPairSync('ed25519').privateKey.export({ format: 'jwk' })
   vi.stubEnv('AUTH_MODE', 'oauth')
+  vi.stubEnv('AUTH_SESSION_SECRET', 'a-session-secret-of-32-characters')
   vi.stubEnv('WEB_URL', WEB)
   vi.stubEnv('API_URL', 'http://api.internal:4000')
   vi.stubEnv('GITHUB_CLIENT_ID', 'client-id')
