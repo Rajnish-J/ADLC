@@ -2,7 +2,7 @@
 issue: 12
 title: "[Auth] BFF sessions and API bearer verification"
 url: https://github.com/Rajnish-J/ADLC/issues/12
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#66 [Spec] Authentication and identity"
