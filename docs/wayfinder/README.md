@@ -17,7 +17,7 @@ There are two levels: **specs** and their **sub-issues**.
 
 ```
 map.md                  #1   the map: destination, rules, open questions, out of scope
-execution-plan.md       #75  iterations and the order to work things in
+execution-plan.md       #75  the sprint and the order to work things in
 specs/
   01-foundation-.../
     spec.md                  the spec: the source of truth for scope and acceptance criteria
@@ -57,7 +57,7 @@ A spec is blocked by the sub-issues it needs from other specs, and opens when th
 **closed**. Merging a PR to `develop` does not close its issues, so close them by hand after merging.
 A task in a blocked spec may open earlier than the spec itself.
 
-`next.mjs` shows what is ready. #75 lists what each spec waits for and its iteration.
+`next.mjs` shows what is ready. #75 lists what each spec waits for.
 
 ## Working a task
 

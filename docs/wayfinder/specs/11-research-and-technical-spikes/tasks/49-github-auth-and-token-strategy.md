@@ -2,7 +2,7 @@
 issue: 49
 title: "[Research] GitHub auth and token strategy"
 url: https://github.com/Rajnish-J/ADLC/issues/49
-state: open
+state: closed
 labels: [wayfinder:research]
 assignees: []
 parent: "#74 [Spec] Research and technical spikes"

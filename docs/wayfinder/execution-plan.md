@@ -1,6 +1,6 @@
 ---
 issue: 75
-title: "[Plan] v2 execution plan, specs and iterations"
+title: "[Plan] v2 execution plan, specs and sprint"
 url: https://github.com/Rajnish-J/ADLC/issues/75
 state: open
 labels: [wayfinder:map]
@@ -10,13 +10,13 @@ blocked_by: []
 blocking: []
 ---
 
-# [Plan] v2 execution plan, specs and iterations
+# [Plan] v2 execution plan, specs and sprint
 
 > Generated from GitHub issue [#75](https://github.com/Rajnish-J/ADLC/issues/75). Do not edit here: edit the issue, then run `node docs/wayfinder/sync.mjs`.
 
 ## Purpose
 
-This is the execution plan for the v2 rebuild. It explains how the map, specs, tasks and project iterations fit together, and the order to work them.
+This is the execution plan for the v2 rebuild. It explains how the map, specs, tasks and the sprint fit together, and the order to work them.
 
 ## Hierarchy
 
@@ -43,31 +43,23 @@ This is the execution plan for the v2 rebuild. It explains how the map, specs, t
 
 A blocked spec cannot be finished in full yet. Some of its tasks may open earlier.
 
-## Iteration plan (7 one-week iterations)
+## Sprint
 
-Start Monday 2026-12-21. Every spec and task is assigned to exactly one iteration in the ADLC project. The map and this plan stay outside the iterations.
+There is one sprint, "Sprint 1", with no start or end date. It holds every spec (#64-#74) and all of their sub-issues. The map and this plan stay outside it.
 
-| Iteration | Dates | Specs | Tasks |
-|---|---|---|---|
-| 1 - Foundation and research | Dec 21-27 | #64, #74 | #2-#5, #49, #50 |
-| 2 - Data model | Dec 28-Jan 3 | #65 | #6, #51, #7, #8 |
-| 3 - Auth | Jan 4-10 | #66 | #9-#16 |
-| 4 - AI and API | Jan 11-17 | #67, #68 | #52, #17, #18, #19-#25 |
-| 5 - Engine and repos | Jan 18-24 | #69, #71 | #27-#32, #40, #26, #41 |
-| 6 - Web and extension | Jan 25-31 | #70, #72 | #33-#39, #42-#44 |
-| 7 - Launch | Feb 1-7 | #73 | #45-#48 |
+The blockers set the order of work, not the calendar. The spec index above shows what each spec waits for.
 
 ## How work moves
 
-1. Open the current iteration in the ADLC project.
+1. Open the "Sprint 1" view in the ADLC project.
 2. Read the spec before starting a task.
 3. Claim a task by assigning it, then work its acceptance criteria.
 4. Close the task and move it to the map Decisions so far when it resolves a decision.
-5. At iteration end, roll unfinished or blocked tasks into the next iteration and note why.
+5. Unfinished or blocked tasks stay in the sprint. Note on the issue why a task is blocked.
 
 ## Rules
 
 - Resolve #49 and #50 first so #11, #29 and #40 are not delayed.
-- A task that is still blocked at iteration start stays in the backlog.
+- A blocked task stays in Backlog until its blockers close.
 - The spec issue is the source of truth for scope.
 - The project contains the map, this plan, all specs and all tasks.

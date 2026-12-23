@@ -2,7 +2,7 @@
 issue: 74
 title: "[Spec] Research and technical spikes"
 url: https://github.com/Rajnish-J/ADLC/issues/74
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"
