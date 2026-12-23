@@ -11,6 +11,7 @@ HTTP routes are not listed yet. The API answers only `GET /health` until the API
 ## Modules
 
 - [activity](#activity)
+- [auth](#auth)
 - [boards](#boards)
 - [catalog](#catalog)
 - [identity](#identity)
@@ -302,6 +303,302 @@ Type: `"web" | "extension" | "api"`
     "after",
     "client",
     "createdAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## auth
+
+Source: [`auth.ts`](../../v2/packages/contracts/src/auth.ts)
+
+### INTERNAL_AUTH_AUDIENCE
+
+The audience of the token the web app sends to the API's internal auth routes.
+
+```json
+"adlc-api-auth"
+```
+
+### TOKEN_TYPE
+
+The `typ` header of every token the web app signs.
+
+```json
+"adlc+jwt"
+```
+
+### INTERNAL_TOKEN_SECONDS
+
+The longest an internal auth token may live, in seconds.
+
+```json
+60
+```
+
+### normalizeEmail()
+
+Emails are compared after this and nothing else: only A to Z change, and dots and +tags stay.
+
+A helper function. See the source for its signature.
+
+### emailDomain()
+
+The part after the last @, in lowercase.
+
+A helper function. See the source for its signature.
+
+### SignInRequestSchema
+
+What the provider said about the person, after the web app verified it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `provider` | `"google" \| "github"` | yes |  |
+| `providerAccountId` | `string` | yes | The provider's own id for the account: the `sub` claim for Google. |
+| `email` | `string (email)` | yes |  |
+| `emailVerified` | `boolean` | yes |  |
+| `hostedDomain` | `string \| null` | yes | The Google Workspace domain (`hd` claim). Null for other accounts. |
+| `displayName` | `string \| null` | yes |  |
+| `avatarUrl` | `string (uri) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of SignInRequestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "google",
+        "github"
+      ]
+    },
+    "providerAccountId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "email": {
+      "type": "string",
+      "maxLength": 320,
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+    },
+    "emailVerified": {
+      "type": "boolean"
+    },
+    "hostedDomain": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 255
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "displayName": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "avatarUrl": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 2048,
+          "format": "uri"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "provider",
+    "providerAccountId",
+    "email",
+    "emailVerified",
+    "hostedDomain",
+    "displayName",
+    "avatarUrl"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SIGN_IN_OUTCOMES
+
+Values: `returning`, `created`, `linked`
+
+### SignInResultSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `userId` | `string (uuid)` | yes |  |
+| `outcome` | `"returning" \| "created" \| "linked"` | yes | Whether the user was known, is new, or got this identity added. |
+
+<details>
+<summary>JSON Schema of SignInResultSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "userId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "returning",
+        "created",
+        "linked"
+      ]
+    }
+  },
+  "required": [
+    "userId",
+    "outcome"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SIGN_IN_ERRORS
+
+Values: `consent_denied`, `state_invalid`, `state_expired`, `email_unverified`, `signup_not_allowed`, `account_exists`, `provider_error`, `sign_in_failed`, `not_configured`
+
+### SignInErrorCodeSchema
+
+Type: `"consent_denied" | "state_invalid" | "state_expired" | "email_unverified" | "signup_not_allowed" | "account_exists" | "provider_error" | "sign_in_failed" | "not_configured"`
+
+<details>
+<summary>JSON Schema of SignInErrorCodeSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "consent_denied",
+    "state_invalid",
+    "state_expired",
+    "email_unverified",
+    "signup_not_allowed",
+    "account_exists",
+    "provider_error",
+    "sign_in_failed",
+    "not_configured"
+  ]
+}
+```
+
+</details>
+
+### SIGN_IN_ERROR_DETAILS
+
+The HTTP status and the message for the person, per error.
+
+```json
+{
+  "consent_denied": {
+    "status": 403,
+    "message": "Sign-in was cancelled."
+  },
+  "state_invalid": {
+    "status": 400,
+    "message": "This sign-in link is not valid. Start again."
+  },
+  "state_expired": {
+    "status": 400,
+    "message": "This sign-in took too long. Start again."
+  },
+  "email_unverified": {
+    "status": 403,
+    "message": "Verify your email address with your provider, then sign in again."
+  },
+  "signup_not_allowed": {
+    "status": 403,
+    "message": "This account has no access. Ask an administrator for an invitation."
+  },
+  "account_exists": {
+    "status": 409,
+    "message": "An account with this email exists. Sign in with your other provider and link this one from Settings."
+  },
+  "provider_error": {
+    "status": 502,
+    "message": "The sign-in provider did not confirm your account. Try again."
+  },
+  "sign_in_failed": {
+    "status": 502,
+    "message": "Sign-in is not available right now. Try again later."
+  },
+  "not_configured": {
+    "status": 503,
+    "message": "This sign-in method is not configured."
+  }
+}
+```
+
+### SignInErrorSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `error` | `"consent_denied" \| "state_invalid" \| "state_expired" \| "email_unverified" \| "signup_not_allowed" \| "account_exists" \| "provider_error" \| "sign_in_failed" \| "not_configured"` | yes |  |
+| `message` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of SignInErrorSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "error": {
+      "type": "string",
+      "enum": [
+        "consent_denied",
+        "state_invalid",
+        "state_expired",
+        "email_unverified",
+        "signup_not_allowed",
+        "account_exists",
+        "provider_error",
+        "sign_in_failed",
+        "not_configured"
+      ]
+    },
+    "message": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "error",
+    "message"
   ],
   "additionalProperties": false
 }

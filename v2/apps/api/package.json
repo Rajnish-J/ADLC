@@ -19,6 +19,7 @@
     "@adlc/core": "*",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
+    "jose": "^6.3.1",
     "pg": "^8.23.1"
   },
   "devDependencies": {

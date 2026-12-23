@@ -26,8 +26,8 @@ describe('migrations', () => {
       await column(sql`select table_name as value from information_schema.tables
         where table_schema = 'public' order by table_name`),
     ).toEqual([
-      ...['agents', 'audit_log', 'git_connections', 'github_user_tokens', 'memory_items', 'oauth_identities'],
-      'organizations',
+      ...['agents', 'audit_log', 'git_connections', 'github_user_tokens', 'invitations', 'memory_items'],
+      ...['oauth_identities', 'organization_email_domains', 'organizations'],
       ...['project_agents', 'project_boards', 'project_members', 'project_repositories', 'projects'],
       ...['repo_blobs', 'repo_branches', 'repo_file_drafts', 'repo_files', 'repo_syncs'],
       ...['run_changes', 'run_evaluations', 'run_events', 'run_feedback', 'run_steps', 'runs'],

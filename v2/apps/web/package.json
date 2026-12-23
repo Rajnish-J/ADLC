@@ -14,9 +14,13 @@
   "dependencies": {
     "@adlc/contracts": "*",
     "@adlc/core": "*",
+    "arctic": "^3.7.0",
+    "jose": "^6.3.1",
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",

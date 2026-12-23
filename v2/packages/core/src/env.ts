@@ -34,6 +34,18 @@ export interface ApiConfig extends SharedConfig {
   orchestratorToken: string
 }
 
+/** The Ed25519 key the web app signs its calls to the API with. */
+export interface SigningKey {
+  kty: 'OKP'
+  crv: 'Ed25519'
+  kid: string
+  x: string
+  d: string
+}
+
+/** The public half, which is all the API needs. */
+export type PublicSigningKey = Omit<SigningKey, 'd'>
+
 /** Lists every problem at once. Names variables but never includes their values. */
 export class EnvError extends Error {
   constructor(readonly problems: readonly string[]) {
@@ -153,6 +165,56 @@ export function loadDatabaseUrl(env: Env): string {
 export function loadWebConfig(env: Env): SharedConfig {
   const reader = new Reader(env)
   return reader.finish(readShared(reader))
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+// 32 bytes in base64url.
+const KEY_PART = /^[\w-]{43}$/
+const isKeyPart = (value: unknown): value is string => typeof value === 'string' && KEY_PART.test(value)
+
+function readPublicKey(value: unknown): PublicSigningKey | null {
+  if (!isObject(value) || value.kty !== 'OKP' || value.crv !== 'Ed25519') return null
+  const { kid, x } = value
+  return typeof kid === 'string' && kid && isKeyPart(x) ? { kty: 'OKP', crv: 'Ed25519', kid, x } : null
+}
+
+/** The key the web app signs with (AUTH_SIGNING_KEY), or null when it is not set. */
+export function loadSigningKey(env: Env): SigningKey | null {
+  const reader = new Reader(env)
+  const text = reader.optional('AUTH_SIGNING_KEY')
+  if (text === null) return null
+  const value = parseJson(text)
+  const key = readPublicKey(value)
+  if (key && isObject(value) && isKeyPart(value.d)) return { ...key, d: value.d }
+  reader.problems.push('AUTH_SIGNING_KEY must be a private Ed25519 key as JSON (run node scripts/auth-keys.mjs).')
+  return reader.finish(null)
+}
+
+/** The public keys the API accepts (AUTH_JWKS), or null when it is not set. */
+export function loadPublicKeys(env: Env): PublicSigningKey[] | null {
+  const reader = new Reader(env)
+  const text = reader.optional('AUTH_JWKS')
+  if (text === null) return null
+  const value = parseJson(text)
+  const entries: unknown[] = isObject(value) && Array.isArray(value.keys) ? value.keys : []
+  const keys = entries.map(readPublicKey).filter((key) => key !== null)
+  if (entries.some((entry) => isObject(entry) && 'd' in entry)) {
+    reader.problems.push('AUTH_JWKS must not contain a private key.')
+  } else if (keys.length === 0 || keys.length !== entries.length) {
+    reader.problems.push('AUTH_JWKS must be a JSON key set of public Ed25519 keys (run node scripts/auth-keys.mjs).')
+  } else if (new Set(keys.map((key) => key.kid)).size !== keys.length) {
+    reader.problems.push('AUTH_JWKS must give every key its own kid.')
+  }
+  return reader.finish(keys)
 }
 
 /** The optional features that are switched off because their variables are not set. */

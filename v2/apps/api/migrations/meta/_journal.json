@@ -57,6 +57,13 @@
       "when": 1797951423968,
       "tag": "0007_github_app_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798006412642,
+      "tag": "0008_sign_up_rules",
+      "breakpoints": true
     }
   ]
 }

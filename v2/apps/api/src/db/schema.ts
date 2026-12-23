@@ -120,6 +120,23 @@ export const organizations = pgTable('organizations', {
   createdAt,
 })
 
+/** People whose verified email is at one of these domains may sign up. Subdomains do not count. */
+export const organizationEmailDomains = pgTable(
+  'organization_email_domains',
+  {
+    /** Always lowercase. A domain belongs to one organization, so a new user always has exactly one place to go. */
+    domain: text('domain').primaryKey(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    createdAt,
+  },
+  (t) => [
+    index('organization_email_domains_org_id_idx').on(t.orgId),
+    check('organization_email_domains_lowercase', sql`${t.domain} = lower(${t.domain})`),
+  ],
+)
+
 export const users = pgTable(
   'users',
   {
@@ -132,9 +149,38 @@ export const users = pgTable(
     displayName: text('display_name').notNull(),
     avatarUrl: text('avatar_url'),
     orgRole: orgRole('org_role').notNull().default('member'),
+    /** Set when the account is deleted. The row stays for the audit log, and queries for active users must skip it. */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt,
   },
   (t) => [check('users_email_lowercase', sql`${t.email} = lower(${t.email})`)],
+)
+
+/** Lets one address sign up, with the role the invitation gives. */
+export const invitations = pgTable(
+  'invitations',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    /** Always lowercase. */
+    email: text('email').notNull(),
+    orgRole: orgRole('org_role').notNull().default('member'),
+    /** Null once the inviter is gone. */
+    invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    createdAt,
+  },
+  (t) => [
+    // An expired invitation counts as open: renew it instead of adding a second one.
+    uniqueIndex('invitations_open_email_unique')
+      .on(t.email)
+      .where(sql`${t.acceptedAt} is null`),
+    index('invitations_org_id_idx').on(t.orgId),
+    check('invitations_email_lowercase', sql`${t.email} = lower(${t.email})`),
+  ],
 )
 
 /** The Google and GitHub accounts a user signs in with. */
@@ -154,6 +200,7 @@ export const oauthIdentities = pgTable(
   (t) => [
     primaryKey({ columns: [t.provider, t.providerAccountId] }),
     index('oauth_identities_user_id_idx').on(t.userId),
+    unique('oauth_identities_user_id_provider_unique').on(t.userId, t.provider),
     check('oauth_identities_email_lowercase', sql`${t.email} = lower(${t.email})`),
   ],
 )
