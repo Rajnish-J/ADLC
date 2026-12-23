@@ -12,7 +12,9 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | Table | Python mirror | Written by | Mirror added by |
 |---|---|---|---|
 | `organizations` | None | API | |
+| `organization_email_domains` | None | API | |
 | `users` | `users` | API | #27 |
+| `invitations` | None | API | |
 | `oauth_identities` | None | API | |
 | `projects` | `projects` | API | #27 |
 | `project_members` | `project_members` | API | #27 |

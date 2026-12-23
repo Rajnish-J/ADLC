@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
-import { EnvError, loadApiConfig, loadDatabaseUrl, loadWebConfig, notConfigured, type Env } from '@adlc/core/env'
+import {
+  EnvError,
+  loadApiConfig,
+  loadDatabaseUrl,
+  loadPublicKeys,
+  loadSigningKey,
+  loadWebConfig,
+  notConfigured,
+  type Env,
+} from '@adlc/core/env'
 import { describe, expect, it } from 'vitest'
 
 interface Case {
@@ -95,6 +104,8 @@ describe('.env.example', () => {
       },
     })
     loadApiConfig(recording)
+    loadSigningKey(recording)
+    loadPublicKeys(recording)
     expect(Object.keys(example).sort()).toEqual([...used].sort())
   })
 })

@@ -4,7 +4,7 @@ title: "[Auth] Google OAuth sign-in"
 url: https://github.com/Rajnish-J/ADLC/issues/10
 state: open
 labels: [wayfinder:task]
-assignees: []
+assignees: [Rajnish-J]
 parent: "#66 [Spec] Authentication and identity"
 blocked_by:
   - "#9 [Auth] Decide identity linking and session model"
@@ -23,12 +23,12 @@ As a user, I want to sign in with Google so that I can access the platform with 
 
 ## Acceptance criteria
 
-- [ ] `GET /api/auth/google/start` sets state and PKCE, then redirects to Google.
-- [ ] `GET /api/auth/google/callback` validates state, exchanges the code and verifies the ID token.
-- [ ] A verified email creates or links a user through the #9 rules.
-- [ ] Denied consent, expired state and unverified email return typed errors.
-- [ ] No client secret or token is exposed to the browser.
-- [ ] Tests use a mocked provider and cover first sign-in, returning user and failure paths.
+- [x] `GET /api/auth/google/start` sets state and PKCE, then redirects to Google.
+- [x] `GET /api/auth/google/callback` validates state, exchanges the code and verifies the ID token.
+- [x] A verified email creates or links a user through the #9 rules.
+- [x] Denied consent, expired state and unverified email return typed errors.
+- [x] No client secret or token is exposed to the browser.
+- [x] Tests use a mocked provider and cover first sign-in, returning user and failure paths.
 
 ## Notes
 
