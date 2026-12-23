@@ -35,7 +35,7 @@ GitHub Issues is the source of truth; `docs/wayfinder/` is a read-only mirror of
 4. Skip sub-issues that are already closed or fully ticked, and say so.
 5. **Check the blockers** before planning: `node docs/wayfinder/next.mjs` lists what is ready and what each blocked spec waits for.
    - The requested spec or sub-issue is blocked → stop. Name the open issues it waits for, suggest what is ready instead, and ask the author how to proceed.
-   - A blocker's PR is already merged to `develop` but the issue is still open → say so and ask whether to close it. Merging to `develop` does not close issues.
+   - A blocker's PR is already merged to `develop` but the issue is still open → say so and ask whether to close it. A merge closes only the issues on the PR's `Closes` lines.
    - Otherwise order the remaining sub-issues by dependency (`blocked_by` first, then the order in the Tasks list).
 6. Read the code the spec touches: existing modules, conventions, test framework, scripts (`package.json`, `pyproject.toml`, CI workflows), ADRs in `docs/adr/`.
 

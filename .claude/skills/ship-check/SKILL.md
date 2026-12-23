@@ -30,7 +30,7 @@ git log --oneline origin/develop..HEAD  # the implementation commits
 
 - Find the spec number from `$ARGUMENTS` or the commits' `Part of #<spec>` / `Refs #<n>` lines; confirm with the author if unsure.
 - Load the spec and each sub-issue exactly like `/implement` Step 1 (`gh issue view`, plus `docs/wayfinder/specs/NN-*/`).
-- If the branch covers only some of the spec's sub-issues, check those sub-issues in full. List the spec's other criteria as open; they do not stop the run.
+- If the branch covers only some of the spec's sub-issues, check those sub-issues in full. Still judge the spec's own criteria (Step 2); one that waits for another sub-issue stays open and does not stop the run.
 - Check that each implemented sub-issue has its own commit. Report missing or merged-together commits.
 - If `origin/develop` has moved ahead, ask whether to rebase or merge it in; on conflicts, stop and ask.
 
@@ -41,6 +41,8 @@ For **every** acceptance criterion in the spec and in each sub-issue (and the sp
 1. Find the code that implements it (file paths, functions).
 2. Find the test or check that proves it.
 3. Mark it **Done**, **Partial** or **Missing**.
+
+**Spec criteria:** judge every still-unticked acceptance criterion of the spec against all the work on `develop` plus this branch, not only this branch's commits. An earlier PR may already meet it. Mark it Done only with the code and a passing test as proof.
 
 Build the traceability table, which goes into the docs and the PR:
 
@@ -69,13 +71,13 @@ For the spec issue and every sub-issue:
 
 ```bash
 gh issue view <n> --json body --jq .body > "$TMP/issue-<n>.md"
-# edit the file: change "- [ ]" to "- [x]" ONLY for criteria marked Done in Step 2;
+# edit the file: change "- [ ]" to "- [x]" ONLY for criteria marked Done in Step 2 (the spec's own included);
 # in the spec's "## Tasks" list, tick a sub-issue only when all its criteria are Done
 gh issue edit <n> --body-file "$TMP/issue-<n>.md"
 ```
 
 - Use the session scratchpad for the temp files. Change nothing in the body except those checkboxes, and diff before writing.
-- Leave the issues **open**. The author closes them after merging (Step 8): GitHub's `Closes` lines only act on merges into the default branch, not `develop`.
+- Leave the issues **open**. `develop` is the default branch, so merging the PR closes every issue on its `Closes` lines, and the project board moves them to Done.
 - Then refresh the mirror and stage it:
 
 ```bash
@@ -155,5 +157,5 @@ node docs/wayfinder/next.mjs --assume-closed <n>,<n>
 
 End the report with these two parts:
 
-1. **After merging** — list the issues to close by hand. Blocked work opens only when its blocking issues are closed.
+1. **After merging** — say which issues the merge will close. Blocked work opens only when its blocking issues are closed.
 2. **Start next** — recommend **one** sub-issue: its number and title, its spec, one line on why (prefer the current spec, then the sub-issue that unblocks the most other work), and the command `/implement <n>`. Below it, list any other ready sub-issues, and name a spec that newly opened because of this PR. If a spec appears under "Ready to close", say so.

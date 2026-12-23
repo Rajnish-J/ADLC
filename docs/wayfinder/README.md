@@ -54,7 +54,7 @@ is **blocked by** and **blocking**.
 ## Order of work
 
 A spec is blocked by the sub-issues it needs from other specs, and opens when the last of them is
-**closed**. Merging a PR to `develop` does not close its issues, so close them by hand after merging.
+**closed**. `develop` is the default branch, so merging a PR into it closes the issues on its `Closes` lines.
 A task in a blocked spec may open earlier than the spec itself.
 
 `next.mjs` shows what is ready. #75 lists what each spec waits for.
