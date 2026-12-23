@@ -20,7 +20,7 @@ export async function projectRoutes(app: FastifyInstance, options: InternalAuthO
         .code(400)
         .send({ error: 'invalid_request', message: 'Give the project a valid name or description.' })
     }
-    const caller = { me: request.me!, authMethod: request.authMethod! }
+    const caller = { me: request.me!, authMethod: request.authMethod!, client: request.auditClient! }
     return updateProject(db, caller, request.params.key, body.data)
   })
 }

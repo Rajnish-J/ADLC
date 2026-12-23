@@ -6,7 +6,7 @@ import type { FastifyInstance } from 'fastify'
 import { users } from '../db/schema.js'
 import { SEEDED_USER_EMAILS } from '../db/seed.js'
 import { describeFailure, requireWebApp, type InternalAuthOptions } from './routes.js'
-import { createSession } from './sessions.js'
+import { startSession } from './sessions.js'
 
 const isSeeded = () => and(inArray(users.email, [...SEEDED_USER_EMAILS]), isNull(users.deletedAt))
 
@@ -39,6 +39,7 @@ export async function devAuthRoutes(app: FastifyInstance, options: InternalAuthO
     if (!user) {
       return reply.code(403).send({ error: 'signup_not_allowed', message: 'Dev mode signs in seeded users only.' })
     }
-    return { userId, sessionId: await createSession(db, userId, previousSid) }
+    const details = { provider: 'dev', outcome: 'returning' } as const
+    return { userId, sessionId: await startSession(db, userId, details, previousSid) }
   })
 }

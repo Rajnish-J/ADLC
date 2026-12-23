@@ -1,19 +1,16 @@
 // Personal access tokens (ADR 0006, Other clients and modes). Only a token's SHA-256 is stored, and the database's
 // clock decides every expiry.
 import { createHash, randomBytes } from 'node:crypto'
-import { ACCESS_TOKEN_PREFIX, type AccessToken, type AuditClient, type CreateAccessToken } from '@adlc/contracts'
+import { ACCESS_TOKEN_PREFIX, type AccessToken, type CreateAccessToken } from '@adlc/contracts'
 import { and, desc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
+import { clientOf, recordAudit, type RequestOrigin } from '../audit/record.js'
 import type { Db } from '../db/client.js'
-import { auditLog, organizations, personalAccessTokens, users } from '../db/schema.js'
-
-/** How the caller of a request proved who they are. */
-export type AuthMethod = 'session' | 'token'
+import { organizations, personalAccessTokens, users } from '../db/schema.js'
 
 /** Who acts, for the audit log. */
-export interface Actor {
+export interface Actor extends RequestOrigin {
   userId: string
   orgId: string
-  authMethod: AuthMethod
 }
 
 /** The characters after the prefix that are kept, to tell tokens apart. */
@@ -33,16 +30,20 @@ const toAccessToken = (row: typeof personalAccessTokens.$inferSelect): AccessTok
 /** Audit entries can never be deleted, so they hold neither a token nor its hash. */
 async function record(
   db: Pick<Db, 'insert'>,
-  { userId, orgId, authMethod }: Actor,
+  actor: Actor,
   action: string,
   tokenId: string,
   after: Record<string, unknown>,
 ): Promise<void> {
-  const client: AuditClient = authMethod === 'token' ? 'api' : 'web'
-  const target = { targetType: 'personal_access_token', targetId: tokenId }
-  await db
-    .insert(auditLog)
-    .values({ orgId, actorId: userId, action, ...target, after: { ...after, authMethod }, client })
+  await recordAudit(db, {
+    orgId: actor.orgId,
+    actorId: actor.userId,
+    action,
+    targetType: 'personal_access_token',
+    targetId: tokenId,
+    after: { ...after, authMethod: actor.authMethod },
+    client: clientOf(actor),
+  })
 }
 
 /** A new token. It is returned here and nowhere else. */

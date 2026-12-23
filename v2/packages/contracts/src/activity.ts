@@ -58,3 +58,34 @@ export const AuditEntrySchema = z.object({
   createdAt: z.iso.datetime(),
 })
 export type AuditEntry = z.infer<typeof AuditEntrySchema>
+
+/**
+ * How a client that signs in with a personal access token says what it is, for example `extension`. It only labels
+ * audit entries: the caller sets it, so it proves nothing.
+ */
+export const AUDIT_CLIENT_HEADER = 'x-adlc-client'
+
+export const AUDIT_PAGE_SIZE = 50
+export const AUDIT_PAGE_SIZE_MAX = 100
+
+/** The query of GET /projects/:key/audit. */
+export const AuditQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(AUDIT_PAGE_SIZE_MAX).default(AUDIT_PAGE_SIZE),
+  /** The `nextCursor` of the page before this one. */
+  before: z.coerce.number().int().positive().optional(),
+  action: z.string().min(1).max(100).optional(),
+  actorId: z.uuid().optional(),
+  targetType: z.string().min(1).max(100).optional(),
+})
+export type AuditQuery = z.infer<typeof AuditQuerySchema>
+
+/** The answer of GET /projects/:key/audit. */
+export const AuditPageSchema = z.object({
+  /** Newest first. */
+  entries: z.array(AuditEntrySchema),
+  /** The people the entries name. Someone who no longer exists is left out. */
+  actors: z.array(z.object({ id: z.uuid(), displayName: z.string() })),
+  /** Send it as `before` to get older entries. Null on the last page. */
+  nextCursor: z.int().positive().nullable(),
+})
+export type AuditPage = z.infer<typeof AuditPageSchema>

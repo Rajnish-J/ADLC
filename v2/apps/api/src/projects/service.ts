@@ -1,10 +1,10 @@
 // Projects: read one, and change its name and description. #20 adds the rest.
-import type { AuditClient, Me, ProjectDetails, UpdateProjectInput } from '@adlc/contracts'
+import type { Me, ProjectDetails, UpdateProjectInput } from '@adlc/contracts'
 import { eq } from 'drizzle-orm'
+import { clientOf, recordAudit, type RequestOrigin } from '../audit/record.js'
 import { assertCan, loadProjectAccess, type ProjectAccess } from '../auth/access.js'
-import type { AuthMethod } from '../auth/tokens.js'
 import type { Db } from '../db/client.js'
-import { auditLog, projects } from '../db/schema.js'
+import { projects } from '../db/schema.js'
 
 const toDetails = ({ project, actor }: ProjectAccess): ProjectDetails => ({
   project: {
@@ -25,7 +25,7 @@ export async function getProject(db: Db, me: Me, key: string): Promise<ProjectDe
 
 export function updateProject(
   db: Db,
-  { me, authMethod }: { me: Me; authMethod: AuthMethod },
+  { me, ...origin }: { me: Me } & RequestOrigin,
   key: string,
   input: UpdateProjectInput,
 ): Promise<ProjectDetails> {
@@ -44,8 +44,7 @@ export function updateProject(
     const [project] = await tx.update(projects).set(input).where(eq(projects.id, id)).returning()
     const valuesOf = (row: typeof projects.$inferSelect) =>
       Object.fromEntries(fields.map((field) => [field, row[field]]))
-    const client: AuditClient = authMethod === 'token' ? 'api' : 'web'
-    await tx.insert(auditLog).values({
+    await recordAudit(tx, {
       orgId: project!.orgId,
       projectId: id,
       actorId: me.user.id,
@@ -53,8 +52,8 @@ export function updateProject(
       targetType: 'project',
       targetId: id,
       before: valuesOf(current!),
-      after: { ...valuesOf(project!), authMethod },
-      client,
+      after: { ...valuesOf(project!), authMethod: origin.authMethod },
+      client: clientOf(origin),
     })
     return toDetails({ ...access, project: project! })
   })

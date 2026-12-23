@@ -1,9 +1,16 @@
 // Server-side sessions (ADR 0006, Web sessions). The database's clock decides every expiry.
 import { createHash, randomBytes } from 'node:crypto'
-import { RECENT_SIGN_IN_SECONDS, SESSION_IDLE_SECONDS, SESSION_MAX_SECONDS } from '@adlc/contracts'
+import {
+  RECENT_SIGN_IN_SECONDS,
+  SESSION_IDLE_SECONDS,
+  SESSION_MAX_SECONDS,
+  type OAuthProvider,
+  type SignInResult,
+} from '@adlc/contracts'
 import { and, eq, gt, isNull, lt, sql, type SQL } from 'drizzle-orm'
+import { recordAudit } from '../audit/record.js'
 import type { Db } from '../db/client.js'
-import { auditLog, organizations, sessions, users } from '../db/schema.js'
+import { organizations, sessions, users } from '../db/schema.js'
 import { revokeUserAccessTokens } from './tokens.js'
 
 /** What the database stores for a session id, and what the `sid` claim carries. */
@@ -23,11 +30,53 @@ async function insertSession(db: Pick<Db, 'insert'>, userId: string, createdAt?:
   return sessionId
 }
 
-/** A new session for a user who has just signed in. The browser's previous one, if any, ends here. */
-export function createSession(db: Db, userId: string, previousSid?: string): Promise<string> {
+/** A new session for a user. The browser's previous one, if any, ends here. Sign-in routes use `startSession`. */
+export function createSession(db: Pick<Db, 'transaction'>, userId: string, previousSid?: string): Promise<string> {
   return db.transaction(async (tx) => {
     if (previousSid) await revokeSession(tx, previousSid)
     return insertSession(tx, userId)
+  })
+}
+
+/** How a person signed in, for the audit log. */
+export interface SignInDetails {
+  provider: OAuthProvider | 'dev'
+  outcome: SignInResult['outcome']
+}
+
+/** The session of a person who has just signed in, and its audit entry. */
+export function startSession(db: Db, userId: string, details: SignInDetails, previousSid?: string): Promise<string> {
+  return db.transaction(async (tx) => {
+    const sessionId = await createSession(tx, userId, previousSid)
+    await recordSessionChange(tx, userId, 'user.signed_in', { ...details })
+    return sessionId
+  })
+}
+
+/** Ends a session because the person asked. Signing out again changes and records nothing. */
+export function signOut(db: Db, sid: string): Promise<void> {
+  return db.transaction(async (tx) => {
+    const userId = await revokeSession(tx, sid)
+    if (userId) await recordSessionChange(tx, userId, 'user.signed_out')
+  })
+}
+
+/** Entries can never be deleted, so they leave out the session id and its hash. */
+async function recordSessionChange(
+  tx: Pick<Db, 'select' | 'insert'>,
+  userId: string,
+  action: string,
+  after: Record<string, unknown> = {},
+): Promise<void> {
+  const [user] = await tx.select({ orgId: users.orgId }).from(users).where(eq(users.id, userId))
+  await recordAudit(tx, {
+    orgId: user!.orgId,
+    actorId: userId,
+    action,
+    targetType: 'user',
+    targetId: userId,
+    after: { ...after, authMethod: 'session' },
+    client: 'web',
   })
 }
 
@@ -46,12 +95,17 @@ export function rotateSession(db: Db, sid: string): Promise<string | null> {
   })
 }
 
-/** A revoked session keeps the time it was first revoked, and is never revived. */
-export async function revokeSession(db: Pick<Db, 'update'>, sid: string): Promise<void> {
-  await db
+/**
+ * A revoked session keeps the time it was first revoked, and is never revived. Returns whose session this ended, or
+ * null when there was nothing to end.
+ */
+export async function revokeSession(db: Pick<Db, 'update'>, sid: string): Promise<string | null> {
+  const [ended] = await db
     .update(sessions)
     .set({ revokedAt: sql`now()` })
     .where(and(eq(sessions.id, sid), isNull(sessions.revokedAt)))
+    .returning({ userId: sessions.userId })
+  return ended?.userId ?? null
 }
 
 /** For when an admin changes a user's role. */
@@ -76,7 +130,7 @@ export function signOutEverywhere(db: Db, sid: string, revokeTokens: boolean): P
     if (!user) return false
     await revokeUserSessions(tx, user.id)
     const tokensRevoked = revokeTokens ? await revokeUserAccessTokens(tx, user.id) : 0
-    await tx.insert(auditLog).values({
+    await recordAudit(tx, {
       orgId: user.orgId,
       actorId: user.id,
       action: 'user.signed_out_everywhere',

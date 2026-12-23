@@ -9,7 +9,7 @@ import type { PublicSigningKey } from '@adlc/core/env'
 import type { FastifyInstance, onRequestAsyncHookHandler } from 'fastify'
 import type { Db } from '../db/client.js'
 import { internalTokenVerifier } from './internalToken.js'
-import { createSession, revokeSession, signOutEverywhere } from './sessions.js'
+import { signOut, signOutEverywhere, startSession } from './sessions.js'
 import { signIn, SignInRefused } from './signIn.js'
 
 export interface InternalAuthOptions {
@@ -42,7 +42,8 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
     try {
       const { previousSid, ...claims } = body.data
       const result = await signIn(options.db, claims)
-      return { ...result, sessionId: await createSession(options.db, result.userId, previousSid) }
+      const details = { provider: claims.provider, outcome: result.outcome }
+      return { ...result, sessionId: await startSession(options.db, result.userId, details, previousSid) }
     } catch (error) {
       const code = error instanceof SignInRefused ? error.code : 'sign_in_failed'
       // The message of a database error can hold the person's email, so only its cause is logged.
@@ -58,7 +59,7 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
       return reply.code(400).send({ error: 'invalid_request', message: 'The session is not valid.' })
     }
     try {
-      await revokeSession(options.db, body.data.sid)
+      await signOut(options.db, body.data.sid)
     } catch (error) {
       console.error('Sign-out failed:', describeFailure(error))
       return reply.code(502).send({ error: 'sign_out_failed', message: 'Sign-out is not available right now.' })

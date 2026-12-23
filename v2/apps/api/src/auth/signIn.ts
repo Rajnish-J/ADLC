@@ -8,8 +8,9 @@ import {
   type SignInResult,
 } from '@adlc/contracts'
 import { and, eq, gt, isNull, sql } from 'drizzle-orm'
+import { recordAudit } from '../audit/record.js'
 import type { Db } from '../db/client.js'
-import { auditLog, invitations, oauthIdentities, organizationEmailDomains, users } from '../db/schema.js'
+import { invitations, oauthIdentities, organizationEmailDomains, users } from '../db/schema.js'
 
 type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 type User = typeof users.$inferSelect
@@ -140,5 +141,5 @@ async function addIdentity(tx: Transaction, userId: string, claims: SignInReques
 /** Entries can never be deleted, so they leave out the email. */
 async function record(tx: Transaction, user: User, action: string, after: Record<string, unknown>): Promise<void> {
   const target = { targetType: 'user', targetId: user.id }
-  await tx.insert(auditLog).values({ orgId: user.orgId, actorId: user.id, action, ...target, after, client: 'web' })
+  await recordAudit(tx, { orgId: user.orgId, actorId: user.id, action, ...target, after, client: 'web' })
 }

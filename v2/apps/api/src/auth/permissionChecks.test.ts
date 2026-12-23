@@ -5,8 +5,11 @@ import { expect, it } from 'vitest'
 
 const SRC = fileURLToPath(new URL('..', import.meta.url))
 
-/** They write only the caller's own account, or run without a caller. Adding a file here needs a reason in ADR 0010. */
-const EXEMPT = ['auth/sessions.ts', 'auth/signIn.ts', 'auth/tokens.ts', 'db/seed.ts']
+/**
+ * They write only the caller's own account, run without a caller, or, for audit/record.ts, only write the entry of a
+ * change its caller has checked. Adding a file here needs a reason in ADR 0010.
+ */
+const EXEMPT = ['audit/record.ts', 'auth/sessions.ts', 'auth/signIn.ts', 'auth/tokens.ts', 'db/seed.ts']
 
 /** A Drizzle write names a table, unlike a route such as app.delete('/tokens'). */
 const WRITES = /\.(insert|update|delete)\(\s*[a-z]\w*\s*\)/i

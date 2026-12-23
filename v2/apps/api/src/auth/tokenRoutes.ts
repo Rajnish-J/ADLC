@@ -8,10 +8,11 @@ import { createAccessToken, listAccessTokens, revokeAccessToken, type Actor } fr
 
 const TokenIdSchema = UserSchema.shape.id
 
-const actorOf = ({ me, authMethod }: FastifyRequest): Actor => ({
+const actorOf = ({ me, authMethod, auditClient }: FastifyRequest): Actor => ({
   userId: me!.user.id,
   orgId: me!.organization.id,
   authMethod: authMethod!,
+  client: auditClient!,
 })
 
 const sessionRequired = (reply: FastifyReply) =>

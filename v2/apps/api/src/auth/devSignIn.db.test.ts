@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { openDb } from '../db/client.js'
 import { runMigrations } from '../db/migrate.js'
-import { sessions, users } from '../db/schema.js'
+import { auditLog, sessions, users } from '../db/schema.js'
 import { seed, SEEDED_USER_EMAILS } from '../db/seed.js'
 import { createTestDatabase } from '../db/testDatabase.js'
 import { hashSessionId } from './sessions.js'
@@ -70,6 +70,9 @@ it('creates a session that the API accepts like any other', async () => {
   const sid = hashSessionId(response.json().sessionId)
   const me = await app.inject({ url: '/me', headers: await bearer('adlc-api', { sub: user.id, sid }) })
   expect([me.statusCode, me.json().user.email]).toEqual([200, 'developer@adlc.local'])
+  expect(await db.select().from(auditLog).where(eq(auditLog.actorId, user.id))).toMatchObject([
+    { action: 'user.signed_in', targetId: user.id, after: { provider: 'dev', outcome: 'returning' }, client: 'web' },
+  ])
 })
 
 it('refuses a user who was not seeded, or was deleted', async () => {
