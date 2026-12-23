@@ -1,37 +1,74 @@
 # ADLC: SDLC agent platform
 
-A control plane for AI agents across the software development lifecycle: projects, stories, tasks,
-boards, agents, skills, workflows, governed runs, memory, repositories, chat and audit. It has one
-backend and two clients, a web app and a VS Code extension.
+ADLC is a control plane for AI agents across the software development lifecycle. It covers projects, stories, tasks,
+boards, agents, skills, workflows, governed runs, memory, repositories, chat and audit. There is one backend and two
+clients: a web app and a VS Code extension.
 
 ## Status
 
-**v2 is being rebuilt from scratch.** v1 was removed from the working tree and is kept at the git tag
-`legacy-v1` as reference only (`git show legacy-v1:<path>`). v2 will live under `v2/`, which task #2
-creates.
+**v2 is being rebuilt from scratch under `v2/`.** v1 is no longer in the working tree. It is kept at the git tag
+`legacy-v1` for reference only (`git show legacy-v1:<path>`).
 
-Planned v2 stack: npm workspaces, a Fastify + Postgres + Drizzle API, a Next.js web app, a Python 3.12
-FastAPI + LangGraph orchestrator, a TypeScript VS Code extension, and shared `core` / `contracts`
-packages. The product is designed to be **cloud-agnostic** (Azure, AWS and GCP pluggable).
+What works today:
 
-## Where to start
+- the npm workspace, the toolchain and CI;
+- a local Postgres 16 with pgvector, the database schema, migrations and a demo seed;
+- the shared `contracts` package (zod schemas) and its [generated API reference](docs/api/contracts.md);
+- an API and an orchestrator that answer a health check, a web app with one page, and an extension that builds.
 
-1. Read [`docs/wayfinder/README.md`](docs/wayfinder/README.md). It explains the plan (map, epics, specs,
-   tasks) and the order of work.
-2. Do the research tickets first: **#49** GitHub auth and token strategy, and **#50** LangGraph Postgres
-   checkpointing and OpenAI-compatible providers.
-3. Then **#2** Scaffold the v2 monorepo and toolchain.
+Sign-in, the API routes, AI chat, the workflow engine, repository integration and the full web app are planned. Each
+one has its own spec in [`docs/wayfinder/`](docs/wayfinder/README.md).
 
-The plan lives in GitHub Issues. `docs/wayfinder/` is a local copy; refresh it with
-`node docs/wayfinder/sync.mjs`.
+The stack: npm workspaces, a Fastify + Postgres + Drizzle API, a Next.js web app, a Python 3.12 FastAPI + LangGraph
+orchestrator, a TypeScript VS Code extension, and shared `core` and `contracts` packages. The product is
+**cloud-agnostic**: no layer depends on one cloud vendor, and hosting, sign-in, AI and repository providers are meant to
+be pluggable.
+
+## Quick start
+
+You need Node 24, Docker and [uv](https://docs.astral.sh/uv/). [INSTALL](docs/INSTALL.md) has the details.
+
+```bash
+cd v2
+npm install
+cp .env.example .env
+npm run db:up && npm run db:migrate && npm run db:seed
+npm run dev:api        # then open http://127.0.0.1:4000/health
+```
+
+## Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [INSTALL](docs/INSTALL.md) | Prerequisites, first setup, environment variables, troubleshooting |
+| [USAGE](docs/USAGE.md) | Running the services, the demo data, schema changes, tests and checks |
+| [DEPLOYMENT](docs/DEPLOYMENT.md) | Building, configuring and running v2 outside a laptop, CI and branch protection |
+| [Architecture decisions](docs/adr/README.md) | Why v2 is built the way it is |
+| [API reference](docs/api/contracts.md) | The shared contracts, generated from `v2/packages/contracts` |
+| [Removed in v2](docs/removed-in-v2.md) | What v1 code tied to one cloud vendor was removed, and why |
+| [Development log](docs/DEVELOPMENT.md) | One row per shipped piece of v2 work |
+| [Wayfinder](docs/wayfinder/README.md) | The v2 plan: map, specs, tasks and what is ready next |
+
+## Contributing
+
+The plan lives in GitHub Issues, and [`docs/wayfinder/`](docs/wayfinder/README.md) is a local copy of it.
+`node docs/wayfinder/next.mjs` shows what is ready to start. Work happens on a `feat/` or `fix/` branch cut from
+`develop`, and every pull request must pass CI. Before you push, run the checks listed in
+[USAGE](docs/USAGE.md#checks).
+
+A change that touches a boundary (auth, RBAC, repository tokens, the orchestrator) needs an
+[ADR](docs/adr/README.md) or a docs update.
 
 ## Repository layout
 
 | Path | What it is |
-|---|---|
-| `v2/` | The v2 product (created by task #2). |
-| [`docs/wayfinder/`](docs/wayfinder/) | Local copy of the v2 plan from GitHub Issues, plus its sync script. |
-| [`docs/adr/`](docs/adr/) | v2 architecture decision records. |
+| --- | --- |
+| `v2/apps/` | `api` (gateway), `web` (Next.js) and `extension` (VS Code). |
+| `v2/packages/` | `core` and `contracts`, shared by every app. |
+| `v2/services/orchestrator/` | The Python orchestrator. |
+| `v2/scripts/` | The env loader and the API reference generator. |
+| [`.github/workflows/`](.github/workflows/ci.yml) | GitHub Actions CI. |
+| [`docs/`](docs/) | Install, usage and deployment guides, ADRs, the API reference and the development log. |
+| [`docs/wayfinder/`](docs/wayfinder/README.md) | Local copy of the v2 plan from GitHub Issues, plus its sync script. |
 | [`docs/legacy-v1/`](docs/legacy-v1/) | v1 plans, guides and ADRs (reference only). |
-| [`.claude/`](.claude/) | Claude Code agents, skills, workflow guide and Azure DevOps helper scripts. |
-| [`.agents/skills/wayfinder/`](.agents/skills/wayfinder/SKILL.md) | The wayfinder planning skill (pinned in `skills-lock.json`). |
+| [`.claude/`](.claude/) | Claude Code agents and skills, including [`/wayfinder`](.claude/skills/wayfinder/SKILL.md) (pinned in `skills-lock.json`), [`/implement`](.claude/skills/implement/SKILL.md) and [`/ship-check`](.claude/skills/ship-check/SKILL.md). v1 helper scripts still there are listed in the [removal note](docs/removed-in-v2.md). |

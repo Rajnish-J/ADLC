@@ -1,0 +1,17 @@
+// Markdown lint for the v2 docs. Run it with `npm run docs:lint` in v2/; CI runs it in the Docs job.
+// Generated or archived folders (wayfinder, legacy-v1, dev, research) are left out on purpose.
+{
+  "globs": ["README.md", "docs/*.md", "docs/adr/**/*.md", "docs/api/**/*.md"],
+  "ignores": ["**/node_modules/**"],
+  "config": {
+    "default": true,
+    // Prose is wrapped by hand, and tables and generated JSON are long.
+    "MD013": false,
+    // The generated API reference folds each JSON Schema into <details>.
+    "MD033": { "allowed_elements": ["details", "summary"] },
+    // Several sections may share a heading such as "Planned" under different parents.
+    "MD024": { "siblings_only": true },
+    // Tables use the compact `| --- |` style without aligned columns.
+    "MD060": false
+  }
+}

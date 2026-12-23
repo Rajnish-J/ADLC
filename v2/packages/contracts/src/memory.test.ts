@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CreateMemoryInputSchema,
+  EMBEDDING_DIMENSIONS,
+  FileRefSchema,
+  MAX_MEMORY_FILE_REFS,
+  MAX_MEMORY_TAGS,
+  MEMORY_KINDS,
+  MEMORY_SCOPES,
+  MEMORY_SOURCES,
+  MEMORY_STATUSES,
+  MemoryItemSchema,
+  UpdateMemoryInputSchema,
+} from '@adlc/contracts'
+
+const storyId = '0b1c5a0e-3f5e-4c1a-9d1e-6a2b7c8d9e0f'
+
+describe('value lists', () => {
+  it('hold the agreed values', () => {
+    expect(MEMORY_SCOPES).toEqual(['story', 'project'])
+    expect(MEMORY_KINDS).toEqual(['note', 'decision', 'convention', 'learning', 'summary'])
+    expect(MEMORY_STATUSES).toEqual(['proposed', 'accepted', 'rejected', 'archived'])
+    expect(MEMORY_SOURCES).toEqual(['manual', 'run', 'story_done', 'promotion', 'profile'])
+  })
+
+  it('fix the embedding size the database column has', () => {
+    expect(EMBEDDING_DIMENSIONS).toBe(1536)
+  })
+})
+
+describe('CreateMemoryInputSchema', () => {
+  it('needs only a title, and makes a project note', () => {
+    expect(CreateMemoryInputSchema.parse({ title: '  Use pnpm  ' })).toEqual({
+      scope: 'project',
+      kind: 'note',
+      title: 'Use pnpm',
+      content: '',
+      tags: [],
+      fileRefs: [],
+      pinned: false,
+    })
+  })
+
+  it('needs the story of a story item', () => {
+    expect(CreateMemoryInputSchema.safeParse({ title: 'A', scope: 'story' }).success).toBe(false)
+    expect(CreateMemoryInputSchema.parse({ title: 'A', scope: 'story', storyId })).toMatchObject({ storyId })
+  })
+
+  it('pins only project items', () => {
+    expect(CreateMemoryInputSchema.safeParse({ title: 'A', scope: 'story', storyId, pinned: true }).success).toBe(false)
+    expect(CreateMemoryInputSchema.parse({ title: 'A', pinned: true }).pinned).toBe(true)
+  })
+
+  it('lowercases tags and limits them', () => {
+    expect(CreateMemoryInputSchema.parse({ title: 'A', tags: [' API '] }).tags).toEqual(['api'])
+    const tags = Array.from({ length: MAX_MEMORY_TAGS + 1 }, (_, i) => `t${i}`)
+    expect(CreateMemoryInputSchema.safeParse({ title: 'A', tags }).success).toBe(false)
+  })
+
+  it('refuses an empty title, too many file references and unknown fields', () => {
+    expect(CreateMemoryInputSchema.safeParse({ title: '   ' }).success).toBe(false)
+    const fileRefs = Array.from({ length: MAX_MEMORY_FILE_REFS + 1 }, (_, i) => ({ path: `f${i}.ts` }))
+    expect(CreateMemoryInputSchema.safeParse({ title: 'A', fileRefs }).success).toBe(false)
+    expect(CreateMemoryInputSchema.safeParse({ title: 'A', status: 'accepted' }).success).toBe(false)
+  })
+})
+
+describe('UpdateMemoryInputSchema', () => {
+  it('changes only the fields given', () => {
+    expect(UpdateMemoryInputSchema.parse({ kind: 'decision' })).toEqual({ kind: 'decision' })
+    expect(UpdateMemoryInputSchema.safeParse({ scope: 'story' }).success).toBe(false)
+  })
+})
+
+describe('FileRefSchema', () => {
+  it('accepts a path with an ordered line range', () => {
+    expect(FileRefSchema.parse({ path: 'src/a.ts', startLine: 3, endLine: 9 })).toEqual({
+      path: 'src/a.ts',
+      startLine: 3,
+      endLine: 9,
+    })
+    expect(FileRefSchema.safeParse({ path: 'src/a.ts', startLine: 9, endLine: 3 }).success).toBe(false)
+    expect(FileRefSchema.safeParse({ path: '' }).success).toBe(false)
+  })
+})
+
+describe('MemoryItemSchema', () => {
+  it('never carries the vector or the search terms', () => {
+    const now = new Date().toISOString()
+    const item = MemoryItemSchema.parse({
+      id: storyId,
+      projectId: storyId,
+      scope: 'project',
+      storyId: null,
+      kind: 'note',
+      status: 'accepted',
+      title: 'A',
+      content: '',
+      tags: [],
+      pinned: false,
+      fileRefs: [],
+      source: 'manual',
+      sourceRef: null,
+      promotedFromId: null,
+      runId: null,
+      createdById: null,
+      decidedById: null,
+      decidedAt: null,
+      decisionComment: null,
+      embedding: [0.1, 0.2],
+      embeddingHash: 'abc',
+      search: "'a':1",
+      embeddingModel: 'text-embedding-3-small',
+      embeddedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+    expect(item).not.toHaveProperty('embedding')
+    expect(item).not.toHaveProperty('embeddingHash')
+    expect(item).not.toHaveProperty('search')
+    expect(item.embeddingModel).toBe('text-embedding-3-small')
+  })
+})

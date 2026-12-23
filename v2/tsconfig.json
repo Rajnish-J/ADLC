@@ -1,0 +1,16 @@
+{
+  // Type-checks the tests and root config. Package sources are checked by their own tsconfig.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "vitest.config.ts",
+    "vitest.db.config.ts",
+    "tests",
+    "packages/*/src/**/*.test.ts",
+    "apps/*/src/**/*.test.ts"
+  ]
+}

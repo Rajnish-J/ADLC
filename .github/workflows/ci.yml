@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  pull_request:
+    paths: ['v2/**', 'docs/**', 'README.md', '.markdownlint-cli2.jsonc', '.github/workflows/ci.yml']
+  push:
+    branches: [main]
+    paths: ['v2/**', 'docs/**', 'README.md', '.markdownlint-cli2.jsonc', '.github/workflows/ci.yml']
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it replaces. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  javascript:
+    name: JavaScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: v2
+    services:
+      postgres:
+        # Keep in step with v2/docker-compose.yml.
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: adlc
+          POSTGRES_PASSWORD: adlc_ci_password
+          POSTGRES_DB: adlc
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U adlc -d adlc"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://adlc:adlc_ci_password@127.0.0.1:5432/adlc
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: v2/.nvmrc
+          cache: npm
+          cache-dependency-path: v2/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Migrate and seed, twice to prove that both are safe to run again
+        run: |
+          npm run db:migrate
+          npm run db:seed
+          npm run db:migrate
+          npm run db:seed
+      - run: npm run test:db
+      - name: Check that every schema change has a migration
+        run: |
+          npm run db:generate -w @adlc/api
+          test -z "$(git status --porcelain apps/api/migrations)"
+
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: v2
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: v2/.nvmrc
+          cache: npm
+          cache-dependency-path: v2/package-lock.json
+      - run: npm ci
+      - run: npm run docs:lint
+      - name: Check that the API reference matches the contracts
+        run: npm run docs:api:check
+      - name: Check links between the docs (no network)
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --offline --no-progress
+            README.md 'docs/*.md' 'docs/adr/**/*.md' 'docs/api/**/*.md'
+          fail: true
+
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: v2/services/orchestrator
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: v2/services/orchestrator/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest

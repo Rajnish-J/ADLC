@@ -1,0 +1,48 @@
+{
+  "name": "adlc",
+  "private": true,
+  "description": "ADLC v2: API gateway, web app, VS Code extension and shared packages (npm workspaces).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/contracts",
+    "apps/api",
+    "apps/web",
+    "apps/extension"
+  ],
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "scripts": {
+    "build:packages": "tsc -b packages/core packages/contracts",
+    "typecheck": "npm run build:packages && tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "npm run build:packages && vitest run",
+    "test:db": "npm run build:packages && node scripts/with-env.mjs vitest run --config vitest.db.config.ts",
+    "build": "npm run build --workspaces --if-present",
+    "docs:api": "npm run build:packages && node scripts/api-reference.mjs",
+    "docs:api:check": "npm run build:packages && node scripts/api-reference.mjs --check",
+    "docs:lint": "cd .. && markdownlint-cli2",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run build:packages && node scripts/with-env.mjs npm run db:migrate -w @adlc/api",
+    "db:seed": "npm run build:packages && node scripts/with-env.mjs npm run db:seed -w @adlc/api",
+    "dev:api": "npm run build:packages && node scripts/with-env.mjs npm run dev -w @adlc/api",
+    "dev:web": "npm run build:packages && node scripts/with-env.mjs npm run dev -w @adlc/web",
+    "dev:orchestrator": "node scripts/with-env.mjs uv run --directory services/orchestrator python -m app --reload"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "markdownlint-cli2": "^0.25.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

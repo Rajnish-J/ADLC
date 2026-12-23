@@ -1,0 +1,149 @@
+import { DEFAULT_BOARD_COLUMNS } from '@adlc/contracts'
+import { and, eq, isNull } from 'drizzle-orm'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { BUILTIN_AGENTS, STORY_DELIVERY, WORKFLOW_TEMPLATES } from './catalog.js'
+import { withDb, type Db } from './client.js'
+import { runMigrations } from './migrate.js'
+import {
+  agents,
+  organizations,
+  projectAgents,
+  projectBoards,
+  projectMembers,
+  projects,
+  users,
+  workflows,
+} from './schema.js'
+import { seed } from './seed.js'
+import { createTestDatabase } from './testDatabase.js'
+
+let database: Awaited<ReturnType<typeof createTestDatabase>>
+
+const contents = async (db: Db) => ({
+  organizations: await db.select().from(organizations),
+  users: await db.select().from(users).orderBy(users.email),
+  projects: await db.select().from(projects),
+  members: await db.select().from(projectMembers).orderBy(projectMembers.role),
+  agents: await db.select().from(agents).orderBy(agents.slug),
+  projectAgents: await db.select().from(projectAgents).orderBy(projectAgents.agentId),
+  workflows: await db.select().from(workflows).orderBy(workflows.id),
+  boards: await db.select().from(projectBoards),
+})
+
+beforeAll(async () => {
+  database = await createTestDatabase()
+  await withDb(database.url, async (db) => {
+    await runMigrations(db)
+    await seed(db)
+  })
+})
+afterAll(() => database?.drop())
+
+it('creates one organization, an org admin, two demo users and one demo project', async () => {
+  const data = await withDb(database.url, contents)
+  expect(data.organizations).toHaveLength(1)
+  expect(data.users.map(({ email, orgRole }) => [email, orgRole])).toEqual([
+    ['admin@adlc.local', 'org_admin'],
+    ['developer@adlc.local', 'member'],
+    ['owner@adlc.local', 'member'],
+  ])
+  expect(data.projects.map(({ key }) => key)).toEqual(['DEMO'])
+  expect(data.members.map(({ role }) => role)).toEqual(['owner', 'developer'])
+})
+
+it('changes nothing when it runs again, and keeps edits', async () => {
+  await withDb(database.url, async (db) => {
+    await db.update(users).set({ displayName: 'Renamed' }).where(eq(users.email, 'owner@adlc.local'))
+    await db.delete(projectMembers).where(eq(projectMembers.role, 'developer'))
+    const before = await contents(db)
+    await seed(db)
+    expect(await contents(db)).toEqual(before)
+  })
+})
+
+it('creates the built-in agents and turns them on in the demo project', async () => {
+  const data = await withDb(database.url, contents)
+  expect(data.agents.map(({ slug, source }) => [slug, source])).toEqual(
+    ['implementer', 'planner', 'pr-author', 'reviewer', 'tester'].map((slug) => [slug, 'builtin']),
+  )
+  expect(data.projectAgents.map(({ enabled }) => enabled)).toEqual(BUILTIN_AGENTS.map(() => true))
+})
+
+it('creates the workflow templates and copies them into the demo project', async () => {
+  const data = await withDb(database.url, contents)
+  const list = (own: boolean) =>
+    data.workflows
+      .filter(({ projectId }) => (projectId !== null) === own)
+      .map(({ name, isDefault }) => [name, isDefault])
+      .sort()
+  expect(list(false)).toEqual([
+    ['Quick fix', false],
+    ['Story delivery', false],
+  ])
+  expect(list(true)).toEqual([
+    ['Quick fix', false],
+    ['Story delivery', true],
+  ])
+})
+
+it('gives the demo project a default board with a column for every status', async () => {
+  const { boards } = await withDb(database.url, contents)
+  expect(boards).toMatchObject([{ name: 'Board', isDefault: true, columns: DEFAULT_BOARD_COLUMNS }])
+})
+
+it('keeps an edited board, and adds one to a database that was seeded before boards existed', async () => {
+  await withDb(database.url, async (db) => {
+    const columns = [{ status: 'done', name: 'Shipped' }] as const
+    await db.update(projectBoards).set({ name: 'Ours', columns: [...columns] })
+    await seed(db)
+    expect((await contents(db)).boards).toMatchObject([{ name: 'Ours', columns }])
+
+    await db.delete(projectBoards)
+    await seed(db)
+    expect((await contents(db)).boards).toMatchObject([{ name: 'Board', isDefault: true }])
+  })
+})
+
+it('keeps the choices of a project when it runs again', async () => {
+  await withDb(database.url, async (db) => {
+    await db.update(projectAgents).set({ enabled: false })
+    await db.delete(workflows).where(and(eq(workflows.name, 'Quick fix'), eq(workflows.isDefault, false)))
+    await db.update(workflows).set({ name: 'Ours', version: 2 }).where(eq(workflows.isDefault, true))
+    await seed(db)
+    const data = await contents(db)
+    expect(data.projectAgents.every(({ enabled }) => !enabled)).toBe(true)
+    const own = data.workflows.filter(({ projectId }) => projectId !== null)
+    expect(own.map(({ name, version }) => [name, version])).toEqual([['Ours', 2]])
+  })
+})
+
+it('brings built-in agents and templates back in line with the code', async () => {
+  await withDb(database.url, async (db) => {
+    await db.update(agents).set({ instructions: 'Old' }).where(eq(agents.slug, 'planner'))
+    await db
+      .update(workflows)
+      .set({ spec: { ...STORY_DELIVERY, nodes: [], edges: [] } })
+      .where(isNull(workflows.projectId))
+    await seed(db)
+    const data = await contents(db)
+    const planner = data.agents.find(({ slug }) => slug === 'planner')
+    expect(planner?.instructions).toBe(BUILTIN_AGENTS.find(({ slug }) => slug === 'planner')?.instructions)
+    const templates = data.workflows.filter(({ projectId }) => projectId === null).map(({ spec }) => spec)
+    expect(templates).toHaveLength(WORKFLOW_TEMPLATES.length)
+    expect(templates).toEqual(expect.arrayContaining(WORKFLOW_TEMPLATES))
+  })
+})
+
+it('adds the catalog to a database that was seeded before the catalog existed', async () => {
+  await withDb(database.url, async (db) => {
+    await db.delete(workflows)
+    await db.delete(agents)
+    const membersBefore = (await contents(db)).members
+    await seed(db)
+    const data = await contents(db)
+    expect(data.agents).toHaveLength(BUILTIN_AGENTS.length)
+    expect(data.projectAgents).toHaveLength(BUILTIN_AGENTS.length)
+    expect(data.workflows).toHaveLength(2 * WORKFLOW_TEMPLATES.length)
+    expect(data.members).toEqual(membersBefore)
+  })
+})
