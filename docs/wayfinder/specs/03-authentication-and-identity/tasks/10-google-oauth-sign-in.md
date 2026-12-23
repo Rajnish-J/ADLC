@@ -2,7 +2,7 @@
 issue: 10
 title: "[Auth] Google OAuth sign-in"
 url: https://github.com/Rajnish-J/ADLC/issues/10
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: [Rajnish-J]
 parent: "#66 [Spec] Authentication and identity"

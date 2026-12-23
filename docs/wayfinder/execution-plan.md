@@ -2,7 +2,7 @@
 issue: 75
 title: "[Plan] v2 execution plan, specs and sprint"
 url: https://github.com/Rajnish-J/ADLC/issues/75
-state: open
+state: closed
 labels: [wayfinder:map]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"
@@ -59,7 +59,6 @@ The blockers set the order of work, not the calendar. The spec index above shows
 
 ## Rules
 
-- Resolve #49 and #50 first so #11, #29 and #40 are not delayed.
 - A blocked task stays in Backlog until its blockers close.
 - The spec issue is the source of truth for scope.
 - The project contains the map, this plan, all specs and all tasks.
