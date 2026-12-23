@@ -69,17 +69,17 @@ Every auth, member, story, workflow, run and repository mutation writes actor, a
 ## Acceptance criteria
 
 - [ ] Both providers sign in end to end.
-- [ ] Sessions survive normal navigation and expire safely.
+- [x] Sessions survive normal navigation and expire safely.
 - [ ] RBAC is enforced in services, not only routes.
 - [ ] Auth and admin actions appear in the audit log.
-- [ ] No Microsoft, Entra or Azure auth code remains.
+- [x] No Microsoft, Entra or Azure auth code remains.
 
 ## Tasks
 
 - [x] #9 [Auth] Decide identity linking and session model
 - [x] #10 [Auth] Google OAuth sign-in
 - [x] #11 [Auth] GitHub OAuth sign-in
-- [ ] #12 [Auth] BFF sessions and API bearer verification
+- [x] #12 [Auth] BFF sessions and API bearer verification
 - [ ] #13 [Auth] Env-gated dev bypass
 - [ ] #14 [Auth] Personal access tokens for the extension
 - [ ] #15 [Auth] RBAC enforcement
