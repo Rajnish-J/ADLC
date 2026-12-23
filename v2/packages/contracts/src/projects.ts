@@ -17,6 +17,23 @@ export const ProjectSchema = z.object({
 })
 export type Project = z.infer<typeof ProjectSchema>
 
+/** The answer of GET and PATCH /projects/:key. */
+export const ProjectDetailsSchema = z.object({
+  project: ProjectSchema,
+  /** The caller's role in the project. Null for an org admin who is not a member. */
+  role: ProjectRoleSchema.nullable(),
+})
+export type ProjectDetails = z.infer<typeof ProjectDetailsSchema>
+
+/** The body of PATCH /projects/:key. Fields that are left out do not change. */
+export const UpdateProjectInputSchema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(200).optional(),
+    description: z.string().trim().max(10_000).optional(),
+  })
+  .refine((input) => Object.values(input).some((value) => value !== undefined), { message: 'Change something.' })
+export type UpdateProjectInput = z.infer<typeof UpdateProjectInputSchema>
+
 /** A user's membership of one project. */
 export const MemberSchema = z.object({
   user: UserSchema,

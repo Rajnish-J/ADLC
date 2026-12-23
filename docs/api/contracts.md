@@ -3683,6 +3683,137 @@ Pattern: `/^[A-Z][A-Z0-9]{1,9}$/`
 
 </details>
 
+### ProjectDetailsSchema
+
+The answer of GET and PATCH /projects/:key.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | `object` | yes |  |
+| `role` | `"owner" \| "lead" \| "developer" \| "viewer" \| null` | yes | The caller's role in the project. Null for an org admin who is not a member. |
+
+<details>
+<summary>JSON Schema of ProjectDetailsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "settings": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "archivedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "name",
+        "description",
+        "settings",
+        "archivedAt",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "role": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "owner",
+            "lead",
+            "developer",
+            "viewer"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "project",
+    "role"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateProjectInputSchema
+
+The body of PATCH /projects/:key. Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | no |  |
+| `description` | `string` | no |  |
+
+<details>
+<summary>JSON Schema of UpdateProjectInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 10000
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### MemberSchema
 
 A user's membership of one project.

@@ -1,11 +1,11 @@
 {
-  // Type-checks the tests and root config. Package sources are checked by their own tsconfig.
+  // Type-checks the tests and root config. Package sources are checked by their own tsconfig,
+  // and so are the web app's tests, which need its browser types.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
     "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "jsx": "react-jsx"
+    "allowImportingTsExtensions": true
   },
   "include": [
     "vitest.config.ts",
@@ -13,5 +13,6 @@
     "tests",
     "packages/*/src/**/*.test.ts",
     "apps/*/src/**/*.test.ts"
-  ]
+  ],
+  "exclude": ["node_modules", "apps/web"]
 }

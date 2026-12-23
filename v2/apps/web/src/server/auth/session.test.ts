@@ -12,6 +12,9 @@ let pageCookie = ''
 const requestHeaders = vi.fn(async () => new Headers({ cookie: pageCookie }))
 vi.mock('next/headers.js', () => ({ headers: () => requestHeaders() }))
 vi.mock('next/navigation.js', () => ({
+  notFound: () => {
+    throw new Error('not found')
+  },
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`)
   },
@@ -152,6 +155,12 @@ it('gives a page the signed-in person, and sends a dead session to /login', asyn
   expect(calls[0]).toMatchObject({ url: `${API}/me`, method: 'GET' })
   apiResponse = () => new Response(null, { status: 401 })
   await expect(getMe('/account')).rejects.toThrow('redirect:/login?returnTo=%2Faccount')
+})
+
+it('shows the 404 page for what the API does not find', async () => {
+  pageCookie = await signedIn()
+  apiResponse = () => new Response(null, { status: 404 })
+  await expect(getFromApi('/projects/NOPE')).rejects.toThrow('not found')
 })
 
 it('reads the request even with nothing configured, so that Next.js never builds the page ahead of time', async () => {

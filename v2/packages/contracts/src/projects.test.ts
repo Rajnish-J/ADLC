@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MemberSchema, ProjectSchema, type Member, type Project } from '@adlc/contracts'
+import { MemberSchema, ProjectSchema, UpdateProjectInputSchema, type Member, type Project } from '@adlc/contracts'
 
 const project: Project = {
   id: '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33',
@@ -54,4 +54,18 @@ describe('Member', () => {
   it('refuses an org role as project role', () => {
     expect(MemberSchema.safeParse({ ...member, role: 'org_admin' }).success).toBe(false)
   })
+})
+
+describe('UpdateProjectInput', () => {
+  it('trims, and accepts one field on its own', () => {
+    expect(UpdateProjectInputSchema.parse({ name: ' New ' })).toEqual({ name: 'New' })
+    expect(UpdateProjectInputSchema.parse({ description: '' })).toEqual({ description: '' })
+  })
+
+  it.each([{}, { name: undefined }, { name: ' ' }, { name: 'x'.repeat(201) }, { name: 'New', key: 'NEW' }])(
+    'refuses %j',
+    (input) => {
+      expect(UpdateProjectInputSchema.safeParse(input).success).toBe(false)
+    },
+  )
 })
