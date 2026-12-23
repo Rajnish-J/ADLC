@@ -17,6 +17,7 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `invitations` | None | API | |
 | `oauth_identities` | None | API | |
 | `sessions` | None | API | |
+| `personal_access_tokens` | None | API | |
 | `projects` | `projects` | API | #27 |
 | `project_members` | `project_members` | API | #27 |
 | `agents` | `agents` | Orchestrator | #31 |

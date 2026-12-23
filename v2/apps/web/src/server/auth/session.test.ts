@@ -5,7 +5,7 @@ import { forwardToApi } from './forward.ts'
 import { getFromApi } from './getFromApi.ts'
 import { getMe } from './getMe.ts'
 import { readSession, sessionCookie, sessionHash } from './sessionCookie.ts'
-import { signOut } from './signOut.ts'
+import { signOut, signOutEverywhere } from './signOut.ts'
 
 vi.mock('server-only', () => ({}))
 let pageCookie = ''
@@ -187,4 +187,41 @@ it('clears the cookie even when the API cannot be reached', async () => {
 
 it('exports only POST for sign-out, so a link cannot sign anyone out', async () => {
   expect(Object.keys(await import('../../app/api/auth/sign-out/route.ts'))).toEqual(['POST'])
+})
+
+const everywhere = async (fields: Record<string, string>, cookie?: string) =>
+  signOutEverywhere(
+    request('/api/auth/sign-out-everywhere', {
+      method: 'POST',
+      headers: cookie ? { cookie } : {},
+      body: new URLSearchParams(fields),
+    }),
+  )
+
+it.each([
+  [{ revokeTokens: 'on' } as Record<string, string>, true],
+  [{}, false],
+])('signs out everywhere with the fields %j', async (fields, revokeTokens) => {
+  apiResponse = () => new Response(null, { status: 204 })
+  const response = await everywhere(fields, await signedIn())
+  expect([response.status, response.headers.get('location')]).toEqual([303, `${WEB}/login`])
+  expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+  expect(calls[0]!.url).toBe(`${API}/internal/auth/sign-out-everywhere`)
+  expect(JSON.parse(calls[0]!.body)).toEqual({ sid: sessionHash(SESSION.sessionId), revokeTokens })
+})
+
+it.each([
+  [401, 401],
+  [502, 502],
+])('does not claim to have signed out everywhere when the API answers %i', async (apiStatus, status) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  apiResponse = () => new Response(null, { status: apiStatus })
+  const response = await everywhere({ revokeTokens: 'on' }, await signedIn())
+  expect(response.status).toBe(status)
+  expect(response.headers.get('set-cookie')).toBeNull()
+})
+
+it('cannot sign out everywhere without a session', async () => {
+  expect((await everywhere({})).status).toBe(401)
+  expect(calls).toEqual([])
 })

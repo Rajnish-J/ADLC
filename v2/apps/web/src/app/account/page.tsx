@@ -8,6 +8,9 @@ export default async function AccountPage() {
       <h1>{user.displayName}</h1>
       <p>{user.email}</p>
       <p>{organization.name}</p>
+      <p>
+        <a href="/settings/tokens">Personal access tokens</a>
+      </p>
       <a href="/login">Sign out</a>
     </main>
   )

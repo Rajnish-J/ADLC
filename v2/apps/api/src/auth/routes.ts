@@ -1,10 +1,15 @@
 // Internal auth routes. Only the web app calls them, with its own signed token.
-import { SIGN_IN_ERROR_DETAILS, SignInCallSchema, SignOutRequestSchema } from '@adlc/contracts'
+import {
+  SIGN_IN_ERROR_DETAILS,
+  SignInCallSchema,
+  SignOutEverywhereRequestSchema,
+  SignOutRequestSchema,
+} from '@adlc/contracts'
 import type { PublicSigningKey } from '@adlc/core/env'
 import type { FastifyInstance, onRequestAsyncHookHandler } from 'fastify'
 import type { Db } from '../db/client.js'
 import { internalTokenVerifier } from './internalToken.js'
-import { createSession, revokeSession } from './sessions.js'
+import { createSession, revokeSession, signOutEverywhere } from './sessions.js'
 import { signIn, SignInRefused } from './signIn.js'
 
 export interface InternalAuthOptions {
@@ -56,6 +61,22 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
       await revokeSession(options.db, body.data.sid)
     } catch (error) {
       console.error('Sign-out failed:', describeFailure(error))
+      return reply.code(502).send({ error: 'sign_out_failed', message: 'Sign-out is not available right now.' })
+    }
+    return reply.code(204).send()
+  })
+
+  app.post('/internal/auth/sign-out-everywhere', async (request, reply) => {
+    const body = SignOutEverywhereRequestSchema.safeParse(request.body)
+    if (!body.success) {
+      return reply.code(400).send({ error: 'invalid_request', message: 'The session is not valid.' })
+    }
+    try {
+      if (!(await signOutEverywhere(options.db, body.data.sid, body.data.revokeTokens))) {
+        return reply.code(401).send({ error: 'unauthorized', message: 'Sign in again.' })
+      }
+    } catch (error) {
+      console.error('Sign-out everywhere failed:', describeFailure(error))
       return reply.code(502).send({ error: 'sign_out_failed', message: 'Sign-out is not available right now.' })
     }
     return reply.code(204).send()

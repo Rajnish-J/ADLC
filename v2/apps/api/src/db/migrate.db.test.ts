@@ -27,7 +27,7 @@ describe('migrations', () => {
         where table_schema = 'public' order by table_name`),
     ).toEqual([
       ...['agents', 'audit_log', 'git_connections', 'github_user_tokens', 'invitations', 'memory_items'],
-      ...['oauth_identities', 'organization_email_domains', 'organizations'],
+      ...['oauth_identities', 'organization_email_domains', 'organizations', 'personal_access_tokens'],
       ...['project_agents', 'project_boards', 'project_members', 'project_repositories', 'projects'],
       ...['repo_blobs', 'repo_branches', 'repo_file_drafts', 'repo_files', 'repo_syncs'],
       ...['run_changes', 'run_evaluations', 'run_events', 'run_feedback', 'run_steps', 'runs'],
@@ -92,6 +92,7 @@ describe('migrations', () => {
         'oauth_identities_provider_provider_account_id_pk',
         'oauth_identities_user_id_idx',
         'sessions_user_id_idx',
+        'personal_access_tokens_user_id_idx',
       ]),
     )
   })

@@ -222,6 +222,27 @@ export const sessions = pgTable(
   (table) => [index('sessions_user_id_idx').on(table.userId)],
 )
 
+/** Personal access tokens (ADR 0006, Other clients and modes). Revoked ones stay, expired ones too. */
+export const personalAccessTokens = pgTable(
+  'personal_access_tokens',
+  {
+    id,
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** The SHA-256 of the token, so a leak of this table yields no usable token. */
+    tokenHash: text('token_hash').notNull().unique(),
+    /** The token's first characters, to tell tokens apart. */
+    hint: text('hint').notNull(),
+    createdAt,
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (table) => [index('personal_access_tokens_user_id_idx').on(table.userId)],
+)
+
 export const projects = pgTable(
   'projects',
   {

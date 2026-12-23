@@ -1,0 +1,137 @@
+// Personal access tokens (ADR 0006, Other clients and modes). Only a token's SHA-256 is stored, and the database's
+// clock decides every expiry.
+import { createHash, randomBytes } from 'node:crypto'
+import { ACCESS_TOKEN_PREFIX, type AccessToken, type AuditClient, type CreateAccessToken } from '@adlc/contracts'
+import { and, desc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
+import type { Db } from '../db/client.js'
+import { auditLog, organizations, personalAccessTokens, users } from '../db/schema.js'
+
+/** How the caller of a request proved who they are. */
+export type AuthMethod = 'session' | 'token'
+
+/** Who acts, for the audit log. */
+export interface Actor {
+  userId: string
+  orgId: string
+  authMethod: AuthMethod
+}
+
+/** The characters after the prefix that are kept, to tell tokens apart. */
+const HINT_LENGTH = ACCESS_TOKEN_PREFIX.length + 4
+
+const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex')
+
+const toAccessToken = (row: typeof personalAccessTokens.$inferSelect): AccessToken => ({
+  id: row.id,
+  name: row.name,
+  hint: row.hint,
+  createdAt: row.createdAt.toISOString(),
+  lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+  expiresAt: row.expiresAt.toISOString(),
+})
+
+/** Audit entries can never be deleted, so they hold neither a token nor its hash. */
+async function record(
+  db: Pick<Db, 'insert'>,
+  { userId, orgId, authMethod }: Actor,
+  action: string,
+  tokenId: string,
+  after: Record<string, unknown>,
+): Promise<void> {
+  const client: AuditClient = authMethod === 'token' ? 'api' : 'web'
+  const target = { targetType: 'personal_access_token', targetId: tokenId }
+  await db
+    .insert(auditLog)
+    .values({ orgId, actorId: userId, action, ...target, after: { ...after, authMethod }, client })
+}
+
+/** A new token. It is returned here and nowhere else. */
+export function createAccessToken(db: Db, actor: Actor, { name, expiresInDays }: CreateAccessToken) {
+  const token = `${ACCESS_TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(personalAccessTokens)
+      .values({
+        userId: actor.userId,
+        name,
+        tokenHash: hashToken(token),
+        hint: token.slice(0, HINT_LENGTH),
+        expiresAt: sql`now() + make_interval(days => ${expiresInDays})`,
+      })
+      .returning()
+    const accessToken = toAccessToken(row!)
+    await record(tx, actor, 'token.created', accessToken.id, { name, expiresAt: accessToken.expiresAt })
+    return { token, accessToken }
+  })
+}
+
+/** The user's tokens that are not revoked. Expired ones stay, so that people see why one stopped working. */
+export async function listAccessTokens(db: Db, userId: string): Promise<AccessToken[]> {
+  const rows = await db
+    .select()
+    .from(personalAccessTokens)
+    .where(and(eq(personalAccessTokens.userId, userId), isNull(personalAccessTokens.revokedAt)))
+    .orderBy(desc(personalAccessTokens.createdAt))
+  return rows.map(toAccessToken)
+}
+
+/** False when the actor has no such token, or it is already revoked. */
+export function revokeAccessToken(db: Db, actor: Actor, tokenId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(personalAccessTokens)
+      .set({ revokedAt: sql`now()` })
+      .where(
+        and(
+          eq(personalAccessTokens.id, tokenId),
+          eq(personalAccessTokens.userId, actor.userId),
+          isNull(personalAccessTokens.revokedAt),
+        ),
+      )
+      .returning()
+    if (row) await record(tx, actor, 'token.revoked', row.id, { name: row.name })
+    return row !== undefined
+  })
+}
+
+/** Revokes every token of a user and says how many there were. The caller writes the audit entry. */
+export async function revokeUserAccessTokens(db: Pick<Db, 'update'>, userId: string): Promise<number> {
+  const rows = await db
+    .update(personalAccessTokens)
+    .set({ revokedAt: sql`now()` })
+    .where(and(eq(personalAccessTokens.userId, userId), isNull(personalAccessTokens.revokedAt)))
+    .returning({ id: personalAccessTokens.id })
+  return rows.length
+}
+
+/** The owner of a token that is neither revoked nor expired, or null. Records that the token was used. */
+export async function useAccessToken(db: Db, token: string) {
+  const [found] = await db
+    .select({ tokenId: personalAccessTokens.id, user: users, organization: organizations })
+    .from(personalAccessTokens)
+    .innerJoin(users, eq(users.id, personalAccessTokens.userId))
+    .innerJoin(organizations, eq(organizations.id, users.orgId))
+    .where(
+      and(
+        eq(personalAccessTokens.tokenHash, hashToken(token)),
+        isNull(personalAccessTokens.revokedAt),
+        gt(personalAccessTokens.expiresAt, sql`now()`),
+        isNull(users.deletedAt),
+      ),
+    )
+  if (!found) return null
+  // Written at most once a minute.
+  await db
+    .update(personalAccessTokens)
+    .set({ lastUsedAt: sql`now()` })
+    .where(
+      and(
+        eq(personalAccessTokens.id, found.tokenId),
+        or(
+          isNull(personalAccessTokens.lastUsedAt),
+          lt(personalAccessTokens.lastUsedAt, sql`now() - interval '1 minute'`),
+        ),
+      ),
+    )
+  return found
+}

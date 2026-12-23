@@ -71,6 +71,13 @@
       "when": 1798025774171,
       "tag": "0009_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798030497580,
+      "tag": "0010_personal_access_tokens",
+      "breakpoints": true
     }
   ]
 }
