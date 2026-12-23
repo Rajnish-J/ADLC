@@ -11,6 +11,8 @@ from dataclasses import dataclass
 POSTGRES_URL = re.compile(r"postgres(ql)?://\S+")
 HTTP_URL = re.compile(r"https?://\S+")
 POSITIVE_INTEGER = re.compile(r"[1-9][0-9]*")
+# Plain http on this machine. Nothing may stand between the host and the port or path, such as user@ before it.
+LOCAL_HTTP_URL = re.compile(r"http://(localhost|127\.0\.0\.1)(:\d+)?(/[^\s@\\]*)?")
 
 
 class EnvError(Exception):
@@ -77,6 +79,16 @@ class _Reader:
         return [value or "" for value in values]
 
 
+def _check_dev_mode(reader: _Reader, web_url: str) -> None:
+    """Dev mode signs people in without a provider, so it only starts on a developer's own machine (ADR 0006)."""
+    if reader.optional("AUTH_MODE") != "dev":
+        return
+    if reader.optional("NODE_ENV") not in ("development", "test"):
+        reader.problems.append("AUTH_MODE=dev needs NODE_ENV to be development or test.")
+    if not LOCAL_HTTP_URL.fullmatch(web_url):
+        reader.problems.append("AUTH_MODE=dev needs WEB_URL to be http://localhost or http://127.0.0.1.")
+
+
 def _read_ai(reader: _Reader) -> AiSettings | None:
     values = reader.group("AI", ("AI_BASE_URL", "AI_API_KEY", "AI_CHAT_MODEL"))
     if values is None:
@@ -107,7 +119,7 @@ def load_config(env: Mapping[str, str]) -> Config:
     if (reader.optional("AUTH_MODE") or "oauth") not in ("dev", "oauth"):
         reader.problems.append("AUTH_MODE must be dev or oauth.")
     api_url = reader.url("API_URL", "http://127.0.0.1:4000")
-    reader.url("WEB_URL", "http://localhost:3000")
+    web_url = reader.url("WEB_URL", "http://localhost:3000")
     reader.url("ORCHESTRATOR_URL", "http://127.0.0.1:4100")
 
     features = {
@@ -117,6 +129,7 @@ def load_config(env: Mapping[str, str]) -> Config:
         "AI": (ai := _read_ai(reader)),
         "repo vault": reader.optional("REPO_CREDENTIAL_KEY"),
     }
+    _check_dev_mode(reader, web_url)
     if reader.problems:
         raise EnvError(reader.problems)
     return Config(

@@ -4,7 +4,7 @@ title: "[Auth] Env-gated dev bypass"
 url: https://github.com/Rajnish-J/ADLC/issues/13
 state: open
 labels: [wayfinder:task]
-assignees: []
+assignees: [Rajnish-J]
 parent: "#66 [Spec] Authentication and identity"
 blocked_by:
   - "#12 [Auth] BFF sessions and API bearer verification"
@@ -21,11 +21,11 @@ As a developer, I want an env-gated dev sign-in so that I can run the app offlin
 
 ## Acceptance criteria
 
-- [ ] `AUTH_MODE=dev` selects a seeded user via header or cookie.
-- [ ] Boot fails when `AUTH_MODE=dev` and `NODE_ENV=production`.
-- [ ] The web login page shows a dev user picker only in dev mode.
-- [ ] Dev users are seeded by #4.
-- [ ] Tests assert production refusal and successful dev resolution.
+- [x] `AUTH_MODE=dev` selects a seeded user via header or cookie.
+- [x] Boot fails when `AUTH_MODE=dev` and `NODE_ENV=production`.
+- [x] The web login page shows a dev user picker only in dev mode.
+- [x] Dev users are seeded by #4.
+- [x] Tests assert production refusal and successful dev resolution.
 
 ## Notes
 

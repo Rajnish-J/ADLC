@@ -236,6 +236,8 @@ it.each([
   ['AUTH_SIGNING_KEY', ''],
 ])('is not available with %s=%j', async (name, value) => {
   vi.stubEnv(name, value)
+  // Dev mode only starts on a local address.
+  if (name === 'AUTH_MODE') vi.stubEnv('WEB_URL', 'http://localhost:3000')
   if (name === 'GITHUB_CLIENT_ID') vi.stubEnv('GITHUB_CLIENT_SECRET', '')
   const { response } = await start()
   expect(response.status).toBe(503)

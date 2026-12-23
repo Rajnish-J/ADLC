@@ -17,6 +17,8 @@ const ORGANIZATION = { slug: 'demo', name: 'Demo Organization' }
 const ADMIN = { email: 'admin@adlc.local', displayName: 'Asha Admin', orgRole: 'org_admin' } as const
 const OWNER = { email: 'owner@adlc.local', displayName: 'Owen Owner' }
 const DEVELOPER = { email: 'developer@adlc.local', displayName: 'Devi Developer' }
+/** The people dev mode can sign in as. */
+export const SEEDED_USER_EMAILS: readonly string[] = [ADMIN.email, OWNER.email, DEVELOPER.email]
 const PROJECT = { key: 'DEMO', name: 'Demo Project', description: 'A sample project for local development.' }
 
 type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]

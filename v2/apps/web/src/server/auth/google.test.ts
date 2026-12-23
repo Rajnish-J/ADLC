@@ -236,11 +236,18 @@ it.each([
   ['AUTH_SIGNING_KEY', ''],
 ])('is not available with %s=%j', async (name, value) => {
   vi.stubEnv(name, value)
+  // Dev mode only starts on a local address.
+  if (name === 'AUTH_MODE') vi.stubEnv('WEB_URL', 'http://localhost:3000')
   if (name === 'GOOGLE_CLIENT_ID') vi.stubEnv('GOOGLE_CLIENT_SECRET', '')
   const { response } = await start()
   expect(response.status).toBe(503)
   expect(await response.json()).toMatchObject({ error: 'not_configured' })
-  await expectError(await callback('', { state: 's', code: 'c' }), 503, 'not_configured')
+  const finished = await callback('', { state: 's', code: 'c' })
+  if (name !== 'AUTH_MODE') return expectError(finished, 503, 'not_configured')
+  // On a local address the cookie has no __Host- prefix.
+  expect(finished.status).toBe(503)
+  expect(await finished.json()).toEqual({ error: 'not_configured', message: expect.any(String) })
+  expect(finished.headers.get('set-cookie')).toMatch(/^adlc_oauth=; Path=\/; Max-Age=0;/)
 })
 
 it('never gives the browser or the log a secret or a token', async () => {
