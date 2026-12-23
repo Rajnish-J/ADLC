@@ -5,6 +5,7 @@ export const ORG_ROLES = ['org_admin', 'member'] as const
 export const OrgRoleSchema = z.enum(ORG_ROLES)
 export type OrgRole = z.infer<typeof OrgRoleSchema>
 
+/** Highest first. rbac.ts relies on the order. */
 export const PROJECT_ROLES = ['owner', 'lead', 'developer', 'viewer'] as const
 export const ProjectRoleSchema = z.enum(PROJECT_ROLES)
 export type ProjectRole = z.infer<typeof ProjectRoleSchema>

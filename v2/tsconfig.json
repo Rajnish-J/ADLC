@@ -4,7 +4,8 @@
   "compilerOptions": {
     "types": ["node"],
     "noEmit": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx"
   },
   "include": [
     "vitest.config.ts",
