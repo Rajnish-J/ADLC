@@ -31,7 +31,7 @@ describe('migrations', () => {
       ...['project_agents', 'project_boards', 'project_members', 'project_repositories', 'projects'],
       ...['repo_blobs', 'repo_branches', 'repo_file_drafts', 'repo_files', 'repo_syncs'],
       ...['run_changes', 'run_evaluations', 'run_events', 'run_feedback', 'run_steps', 'runs'],
-      ...['skills', 'step_assignments', 'stories', 'story_activity', 'story_external_links', 'story_tasks'],
+      ...['sessions', 'skills', 'step_assignments', 'stories', 'story_activity', 'story_external_links', 'story_tasks'],
       ...['users', 'workflows'],
     ])
   })
@@ -91,6 +91,7 @@ describe('migrations', () => {
         'project_members_user_id_idx',
         'oauth_identities_provider_provider_account_id_pk',
         'oauth_identities_user_id_idx',
+        'sessions_user_id_idx',
       ]),
     )
   })

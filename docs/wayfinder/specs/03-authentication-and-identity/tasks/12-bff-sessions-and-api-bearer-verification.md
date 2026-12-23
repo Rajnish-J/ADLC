@@ -27,13 +27,13 @@ As a signed-in user, I want a secure session shared by the web app and API so th
 
 ## Acceptance criteria
 
-- [ ] Encrypted, httpOnly, sameSite cookie set by the Next.js BFF; secure in production.
-- [ ] Session rotation on privilege change and sign-out clears the cookie.
-- [ ] The Next proxy forwards a short-lived signed bearer to the API.
-- [ ] The API verifies the bearer, resolves the user and rejects expired or tampered tokens.
-- [ ] CSRF protection on mutating requests.
-- [ ] 401 responses redirect the web app to login without a redirect loop.
-- [ ] Integration tests cover sign-in, expiry, tampering and sign-out.
+- [x] Encrypted, httpOnly, sameSite cookie set by the Next.js BFF; secure in production.
+- [x] Session rotation on privilege change and sign-out clears the cookie.
+- [x] The Next proxy forwards a short-lived signed bearer to the API.
+- [x] The API verifies the bearer, resolves the user and rejects expired or tampered tokens.
+- [x] CSRF protection on mutating requests.
+- [x] 401 responses redirect the web app to login without a redirect loop.
+- [x] Integration tests cover sign-in, expiry, tampering and sign-out.
 
 ## Notes
 

@@ -1,0 +1,67 @@
+// The BFF proxy: /api/v1/<path> in the browser is <path> at the API, with a bearer in place of the cookie.
+import 'server-only'
+import { mintBearer } from './apiClient.ts'
+import { readWebAuth, requestSession } from './webAuth.ts'
+
+const PREFIX = '/api/v1/'
+const TIMEOUT_MS = 30_000
+/** Only these headers cross, so the browser's Cookie and Authorization never reach the API. */
+const REQUEST_HEADERS = ['accept', 'content-type']
+const RESPONSE_HEADERS = ['content-type', 'retry-after']
+
+const answer = (status: number, error: string, message: string) =>
+  Response.json({ error, message }, { status, headers: { 'cache-control': 'no-store' } })
+
+/** The API path for a request path, or null for anything that could reach another place than it says. */
+function apiPath(pathname: string): string | null {
+  if (!pathname.startsWith(PREFIX)) return null
+  const segments = pathname.slice(PREFIX.length).split('/')
+  try {
+    const decoded = segments.map((segment) => decodeURIComponent(segment))
+    if (decoded.some((part) => part === '' || part === '.' || part === '..' || /[/\\%]/.test(part))) return null
+    // The internal routes are for the web app's own code, never for a browser.
+    if (decoded[0]!.toLowerCase() === 'internal') return null
+  } catch {
+    return null
+  }
+  return `/${segments.join('/')}`
+}
+
+const pick = (from: Headers, names: readonly string[]) => {
+  const result = new Headers()
+  for (const name of names) {
+    const value = from.get(name)
+    if (value !== null) result.set(name, value)
+  }
+  return result
+}
+
+export async function forwardToApi(request: Request): Promise<Response> {
+  const { pathname, search } = new URL(request.url)
+  const path = apiPath(pathname)
+  if (!path) return answer(404, 'not_found', 'There is nothing here.')
+  const auth = readWebAuth()
+  const session = auth && (await requestSession(auth, request.headers.get('cookie')))
+  if (!auth || !session) return answer(401, 'unauthorized', 'Sign in again.')
+
+  const headers = pick(request.headers, REQUEST_HEADERS)
+  headers.set('authorization', `Bearer ${await mintBearer(auth, session)}`)
+  const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
+  let response: Response
+  try {
+    response = await fetch(new URL(path + search, auth.apiUrl), {
+      method: request.method,
+      headers,
+      body: hasBody ? request.body : null,
+      // Needed to send a body as it arrives.
+      duplex: 'half',
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    } as RequestInit)
+  } catch {
+    return answer(502, 'api_unavailable', 'The service is not available right now. Try again later.')
+  }
+  const result = pick(response.headers, RESPONSE_HEADERS)
+  result.set('cache-control', 'no-store')
+  return new Response(response.body, { status: response.status, headers: result })
+}

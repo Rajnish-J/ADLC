@@ -9,10 +9,12 @@ import {
 } from '@adlc/contracts'
 import { loadSigningKey, loadWebConfig, type OAuthClient } from '@adlc/core/env'
 import { generateCodeVerifier, generateState } from 'arctic'
-import { signInAtApi, type ApiAccess } from './apiClient.ts'
+import { signInAtApi } from './apiClient.ts'
 import { clearedFlowCookie, FLOW_SECONDS, flowCookie, readFlow } from './flowCookie.ts'
 import { safeReturnPath } from './returnPath.ts'
+import { sessionCookie, sessionHash } from './sessionCookie.ts'
 import { SignInFailure } from './signInError.ts'
+import { requestSession, type WebAuth } from './webAuth.ts'
 
 export interface Provider {
   id: OAuthProvider
@@ -23,20 +25,20 @@ export interface Provider {
   verify(client: OAuthClient, redirectUri: string, code: string, codeVerifier: string): Promise<SignInRequest>
 }
 
-interface Settings extends ApiAccess {
+interface Settings extends WebAuth {
   client: OAuthClient
   redirectUri: string
 }
 
 function readSettings({ id }: Provider): Settings {
   const config = loadWebConfig(process.env)
-  const { authMode, apiUrl, webUrl } = config
+  const { authMode, apiUrl, webUrl, sessionSecret } = config
   const client = config[id]
   const signingKey = loadSigningKey(process.env)
-  if (authMode !== 'oauth' || !client || !signingKey) throw new SignInFailure('not_configured')
+  if (authMode !== 'oauth' || !client || !signingKey || !sessionSecret) throw new SignInFailure('not_configured')
   // Built from WEB_URL, never from the request, so a forged Host header cannot change it.
   const redirectUri = new URL(`/api/auth/${id}/callback`, webUrl).href
-  return { apiUrl, webUrl, signingKey, client, redirectUri }
+  return { apiUrl, webUrl, signingKey, sessionSecret, client, redirectUri }
 }
 
 /** GET /api/auth/<provider>/start?returnTo=/path */
@@ -62,9 +64,11 @@ export async function finishSignIn(provider: Provider, request: Request): Promis
     const settings = readSettings(provider)
     const { code, codeVerifier, returnTo } = readCallback(provider, request, webUrl)
     const claims = await provider.verify(settings.client, settings.redirectUri, code, codeVerifier)
-    // #12 starts the session here, for the user the API returns.
-    await signInAtApi(settings, claims)
-    return redirect(new URL(returnTo, webUrl), cookie)
+    const previous = await requestSession(settings, request.headers.get('cookie'))
+    const previousSid = previous ? sessionHash(previous.sessionId) : undefined
+    const { userId, sessionId } = await signInAtApi(settings, { ...claims, previousSid })
+    const session = await sessionCookie(webUrl, settings.sessionSecret, { sessionId, userId })
+    return redirect(new URL(returnTo, webUrl), cookie, session)
   } catch (error) {
     return failure(provider, error, cookie)
   }
@@ -107,14 +111,14 @@ export function toSignInRequest({ displayNames, avatarUrl, ...person }: Person):
   return claims.data
 }
 
-function headers(cookie?: string): Headers {
+function headers(...cookies: (string | undefined)[]): Headers {
   const result = new Headers({ 'cache-control': 'no-store' })
-  if (cookie) result.append('set-cookie', cookie)
+  for (const cookie of cookies) if (cookie) result.append('set-cookie', cookie)
   return result
 }
 
-function redirect(url: URL, cookie: string): Response {
-  const result = headers(cookie)
+function redirect(url: URL, ...cookies: string[]): Response {
+  const result = headers(...cookies)
   result.set('location', url.href)
   return new Response(null, { status: 302, headers: result })
 }

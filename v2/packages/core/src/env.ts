@@ -217,6 +217,28 @@ export function loadPublicKeys(env: Env): PublicSigningKey[] | null {
   return reader.finish(keys)
 }
 
+// A character is at least one byte, so this many characters are at least this many bytes.
+const SESSION_SECRET_LENGTH = 32
+
+/**
+ * In oauth mode nobody can stay signed in without these, so the service must not start (ADR 0006, Keys). The loaders
+ * above leave them optional, because other services start without them.
+ */
+export function requireOauthSecrets(env: Env, service: 'web' | 'api'): void {
+  const reader = new Reader(env)
+  if ((reader.optional('AUTH_MODE') ?? 'oauth') !== 'oauth') return
+  if (service === 'api') {
+    reader.required('AUTH_JWKS')
+  } else {
+    const secret = reader.required('AUTH_SESSION_SECRET')
+    if (secret && secret.length < SESSION_SECRET_LENGTH) {
+      reader.problems.push('AUTH_SESSION_SECRET must be at least 32 characters (openssl rand -base64 32).')
+    }
+    reader.required('AUTH_SIGNING_KEY')
+  }
+  reader.finish(null)
+}
+
 /** The optional features that are switched off because their variables are not set. */
 export function notConfigured(config: SharedConfig): string[] {
   const features: [string, unknown][] = [

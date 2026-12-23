@@ -212,7 +212,10 @@ it('answers over HTTP, and logs a failure without the email', async () => {
     })
 
   const created = await post(db, google())
-  expect([created.statusCode, created.json()]).toEqual([200, { userId: expect.any(String), outcome: 'created' }])
+  expect([created.statusCode, created.json()]).toEqual([
+    200,
+    { userId: expect.any(String), outcome: 'created', sessionId: expect.any(String) },
+  ])
   const denied = await post(db, google({ email: 'eve@evil.test' }))
   expect([denied.statusCode, denied.json().error]).toEqual([403, 'signup_not_allowed'])
 

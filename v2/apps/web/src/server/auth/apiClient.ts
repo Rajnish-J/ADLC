@@ -1,15 +1,18 @@
 import 'server-only'
 import {
+  API_AUDIENCE,
+  API_TOKEN_SECONDS,
   INTERNAL_AUTH_AUDIENCE,
   INTERNAL_TOKEN_SECONDS,
   SignInErrorSchema,
-  SignInResultSchema,
+  SignInResponseSchema,
   TOKEN_TYPE,
-  type SignInRequest,
-  type SignInResult,
+  type SignInCall,
+  type SignInResponse,
 } from '@adlc/contracts'
 import type { SigningKey } from '@adlc/core/env'
 import { importJWK, SignJWT } from 'jose'
+import { sessionHash, type Session } from './sessionCookie.ts'
 import { SignInFailure } from './signInError.ts'
 
 const TIMEOUT_MS = 10_000
@@ -20,42 +23,63 @@ export interface ApiAccess {
   signingKey: SigningKey
 }
 
-/** A token for one call to an internal auth route. The browser never gets it. */
-async function mintInternalToken({ webUrl, signingKey }: ApiAccess): Promise<string> {
+/** A signed token for the API. The browser never gets one. */
+async function mint(
+  { webUrl, signingKey }: ApiAccess,
+  audience: string,
+  seconds: number,
+  claims: { sub?: string; sid?: string } = {},
+): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
-  return new SignJWT()
+  return new SignJWT(claims)
     .setProtectedHeader({ alg: 'EdDSA', typ: TOKEN_TYPE, kid: signingKey.kid })
     .setIssuer(webUrl)
-    .setAudience(INTERNAL_AUTH_AUDIENCE)
+    .setAudience(audience)
     .setIssuedAt(now)
-    .setExpirationTime(now + INTERNAL_TOKEN_SECONDS)
+    .setExpirationTime(now + seconds)
     .sign(await importJWK({ ...signingKey }, 'EdDSA'))
 }
 
-/** Asks the API which user the verified person is. */
-export async function signInAtApi(access: ApiAccess, claims: SignInRequest): Promise<SignInResult> {
-  const token = await mintInternalToken(access)
+/** The bearer for one call on behalf of a signed-in person. */
+export function mintBearer(access: ApiAccess, { sessionId, userId }: Session): Promise<string> {
+  return mint(access, API_AUDIENCE, API_TOKEN_SECONDS, { sub: userId, sid: sessionHash(sessionId) })
+}
+
+/** One call to an internal auth route. */
+async function postInternal(access: ApiAccess, path: string, body: unknown): Promise<Response> {
+  const token = await mint(access, INTERNAL_AUTH_AUDIENCE, INTERNAL_TOKEN_SECONDS)
+  return fetch(new URL(path, access.apiUrl), {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    redirect: 'error',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+}
+
+/** Asks the API which user the verified person is, and for a new session. */
+export async function signInAtApi(access: ApiAccess, call: SignInCall): Promise<SignInResponse> {
   let status: number
   let body: unknown
   try {
-    const response = await fetch(new URL('/internal/auth/sign-in', access.apiUrl), {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify(claims),
-      redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
+    const response = await postInternal(access, '/internal/auth/sign-in', call)
     status = response.status
     body = await response.json()
   } catch {
     throw new SignInFailure('sign_in_failed', 'the API did not answer')
   }
   if (status === 200) {
-    const result = SignInResultSchema.safeParse(body)
+    const result = SignInResponseSchema.safeParse(body)
     if (result.success) return result.data
   }
   const refusal = SignInErrorSchema.safeParse(body)
   throw refusal.success
     ? new SignInFailure(refusal.data.error)
     : new SignInFailure('sign_in_failed', `the API answered ${status}`)
+}
+
+/** Revokes the session at the API. Throws when the API did not confirm it. */
+export async function signOutAtApi(access: ApiAccess, { sessionId }: Session): Promise<void> {
+  const response = await postInternal(access, '/internal/auth/sign-out', { sid: sessionHash(sessionId) })
+  if (response.status !== 204) throw new Error(`the API answered ${response.status}`)
 }
