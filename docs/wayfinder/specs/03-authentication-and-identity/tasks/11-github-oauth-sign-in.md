@@ -24,12 +24,12 @@ As a user, I want to sign in with GitHub so that my GitHub identity can access t
 
 ## Acceptance criteria
 
-- [ ] Start and callback routes with state + PKCE.
-- [ ] Sign-in uses a GitHub App with Account → Email addresses: read; no OAuth scopes.
-- [ ] Primary verified email is resolved from the GitHub API when the profile email is private.
-- [ ] A GitHub identity creates or links a user through the #9 rules.
-- [ ] Errors and rate limits are surfaced as typed errors.
-- [ ] Tests cover first sign-in, private email and failure paths.
+- [x] Start and callback routes with state + PKCE.
+- [x] Sign-in uses a GitHub App with Account → Email addresses: read; no OAuth scopes.
+- [x] Primary verified email is resolved from the GitHub API when the profile email is private.
+- [x] A GitHub identity creates or links a user through the #9 rules.
+- [x] Errors and rate limits are surfaced as typed errors.
+- [x] Tests cover first sign-in, private email and failure paths.
 
 ## Notes
 

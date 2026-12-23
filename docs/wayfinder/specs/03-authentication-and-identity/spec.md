@@ -78,7 +78,7 @@ Every auth, member, story, workflow, run and repository mutation writes actor, a
 
 - [x] #9 [Auth] Decide identity linking and session model
 - [x] #10 [Auth] Google OAuth sign-in
-- [ ] #11 [Auth] GitHub OAuth sign-in
+- [x] #11 [Auth] GitHub OAuth sign-in
 - [ ] #12 [Auth] BFF sessions and API bearer verification
 - [ ] #13 [Auth] Env-gated dev bypass
 - [ ] #14 [Auth] Personal access tokens for the extension
