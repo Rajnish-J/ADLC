@@ -34,3 +34,7 @@ it('refuses an avatar that is not a web address', () => {
   expect(SignInRequestSchema.safeParse(claims).success).toBe(true)
   expect(SignInRequestSchema.safeParse({ ...claims, avatarUrl: 'javascript:alert(1)' }).success).toBe(false)
 })
+
+it('answers a rate limit with 429', () => {
+  expect(SIGN_IN_ERROR_DETAILS.provider_rate_limited.status).toBe(429)
+})

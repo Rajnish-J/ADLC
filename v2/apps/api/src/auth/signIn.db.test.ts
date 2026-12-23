@@ -225,3 +225,11 @@ it('answers over HTTP, and logs a failure without the email', async () => {
   expect(JSON.stringify(log.mock.calls)).not.toContain('ada@example.com')
   log.mockRestore()
 })
+
+it('creates a user on a first GitHub sign-in, and knows them by the account id', async () => {
+  const claims = google({ provider: 'github', providerAccountId: '583231', hostedDomain: null })
+  const { userId, outcome } = await signIn(db, claims)
+  expect(outcome).toBe('created')
+  expect(await identitiesOf(userId)).toMatchObject([{ provider: 'github', providerAccountId: '583231' }])
+  expect(await signIn(db, claims)).toEqual({ userId, outcome: 'returning' })
+})

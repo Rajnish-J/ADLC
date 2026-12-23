@@ -23,7 +23,7 @@ export function emailDomain(email: string): string {
 /** What the provider said about the person, after the web app verified it. */
 export const SignInRequestSchema = z.object({
   provider: OAuthProviderSchema,
-  /** The provider's own id for the account: the `sub` claim for Google. */
+  /** The provider's own id for the account: the `sub` claim for Google, the numeric user `id` for GitHub. */
   providerAccountId: z.string().min(1).max(255),
   email: z.email().max(320),
   emailVerified: z.boolean(),
@@ -54,6 +54,7 @@ export const SIGN_IN_ERRORS = [
   'signup_not_allowed',
   'account_exists',
   'provider_error',
+  'provider_rate_limited',
   'sign_in_failed',
   'not_configured',
 ] as const
@@ -72,6 +73,10 @@ export const SIGN_IN_ERROR_DETAILS: Readonly<Record<SignInErrorCode, { status: n
     message: 'An account with this email exists. Sign in with your other provider and link this one from Settings.',
   },
   provider_error: { status: 502, message: 'The sign-in provider did not confirm your account. Try again.' },
+  provider_rate_limited: {
+    status: 429,
+    message: 'The sign-in provider is limiting requests. Wait a little, then try again.',
+  },
   sign_in_failed: { status: 502, message: 'Sign-in is not available right now. Try again later.' },
   not_configured: { status: 503, message: 'This sign-in method is not configured.' },
 }

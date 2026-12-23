@@ -4,7 +4,7 @@ title: "[Auth] GitHub OAuth sign-in"
 url: https://github.com/Rajnish-J/ADLC/issues/11
 state: open
 labels: [wayfinder:task]
-assignees: []
+assignees: [Rajnish-J]
 parent: "#66 [Spec] Authentication and identity"
 blocked_by:
   - "#9 [Auth] Decide identity linking and session model"
@@ -25,7 +25,7 @@ As a user, I want to sign in with GitHub so that my GitHub identity can access t
 ## Acceptance criteria
 
 - [ ] Start and callback routes with state + PKCE.
-- [ ] Scopes are `read:user user:email` for sign-in only.
+- [ ] Sign-in uses a GitHub App with Account → Email addresses: read; no OAuth scopes.
 - [ ] Primary verified email is resolved from the GitHub API when the profile email is private.
 - [ ] A GitHub identity creates or links a user through the #9 rules.
 - [ ] Errors and rate limits are surfaced as typed errors.
