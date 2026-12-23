@@ -32,6 +32,7 @@ As a team member, I want catalog endpoints so that agents, skills and workflows 
 - [ ] Enable or disable agents per project.
 - [ ] Facades call the orchestrator with the shared token and user id.
 - [ ] Tests cover facade errors and permission checks.
+- [ ] Mutations write audit entries with `recordAudit()` (#16).
 
 ## Notes
 
