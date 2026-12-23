@@ -1,6 +1,7 @@
 // Sign-in and sessions: the tokens the web app signs for the API, what it sends to the internal auth routes, and the
 // errors a sign-in can end with. The rules are in docs/adr/0006-identity-linking-and-session-model.md.
 import { z } from 'zod'
+import { UserSchema } from './identity.js'
 import { OAuthProviderSchema } from './roles.js'
 
 /** The audience of the token the web app sends to the API's internal auth routes. */
@@ -69,6 +70,25 @@ export type SignInCall = z.infer<typeof SignInCallSchema>
 /** Its answer: who signed in, and the new session. */
 export const SignInResponseSchema = SignInResultSchema.extend({ sessionId: SessionIdSchema })
 export type SignInResponse = z.infer<typeof SignInResponseSchema>
+
+/** A seeded user that dev mode can sign in as. */
+export const DevUserSchema = UserSchema.pick({ id: true, email: true, displayName: true, orgRole: true })
+export type DevUser = z.infer<typeof DevUserSchema>
+
+/** The answer of GET /internal/auth/dev-users. */
+export const DevUsersSchema = z.object({ users: z.array(DevUserSchema) })
+
+/** The body of POST /internal/auth/dev-sign-in, which exists in dev mode only. */
+export const DevSignInCallSchema = z.object({
+  userId: z.uuid(),
+  /** The session this browser had before. It is revoked. */
+  previousSid: SessionHashSchema.optional(),
+})
+export type DevSignInCall = z.infer<typeof DevSignInCallSchema>
+
+/** Its answer: who signed in, and the new session. */
+export const DevSignInResponseSchema = z.object({ userId: z.uuid(), sessionId: SessionIdSchema })
+export type DevSignInResponse = z.infer<typeof DevSignInResponseSchema>
 
 /** The body of POST /internal/auth/sign-out. */
 export const SignOutRequestSchema = z.object({ sid: SessionHashSchema })

@@ -63,6 +63,8 @@ export class EnvError extends Error {
 const POSTGRES_URL = /^postgres(ql)?:\/\/\S+$/
 const HTTP_URL = /^https?:\/\/\S+$/
 const POSITIVE_INTEGER = /^[1-9][0-9]*$/
+// Plain http on this machine. Nothing may stand between the host and the port or path, such as user@ before it.
+const LOCAL_HTTP_URL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[^\s@\\]*)?$/
 
 class Reader {
   readonly problems: string[] = []
@@ -131,12 +133,27 @@ function readAi(reader: Reader): AiSettings | null {
   }
 }
 
+/** Dev mode signs people in without a provider, so it only starts on a developer's own machine (ADR 0006). */
+function checkDevMode(reader: Reader, webUrl: string): void {
+  // Read in every mode, so that the list of variables the services read does not depend on the mode.
+  const nodeEnv = reader.optional('NODE_ENV')
+  if (reader.optional('AUTH_MODE') !== 'dev') return
+  if (nodeEnv !== 'development' && nodeEnv !== 'test') {
+    reader.problems.push('AUTH_MODE=dev needs NODE_ENV to be development or test.')
+  }
+  if (!LOCAL_HTTP_URL.test(webUrl)) {
+    reader.problems.push('AUTH_MODE=dev needs WEB_URL to be http://localhost or http://127.0.0.1.')
+  }
+}
+
 function readShared(reader: Reader): SharedConfig {
   const authMode = reader.optional('AUTH_MODE') ?? 'oauth'
   if (authMode !== 'dev' && authMode !== 'oauth') reader.problems.push('AUTH_MODE must be dev or oauth.')
-  return {
-    apiUrl: reader.url('API_URL', 'http://127.0.0.1:4000'),
-    webUrl: reader.url('WEB_URL', 'http://localhost:3000'),
+  const apiUrl = reader.url('API_URL', 'http://127.0.0.1:4000')
+  const webUrl = reader.url('WEB_URL', 'http://localhost:3000')
+  const config: SharedConfig = {
+    apiUrl,
+    webUrl,
     orchestratorUrl: reader.url('ORCHESTRATOR_URL', 'http://127.0.0.1:4100'),
     authMode: authMode === 'dev' ? 'dev' : 'oauth',
     sessionSecret: reader.optional('AUTH_SESSION_SECRET'),
@@ -145,6 +162,8 @@ function readShared(reader: Reader): SharedConfig {
     ai: readAi(reader),
     repoCredentialKey: reader.optional('REPO_CREDENTIAL_KEY'),
   }
+  checkDevMode(reader, webUrl)
+  return config
 }
 
 /** Settings of the API. Throws an EnvError when they are not usable. */

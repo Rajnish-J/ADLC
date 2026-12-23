@@ -1,7 +1,7 @@
 // Internal auth routes. Only the web app calls them, with its own signed token.
 import { SIGN_IN_ERROR_DETAILS, SignInCallSchema, SignOutRequestSchema } from '@adlc/contracts'
 import type { PublicSigningKey } from '@adlc/core/env'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, onRequestAsyncHookHandler } from 'fastify'
 import type { Db } from '../db/client.js'
 import { internalTokenVerifier } from './internalToken.js'
 import { createSession, revokeSession } from './sessions.js'
@@ -12,16 +12,22 @@ export interface InternalAuthOptions {
   publicKeys: readonly PublicSigningKey[]
   /** The web app's address (WEB_URL), which its tokens carry as `iss`. */
   issuer: string
+  /** AUTH_MODE is dev: the routes that sign in as a seeded user exist. */
+  devSignIn?: boolean
+}
+
+/** An `onRequest` hook that answers 401 unless the web app's own token is on the request. */
+export function requireWebApp({ publicKeys, issuer }: InternalAuthOptions): onRequestAsyncHookHandler {
+  const isWebApp = internalTokenVerifier(publicKeys, issuer)
+  return async (request, reply) => {
+    if (await isWebApp(request.headers.authorization)) return
+    return reply.code(401).send({ error: 'unauthorized', message: 'This route only answers the web app.' })
+  }
 }
 
 export async function internalAuthRoutes(app: FastifyInstance, options: InternalAuthOptions): Promise<void> {
-  const isWebApp = internalTokenVerifier(options.publicKeys, options.issuer)
-
   // Runs before the body is read.
-  app.addHook('onRequest', async (request, reply) => {
-    if (await isWebApp(request.headers.authorization)) return
-    return reply.code(401).send({ error: 'unauthorized', message: 'This route only answers the web app.' })
-  })
+  app.addHook('onRequest', requireWebApp(options))
 
   app.post('/internal/auth/sign-in', async (request, reply) => {
     const body = SignInCallSchema.safeParse(request.body)
@@ -56,7 +62,7 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
   })
 }
 
-function describeFailure(error: unknown): string {
+export function describeFailure(error: unknown): string {
   const cause = error instanceof Error ? (error.cause ?? error) : error
   if (!(cause instanceof Error)) return 'unknown error'
   return 'code' in cause ? `${cause.name} ${String(cause.code)}` : cause.name

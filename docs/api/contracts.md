@@ -701,6 +701,206 @@ Its answer: who signed in, and the new session.
 
 </details>
 
+### DevUserSchema
+
+A seeded user that dev mode can sign in as.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `email` | `any & any` | yes |  |
+| `displayName` | `string` | yes |  |
+| `orgRole` | `"org_admin" \| "member"` | yes |  |
+
+<details>
+<summary>JSON Schema of DevUserSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "email": {
+      "type": "string",
+      "format": "lowercase",
+      "allOf": [
+        {
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+        },
+        {
+          "pattern": "^[^A-Z]*$"
+        }
+      ]
+    },
+    "displayName": {
+      "type": "string"
+    },
+    "orgRole": {
+      "type": "string",
+      "enum": [
+        "org_admin",
+        "member"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "email",
+    "displayName",
+    "orgRole"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DevUsersSchema
+
+The answer of GET /internal/auth/dev-users.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `users` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of DevUsersSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "users": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "email": {
+            "type": "string",
+            "format": "lowercase",
+            "allOf": [
+              {
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              },
+              {
+                "pattern": "^[^A-Z]*$"
+              }
+            ]
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "orgRole": {
+            "type": "string",
+            "enum": [
+              "org_admin",
+              "member"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "orgRole"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "users"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DevSignInCallSchema
+
+The body of POST /internal/auth/dev-sign-in, which exists in dev mode only.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `userId` | `string (uuid)` | yes |  |
+| `previousSid` | `string` | no | The session this browser had before. It is revoked. |
+
+<details>
+<summary>JSON Schema of DevSignInCallSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "userId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "previousSid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "userId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DevSignInResponseSchema
+
+Its answer: who signed in, and the new session.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `userId` | `string (uuid)` | yes |  |
+| `sessionId` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of DevSignInResponseSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "userId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "sessionId": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    }
+  },
+  "required": [
+    "userId",
+    "sessionId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### SignOutRequestSchema
 
 The body of POST /internal/auth/sign-out.

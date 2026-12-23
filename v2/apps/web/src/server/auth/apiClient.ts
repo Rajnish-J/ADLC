@@ -2,11 +2,16 @@ import 'server-only'
 import {
   API_AUDIENCE,
   API_TOKEN_SECONDS,
+  DevSignInResponseSchema,
+  DevUsersSchema,
   INTERNAL_AUTH_AUDIENCE,
   INTERNAL_TOKEN_SECONDS,
   SignInErrorSchema,
   SignInResponseSchema,
   TOKEN_TYPE,
+  type DevSignInCall,
+  type DevSignInResponse,
+  type DevUser,
   type SignInCall,
   type SignInResponse,
 } from '@adlc/contracts'
@@ -45,13 +50,16 @@ export function mintBearer(access: ApiAccess, { sessionId, userId }: Session): P
   return mint(access, API_AUDIENCE, API_TOKEN_SECONDS, { sub: userId, sid: sessionHash(sessionId) })
 }
 
-/** One call to an internal auth route. */
-async function postInternal(access: ApiAccess, path: string, body: unknown): Promise<Response> {
+/** One call to an internal auth route: a POST when there is a body, else a GET. */
+async function callInternal(access: ApiAccess, path: string, body?: unknown): Promise<Response> {
   const token = await mint(access, INTERNAL_AUTH_AUDIENCE, INTERNAL_TOKEN_SECONDS)
   return fetch(new URL(path, access.apiUrl), {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    body: body === undefined ? null : JSON.stringify(body),
     redirect: 'error',
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
@@ -62,7 +70,7 @@ export async function signInAtApi(access: ApiAccess, call: SignInCall): Promise<
   let status: number
   let body: unknown
   try {
-    const response = await postInternal(access, '/internal/auth/sign-in', call)
+    const response = await callInternal(access, '/internal/auth/sign-in', call)
     status = response.status
     body = await response.json()
   } catch {
@@ -80,6 +88,20 @@ export async function signInAtApi(access: ApiAccess, call: SignInCall): Promise<
 
 /** Revokes the session at the API. Throws when the API did not confirm it. */
 export async function signOutAtApi(access: ApiAccess, { sessionId }: Session): Promise<void> {
-  const response = await postInternal(access, '/internal/auth/sign-out', { sid: sessionHash(sessionId) })
+  const response = await callInternal(access, '/internal/auth/sign-out', { sid: sessionHash(sessionId) })
   if (response.status !== 204) throw new Error(`the API answered ${response.status}`)
+}
+
+/** The seeded users dev mode can sign in as. Throws when the API does not give them. */
+export async function devUsersAtApi(access: ApiAccess): Promise<DevUser[]> {
+  const response = await callInternal(access, '/internal/auth/dev-users')
+  if (response.status !== 200) throw new Error(`the API answered ${response.status}`)
+  return DevUsersSchema.parse(await response.json()).users
+}
+
+/** A new session for a seeded user, in dev mode. */
+export async function devSignInAtApi(access: ApiAccess, call: DevSignInCall): Promise<DevSignInResponse> {
+  const response = await callInternal(access, '/internal/auth/dev-sign-in', call)
+  if (response.status !== 200) throw new Error(`the API answered ${response.status}`)
+  return DevSignInResponseSchema.parse(await response.json())
 }

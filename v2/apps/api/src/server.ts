@@ -14,7 +14,9 @@ try {
   if (!publicKeys) missing.push('sign-in keys')
   if (missing.length > 0) console.log(`Not configured (optional): ${missing.join(', ')}`)
   const { db, close } = openDb(config.databaseUrl)
-  const app = buildApp(publicKeys ? { db, publicKeys, issuer: config.webUrl } : undefined)
+  const app = buildApp(
+    publicKeys ? { db, publicKeys, issuer: config.webUrl, devSignIn: config.authMode === 'dev' } : undefined,
+  )
   app.addHook('onClose', close)
   console.log(`API listening on ${await app.listen({ host: HOST, port: PORT })}`)
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void app.close())
