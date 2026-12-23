@@ -1,0 +1,74 @@
+# 0010: Role-based access control
+
+**Status:** accepted, 2026-12-23 ([#15](https://github.com/Rajnish-J/ADLC/issues/15), spec
+[#66](https://github.com/Rajnish-J/ADLC/issues/66)). The repo owner chose the matrix, who creates projects, and the
+exemption for a person's own account.
+
+## Context
+
+The API knows who is calling ([0006](0006-identity-linking-and-session-model.md)), but not what they may do. The web
+app, the API and later the AI assistants, the extension and the orchestrator must all give the same answer. Roles are
+already in the database: `users.org_role` and `project_members.role`.
+
+## Decision
+
+### One matrix
+
+`PERMISSION_MATRIX` in `v2/packages/contracts/src/rbac.ts` is the only place that says what a role may do. `can()` reads
+it, and everything else calls `can()`.
+
+| Permission | org_admin | owner | lead | developer | viewer |
+| --- | --- | --- | --- | --- | --- |
+| `org.manage`, `project.create` | yes | no | no | no | no |
+| `project.update`, `repo.manage` | yes | yes | no | no | no |
+| `project.manage_members`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `memory.curate`, `audit.view` | yes | yes | yes | no | no |
+| `story.pickup`, `code.edit` | yes | yes | yes | yes | no |
+| `story.edit`, `story.transition`, `run.start`, `run.cancel`, `work.report`, `memory.write` | yes | yes | yes | own | no |
+| `project.view` | yes | yes | yes | yes | yes |
+
+- An org admin may do everything in every project of their organization, member or not. Anyone else who is not a member
+  of a project may do nothing in it.
+- **Own** means the story is assigned to the person. For `run.cancel` it means they started the run. For `run.start`
+  without a story, the service passes the caller as the owner. A check without a target is refused.
+- **Story moves:** a move marked `lead` in `STORY_TRANSITIONS` needs `story.assign`; the others need
+  `story.transition`. Use `canTransitionStory()`.
+- **Members:** a lead may add, change or remove only developers and viewers. Use `canChangeMember()`, which checks both
+  the old and the new role.
+- **Agents and skills** can ask for a minimum project role. Use `canUseAgent()`.
+
+### Enforcement is in the services
+
+- Every service that changes something calls `loadProjectAccess()` and `assertCan()` (`v2/apps/api/src/auth/access.ts`)
+  itself, before it writes and in the same transaction. A check in the route is not enough, because assistants and jobs
+  call services too.
+- Roles are read from the database on every request, never from a token.
+- A refusal is a 403 with the shared error body: `{ "error": "forbidden", "message": "..." }` (`ApiErrorSchema`).
+- A project the caller may not see answers **404**, exactly like one that does not exist. A 403 would reveal which
+  project keys are in use.
+- The web app hides controls with `<Can>` or disables them with `can()`. That is a courtesy, not a defense.
+
+### A person's own account is exempt
+
+Signing in and out, and creating or revoking personal access tokens, need no permission. They only touch the caller's
+own rows, and every role needs them. A permission every role holds could never refuse anyone.
+
+## Consequences
+
+- The project, story, catalog, run and repository services
+  ([#20](https://github.com/Rajnish-J/ADLC/issues/20), [#21](https://github.com/Rajnish-J/ADLC/issues/21),
+  [#23](https://github.com/Rajnish-J/ADLC/issues/23), [#24](https://github.com/Rajnish-J/ADLC/issues/24),
+  [#26](https://github.com/Rajnish-J/ADLC/issues/26)) must call the guard, and test a refused role. Nothing forces them
+  to, so reviews check it.
+- #20 must also keep the last owner of a project from being removed. The matrix does not cover that.
+- `loadProjectAccess()` does not find archived projects. Restoring one needs its own query.
+- The Python orchestrator needs the same rules ([#31](https://github.com/Rajnish-J/ADLC/issues/31)). It should get them
+  generated from this matrix, not a copy written by hand.
+- Changing what a role may do is a code change with a review, not a setting.
+
+## Alternatives considered
+
+- **Roles and permissions in the database:** each organization could adapt them, but nobody asked for that, and the web
+  app would have to load the rules before it can draw a button.
+- **Checks in a route hook only:** less code per service, but every caller that is not a route would skip them.
+- **403 for a hidden project:** more helpful to someone who lacks access, but it reveals project keys.
+- **Reusing `story.assign` for approving runs, as v1 did:** fewer permissions, but the two could never be separated.

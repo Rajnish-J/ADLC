@@ -15,9 +15,11 @@ HTTP routes are not listed yet. The API answers only `GET /health` until the API
 - [auth](#auth)
 - [boards](#boards)
 - [catalog](#catalog)
+- [errors](#errors)
 - [identity](#identity)
 - [memory](#memory)
 - [projects](#projects)
+- [rbac](#rbac)
 - [repositories](#repositories)
 - [roles](#roles)
 - [runEvents](#runevents)
@@ -2692,6 +2694,46 @@ Whether a project uses an agent.
 
 </details>
 
+## errors
+
+Source: [`errors.ts`](../../v2/packages/contracts/src/errors.ts)
+
+### ApiErrorSchema
+
+The body of every refused or failed request, whatever its status.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `error` | `string` | yes | A stable code for programs, for example forbidden. |
+| `message` | `string` | yes | For the person. |
+
+<details>
+<summary>JSON Schema of ApiErrorSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "error": {
+      "type": "string",
+      "minLength": 1
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "error",
+    "message"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## identity
 
 Source: [`identity.ts`](../../v2/packages/contracts/src/identity.ts)
@@ -3735,6 +3777,206 @@ A user's membership of one project.
 ```
 
 </details>
+
+## rbac
+
+Source: [`rbac.ts`](../../v2/packages/contracts/src/rbac.ts)
+
+### PERMISSION_MATRIX
+
+Every permission, and what each role may do. The only place that says so.
+
+```json
+{
+  "org.manage": {
+    "org_admin": "yes",
+    "owner": "no",
+    "lead": "no",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "project.create": {
+    "org_admin": "yes",
+    "owner": "no",
+    "lead": "no",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "project.view": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "yes",
+    "viewer": "yes"
+  },
+  "project.update": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "no",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "project.manage_members": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "story.create": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "story.assign": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "story.pickup": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "yes",
+    "viewer": "no"
+  },
+  "story.edit": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "own",
+    "viewer": "no"
+  },
+  "story.transition": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "own",
+    "viewer": "no"
+  },
+  "agent.configure": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "workflow.edit": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "run.start": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "own",
+    "viewer": "no"
+  },
+  "run.cancel": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "own",
+    "viewer": "no"
+  },
+  "run.approve": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "work.report": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "own",
+    "viewer": "no"
+  },
+  "memory.write": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "own",
+    "viewer": "no"
+  },
+  "memory.curate": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "code.edit": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "yes",
+    "viewer": "no"
+  },
+  "repo.manage": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "no",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "audit.view": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  }
+}
+```
+
+### PERMISSIONS
+
+Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `memory.write`, `memory.curate`, `code.edit`, `repo.manage`, `audit.view`
+
+### actorFor()
+
+The actor for a user of the platform. Leave the role out for actions outside a project.
+
+A helper function. See the source for its signature.
+
+### can()
+
+Whether the actor may do it. An `own` grant without a target is a no.
+
+A helper function. See the source for its signature.
+
+### canTransitionStory()
+
+Whether the actor may make this move of a story, given who it is assigned to.
+
+A helper function. See the source for its signature.
+
+### assignableRoles()
+
+The project roles the actor may give or take away: all of them, or for a lead only the ones below their own.
+
+A helper function. See the source for its signature.
+
+### canChangeMember()
+
+Whether the actor may change a membership. `from` is null to add someone, `to` is null to remove them.
+
+A helper function. See the source for its signature.
+
+### canUseAgent()
+
+Whether the actor may use an agent or skill with this `minProjectRole`. Null means every member.
+
+A helper function. See the source for its signature.
 
 ## repositories
 
@@ -5581,6 +5823,8 @@ Type: `"org_admin" | "member"`
 </details>
 
 ### PROJECT_ROLES
+
+Highest first. rbac.ts relies on the order.
 
 Values: `owner`, `lead`, `developer`, `viewer`
 

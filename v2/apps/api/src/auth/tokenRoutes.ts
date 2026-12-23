@@ -1,6 +1,7 @@
 // Personal access tokens: create, list and revoke. A token cannot list or create tokens, and can revoke only itself.
 import { CreateAccessTokenSchema, UserSchema } from '@adlc/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { sendError } from '../errors.js'
 import { requireUser } from './bearer.js'
 import type { InternalAuthOptions } from './routes.js'
 import { createAccessToken, listAccessTokens, revokeAccessToken, type Actor } from './tokens.js'
@@ -21,15 +22,7 @@ const notFound = (reply: FastifyReply) =>
 
 export async function tokenRoutes(app: FastifyInstance, options: InternalAuthOptions): Promise<void> {
   const { db } = options
-  // A database error's message holds the query, so the caller never sees it.
-  app.setErrorHandler((error, _request, reply) => {
-    const status = error instanceof Error && 'statusCode' in error ? Number(error.statusCode) : 500
-    if (status >= 400 && status < 500) {
-      return reply.code(status).send({ error: 'invalid_request', message: 'The request is not valid.' })
-    }
-    console.error('Request failed:', error instanceof Error ? error.name : 'unknown error')
-    return reply.code(500).send({ error: 'internal_error', message: 'Something went wrong. Try again.' })
-  })
+  app.setErrorHandler(sendError)
   app.addHook('onRequest', requireUser(options))
 
   app.get('/tokens', async (request, reply) => {
