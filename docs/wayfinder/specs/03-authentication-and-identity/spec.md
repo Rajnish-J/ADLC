@@ -70,7 +70,7 @@ Every auth, member, story, workflow, run and repository mutation writes actor, a
 
 - [ ] Both providers sign in end to end.
 - [x] Sessions survive normal navigation and expire safely.
-- [ ] RBAC is enforced in services, not only routes.
+- [x] RBAC is enforced in services, not only routes.
 - [ ] Auth and admin actions appear in the audit log.
 - [x] No Microsoft, Entra or Azure auth code remains.
 
@@ -82,7 +82,7 @@ Every auth, member, story, workflow, run and repository mutation writes actor, a
 - [x] #12 [Auth] BFF sessions and API bearer verification
 - [x] #13 [Auth] Env-gated dev bypass
 - [x] #14 [Auth] Personal access tokens for the extension
-- [ ] #15 [Auth] RBAC enforcement
+- [x] #15 [Auth] RBAC enforcement
 - [ ] #16 [Auth] Audit log
 
 ## Risks and open questions
