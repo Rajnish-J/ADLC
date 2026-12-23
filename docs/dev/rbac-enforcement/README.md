@@ -6,17 +6,18 @@ The API knew who was calling, but not what they may do. This work adds one share
 and a component that hides controls in the web app. The decision record is
 [ADR 0010](../../adr/0010-role-based-access-control.md).
 
-It is a **foundation**: the project, story, run and repository services and pages it protects do not exist yet. So #15
-stays open, with three of its six criteria partly met.
+It came in two parts: the rules and guards ([#98](https://github.com/Rajnish-J/ADLC/pull/98)), then a first feature that
+uses them, viewing and editing a project. The other project, story, run and repository services come with their own issues.
 
 - Sub-issue: [#15 RBAC enforcement](https://github.com/Rajnish-J/ADLC/issues/15)
 - Parent spec: [#66 Authentication and identity](https://github.com/Rajnish-J/ADLC/issues/66). This work covers
   **only #15**.
-- Branch: [`feat/rbac-enforcement`](https://github.com/Rajnish-J/ADLC/tree/feat/rbac-enforcement)
+- Branches: [`feat/rbac-enforcement`](https://github.com/Rajnish-J/ADLC/tree/feat/rbac-enforcement), then
+  [`feat/rbac-project-details`](https://github.com/Rajnish-J/ADLC/tree/feat/rbac-project-details)
 
 ## What was built
 
-### #15 RBAC enforcement (`09aa21c`)
+### #15 The rules and guards (`09aa21c`)
 
 ```mermaid
 flowchart LR
@@ -46,29 +47,40 @@ flowchart LR
 - `<Can>` shows its children only when `can()` says yes, or else an optional `fallback`. It works in server and client
   components.
 
+### #15 The project service and page (`f78498a`)
+
+- `GET /projects/:key` answers the project and the caller's role. `PATCH /projects/:key` changes its name or description.
+  Both are in `apps/api/src/projects/`. The service checks `project.update`, not the route, and writes a
+  `project.updated` audit entry with the old and new values. A change that changes nothing is not recorded.
+- `/projects/[key]` in the web app shows the project. Only someone who may change it gets the form.
+- `getFromApi` now shows the 404 page when the API answers 404.
+- `apps/api/src/auth/permissionChecks.test.ts` fails when a file writes to the database without calling `assertCan()`,
+  unless it is on a short list of exceptions.
+
 ## Files changed
 
 | Area | Files |
 |---|---|
-| Contracts | `v2/packages/contracts/src/rbac.ts`, `errors.ts`, `index.ts`, `roles.ts` (a comment), `docs/api/contracts.md` (generated) |
-| API | `v2/apps/api/src/auth/access.ts`, `errors.ts`, `auth/tokenRoutes.ts`, `users/routes.ts` |
-| Web | `v2/apps/web/src/components/Can.tsx` |
-| Config | `v2/tsconfig.json`: the `jsx` option, so that a test can import a `.tsx` file |
-| Tests | `rbac.test.ts`, `access.db.test.ts`, `errors.test.ts`, `Can.test.ts` |
+| Contracts | `v2/packages/contracts/src/rbac.ts`, `errors.ts`, `projects.ts`, `index.ts`, `roles.ts` (a comment), `docs/api/contracts.md` (generated) |
+| API | `v2/apps/api/src/auth/access.ts`, `errors.ts`, `auth/tokenRoutes.ts`, `users/routes.ts`, `projects/`, `app.ts` |
+| Web | `v2/apps/web/src/components/Can.tsx`, `app/projects/[key]/`, `server/auth/getFromApi.ts` |
+| Config | `v2/tsconfig.json`: the web app's tests are type-checked by the web app's own config only, which has the browser types |
+| Tests | `rbac.test.ts`, `access.db.test.ts`, `errors.test.ts`, `Can.test.ts`, `projects.db.test.ts`, `permissionChecks.test.ts`, `ProjectView.test.ts`, `projects.test.ts`, `session.test.ts` |
 | Docs | `docs/adr/0010-role-based-access-control.md`, `docs/adr/README.md` |
 
 ## Decisions
 
 Made by the owner:
 
-- Build the foundation only, without a sample feature.
+- Build the foundation first, then complete the issue.
 - Use v1's rules, plus `run.start`, `run.cancel` and `run.approve`.
 - Only org admins create projects.
 - A person's own account (access tokens, signing out) needs no permission.
-- Merge this now and keep #15 open.
 
 Made during implementation:
 
+- The first feature is a project's name and description, the smallest one that needs a role. It takes that part of
+  [#20](https://github.com/Rajnish-J/ADLC/issues/20) early.
 - A project the caller may not see is a 404, as in v1.
 - The API's error class is `HttpError`, because `ApiError` is the type of the response body.
 
@@ -96,6 +108,9 @@ In the web app:
 <button disabled={!can(actor, 'run.approve')}>Approve</button>
 ```
 
+To try it, sign in with the [dev bypass](../env-gated-dev-bypass/README.md) and open
+`http://localhost:3000/projects/DEMO` as the owner and then as the developer.
+
 There is nothing to configure and no migration to run. To change a rule, edit the matrix, the table in `rbac.test.ts` and
 the ADR, then run `npm run docs:api` in `v2/`.
 
@@ -104,12 +119,12 @@ the ADR, then run `npm run docs:api` in `v2/`.
 | # | Source | Criterion | Implementation | Test / proof | Status |
 |---|---|---|---|---|---|
 | 1 | #15 | A shared matrix covers org_admin, owner, lead, developer and viewer | `PERMISSION_MATRIX` in `rbac.ts` | `rbac.test.ts` | Done |
-| 2 | #15 | `can()` is generated from the matrix and used by API services and web controls | `can()` reads the matrix; `assertCan` and `<Can>` call it | `rbac.test.ts`, `access.db.test.ts`, `Can.test.ts` | **Partial:** no real service or page uses it yet |
-| 3 | #15 | Every mutating service checks permission | `loadProjectAccess`, `assertCan` | `access.db.test.ts`, with a sample service defined in the test | **Partial:** the services come with #20, #21, #23, #24 and #26 |
-| 4 | #15 | 403 responses use the shared error contract | `ApiErrorSchema`, `forbidden()`, `sendError` | `errors.test.ts`, "answers 403 with the shared error body..." | Done |
+| 2 | #15 | `can()` is generated from the matrix and used by API services and web controls | `can()`; `updateProject()` through `assertCan`; the project page through `<Can>` | `rbac.test.ts`, `projects.db.test.ts`, `ProjectView.test.ts` | Done |
+| 3 | #15 | Every mutating service checks permission | `updateProject()`; own-account services are exempt (ADR 0010) | `permissionChecks.test.ts`; `projects.db.test.ts` calls the service without a route | Done |
+| 4 | #15 | 403 responses use the shared error contract | `ApiErrorSchema`, `forbidden()`, `sendError` | `errors.test.ts`, `projects.db.test.ts` | Done |
 | 5 | #15 | Table-driven tests cover each role against each permission | | `rbac.test.ts`: 21 permissions × 5 roles and a non-member | Done |
-| 6 | #15 | The web hides or disables controls the role cannot use | `<Can>`, `can()` | `Can.test.ts` | **Partial:** the pages come with #70 |
-| 7 | #66 | RBAC is enforced in services, not only routes | As 3 | As 3 | Open, as 3 |
+| 6 | #15 | The web hides or disables controls the role cannot use | `ProjectView.tsx` | `ProjectView.test.ts`; run in the real app | Done |
+| 7 | #66 | RBAC is enforced in services, not only routes | As 3 | As 3 | Done |
 
 ## Test report
 
@@ -117,28 +132,32 @@ Run in `v2/` against a temporary Postgres. The Python checks ran in `v2/services
 
 | Command | Result |
 |---|---|
-| `npm run lint` | pass (27s) |
-| `npm run typecheck` | pass (35s) |
-| `npm test` | pass: 30 files, 555 tests (24s) |
-| `npm run build` | pass (9s) |
+| `npm run lint`, `typecheck`, `build` | pass |
+| `npm test` | pass: 32 files, 568 tests, three runs in a row |
 | `npm run db:migrate` and `db:seed`, twice each, on an empty database | pass |
-| `npm run test:db` | pass: 14 files, 164 tests (29s) |
+| `npm run test:db` | pass: 15 files, 172 tests |
 | `npm run db:generate -w @adlc/api` | no new migration |
 | `npm run docs:api:check`, `npm run docs:lint` | pass |
-| `node docs/wayfinder/plan.test.mjs` | pass |
 | `ruff check .`, `ruff format --check .`, `mypy` | pass |
-| `pytest`, on Windows | **1 of 36 fails every time, and another failed once** |
+| `pytest`, on Windows | 35 of 36 pass; the known Windows failure below |
 
-This branch changes no Python code. The two failures on the author's Windows PC:
+`npm test` can time out when it runs next to lint, typecheck and the database tests on a slow machine. The first test in
+`errors.test.ts` then exceeded 5 seconds, because it pays for loading Fastify. In a normal run it takes under a second.
 
-- `test_missing_settings_stop_the_service_with_a_message` fails every time. It starts Python with an empty environment,
-  and without `SYSTEMROOT` Windows cannot load its networking (`WinError 10106`). With `SYSTEMROOT` set, the service
-  prints the expected message. The same Python code passed on Linux in the CI of
-  [#97](https://github.com/Rajnish-J/ADLC/pull/97).
-- `test_the_app_reads_the_environment_when_it_starts` failed in the first of 8 full runs and passed in the other 7. The
-  cause is unknown.
+This work changes no Python code. `test_missing_settings_stop_the_service_with_a_message` fails every time on Windows,
+because it starts Python without `SYSTEMROOT`. It passes in CI on Linux.
 
-The CI link check (`lychee`) was not run locally; CI runs it on the pull request.
+In the running app, in dev mode with the seeded users:
+
+| User | Project page | Saving |
+|---|---|---|
+| Asha (org admin, not a member) | form | 200 |
+| Owen (owner) | form | 200 |
+| Devi (developer) | read-only | 403 `forbidden` |
+| Signed out | sent to `/login` | not tried |
+
+During the first part, `test_the_app_reads_the_environment_when_it_starts` also failed, once in 8 runs and for an unknown
+reason. It has not failed since.
 
 New tests:
 
@@ -148,13 +167,21 @@ New tests:
   the 403 body; a role change counts on the next request.
 - `apps/api/src/errors.test.ts`: known errors keep their message, unknown ones reveal nothing.
 - `apps/web/src/components/Can.test.ts`: shown, hidden and fallback.
+- `apps/api/src/projects/projects.db.test.ts`: read and change as every role, through the route and straight at the
+  service; the audit entry; bad input.
+- `apps/api/src/auth/permissionChecks.test.ts`: no file writes without a check. Removing the check from the project service
+  on purpose made it fail.
+- `apps/web/src/app/projects/[key]/ProjectView.test.ts`: which roles get the form.
 
 Giving developers `project.update` in the matrix on purpose made both `rbac.test.ts` and `access.db.test.ts` fail.
 
 ## Known limitations and follow-ups
 
-- Nothing forces a service to call the guard. Reviews of #20, #21, #23, #24 and #26 must check it.
-- Issues that wait for #15 stay blocked on the board until it is closed.
+- `permissionChecks.test.ts` looks at whole files. A second, unchecked function in a file that has a check still needs a
+  reviewer.
+- #20 still has to add listing, creating and archiving projects, settings and members. Nothing links to the project page
+  until there is a list.
+- Two people who edit a project at the same time: the last one to save wins.
 - #20 must also keep the last owner of a project from being removed.
 - The Python orchestrator has no permission rules yet
   ([#31](https://github.com/Rajnish-J/ADLC/issues/31)).

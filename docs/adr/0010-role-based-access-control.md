@@ -57,8 +57,11 @@ own rows, and every role needs them. A permission every role holds could never r
 - The project, story, catalog, run and repository services
   ([#20](https://github.com/Rajnish-J/ADLC/issues/20), [#21](https://github.com/Rajnish-J/ADLC/issues/21),
   [#23](https://github.com/Rajnish-J/ADLC/issues/23), [#24](https://github.com/Rajnish-J/ADLC/issues/24),
-  [#26](https://github.com/Rajnish-J/ADLC/issues/26)) must call the guard, and test a refused role. Nothing forces them
-  to, so reviews check it.
+  [#26](https://github.com/Rajnish-J/ADLC/issues/26)) must call the guard, and test a refused role. `updateProject()`
+  in `v2/apps/api/src/projects/service.ts` is the example to follow.
+- `permissionChecks.test.ts` fails when a file in the API writes to the database without calling `assertCan()`, unless it
+  is on the test's list of exceptions: sign-in, sessions, access tokens and the seed. It looks at whole files, so a second
+  unchecked function in a file that has a check still needs a reviewer.
 - #20 must also keep the last owner of a project from being removed. The matrix does not cover that.
 - `loadProjectAccess()` does not find archived projects. Restoring one needs its own query.
 - The Python orchestrator needs the same rules ([#31](https://github.com/Rajnish-J/ADLC/issues/31)). It should get them

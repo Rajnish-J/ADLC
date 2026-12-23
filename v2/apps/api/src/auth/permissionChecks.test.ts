@@ -1,0 +1,23 @@
+// Keeps ADR 0010 true: a file that writes to the database checks permissions, or is on the short list of exceptions.
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { expect, it } from 'vitest'
+
+const SRC = fileURLToPath(new URL('..', import.meta.url))
+
+/** They write only the caller's own account, or run without a caller. Adding a file here needs a reason in ADR 0010. */
+const EXEMPT = ['auth/sessions.ts', 'auth/signIn.ts', 'auth/tokens.ts', 'db/seed.ts']
+
+/** A Drizzle write names a table, unlike a route such as app.delete('/tokens'). */
+const WRITES = /\.(insert|update|delete)\(\s*[a-z]\w*\s*\)/i
+
+it('every file that writes checks permissions, or is a known exception', () => {
+  const unchecked = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+    .filter((file) => {
+      const source = readFileSync(`${SRC}/${file}`, 'utf8')
+      return WRITES.test(source) && !source.includes('assertCan(')
+    })
+  expect(unchecked.sort()).toEqual(EXEMPT)
+})

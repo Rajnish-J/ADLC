@@ -33,11 +33,11 @@ As an admin, I want role-based permissions enforced server-side so that viewers 
 ## Acceptance criteria
 
 - [x] A shared permission matrix covers org_admin, owner, lead, developer and viewer.
-- [ ] A `can()` helper is generated from the matrix and used by API services and web controls.
-- [ ] Every mutating service checks permission; route checks alone are insufficient.
+- [x] A `can()` helper is generated from the matrix and used by API services and web controls.
+- [x] Every mutating service checks permission; route checks alone are insufficient.
 - [x] 403 responses use the shared error contract.
 - [x] Table-driven tests cover each role against each permission.
-- [ ] The web hides or disables controls the role cannot use.
+- [x] The web hides or disables controls the role cannot use.
 
 ## Notes
 
