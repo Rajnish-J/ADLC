@@ -2,7 +2,7 @@
 issue: 14
 title: "[Auth] Personal access tokens for the extension"
 url: https://github.com/Rajnish-J/ADLC/issues/14
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: [Rajnish-J]
 parent: "#66 [Spec] Authentication and identity"
