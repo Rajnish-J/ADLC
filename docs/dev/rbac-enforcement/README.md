@@ -128,17 +128,24 @@ the ADR, then run `npm run docs:api` in `v2/`.
 
 ## Test report
 
-Run in `v2/` against a temporary Postgres, for the second part.
+Run in `v2/` against a temporary Postgres. The Python checks ran in `v2/services/orchestrator`.
 
 | Command | Result |
 |---|---|
 | `npm run lint`, `typecheck`, `build` | pass |
-| `npm test` | pass: 32 files, 568 tests (7s) |
+| `npm test` | pass: 32 files, 568 tests, three runs in a row |
+| `npm run db:migrate` and `db:seed`, twice each, on an empty database | pass |
 | `npm run test:db` | pass: 15 files, 172 tests |
+| `npm run db:generate -w @adlc/api` | no new migration |
 | `npm run docs:api:check`, `npm run docs:lint` | pass |
+| `ruff check .`, `ruff format --check .`, `mypy` | pass |
+| `pytest`, on Windows | 35 of 36 pass; the known Windows failure below |
 
-One earlier run of `npm test`, next to every other check just after Docker had started, had three tests time out at their
-5 second limit. The suite passed when run on its own.
+`npm test` can time out when it runs next to lint, typecheck and the database tests on a slow machine. The first test in
+`errors.test.ts` then exceeded 5 seconds, because it pays for loading Fastify. In a normal run it takes under a second.
+
+This work changes no Python code. `test_missing_settings_stop_the_service_with_a_message` fails every time on Windows,
+because it starts Python without `SYSTEMROOT`. It passes in CI on Linux.
 
 In the running app, in dev mode with the seeded users:
 
@@ -149,10 +156,8 @@ In the running app, in dev mode with the seeded users:
 | Devi (developer) | read-only | 403 `forbidden` |
 | Signed out | sent to `/login` | not tried |
 
-The first part changed no Python code, and neither did the second, so the Python checks were run only for the first. On
-Windows, `test_missing_settings_stop_the_service_with_a_message` fails every time, because it starts Python without
-`SYSTEMROOT`. `test_the_app_reads_the_environment_when_it_starts` failed once in 8 runs, for an unknown reason. Both pass
-in CI on Linux.
+During the first part, `test_the_app_reads_the_environment_when_it_starts` also failed, once in 8 runs and for an unknown
+reason. It has not failed since.
 
 New tests:
 
