@@ -12,8 +12,11 @@ const TIMEOUT_MS = 10_000
 /** GET `path` at the API. `returnTo` is the page to come back to after signing in. */
 export async function getFromApi(path: `/${string}`, returnTo = '/'): Promise<unknown> {
   const login = `/login?${new URLSearchParams({ returnTo: safeReturnPath(returnTo) })}`
+  // Read first, whatever the settings are. Without it Next.js would build the page ahead of time, when nothing is
+  // configured, and every visitor would get that redirect.
+  const cookie = (await headers()).get('cookie')
   const auth = readWebAuth()
-  const session = auth && (await requestSession(auth, (await headers()).get('cookie')))
+  const session = auth && (await requestSession(auth, cookie))
   if (!auth || !session) redirect(login)
   const response = await fetch(new URL(path, auth.apiUrl), {
     headers: { authorization: `Bearer ${await mintBearer(auth, session)}` },

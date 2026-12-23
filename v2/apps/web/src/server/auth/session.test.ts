@@ -3,12 +3,14 @@ import { decodeJwt } from 'jose'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { forwardToApi } from './forward.ts'
 import { getFromApi } from './getFromApi.ts'
+import { getMe } from './getMe.ts'
 import { readSession, sessionCookie, sessionHash } from './sessionCookie.ts'
 import { signOut } from './signOut.ts'
 
 vi.mock('server-only', () => ({}))
 let pageCookie = ''
-vi.mock('next/headers.js', () => ({ headers: async () => new Headers({ cookie: pageCookie }) }))
+const requestHeaders = vi.fn(async () => new Headers({ cookie: pageCookie }))
+vi.mock('next/headers.js', () => ({ headers: () => requestHeaders() }))
 vi.mock('next/navigation.js', () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`)
@@ -137,6 +139,26 @@ it('sends a page without a live session to /login, and returns data otherwise', 
   expect(await getFromApi('/me')).toEqual({ ok: true })
   apiResponse = () => new Response(null, { status: 401 })
   await expect(getFromApi('/me', '//evil.example')).rejects.toThrow('redirect:/login?returnTo=%2F')
+})
+
+it('gives a page the signed-in person, and sends a dead session to /login', async () => {
+  pageCookie = await signedIn()
+  const me = {
+    user: { id: SESSION.userId, email: 'ada@example.com', displayName: 'Ada', avatarUrl: null, orgRole: 'member' },
+    organization: { id: SESSION.userId, name: 'Test', slug: 'test' },
+  }
+  apiResponse = () => Response.json(me)
+  expect(await getMe('/account')).toEqual(me)
+  expect(calls[0]).toMatchObject({ url: `${API}/me`, method: 'GET' })
+  apiResponse = () => new Response(null, { status: 401 })
+  await expect(getMe('/account')).rejects.toThrow('redirect:/login?returnTo=%2Faccount')
+})
+
+it('reads the request even with nothing configured, so that Next.js never builds the page ahead of time', async () => {
+  vi.stubEnv('AUTH_SESSION_SECRET', '')
+  requestHeaders.mockClear()
+  await expect(getFromApi('/me')).rejects.toThrow('redirect:/login')
+  expect(requestHeaders).toHaveBeenCalledOnce()
 })
 
 it('signs out: revokes at the API, clears the cookie and goes to /login', async () => {
