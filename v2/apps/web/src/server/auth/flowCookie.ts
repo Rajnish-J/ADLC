@@ -1,9 +1,12 @@
 // The cookie that ties an OAuth callback to the browser that started it (ADR 0006, OAuth flow).
+import { OAuthProviderSchema } from '@adlc/contracts'
 import { z } from 'zod'
 
 export const FLOW_SECONDS = 10 * 60
 
 const FlowSchema = z.object({
+  /** A flow started with one provider cannot be finished at another one's callback. */
+  provider: OAuthProviderSchema,
   state: z.string().min(1),
   codeVerifier: z.string().min(1),
   returnTo: z.string(),

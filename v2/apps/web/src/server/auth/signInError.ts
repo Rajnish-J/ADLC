@@ -5,6 +5,8 @@ export class SignInFailure extends Error {
   constructor(
     readonly code: SignInErrorCode,
     readonly detail?: string,
+    /** How long the provider asked us to wait, when it said so. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(code)
     this.name = 'SignInFailure'

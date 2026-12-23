@@ -357,7 +357,7 @@ What the provider said about the person, after the web app verified it.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `provider` | `"google" \| "github"` | yes |  |
-| `providerAccountId` | `string` | yes | The provider's own id for the account: the `sub` claim for Google. |
+| `providerAccountId` | `string` | yes | The provider's own id for the account: the `sub` claim for Google, the numeric user `id` for GitHub. |
 | `email` | `string (email)` | yes |  |
 | `emailVerified` | `boolean` | yes |  |
 | `hostedDomain` | `string \| null` | yes | The Google Workspace domain (`hd` claim). Null for other accounts. |
@@ -489,11 +489,11 @@ Values: `returning`, `created`, `linked`
 
 ### SIGN_IN_ERRORS
 
-Values: `consent_denied`, `state_invalid`, `state_expired`, `email_unverified`, `signup_not_allowed`, `account_exists`, `provider_error`, `sign_in_failed`, `not_configured`
+Values: `consent_denied`, `state_invalid`, `state_expired`, `email_unverified`, `signup_not_allowed`, `account_exists`, `provider_error`, `provider_rate_limited`, `sign_in_failed`, `not_configured`
 
 ### SignInErrorCodeSchema
 
-Type: `"consent_denied" | "state_invalid" | "state_expired" | "email_unverified" | "signup_not_allowed" | "account_exists" | "provider_error" | "sign_in_failed" | "not_configured"`
+Type: `"consent_denied" | "state_invalid" | "state_expired" | "email_unverified" | "signup_not_allowed" | "account_exists" | "provider_error" | "provider_rate_limited" | "sign_in_failed" | "not_configured"`
 
 <details>
 <summary>JSON Schema of SignInErrorCodeSchema</summary>
@@ -510,6 +510,7 @@ Type: `"consent_denied" | "state_invalid" | "state_expired" | "email_unverified"
     "signup_not_allowed",
     "account_exists",
     "provider_error",
+    "provider_rate_limited",
     "sign_in_failed",
     "not_configured"
   ]
@@ -552,6 +553,10 @@ The HTTP status and the message for the person, per error.
     "status": 502,
     "message": "The sign-in provider did not confirm your account. Try again."
   },
+  "provider_rate_limited": {
+    "status": 429,
+    "message": "The sign-in provider is limiting requests. Wait a little, then try again."
+  },
   "sign_in_failed": {
     "status": 502,
     "message": "Sign-in is not available right now. Try again later."
@@ -567,7 +572,7 @@ The HTTP status and the message for the person, per error.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `error` | `"consent_denied" \| "state_invalid" \| "state_expired" \| "email_unverified" \| "signup_not_allowed" \| "account_exists" \| "provider_error" \| "sign_in_failed" \| "not_configured"` | yes |  |
+| `error` | `"consent_denied" \| "state_invalid" \| "state_expired" \| "email_unverified" \| "signup_not_allowed" \| "account_exists" \| "provider_error" \| "provider_rate_limited" \| "sign_in_failed" \| "not_configured"` | yes |  |
 | `message` | `string` | yes |  |
 
 <details>
@@ -588,6 +593,7 @@ The HTTP status and the message for the person, per error.
         "signup_not_allowed",
         "account_exists",
         "provider_error",
+        "provider_rate_limited",
         "sign_in_failed",
         "not_configured"
       ]
