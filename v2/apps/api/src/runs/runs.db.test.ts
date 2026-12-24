@@ -1,0 +1,455 @@
+import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import {
+  API_BASE_PATH,
+  ApiErrorSchema,
+  PlatformEventSchema,
+  RunDetailSchema,
+  RunListSchema,
+  RunSchema,
+  type RunStatus,
+  type WorkflowSpec,
+} from '@adlc/contracts'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { openTestApi } from '../../../../tests/apiProject.js'
+import { buildApp } from '../app.js'
+import { createAccessToken } from '../auth/tokens.js'
+import { WORKFLOW_TEMPLATES } from '../db/catalog.js'
+import { EventBus, type BusItem } from '../events/bus.js'
+import {
+  projects,
+  runChanges,
+  runEvaluations,
+  runEvents,
+  runs,
+  runSteps,
+  stories,
+  storyTasks,
+  workflows,
+} from '../db/schema.js'
+
+const TOKEN = 'test-orchestrator-token'
+const RUNS = '/projects/DEMO/runs'
+const SPEC: WorkflowSpec = WORKFLOW_TEMPLATES[0]!
+
+interface Call {
+  path: string
+  headers: IncomingHttpHeaders
+  body: Record<string, unknown>
+}
+
+let api: Awaited<ReturnType<typeof openTestApi>>
+let app: ReturnType<typeof buildApp>
+let server: Server
+let bus: EventBus
+let events: BusItem['event'][]
+let orchestratorUrl: string
+let calls: Call[]
+/** What the fake orchestrator answers next. Unset, it does what the real one would. */
+let answer: { status: number; body: string } | null
+let projectId: string
+let workflowId: string
+let storyId: string
+type Person = Awaited<ReturnType<typeof person>>
+let lead: Person
+let developer: Person
+let other: Person
+let viewer: Person
+let outsider: Person
+
+/** Stands in for the orchestrator: it writes the run tables the way the lifecycle does. */
+async function orchestrate({ path, headers, body }: Call): Promise<object> {
+  if (path === '/runs') {
+    const { projectId, storyId, taskId, workflowId, harness, prompt, model } = body as Record<string, string>
+    const [run] = await api.db
+      .insert(runs)
+      .values({
+        projectId: projectId!,
+        storyId,
+        taskId,
+        workflowId,
+        harness,
+        prompt,
+        model,
+        userId: headers['x-adlc-user-id'] as string,
+        workflowName: 'Delivery',
+        specSnapshot: SPEC,
+        driver: 'orchestrator',
+        origin: 'web',
+        status: 'requested',
+      })
+      .returning()
+    return { runId: run!.id }
+  }
+  const [, , runId, action] = path.split('/')
+  const status: RunStatus =
+    action === 'cancel' ? 'cancelled' : action === 'claim' ? 'awaiting_approval' : body.approved ? 'running' : 'failed'
+  await api.db.update(runs).set({ status }).where(eq(runs.id, runId!))
+  return { runId }
+}
+
+async function person(role: Parameters<typeof api.person>[0]) {
+  const made = await api.person(role, projectId)
+  const actor = { userId: made.id, orgId: made.caller.me.organization.id, authMethod: 'session' } as const
+  const { token } = await createAccessToken(api.db, actor, { name: 'Runs', expiresInDays: 30 })
+  const bearer = `Bearer ${token}`
+  const call = (method: 'GET' | 'POST', path: string, payload?: object) =>
+    app.inject({
+      method,
+      url: `${API_BASE_PATH}${path}`,
+      headers: { authorization: bearer },
+      ...(payload ? { payload } : {}),
+    })
+  return { id: made.id, bearer, call }
+}
+
+const appWith = (url: string, timeoutMs?: number) =>
+  buildApp(
+    { db: api.db, publicKeys: [], issuer: 'http://localhost:3000' },
+    { bus, orchestrator: { url, token: TOKEN, ...(timeoutMs ? { timeoutMs } : {}) } },
+  )
+
+beforeAll(async () => {
+  api = await openTestApi()
+  bus = new EventBus()
+  bus.subscribe(({ event }) => events.push(event))
+  server = createServer((request, response) => {
+    let text = ''
+    request.on('data', (chunk) => (text += chunk))
+    request.on('end', async () => {
+      const call = { path: request.url!, headers: request.headers, body: JSON.parse(text) }
+      calls.push(call)
+      if (answer?.status === 0) return
+      const reply = answer ?? { status: 200, body: JSON.stringify(await orchestrate(call)) }
+      response.writeHead(reply.status, { 'content-type': 'application/json' }).end(reply.body)
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  orchestratorUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  app = appWith(orchestratorUrl)
+})
+afterAll(async () => {
+  await app?.close()
+  server?.closeAllConnections()
+  server?.close()
+  await api?.close()
+})
+beforeEach(async () => {
+  await api.reset()
+  calls = []
+  events = []
+  answer = null
+  projectId = (await api.addProject('DEMO')).id
+  lead = await person('lead')
+  developer = await person('developer')
+  other = await person('developer')
+  viewer = await person('viewer')
+  outsider = await person(null)
+  const [workflow] = await api.db.insert(workflows).values({ projectId, name: 'Delivery', spec: SPEC }).returning()
+  workflowId = workflow!.id
+  const [story] = await api.db
+    .insert(stories)
+    .values({ projectId, number: 1, title: 'Login', assigneeId: developer.id })
+    .returning()
+  storyId = story!.id
+})
+
+const start = (who: Person, input: object = {}) =>
+  who.call('POST', RUNS, { workflowId, harness: 'claude-code', storyNumber: 1, ...input })
+const started = async (who: Person = developer) => {
+  const response = await start(who)
+  expect(response.statusCode).toBe(201)
+  return RunSchema.parse(response.json())
+}
+// The audit log cannot be emptied, so only the entries of this test's project count.
+const runActions = async () => (await api.audit()).filter((entry) => entry.projectId === projectId)
+const code = (response: { json: () => unknown }) => ApiErrorSchema.parse(response.json()).error
+
+async function addRun(values: Partial<typeof runs.$inferInsert> = {}) {
+  const [run] = await api.db
+    .insert(runs)
+    .values({
+      projectId,
+      storyId,
+      workflowId,
+      workflowName: 'Delivery',
+      specSnapshot: SPEC,
+      driver: 'orchestrator',
+      origin: 'web',
+      status: 'running',
+      userId: developer.id,
+      ...values,
+    })
+    .returning()
+  return run!
+}
+
+it('takes a run through start, claim, approval and cancel, and records and announces each', async () => {
+  const run = await started()
+  expect(run).toMatchObject({ status: 'requested', userId: developer.id, storyId, harness: 'claude-code' })
+  expect(calls[0]).toMatchObject({
+    path: '/runs',
+    headers: { 'x-adlc-internal-token': TOKEN, 'x-adlc-user-id': developer.id },
+    body: { projectId, storyId, taskId: null, workflowId, harness: 'claude-code', prompt: null, clientId: null },
+  })
+
+  const claimed = await developer.call('POST', `${RUNS}/${run.id}/claim`, { clientId: 'window-1234' })
+  expect(claimed.json()).toMatchObject({ status: 'awaiting_approval' })
+  const approved = await lead.call('POST', `${RUNS}/${run.id}/approval`, { stepId: 'plan-1', approved: true })
+  expect(approved.json()).toMatchObject({ status: 'running' })
+  const cancelled = await developer.call('POST', `${RUNS}/${run.id}/cancel`)
+  expect(cancelled.json()).toMatchObject({ status: 'cancelled' })
+
+  expect(calls.slice(1).map(({ path, body }) => [path, body])).toEqual([
+    [`/runs/${run.id}/claim`, { clientId: 'window-1234' }],
+    [`/runs/${run.id}/approval`, { stepId: 'plan-1', approved: true, comment: null }],
+    [`/runs/${run.id}/cancel`, { reason: null }],
+  ])
+  const audit = await runActions()
+  expect(audit.map(({ action, actorId }) => [action, actorId])).toEqual([
+    ['run.started', developer.id],
+    ['run.claimed', developer.id],
+    ['run.approved', lead.id],
+    ['run.cancelled', developer.id],
+  ])
+  expect(audit.every(({ targetId }) => targetId === run.id)).toBe(true)
+  const common = { projectKey: 'DEMO', runId: run.id }
+  expect(events).toEqual([
+    { ...common, type: 'run.changed', action: 'started', actorId: developer.id },
+    { ...common, type: 'run.changed', action: 'claimed', actorId: developer.id },
+    { ...common, type: 'run.changed', action: 'approved', actorId: lead.id },
+    { ...common, type: 'step.changed', action: 'approved', actorId: lead.id, stepId: 'plan-1' },
+    { ...common, type: 'run.changed', action: 'cancelled', actorId: developer.id },
+  ])
+})
+
+it('records a rejection and keeps the prompt out of the audit log', async () => {
+  const response = await start(developer, { storyNumber: undefined, prompt: 'password is hunter2' })
+  expect(response.statusCode).toBe(201)
+  const { id } = RunSchema.parse(response.json())
+  const rejected = await lead.call('POST', `${RUNS}/${id}/approval`, { stepId: 's', approved: false, comment: 'No.' })
+  expect(rejected.json()).toMatchObject({ status: 'failed' })
+  const audit = await runActions()
+  expect(audit.map(({ action }) => action)).toEqual(['run.started', 'run.rejected'])
+  expect(JSON.stringify(audit)).not.toContain('hunter2')
+})
+
+it('lets only those who may do it change a run, without asking the orchestrator', async () => {
+  const run = await addRun({ status: 'awaiting_approval' })
+  const change = (who: Person, action: string, body: object = {}) =>
+    who.call('POST', `${RUNS}/${run.id}/${action}`, body)
+  const approval = { stepId: 'plan-1', approved: true }
+  const claim = { clientId: 'window-1234' }
+
+  for (const response of [
+    await start(viewer),
+    await start(other),
+    await change(other, 'cancel'),
+    await change(viewer, 'cancel'),
+    await change(developer, 'approval', approval),
+    await change(viewer, 'approval', approval),
+    await change(lead, 'claim', claim),
+    await change(other, 'claim', claim),
+  ]) {
+    expect(response.statusCode).toBe(403)
+  }
+  for (const response of [
+    await start(outsider),
+    await change(outsider, 'cancel'),
+    await change(outsider, 'approval', approval),
+    await change(outsider, 'claim', claim),
+    await outsider.call('GET', RUNS),
+    await outsider.call('GET', `${RUNS}/${run.id}`),
+  ]) {
+    expect(response.statusCode).toBe(404)
+  }
+  const anonymous = await app.inject({ method: 'POST', url: `${API_BASE_PATH}${RUNS}/${run.id}/cancel` })
+  expect(anonymous.statusCode).toBe(401)
+  expect(calls).toEqual([])
+  expect(await runActions()).toEqual([])
+})
+
+it('refuses a request that is not valid, or names something outside the project', async () => {
+  for (const input of [{ storyNumber: undefined }, { storyNumber: undefined, taskNumber: 1, prompt: 'x' }]) {
+    expect((await start(lead, input)).statusCode).toBe(400)
+  }
+  const elsewhere = await api.addProject('OTHER')
+  const [foreign] = await api.db
+    .insert(workflows)
+    .values({ projectId: elsewhere.id, name: 'Theirs', spec: SPEC })
+    .returning()
+  for (const input of [{ workflowId: foreign!.id }, { storyNumber: 9 }, { taskNumber: 9 }]) {
+    expect((await start(lead, input)).statusCode).toBe(404)
+  }
+  const theirs = await addRun({ projectId: elsewhere.id, storyId: null })
+  for (const id of [theirs.id, 'not-a-uuid']) {
+    expect((await lead.call('GET', `${RUNS}/${id}`)).statusCode).toBe(404)
+    expect((await lead.call('POST', `${RUNS}/${id}/cancel`)).statusCode).toBe(404)
+  }
+  expect(calls).toEqual([])
+})
+
+it('starts a run of a task and of a workflow template', async () => {
+  const [task] = await api.db.insert(storyTasks).values({ storyId, number: 1, title: 'Form' }).returning()
+  const [template] = await api.db
+    .insert(workflows)
+    .values({ projectId: null, name: `Template ${projectId}`, spec: SPEC })
+    .returning()
+  const response = await start(lead, { taskNumber: 1, workflowId: template!.id })
+  expect(response.statusCode).toBe(201)
+  expect(response.json()).toMatchObject({ taskId: task!.id, workflowId: template!.id })
+  await api.db.delete(workflows).where(eq(workflows.id, template!.id))
+})
+
+it('passes a refusal of the orchestrator on, and records nothing', async () => {
+  const run = await addRun()
+  const refusal = { error: 'missing_harnesses', message: 'Install Copilot.', details: { missing: ['copilot'] } }
+  answer = { status: 409, body: JSON.stringify(refusal) }
+  for (const response of [await start(developer), await developer.call('POST', `${RUNS}/${run.id}/cancel`)]) {
+    expect(response.statusCode).toBe(409)
+    expect(response.json()).toEqual(refusal)
+  }
+  expect(await runActions()).toEqual([])
+})
+
+it('answers 502 to an answer it cannot use, and never passes on a 401', async () => {
+  for (const reply of [
+    { status: 401, body: JSON.stringify({ error: 'unauthorized', message: 'No.' }) },
+    { status: 404, body: JSON.stringify({ detail: 'Not Found' }) },
+    { status: 500, body: 'Internal Server Error' },
+    { status: 200, body: '{}' },
+  ]) {
+    answer = reply
+    const response = await start(developer)
+    expect([response.statusCode, code(response)]).toEqual([502, 'bad_gateway'])
+  }
+  expect(await runActions()).toEqual([])
+})
+
+it('answers 503 when the orchestrator is not there, is too slow or is not set up', async () => {
+  answer = { status: 0, body: '' }
+  const unset = buildApp({ db: api.db, publicKeys: [], issuer: 'http://localhost:3000' })
+  for (const failing of [appWith(orchestratorUrl, 100), appWith('http://127.0.0.1:1'), unset]) {
+    const response = await failing.inject({
+      method: 'POST',
+      url: `${API_BASE_PATH}${RUNS}`,
+      headers: { authorization: developer.bearer },
+      payload: { workflowId, harness: 'claude-code', storyNumber: 1 },
+    })
+    expect([response.statusCode, code(response)]).toEqual([503, 'orchestrator_unavailable'])
+    await failing.close()
+  }
+  expect(await runActions()).toEqual([])
+})
+
+it('shows a run with its steps, events, evaluations and changes, in order', async () => {
+  const run = await addRun()
+  const runId = run.id
+  expect(RunDetailSchema.parse((await viewer.call('GET', `${RUNS}/${runId}`)).json())).toMatchObject({
+    steps: [],
+    events: [],
+    eventsTruncated: false,
+    evaluations: [],
+    changes: null,
+  })
+  const step = (stepId: string, seq: number) => ({
+    runId,
+    stepId,
+    seq,
+    nodeId: stepId,
+    kind: 'agent' as const,
+    label: stepId,
+    status: 'succeeded' as const,
+  })
+  await api.db.insert(runSteps).values([step('two', 1), step('one', 0)])
+  await api.db
+    .insert(runEvents)
+    .values(Array.from({ length: 1_001 }, (_, seq) => ({ runId, seq, at: new Date(), type: 'usage' as const })))
+  await api.db.insert(runEvaluations).values({ runId, stepId: 'two', evaluator: 'quality', pass: true, required: true })
+  await api.db.insert(runChanges).values({ runId, branch: 'feat/login', additions: 3 })
+
+  const detail = RunDetailSchema.parse((await viewer.call('GET', `${RUNS}/${runId}`)).json())
+  expect(detail.run.id).toBe(runId)
+  expect(detail.steps.map(({ stepId }) => stepId)).toEqual(['one', 'two'])
+  expect(detail.events).toHaveLength(1_000)
+  expect([detail.events[0]!.seq, detail.events.at(-1)!.seq, detail.eventsTruncated]).toEqual([1, 1_000, true])
+  expect(detail.evaluations).toMatchObject([{ evaluator: 'quality', pass: true }])
+  expect(detail.changes).toMatchObject({ branch: 'feat/login', additions: 3 })
+})
+
+it('lists the runs of a project, newest first, in pages and filtered', async () => {
+  const at = (day: number) => new Date(Date.UTC(2026, 0, day))
+  const first = await addRun({ createdAt: at(1), status: 'completed' })
+  const second = await addRun({ createdAt: at(2), storyId: null })
+  const third = await addRun({ createdAt: at(2), storyId: null })
+  const newest = [second.id, third.id].sort().reverse()
+  const list = async (query = '') => RunListSchema.parse((await viewer.call('GET', `${RUNS}${query}`)).json())
+  const ids = async (query = '') => (await list(query)).runs.map(({ id }) => id)
+
+  expect(await ids()).toEqual([...newest, first.id])
+  const page = await list('?limit=1')
+  expect(page.nextCursor).toBe(newest[0])
+  expect(await ids(`?before=${page.nextCursor}`)).toEqual([newest[1], first.id])
+  expect((await list('?limit=3')).nextCursor).toBeNull()
+  expect(await ids('?status=completed')).toEqual([first.id])
+  expect(await ids('?storyNumber=1')).toEqual([first.id])
+  expect(await ids('?storyNumber=9')).toEqual([])
+  expect((await viewer.call('GET', `${RUNS}?status=nope`)).statusCode).toBe(400)
+  await api.db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, projectId))
+  expect((await viewer.call('GET', RUNS)).statusCode).toBe(404)
+})
+
+const report = (runId: string, payload: object, token: string | null = TOKEN) =>
+  app.inject({
+    method: 'POST',
+    url: `/internal/runs/${runId}/changed`,
+    headers: token === null ? {} : { 'x-adlc-internal-token': token },
+    payload,
+  })
+
+it('takes reports of changes from the orchestrator only', async () => {
+  const run = await addRun()
+  for (const token of [null, 'wrong', developer.bearer]) {
+    expect((await report(run.id, { action: 'completed' }, token)).statusCode).toBe(401)
+  }
+  for (const id of ['00000000-0000-4000-8000-000000000000', 'nope']) {
+    expect((await report(id, { action: 'completed' })).statusCode).toBe(404)
+  }
+  expect((await report(run.id, {})).statusCode).toBe(400)
+  expect(events).toEqual([])
+})
+
+it('streams run and step events to those who may see the project, and to nobody else', async () => {
+  const run = await addRun()
+  const url = await app.listen({ host: '127.0.0.1', port: 0 })
+  const leaving = new AbortController()
+  const listen = async (who: Person) => {
+    const headers = { authorization: who.bearer }
+    const response = await fetch(`${url}${API_BASE_PATH}/events`, { headers, signal: leaving.signal })
+    const stream = { text: '' }
+    const decoder = new TextDecoder()
+    void (async () => {
+      for await (const chunk of response.body!) stream.text += decoder.decode(chunk as Uint8Array, { stream: true })
+    })().catch(() => {})
+    const received = () =>
+      [...stream.text.matchAll(/^data: (.+)$/gm)].map((match) => PlatformEventSchema.parse(JSON.parse(match[1]!)))
+    await vi.waitFor(() => expect(received()).toHaveLength(1))
+    return received
+  }
+  const outside = await listen(outsider)
+  const inside = await listen(viewer)
+
+  expect((await report(run.id, { action: 'completed' })).statusCode).toBe(204)
+  expect((await report(run.id, { action: 'completed', stepId: 'plan-1' })).statusCode).toBe(204)
+
+  const common = { projectKey: 'DEMO', runId: run.id, action: 'completed', actorId: null }
+  await vi.waitFor(() =>
+    expect(inside().slice(1)).toEqual([
+      { ...common, type: 'run.changed' },
+      { ...common, type: 'step.changed', stepId: 'plan-1' },
+    ]),
+  )
+  expect(outside()).toEqual([{ type: 'ready' }])
+  leaving.abort()
+})

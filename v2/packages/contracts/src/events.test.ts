@@ -11,6 +11,13 @@ it('accepts the known live events and refuses others', () => {
   }
 })
 
+it('accepts run and step events, and needs a step for a step event', () => {
+  const run = { projectKey: 'DEMO', runId: '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33', action: 'started', actorId: null }
+  expect(PlatformEventSchema.parse({ type: 'run.changed', ...run })).toEqual({ type: 'run.changed', ...run })
+  expect(PlatformEventSchema.safeParse({ type: 'step.changed', ...run }).success).toBe(false)
+  expect(PlatformEventSchema.safeParse({ type: 'step.changed', stepId: 'plan', ...run }).success).toBe(true)
+})
+
 it('keeps the details of an error optional', () => {
   const body = { error: 'invalid_request', message: 'No.' }
   expect(ApiErrorSchema.strict().parse(body)).toEqual(body)

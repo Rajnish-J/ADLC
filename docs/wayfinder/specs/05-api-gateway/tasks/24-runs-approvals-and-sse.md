@@ -4,7 +4,7 @@ title: "[API] Runs, approvals and SSE"
 url: https://github.com/Rajnish-J/ADLC/issues/24
 state: open
 labels: [wayfinder:task]
-assignees: []
+assignees: [Rajnish-J]
 parent: "#68 [Spec] API gateway"
 blocked_by:
   - "#7 [Data] Agents, skills, workflows and runs schema"
@@ -28,12 +28,12 @@ As a user, I want run endpoints so that I can start, follow and approve governed
 
 ## Acceptance criteria
 
-- [ ] Start a run, claim it, cancel it, and approve or reject a paused step.
-- [ ] Run detail includes steps, events, evaluations and changes.
-- [ ] SSE emits run and step events to authorized subscribers.
-- [ ] Orchestrator errors map to the shared HTTP error contract.
-- [ ] Tests cover lifecycle transitions and unauthorized access.
-- [ ] Mutations write audit entries with `recordAudit()` (#16).
+- [x] Start a run, claim it, cancel it, and approve or reject a paused step.
+- [x] Run detail includes steps, events, evaluations and changes.
+- [x] SSE emits run and step events to authorized subscribers.
+- [x] Orchestrator errors map to the shared HTTP error contract.
+- [x] Tests cover lifecycle transitions and unauthorized access.
+- [x] Mutations write audit entries with `recordAudit()` (#16).
 
 ## Notes
 

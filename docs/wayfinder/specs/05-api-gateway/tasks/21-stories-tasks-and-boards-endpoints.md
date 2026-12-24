@@ -2,7 +2,7 @@
 issue: 21
 title: "[API] Stories, tasks and boards endpoints"
 url: https://github.com/Rajnish-J/ADLC/issues/21
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#68 [Spec] API gateway"

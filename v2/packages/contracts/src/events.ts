@@ -33,11 +33,36 @@ export const StoryChangedEventSchema = z.object({
   actorId: z.uuid().nullable(),
 })
 
+/** A run changed: it started, was claimed, paused, ended and so on. */
+export const RunChangedEventSchema = z.object({
+  type: z.literal('run.changed'),
+  projectKey: z.string().regex(PROJECT_KEY_PATTERN),
+  runId: z.uuid(),
+  /** What happened, for example started. */
+  action: z.string().min(1),
+  /** Null when the platform did it. */
+  actorId: z.uuid().nullable(),
+})
+
+/** One step of a run changed. */
+export const StepChangedEventSchema = z.object({
+  type: z.literal('step.changed'),
+  projectKey: z.string().regex(PROJECT_KEY_PATTERN),
+  runId: z.uuid(),
+  stepId: z.string().min(1),
+  /** What happened, for example approved. */
+  action: z.string().min(1),
+  /** Null when the platform did it. */
+  actorId: z.uuid().nullable(),
+})
+
 /** Everything the stream sends. The tasks that add endpoints add their events here. */
 export const PlatformEventSchema = z.discriminatedUnion('type', [
   ReadyEventSchema,
   ProjectChangedEventSchema,
   StoryChangedEventSchema,
+  RunChangedEventSchema,
+  StepChangedEventSchema,
 ])
 export type PlatformEvent = z.infer<typeof PlatformEventSchema>
 
