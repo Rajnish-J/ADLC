@@ -20,11 +20,14 @@ process, plus Postgres.
 `npm run build` from `v2/` builds every TypeScript workspace, including the shared `core` and `contracts` packages that
 the apps import.
 
-The API and the orchestrator bind to `127.0.0.1` on fixed ports. Today the address is set in `apps/api/src/server.ts`
-and `services/orchestrator/app/__main__.py`, not by environment variables. Until the gateway skeleton
-([#19](https://github.com/Rajnish-J/ADLC/issues/19)) and the orchestrator skeleton
-([#27](https://github.com/Rajnish-J/ADLC/issues/27)) make it configurable, put a reverse proxy on the same host in
-front of them.
+The API and the orchestrator listen on `127.0.0.1` by default, on fixed ports. In a container, start them with
+`--host 0.0.0.0`: `node dist/server.js --host 0.0.0.0` and `python -m app --host 0.0.0.0`.
+
+`GET /healthz` at the API is for load balancers and monitors. It answers 503 when the database cannot be reached. When only
+the orchestrator is down it answers 200 with the status `degraded`, because the rest of the API still works.
+
+`GET /api/v1/events` stays open for as long as a client listens. A reverse proxy in front of it must not buffer it, and
+needs an idle timeout above 15 seconds. Run one API instance: live events do not cross to another one yet.
 
 ## Configuration
 

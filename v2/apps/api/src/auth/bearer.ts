@@ -11,12 +11,13 @@ import {
   type AuditClient,
   type Me,
 } from '@adlc/contracts'
-import type { onRequestAsyncHookHandler } from 'fastify'
+import type { FastifyRequest, onRequestAsyncHookHandler } from 'fastify'
 import { clientOf, type AuthMethod } from '../audit/record.js'
+import type { Db } from '../db/client.js'
 import { tokenVerifier } from './internalToken.js'
 import type { InternalAuthOptions } from './routes.js'
-import { useSession } from './sessions.js'
-import { useAccessToken } from './tokens.js'
+import { findSession, useSession } from './sessions.js'
+import { findAccessToken, useAccessToken } from './tokens.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -27,6 +28,8 @@ declare module 'fastify' {
     auditClient?: AuditClient
     /** The personal access token that made the request. Set when `authMethod` is token. */
     tokenId?: string
+    /** The hash of the session that made the request. Set when `authMethod` is session. */
+    sessionHash?: string
     /** Whether the session's sign-in is recent enough for actions that ask for it. Never true for a token. */
     recentSignIn?: boolean
   }
@@ -39,7 +42,9 @@ export function requireUser({ db, publicKeys, issuer }: InternalAuthOptions): on
     const claims = await verify(authorization)
     const sid = SessionHashSchema.safeParse(claims?.sid)
     const userId = UserSchema.shape.id.safeParse(claims?.sub)
-    return sid.success && userId.success ? await useSession(db, sid.data, userId.data) : null
+    if (!sid.success || !userId.success) return null
+    const found = await useSession(db, sid.data, userId.data)
+    return found && { ...found, sessionHash: sid.data }
   }
   return async (request, reply) => {
     const { authorization } = request.headers
@@ -54,6 +59,21 @@ export function requireUser({ db, publicKeys, issuer }: InternalAuthOptions): on
     const isExtension = isAccessToken && request.headers[AUDIT_CLIENT_HEADER] === 'extension'
     request.auditClient = isExtension ? 'extension' : clientOf({ authMethod: request.authMethod })
     request.tokenId = 'tokenId' in found ? found.tokenId : undefined
+    request.sessionHash = 'sessionHash' in found ? found.sessionHash : undefined
     request.recentSignIn = 'recentSignIn' in found && found.recentSignIn
   }
+}
+
+/**
+ * The caller of a request that is still open, as they are now. Null once their session or token has ended. It does not
+ * count as using either one, so an open stream never keeps a session alive.
+ */
+export async function currentCaller(db: Db, request: FastifyRequest): Promise<Me | null> {
+  const { me, sessionHash, tokenId } = request
+  const found = tokenId
+    ? await findAccessToken(db, tokenId)
+    : me && sessionHash
+      ? await findSession(db, sessionHash, me.user.id)
+      : null
+  return found && MeSchema.parse(found)
 }

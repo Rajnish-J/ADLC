@@ -1,0 +1,31 @@
+// The in-process event bus behind the live event stream. It reaches the clients of this process only: running several
+// API instances needs something between them, such as Postgres LISTEN/NOTIFY.
+import { EventEmitter } from 'node:events'
+import type { ProjectEvent } from '@adlc/contracts'
+
+/** An event, and the project that decides who may get it. Only the event itself is sent to clients. */
+export interface BusItem {
+  orgId: string
+  projectId: string
+  event: ProjectEvent
+}
+
+export class EventBus {
+  private readonly emitter = new EventEmitter()
+
+  constructor() {
+    // One listener per open connection.
+    this.emitter.setMaxListeners(0)
+  }
+
+  /** Call it after the change is committed, so that a client that fetches at once sees the change. */
+  publish(item: BusItem): void {
+    this.emitter.emit('event', item)
+  }
+
+  /** Returns the function that unsubscribes. */
+  subscribe(listener: (item: BusItem) => void): () => void {
+    this.emitter.on('event', listener)
+    return () => void this.emitter.off('event', listener)
+  }
+}

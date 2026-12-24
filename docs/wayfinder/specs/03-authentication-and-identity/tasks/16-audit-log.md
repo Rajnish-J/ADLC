@@ -2,7 +2,7 @@
 issue: 16
 title: "[Auth] Audit log"
 url: https://github.com/Rajnish-J/ADLC/issues/16
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#66 [Spec] Authentication and identity"

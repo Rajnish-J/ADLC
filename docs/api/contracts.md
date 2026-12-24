@@ -5,8 +5,8 @@
 The shapes the API, the web app and the VS Code extension share, from `@adlc/contracts`
 (`v2/packages/contracts/src/`). Each schema lists its fields and the JSON Schema that zod derives from it.
 
-HTTP routes are not listed yet. The API answers only `GET /health` until the API gateway spec
-([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds them.
+HTTP routes are not listed here. Paths in the descriptions leave out the `/api/v1` they start with. The API gateway
+spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 
 ## Modules
 
@@ -16,6 +16,8 @@ HTTP routes are not listed yet. The API answers only `GET /health` until the API
 - [boards](#boards)
 - [catalog](#catalog)
 - [errors](#errors)
+- [events](#events)
+- [health](#health)
 - [identity](#identity)
 - [memory](#memory)
 - [projects](#projects)
@@ -2954,6 +2956,7 @@ The body of every refused or failed request, whatever its status.
 | --- | --- | --- | --- |
 | `error` | `string` | yes | A stable code for programs, for example forbidden. |
 | `message` | `string` | yes | For the person. |
+| `details` | `any` | no | More about the problem. For invalid_request, the fields that are wrong: a list of path and message. |
 
 <details>
 <summary>JSON Schema of ApiErrorSchema</summary>
@@ -2970,11 +2973,266 @@ The body of every refused or failed request, whatever its status.
     "message": {
       "type": "string",
       "minLength": 1
-    }
+    },
+    "details": {}
   },
   "required": [
     "error",
     "message"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## events
+
+Source: [`events.ts`](../../v2/packages/contracts/src/events.ts)
+
+### API_BASE_PATH
+
+Every route for signed-in people starts with this.
+
+```json
+"/api/v1"
+```
+
+### PLATFORM_EVENT
+
+The `event:` name of every live event.
+
+```json
+"platform"
+```
+
+### ReadyEventSchema
+
+The first event of every connection.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `"ready"` | yes |  |
+
+<details>
+<summary>JSON Schema of ReadyEventSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "ready"
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ProjectChangedEventSchema
+
+Something about a project itself changed.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `"project.changed"` | yes |  |
+| `projectKey` | `string` | yes |  |
+| `action` | `string` | yes | What happened, for example updated. |
+| `actorId` | `string (uuid) \| null` | yes | Null when the platform did it. |
+
+<details>
+<summary>JSON Schema of ProjectChangedEventSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "project.changed"
+    },
+    "projectKey": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+    },
+    "action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actorId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "projectKey",
+    "action",
+    "actorId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PlatformEventSchema
+
+Everything the stream sends. The tasks that add endpoints add their events here.
+
+Type: `{ type: "ready" } | { type: "project.changed" }`
+
+<details>
+<summary>JSON Schema of PlatformEventSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "ready"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "project.changed"
+        },
+        "projectKey": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actorId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "projectKey",
+        "action",
+        "actorId"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+## health
+
+Source: [`health.ts`](../../v2/packages/contracts/src/health.ts)
+
+### DEPENDENCY_STATES
+
+Values: `up`, `down`
+
+### DependencyStateSchema
+
+Type: `"up" | "down"`
+
+<details>
+<summary>JSON Schema of DependencyStateSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "up",
+    "down"
+  ]
+}
+```
+
+</details>
+
+### HealthSchema
+
+The answer of GET /healthz: 503 when the status is down, else 200.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `status` | `"ok" \| "degraded" \| "down"` | yes | Degraded: only the orchestrator is unreachable. Down: the database is, and nothing works without it. |
+| `database` | `"up" \| "down"` | yes |  |
+| `orchestrator` | `"up" \| "down"` | yes |  |
+
+<details>
+<summary>JSON Schema of HealthSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "degraded",
+        "down"
+      ]
+    },
+    "database": {
+      "type": "string",
+      "enum": [
+        "up",
+        "down"
+      ]
+    },
+    "orchestrator": {
+      "type": "string",
+      "enum": [
+        "up",
+        "down"
+      ]
+    }
+  },
+  "required": [
+    "status",
+    "database",
+    "orchestrator"
   ],
   "additionalProperties": false
 }

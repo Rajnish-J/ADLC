@@ -90,7 +90,8 @@ async function signIn(changes: { previousSid?: string } = {}) {
   return { userId, sessionId, sid: hashSessionId(sessionId) }
 }
 
-const me = (authorization?: string) => app.inject({ url: '/me', headers: authorization ? { authorization } : {} })
+const me = (authorization?: string) =>
+  app.inject({ url: '/api/v1/me', headers: authorization ? { authorization } : {} })
 const meAs = async (session: { userId: string; sid: string }, changes?: TokenChanges) =>
   me(`Bearer ${await token({ sub: session.userId, sid: session.sid }, changes)}`)
 

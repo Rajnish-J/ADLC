@@ -93,7 +93,7 @@ it('forwards to the API with a short-lived bearer instead of the cookie', async 
   expect([response.status, await response.json()]).toEqual([200, { id: 1 }])
   expect(response.headers.get('set-cookie')).toBeNull()
   expect(response.headers.get('cache-control')).toBe('no-store')
-  expect(calls[0]).toMatchObject({ url: `${API}/me?full=1`, method: 'GET' })
+  expect(calls[0]).toMatchObject({ url: `${API}/api/v1/me?full=1`, method: 'GET' })
   expect(calls[0]!.headers.get('cookie')).toBeNull()
   expect(calls[0]!.headers.get('x-forwarded-host')).toBeNull()
   const { aud, iss, sub, sid, iat, exp } = claimsSent()
@@ -152,7 +152,7 @@ it('gives a page the signed-in person, and sends a dead session to /login', asyn
   }
   apiResponse = () => Response.json(me)
   expect(await getMe('/account')).toEqual(me)
-  expect(calls[0]).toMatchObject({ url: `${API}/me`, method: 'GET' })
+  expect(calls[0]).toMatchObject({ url: `${API}/api/v1/me`, method: 'GET' })
   apiResponse = () => new Response(null, { status: 401 })
   await expect(getMe('/account')).rejects.toThrow('redirect:/login?returnTo=%2Faccount')
 })
@@ -233,4 +233,55 @@ it.each([
 it('cannot sign out everywhere without a session', async () => {
   expect((await everywhere({})).status).toBe(401)
   expect(calls).toEqual([])
+})
+
+/** An API that answers with an open stream after `delay`, and says when its caller gave up. */
+function streamingApi(delay = 0) {
+  const signals: AbortSignal[] = []
+  vi.stubGlobal('fetch', (_url: URL, { signal }: { signal: AbortSignal }) => {
+    signals.push(signal)
+    return new Promise<Response>((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('aborted')))
+      setTimeout(() => {
+        const headers = { 'content-type': 'text/event-stream; charset=utf-8' }
+        resolve(new Response(new ReadableStream(), { headers }))
+      }, delay)
+    })
+  })
+  return signals
+}
+
+it('keeps the event stream open past the time limit, until the browser leaves', async () => {
+  const headers = { cookie: await signedIn() }
+  const signals = streamingApi()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const browser = new AbortController()
+  const pending = forwardToApi(request('/api/v1/events', { headers, signal: browser.signal }))
+  await vi.waitFor(() => expect(signals).toHaveLength(1))
+  await vi.advanceTimersByTimeAsync(1)
+  const response = await pending
+  expect(response.status).toBe(200)
+  expect(response.headers.get('content-type')).toBe('text/event-stream; charset=utf-8')
+  expect(response.headers.get('cache-control')).toBe('no-store, no-transform')
+
+  await vi.advanceTimersByTimeAsync(120_000)
+  expect(signals[0]!.aborted).toBe(false)
+  browser.abort()
+  expect(signals[0]!.aborted).toBe(true)
+})
+
+it('gives up on an event stream that does not open in time', async () => {
+  const headers = { cookie: await signedIn() }
+  const signals = streamingApi(60_000)
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const pending = forwardToApi(request('/api/v1/events', { headers }))
+  await vi.waitFor(() => expect(signals).toHaveLength(1))
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect((await pending).status).toBe(502)
+})
+
+it('keeps the time limit for every other request', async () => {
+  const timeout = vi.spyOn(AbortSignal, 'timeout')
+  await forwardToApi(request('/api/v1/me', { headers: { cookie: await signedIn() } }))
+  expect(timeout).toHaveBeenCalledWith(30_000)
 })

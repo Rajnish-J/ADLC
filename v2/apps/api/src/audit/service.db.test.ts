@@ -76,7 +76,7 @@ async function sessionBearer(userId: string) {
 }
 
 const get = (bearer: string, query = '', key = 'DEMO') =>
-  app.inject({ url: `/projects/${key}/audit${query}`, headers: { authorization: bearer } })
+  app.inject({ url: `/api/v1/projects/${key}/audit${query}`, headers: { authorization: bearer } })
 async function page(bearer: string, query = '') {
   const response = await get(bearer, query)
   expect(response.statusCode).toBe(200)
@@ -111,7 +111,7 @@ it.each<[ProjectRole | null, OrgRole, number]>([
 
 it('refuses callers who are not signed in, unknown projects and bad filters', async () => {
   const { bearer } = await person('owner')
-  expect((await app.inject({ url: '/projects/DEMO/audit' })).statusCode).toBe(401)
+  expect((await app.inject({ url: '/api/v1/projects/DEMO/audit' })).statusCode).toBe(401)
   expect((await get(bearer, '', 'NOPE')).statusCode).toBe(404)
   for (const query of ['limit=0', 'limit=101', 'limit=x', 'before=0', 'actorId=ada', 'action=', 'nope=1']) {
     expect([query, (await get(bearer, `?${query}`)).statusCode]).toEqual([query, 400])
@@ -130,7 +130,7 @@ it('shows a project change with who made it, what changed and from which client'
   ]
   for (const [name, authorization, client] of changes) {
     const headers = { authorization, ...(client ? { 'x-adlc-client': client } : {}) }
-    const response = await app.inject({ method: 'PATCH', url: '/projects/DEMO', headers, payload: { name } })
+    const response = await app.inject({ method: 'PATCH', url: '/api/v1/projects/DEMO', headers, payload: { name } })
     expect(response.statusCode).toBe(200)
   }
 
@@ -157,7 +157,7 @@ it('shows a project change with who made it, what changed and from which client'
 it('records the extension when it signs itself out', async () => {
   const { userId, bearer } = await person('viewer')
   const headers = { authorization: bearer, 'x-adlc-client': 'extension' }
-  expect((await app.inject({ method: 'DELETE', url: '/tokens/current', headers })).statusCode).toBe(204)
+  expect((await app.inject({ method: 'DELETE', url: '/api/v1/tokens/current', headers })).statusCode).toBe(204)
   const entries = await db.select().from(auditLog).where(eq(auditLog.actorId, userId)).orderBy(auditLog.id)
   expect(entries.at(-1)).toMatchObject({ action: 'token.revoked', client: 'extension' })
 })

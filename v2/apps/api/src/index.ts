@@ -1,4 +1,4 @@
-// Entry module of the API gateway. The HTTP server is added by the gateway skeleton task (#19).
+// Entry module of the API gateway. The HTTP server is in app.ts and server.ts.
 import { API_TITLE } from '@adlc/contracts'
 import { PLATFORM_NAME } from '@adlc/core'
 

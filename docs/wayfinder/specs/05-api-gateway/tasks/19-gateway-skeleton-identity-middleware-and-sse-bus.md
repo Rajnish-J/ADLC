@@ -4,7 +4,7 @@ title: "[API] Gateway skeleton, identity middleware and SSE bus"
 url: https://github.com/Rajnish-J/ADLC/issues/19
 state: open
 labels: [wayfinder:task]
-assignees: []
+assignees: [Rajnish-J]
 parent: "#68 [Spec] API gateway"
 blocked_by:
   - "#6 [Data] Identity, org, project and membership schema"
@@ -30,12 +30,12 @@ As a client, I want a versioned gateway with consistent auth, errors and live ev
 
 ## Acceptance criteria
 
-- [ ] Fastify app with config, structured logging and a shared error envelope.
-- [ ] Identity hook supports PAT, session bearer and dev bypass.
-- [ ] In-process event bus and `GET /api/v1/events` SSE with project scoping.
-- [ ] `GET /healthz` reports database and orchestrator reachability.
-- [ ] Contract-first validation with `packages/contracts` schemas.
-- [ ] Tests cover auth, error mapping and SSE delivery.
+- [x] Fastify app with config, structured logging and a shared error envelope.
+- [x] Identity hook supports PAT, session bearer and dev bypass.
+- [x] In-process event bus and `GET /api/v1/events` SSE with project scoping.
+- [x] `GET /healthz` reports database and orchestrator reachability.
+- [x] Contract-first validation with `packages/contracts` schemas.
+- [x] Tests cover auth, error mapping and SSE delivery.
 
 ## Notes
 

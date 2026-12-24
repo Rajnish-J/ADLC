@@ -2,7 +2,7 @@
 // clock decides every expiry.
 import { createHash, randomBytes } from 'node:crypto'
 import { ACCESS_TOKEN_PREFIX, type AccessToken, type CreateAccessToken } from '@adlc/contracts'
-import { and, desc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import { clientOf, recordAudit, type RequestOrigin } from '../audit/record.js'
 import type { Db } from '../db/client.js'
 import { organizations, personalAccessTokens, users } from '../db/schema.js'
@@ -105,8 +105,8 @@ export async function revokeUserAccessTokens(db: Pick<Db, 'update'>, userId: str
   return rows.length
 }
 
-/** The owner of a token that is neither revoked nor expired, or null. Records that the token was used. */
-export async function useAccessToken(db: Db, token: string) {
+/** The owner of a token that is neither revoked nor expired, or null. */
+async function findLiveToken(db: Pick<Db, 'select'>, isToken: SQL) {
   const [found] = await db
     .select({ tokenId: personalAccessTokens.id, user: users, organization: organizations })
     .from(personalAccessTokens)
@@ -114,12 +114,22 @@ export async function useAccessToken(db: Db, token: string) {
     .innerJoin(organizations, eq(organizations.id, users.orgId))
     .where(
       and(
-        eq(personalAccessTokens.tokenHash, hashToken(token)),
+        isToken,
         isNull(personalAccessTokens.revokedAt),
         gt(personalAccessTokens.expiresAt, sql`now()`),
         isNull(users.deletedAt),
       ),
     )
+  return found ?? null
+}
+
+/** The same by the token's id, to check it again. Changes nothing. */
+export const findAccessToken = (db: Pick<Db, 'select'>, tokenId: string) =>
+  findLiveToken(db, eq(personalAccessTokens.id, tokenId))
+
+/** The owner of a usable token, or null. Records that the token was used. */
+export async function useAccessToken(db: Db, token: string) {
+  const found = await findLiveToken(db, eq(personalAccessTokens.tokenHash, hashToken(token)))
   if (!found) return null
   // Written at most once a minute.
   await db

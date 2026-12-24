@@ -1,25 +1,69 @@
-import Fastify, { type FastifyInstance } from 'fastify'
+import { API_BASE_PATH } from '@adlc/contracts'
+import Fastify, { type FastifyInstance, type FastifyLoggerOptions, type FastifyServerOptions } from 'fastify'
 import { auditRoutes } from './audit/routes.js'
+import { requireUser } from './auth/bearer.js'
 import { devAuthRoutes } from './auth/devRoutes.js'
 import { internalAuthRoutes, type InternalAuthOptions } from './auth/routes.js'
 import { tokenRoutes } from './auth/tokenRoutes.js'
+import { sendError, sendNotFound } from './errors.js'
+import { EventBus } from './events/bus.js'
+import { eventRoutes } from './events/routes.js'
+import { healthRoutes, type HealthProbes } from './health.js'
 import { projectRoutes } from './projects/routes.js'
 import { userRoutes } from './users/routes.js'
 
+export interface AppOptions {
+  /** Off when left out. */
+  logger?: FastifyServerOptions['logger'] & (boolean | FastifyLoggerOptions)
+  /** What GET /healthz checks. Without it the route does not exist. */
+  health?: HealthProbes
+  bus?: EventBus
+  /** How often an open event stream gets a sign of life. */
+  heartbeatMs?: number
+}
+
+/** What the routes for signed-in people need. */
+export interface RouteOptions extends InternalAuthOptions {
+  bus: EventBus
+}
+
 /**
  * Builds the API without starting it. Without `auth` there are no sign-in routes and no routes for signed-in people.
- * The gateway skeleton task (#19) adds middleware and routes.
  */
-export function buildApp(auth?: InternalAuthOptions): FastifyInstance {
-  const app = Fastify({ logger: false })
+export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): FastifyInstance {
+  const app: FastifyInstance = Fastify({ logger: options.logger ?? false })
+  app.setErrorHandler(sendError)
+  app.setNotFoundHandler(sendNotFound)
+  acceptEmptyJson(app)
+
   app.get('/health', async () => ({ status: 'ok', service: 'adlc-api' }))
+  if (options.health) app.register(healthRoutes, options.health)
   if (auth) {
     app.register(internalAuthRoutes, auth)
-    app.register(userRoutes, auth)
-    app.register(tokenRoutes, auth)
-    app.register(projectRoutes, auth)
-    app.register(auditRoutes, auth)
     if (auth.devSignIn) app.register(devAuthRoutes, auth)
+
+    const { bus = new EventBus(), heartbeatMs } = options
+    const signedIn = async (v1: FastifyInstance) => {
+      // Every route below needs a signed-in caller.
+      v1.addHook('onRequest', requireUser(auth))
+      const routeOptions: RouteOptions = { ...auth, bus }
+      v1.register(userRoutes)
+      v1.register(tokenRoutes, routeOptions)
+      v1.register(projectRoutes, routeOptions)
+      v1.register(auditRoutes, routeOptions)
+      v1.register(eventRoutes, { db: auth.db, bus, heartbeatMs })
+    }
+    app.register(signedIn, { prefix: API_BASE_PATH })
   }
   return app
+}
+
+/** Some actions take no body. Clients may still call them JSON, which Fastify refuses when the body is empty. */
+function acceptEmptyJson(app: FastifyInstance): void {
+  const parseJson = app.getDefaultJsonParser('error', 'error')
+  app.removeContentTypeParser('application/json')
+  app.addContentTypeParser<string>('application/json', { parseAs: 'string' }, (request, body, done) => {
+    if (body.trim() === '') done(null, undefined)
+    else parseJson(request, body, done)
+  })
 }

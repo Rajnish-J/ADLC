@@ -5,7 +5,8 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { users } from '../db/schema.js'
 import { SEEDED_USER_EMAILS } from '../db/seed.js'
-import { describeFailure, requireWebApp, type InternalAuthOptions } from './routes.js'
+import { describeFailure } from '../errors.js'
+import { requireWebApp, type InternalAuthOptions } from './routes.js'
 import { startSession } from './sessions.js'
 
 const isSeeded = () => and(inArray(users.email, [...SEEDED_USER_EMAILS]), isNull(users.deletedAt))
