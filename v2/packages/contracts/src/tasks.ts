@@ -80,3 +80,21 @@ export const UpdateTaskInputSchema = z.strictObject({
   rank: z.number().optional(),
 })
 export type UpdateTaskInput = z.input<typeof UpdateTaskInputSchema>
+
+/** The answer of GET /projects/:key/stories/:number/tasks. */
+export const TaskListSchema = z.object({
+  /** By rank, then number. */
+  tasks: z.array(StoryTaskSchema),
+})
+export type TaskList = z.infer<typeof TaskListSchema>
+
+/** The body of POST /projects/:key/stories/:number/links. */
+export const AddIssueLinkInputSchema = z.strictObject(IssueLinkSchema.shape)
+export type AddIssueLinkInput = z.infer<typeof AddIssueLinkInputSchema>
+
+/** The query of DELETE /projects/:key/stories/:number/links. */
+export const RemoveIssueLinkQuerySchema = z.strictObject({
+  provider: IssueProviderSchema,
+  issueId: IssueLinkSchema.shape.issueId,
+})
+export type RemoveIssueLinkQuery = z.infer<typeof RemoveIssueLinkQuerySchema>

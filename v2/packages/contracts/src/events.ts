@@ -22,8 +22,23 @@ export const ProjectChangedEventSchema = z.object({
   actorId: z.uuid().nullable(),
 })
 
+/** A story, one of its tasks or one of its issue links changed. */
+export const StoryChangedEventSchema = z.object({
+  type: z.literal('story.changed'),
+  projectKey: z.string().regex(PROJECT_KEY_PATTERN),
+  storyNumber: z.int().positive(),
+  /** What happened, for example updated or task.created. */
+  action: z.string().min(1),
+  /** Null when the platform did it. */
+  actorId: z.uuid().nullable(),
+})
+
 /** Everything the stream sends. The tasks that add endpoints add their events here. */
-export const PlatformEventSchema = z.discriminatedUnion('type', [ReadyEventSchema, ProjectChangedEventSchema])
+export const PlatformEventSchema = z.discriminatedUnion('type', [
+  ReadyEventSchema,
+  ProjectChangedEventSchema,
+  StoryChangedEventSchema,
+])
 export type PlatformEvent = z.infer<typeof PlatformEventSchema>
 
 /** An event about one project. Only people who may see the project get it. */
