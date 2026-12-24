@@ -235,5 +235,5 @@ Without `DATABASE_URL` the database tests are skipped. The tests create their ow
 - **#32:** real gate verdicts.
 - At most 20 runs can execute at once per orchestrator. Others wait up to 10 seconds, then get `run_busy`. Waiting runs
   do not count.
-- The Windows event loop change and the CI change were not run on Windows or on GitHub before the pull request.
+- The Windows event loop change was not run on Windows.
 - [ADR 0008](../../adr/0008-orchestrator.md) is still "proposed". It names #27 and #29 as the condition to accept it.
