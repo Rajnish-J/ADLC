@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify'
+import { auditRoutes } from './audit/routes.js'
 import { devAuthRoutes } from './auth/devRoutes.js'
 import { internalAuthRoutes, type InternalAuthOptions } from './auth/routes.js'
 import { tokenRoutes } from './auth/tokenRoutes.js'
@@ -17,6 +18,7 @@ export function buildApp(auth?: InternalAuthOptions): FastifyInstance {
     app.register(userRoutes, auth)
     app.register(tokenRoutes, auth)
     app.register(projectRoutes, auth)
+    app.register(auditRoutes, auth)
     if (auth.devSignIn) app.register(devAuthRoutes, auth)
   }
   return app

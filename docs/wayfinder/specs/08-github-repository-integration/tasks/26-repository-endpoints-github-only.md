@@ -34,6 +34,7 @@ As a developer, I want GitHub repository endpoints so that I can link a repo, br
 - [ ] Reject unsupported providers and any Azure Repos input.
 - [ ] Developer role required for writes; viewers read-only.
 - [ ] Tests cover link, sync, conflict and permission paths.
+- [ ] Mutations write audit entries with `recordAudit()` (#16).
 
 ## Notes
 

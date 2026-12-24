@@ -60,8 +60,12 @@ own rows, and every role needs them. A permission every role holds could never r
   [#26](https://github.com/Rajnish-J/ADLC/issues/26)) must call the guard, and test a refused role. `updateProject()`
   in `v2/apps/api/src/projects/service.ts` is the example to follow.
 - `permissionChecks.test.ts` fails when a file in the API writes to the database without calling `assertCan()`, unless it
-  is on the test's list of exceptions: sign-in, sessions, access tokens and the seed. It looks at whole files, so a second
-  unchecked function in a file that has a check still needs a reviewer.
+  is on the test's list of exceptions: sign-in, sessions, access tokens, the seed and the
+  audit writer. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already checked. The
+  test looks at whole files, so a second unchecked function in a file that has a check still needs a reviewer.
+- Every service that changes something also calls `recordAudit()` in the same transaction
+  ([#16](https://github.com/Rajnish-J/ADLC/issues/16)). `auditCoverage.test.ts` fails when a file writes to the database
+  without it. It looks at whole files too.
 - #20 must also keep the last owner of a project from being removed. The matrix does not cover that.
 - `loadProjectAccess()` does not find archived projects. Restoring one needs its own query.
 - The Python orchestrator needs the same rules ([#31](https://github.com/Rajnish-J/ADLC/issues/31)). It should get them

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { openDb } from '../db/client.js'
 import { runMigrations } from '../db/migrate.js'
-import { organizationEmailDomains, organizations, sessions, users } from '../db/schema.js'
+import { auditLog, organizationEmailDomains, organizations, sessions, users } from '../db/schema.js'
 import { createTestDatabase } from '../db/testDatabase.js'
 import { createSession, hashSessionId, revokeUserSessions, rotateSession, useSession } from './sessions.js'
 
@@ -180,6 +180,34 @@ it('ends the session on sign-out, for good', async () => {
   expect((await internal('/internal/auth/sign-out', { sid: session.sid })).statusCode).toBe(204)
   expect((await row(session.sid)).revokedAt).toEqual(revokedAt)
   expect((await internal('/internal/auth/sign-out', { sid: 'x' })).statusCode).toBe(400)
+})
+
+const audit = (userId: string) => db.select().from(auditLog).where(eq(auditLog.actorId, userId)).orderBy(auditLog.id)
+
+it('records every sign-in and the first sign-out, without the email or the session', async () => {
+  const session = await signIn()
+  await signIn({ previousSid: session.sid })
+  // The new sign-in ended the first session, so there is nothing left to sign out of.
+  await internal('/internal/auth/sign-out', { sid: session.sid })
+  const last = await signIn()
+  await internal('/internal/auth/sign-out', { sid: last.sid })
+  await internal('/internal/auth/sign-out', { sid: last.sid })
+  await internal('/internal/auth/sign-out', { sid: hashSessionId('unknown') })
+
+  const entries = await audit(session.userId)
+  const target = { orgId, projectId: null, targetType: 'user', targetId: session.userId, before: null, client: 'web' }
+  const signedIn = { ...target, action: 'user.signed_in' }
+  expect(entries).toMatchObject([
+    { ...target, action: 'user.created' },
+    { ...signedIn, after: { provider: 'google', outcome: 'created', authMethod: 'session' } },
+    { ...signedIn, after: { provider: 'google', outcome: 'returning', authMethod: 'session' } },
+    { ...signedIn, after: { provider: 'google', outcome: 'returning', authMethod: 'session' } },
+    { ...target, action: 'user.signed_out', after: { authMethod: 'session' } },
+  ])
+  const text = JSON.stringify(entries)
+  for (const secret of ['ada@example.com', session.sessionId, session.sid, last.sessionId, last.sid]) {
+    expect(text).not.toContain(secret)
+  }
 })
 
 it('revokes the previous session of the browser on a new sign-in', async () => {

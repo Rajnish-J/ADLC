@@ -26,11 +26,11 @@ As an owner, I want an append-only audit log so that I can see who changed what 
 
 ## Acceptance criteria
 
-- [ ] `audit_log` records actor, action, target, before/after, client (`web`, `extension`, `api`) and timestamp.
-- [ ] Auth, member, story, workflow, run and repo mutations write an entry.
-- [ ] A project audit endpoint is readable by owner/lead and org admins.
-- [ ] Entries are never updated or deleted by application code.
-- [ ] Tests assert entries for representative actions.
+- [x] `audit_log` records actor, action, target, before/after, client (`web`, `extension`, `api`) and timestamp.
+- [x] Every existing mutation (auth, token and project) writes an entry, and a test fails when a new API file writes without one. Member, story, workflow, run and repo entries come with #20, #21, #23, #24 and #26.
+- [x] A project audit endpoint is readable by owner/lead and org admins.
+- [x] Entries are never updated or deleted by application code.
+- [x] Tests assert entries for representative actions.
 
 ## Notes
 

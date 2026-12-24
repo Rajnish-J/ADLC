@@ -4,22 +4,27 @@ import {
   ACCESS_TOKEN_PREFIX,
   API_AUDIENCE,
   API_TOKEN_SECONDS,
+  AUDIT_CLIENT_HEADER,
   MeSchema,
   SessionHashSchema,
   UserSchema,
+  type AuditClient,
   type Me,
 } from '@adlc/contracts'
 import type { onRequestAsyncHookHandler } from 'fastify'
+import { clientOf, type AuthMethod } from '../audit/record.js'
 import { tokenVerifier } from './internalToken.js'
 import type { InternalAuthOptions } from './routes.js'
 import { useSession } from './sessions.js'
-import { useAccessToken, type AuthMethod } from './tokens.js'
+import { useAccessToken } from './tokens.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
     /** The caller. Set on routes that use `requireUser`, as are the fields below. */
     me?: Me
     authMethod?: AuthMethod
+    /** The client to record in the audit log. */
+    auditClient?: AuditClient
     /** The personal access token that made the request. Set when `authMethod` is token. */
     tokenId?: string
     /** Whether the session's sign-in is recent enough for actions that ask for it. Never true for a token. */
@@ -45,6 +50,9 @@ export function requireUser({ db, publicKeys, issuer }: InternalAuthOptions): on
     // The schema keeps only the public fields.
     request.me = MeSchema.parse(found)
     request.authMethod = 'tokenId' in found ? 'token' : 'session'
+    // The web app is the only client with sessions, so only a token request can say that it is another one.
+    const isExtension = isAccessToken && request.headers[AUDIT_CLIENT_HEADER] === 'extension'
+    request.auditClient = isExtension ? 'extension' : clientOf({ authMethod: request.authMethod })
     request.tokenId = 'tokenId' in found ? found.tokenId : undefined
     request.recentSignIn = 'recentSignIn' in found && found.recentSignIn
   }

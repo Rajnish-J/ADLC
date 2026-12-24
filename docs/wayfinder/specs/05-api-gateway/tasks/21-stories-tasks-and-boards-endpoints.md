@@ -33,6 +33,7 @@ As a team member, I want story, task and board endpoints so that I can plan and 
 - [ ] My-stories endpoint across projects.
 - [ ] Validation via contracts; permissions via #15.
 - [ ] Tests cover transitions, illegal moves and role boundaries.
+- [ ] Mutations write audit entries with `recordAudit()` (#16).
 
 ## Notes
 

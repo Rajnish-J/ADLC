@@ -33,6 +33,7 @@ As a user, I want run endpoints so that I can start, follow and approve governed
 - [ ] SSE emits run and step events to authorized subscribers.
 - [ ] Orchestrator errors map to the shared HTTP error contract.
 - [ ] Tests cover lifecycle transitions and unauthorized access.
+- [ ] Mutations write audit entries with `recordAudit()` (#16).
 
 ## Notes
 
