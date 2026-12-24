@@ -65,11 +65,11 @@ Catalog and run routes call the orchestrator with the shared token and user id. 
 - [ ] Every endpoint validates with `packages/contracts`.
 - [ ] Permissions are enforced in services.
 - [ ] Errors use one envelope.
-- [ ] SSE delivers to authorized subscribers only.
+- [x] SSE delivers to authorized subscribers only.
 
 ## Tasks
 
-- [ ] #19 [API] Gateway skeleton, identity middleware and SSE bus
+- [x] #19 [API] Gateway skeleton, identity middleware and SSE bus
 - [ ] #20 [API] Projects and members endpoints
 - [ ] #21 [API] Stories, tasks and boards endpoints
 - [ ] #22 [API] Memory endpoints

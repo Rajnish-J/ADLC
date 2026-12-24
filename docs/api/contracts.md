@@ -5,8 +5,8 @@
 The shapes the API, the web app and the VS Code extension share, from `@adlc/contracts`
 (`v2/packages/contracts/src/`). Each schema lists its fields and the JSON Schema that zod derives from it.
 
-HTTP routes are not listed yet. The API answers only `GET /health` until the API gateway spec
-([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds them.
+HTTP routes are not listed here. Paths in the descriptions leave out the `/api/v1` they start with. The API gateway
+spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 
 ## Modules
 

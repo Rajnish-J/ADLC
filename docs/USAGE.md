@@ -14,7 +14,7 @@ Start each one in its own terminal:
 | Command | Service | Address | What it does today |
 | --- | --- | --- | --- |
 | `npm run db:up` | Postgres 16 with pgvector | `127.0.0.1:5432` | Holds every table. Bound to localhost only. |
-| `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | `GET /health` returns `{"status":"ok","service":"adlc-api"}` |
+| `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | Sign-in, tokens, projects, the audit log and live events under `/api/v1`. `GET /healthz` reports the database and the orchestrator |
 | `npm run dev:orchestrator` | Orchestrator (FastAPI) | `http://127.0.0.1:4100` | `GET /health` returns `{"status":"ok","service":"adlc-orchestrator"}` |
 | `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | Shows one page with the platform name |
 
@@ -32,8 +32,6 @@ configured.
 
 ### Planned
 
-- Sign-in with Google and GitHub, sessions, personal access tokens, RBAC and the audit log:
-  [#66](https://github.com/Rajnish-J/ADLC/issues/66).
 - AI assistants, chat and memory search with any OpenAI-compatible model:
   [#67](https://github.com/Rajnish-J/ADLC/issues/67).
 - The API routes for projects, stories, catalog, workflows and runs: [#68](https://github.com/Rajnish-J/ADLC/issues/68).

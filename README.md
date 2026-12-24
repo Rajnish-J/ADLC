@@ -14,9 +14,10 @@ What works today:
 - the npm workspace, the toolchain and CI;
 - a local Postgres 16 with pgvector, the database schema, migrations and a demo seed;
 - the shared `contracts` package (zod schemas) and its [generated API reference](docs/api/contracts.md);
-- an API and an orchestrator that answer a health check, a web app with one page, and an extension that builds.
+- an API with sign-in, tokens, permissions, an audit log and live events, and a web app to sign in and see a project;
+- an orchestrator that answers a health check, and an extension that builds.
 
-Sign-in, the API routes, AI chat, the workflow engine, repository integration and the full web app are planned. Each
+The rest of the API routes, AI chat, the workflow engine, repository integration and the full web app are planned. Each
 one has its own spec in [`docs/wayfinder/`](docs/wayfinder/README.md).
 
 The stack: npm workspaces, a Fastify + Postgres + Drizzle API, a Next.js web app, a Python 3.12 FastAPI + LangGraph
