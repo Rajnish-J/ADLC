@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -14,10 +15,12 @@ def test_health() -> None:
 
 
 def test_missing_settings_stop_the_service_with_a_message() -> None:
+    # No settings at all. Windows cannot start Python's networking without SYSTEMROOT, so that one stays.
+    env = {name: value for name, value in os.environ.items() if name == "SYSTEMROOT"}
     result = subprocess.run(
         [sys.executable, "-m", "app", "--reload"],
         cwd=Path(__file__).parents[1],
-        env={},
+        env=env,
         capture_output=True,
         text=True,
         timeout=30,
