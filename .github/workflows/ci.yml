@@ -96,6 +96,23 @@ jobs:
     defaults:
       run:
         working-directory: v2/services/orchestrator
+    services:
+      postgres:
+        # Keep in step with v2/docker-compose.yml.
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: adlc
+          POSTGRES_PASSWORD: adlc_ci_password
+          POSTGRES_DB: adlc
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U adlc -d adlc"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      # The tests of the run lifecycle need it. Without it they are skipped.
+      DATABASE_URL: postgres://adlc:adlc_ci_password@127.0.0.1:5432/adlc
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
