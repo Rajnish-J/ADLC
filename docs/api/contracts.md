@@ -495,13 +495,13 @@ Type: `"created" | "updated" | "status_changed" | "assigned" | "unassigned" | "b
 
 ### AUDIT_CLIENTS
 
-Where a change came from.
+Where a change came from. Those that end in `:chat` were made through an assistant, after a person approved them.
 
-Values: `web`, `extension`, `api`
+Values: `web`, `extension`, `api`, `web:chat`, `extension:chat`, `api:chat`
 
 ### AuditClientSchema
 
-Type: `"web" | "extension" | "api"`
+Type: `"web" | "extension" | "api" | "web:chat" | "extension:chat" | "api:chat"`
 
 <details>
 <summary>JSON Schema of AuditClientSchema</summary>
@@ -513,7 +513,10 @@ Type: `"web" | "extension" | "api"`
   "enum": [
     "web",
     "extension",
-    "api"
+    "api",
+    "web:chat",
+    "extension:chat",
+    "api:chat"
   ]
 }
 ```
@@ -533,7 +536,7 @@ Type: `"web" | "extension" | "api"`
 | `targetId` | `string` | yes |  |
 | `before` | `record<string, any> \| null` | yes | The changed values. Null when the change created the target. |
 | `after` | `record<string, any> \| null` | yes | The changed values. Null when the change deleted the target. |
-| `client` | `"web" \| "extension" \| "api"` | yes |  |
+| `client` | `"web" \| "extension" \| "api" \| "web:chat" \| "extension:chat" \| "api:chat"` | yes |  |
 | `createdAt` | `string (date-time)` | yes |  |
 
 <details>
@@ -623,7 +626,10 @@ Type: `"web" | "extension" | "api"`
       "enum": [
         "web",
         "extension",
-        "api"
+        "api",
+        "web:chat",
+        "extension:chat",
+        "api:chat"
       ]
     },
     "createdAt": {
@@ -829,7 +835,10 @@ The answer of GET /projects/:key/audit.
             "enum": [
               "web",
               "extension",
-              "api"
+              "api",
+              "web:chat",
+              "extension:chat",
+              "api:chat"
             ]
           },
           "createdAt": {
@@ -7240,6 +7249,8754 @@ Type: `{ role: "user" } | { role: "assistant" } | { role: "tool" }`
         "role",
         "content",
         "toolCallId"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### DRAFT_KINDS
+
+Values: `project`, `workflow`, `agent`, `skill`, `stories`
+
+### DraftKindSchema
+
+Type: `"project" | "workflow" | "agent" | "skill" | "stories"`
+
+<details>
+<summary>JSON Schema of DraftKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "project",
+    "workflow",
+    "agent",
+    "skill",
+    "stories"
+  ]
+}
+```
+
+</details>
+
+### StoriesDraftSchema
+
+New stories, each with its tasks.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `stories` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of StoriesDraftSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "stories": {
+      "minItems": 1,
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "default": "",
+            "type": "string",
+            "maxLength": 10000
+          },
+          "acceptanceCriteria": {
+            "default": [],
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "status": {
+            "default": "draft",
+            "type": "string",
+            "enum": [
+              "draft",
+              "ready"
+            ]
+          },
+          "priority": {
+            "default": "medium",
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "labels": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dueDate": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tasks": {
+            "default": [],
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 10000
+                }
+              },
+              "required": [
+                "title",
+                "description"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "acceptanceCriteria",
+          "status",
+          "priority",
+          "labels",
+          "dueDate",
+          "tasks"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "stories"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DRAFT_SCHEMAS
+
+What the data of a draft must look like before it can be submitted.
+
+```json
+{
+  "project": {
+    "def": {
+      "type": "object",
+      "shape": {
+        "key": {
+          "def": {
+            "type": "optional",
+            "innerType": {
+              "def": {
+                "type": "pipe",
+                "in": {
+                  "def": {
+                    "type": "string",
+                    "checks": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "type": "string"
+                },
+                "out": {
+                  "def": {
+                    "type": "string",
+                    "checks": [
+                      {}
+                    ]
+                  },
+                  "type": "string"
+                }
+              },
+              "type": "pipe",
+              "in": {
+                "def": {
+                  "type": "string",
+                  "checks": [
+                    {},
+                    {}
+                  ]
+                },
+                "type": "string"
+              },
+              "out": {
+                "def": {
+                  "type": "string",
+                  "checks": [
+                    {}
+                  ]
+                },
+                "type": "string"
+              }
+            }
+          },
+          "type": "optional"
+        },
+        "name": {
+          "def": {
+            "type": "string",
+            "checks": [
+              {},
+              {},
+              {}
+            ]
+          },
+          "type": "string"
+        },
+        "description": {
+          "def": {
+            "type": "default",
+            "innerType": {
+              "def": {
+                "type": "string",
+                "checks": [
+                  {},
+                  {}
+                ]
+              },
+              "type": "string"
+            },
+            "defaultValue": ""
+          },
+          "type": "default"
+        }
+      },
+      "catchall": {
+        "def": {
+          "type": "never"
+        },
+        "type": "never"
+      }
+    },
+    "type": "object"
+  },
+  "workflow": {
+    "def": {
+      "type": "object",
+      "shape": {
+        "spec": {
+          "def": {
+            "type": "object",
+            "shape": {
+              "specVersion": {
+                "def": {
+                  "type": "literal",
+                  "values": [
+                    1
+                  ]
+                },
+                "type": "literal",
+                "values": {}
+              },
+              "name": {
+                "def": {
+                  "type": "string",
+                  "checks": [
+                    {},
+                    {}
+                  ]
+                },
+                "type": "string"
+              },
+              "description": {
+                "def": {
+                  "type": "string",
+                  "checks": [
+                    {}
+                  ]
+                },
+                "type": "string"
+              },
+              "nodes": {
+                "def": {
+                  "type": "array",
+                  "element": {
+                    "def": {
+                      "type": "union",
+                      "options": [
+                        {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "id": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "label": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "position": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "object",
+                                      "shape": {
+                                        "x": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        "y": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      },
+                                      "catchall": {
+                                        "def": {
+                                          "type": "never"
+                                        },
+                                        "type": "never"
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "kind": {
+                                "def": {
+                                  "type": "literal",
+                                  "values": [
+                                    "trigger"
+                                  ]
+                                },
+                                "type": "literal",
+                                "values": {}
+                              },
+                              "data": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {},
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "catchall": {
+                              "def": {
+                                "type": "never"
+                              },
+                              "type": "never"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "id": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "label": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "position": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "object",
+                                      "shape": {
+                                        "x": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        "y": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      },
+                                      "catchall": {
+                                        "def": {
+                                          "type": "never"
+                                        },
+                                        "type": "never"
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "kind": {
+                                "def": {
+                                  "type": "literal",
+                                  "values": [
+                                    "agent"
+                                  ]
+                                },
+                                "type": "literal",
+                                "values": {}
+                              },
+                              "data": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "agentSlug": {
+                                      "def": {
+                                        "type": "nullable",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "nullable"
+                                    },
+                                    "skills": {
+                                      "def": {
+                                        "type": "default",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "array",
+                                            "element": {
+                                              "def": {
+                                                "type": "string",
+                                                "checks": [
+                                                  {},
+                                                  {}
+                                                ]
+                                              },
+                                              "type": "string"
+                                            }
+                                          },
+                                          "type": "array",
+                                          "element": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "defaultValue": []
+                                      },
+                                      "type": "default"
+                                    },
+                                    "harness": {
+                                      "def": {
+                                        "type": "default",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "nullable",
+                                            "innerType": {
+                                              "def": {
+                                                "type": "string",
+                                                "checks": [
+                                                  {}
+                                                ]
+                                              },
+                                              "type": "string"
+                                            }
+                                          },
+                                          "type": "nullable"
+                                        },
+                                        "defaultValue": null
+                                      },
+                                      "type": "default"
+                                    },
+                                    "requirePlanApproval": {
+                                      "def": {
+                                        "type": "default",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "boolean"
+                                          },
+                                          "type": "boolean"
+                                        },
+                                        "defaultValue": true
+                                      },
+                                      "type": "default"
+                                    },
+                                    "sdlcStep": {
+                                      "def": {
+                                        "type": "default",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "nullable",
+                                            "innerType": {
+                                              "def": {
+                                                "type": "enum",
+                                                "entries": {
+                                                  "design": "design",
+                                                  "implement": "implement",
+                                                  "review": "review",
+                                                  "release": "release"
+                                                }
+                                              },
+                                              "type": "enum",
+                                              "enum": {
+                                                "design": "design",
+                                                "implement": "implement",
+                                                "review": "review",
+                                                "release": "release"
+                                              },
+                                              "options": [
+                                                "design",
+                                                "implement",
+                                                "review",
+                                                "release"
+                                              ]
+                                            }
+                                          },
+                                          "type": "nullable"
+                                        },
+                                        "defaultValue": null
+                                      },
+                                      "type": "default"
+                                    },
+                                    "outputVar": {
+                                      "def": {
+                                        "type": "default",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "nullable",
+                                            "innerType": {
+                                              "def": {
+                                                "type": "string",
+                                                "checks": [
+                                                  {},
+                                                  {}
+                                                ]
+                                              },
+                                              "type": "string"
+                                            }
+                                          },
+                                          "type": "nullable"
+                                        },
+                                        "defaultValue": null
+                                      },
+                                      "type": "default"
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "catchall": {
+                              "def": {
+                                "type": "never"
+                              },
+                              "type": "never"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "id": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "label": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "position": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "object",
+                                      "shape": {
+                                        "x": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        "y": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      },
+                                      "catchall": {
+                                        "def": {
+                                          "type": "never"
+                                        },
+                                        "type": "never"
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "kind": {
+                                "def": {
+                                  "type": "literal",
+                                  "values": [
+                                    "gate"
+                                  ]
+                                },
+                                "type": "literal",
+                                "values": {}
+                              },
+                              "data": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "sdlcStep": {
+                                      "def": {
+                                        "type": "default",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "nullable",
+                                            "innerType": {
+                                              "def": {
+                                                "type": "enum",
+                                                "entries": {
+                                                  "design": "design",
+                                                  "implement": "implement",
+                                                  "review": "review",
+                                                  "release": "release"
+                                                }
+                                              },
+                                              "type": "enum",
+                                              "enum": {
+                                                "design": "design",
+                                                "implement": "implement",
+                                                "review": "review",
+                                                "release": "release"
+                                              },
+                                              "options": [
+                                                "design",
+                                                "implement",
+                                                "review",
+                                                "release"
+                                              ]
+                                            }
+                                          },
+                                          "type": "nullable"
+                                        },
+                                        "defaultValue": null
+                                      },
+                                      "type": "default"
+                                    },
+                                    "outputVar": {
+                                      "def": {
+                                        "type": "default",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "nullable",
+                                            "innerType": {
+                                              "def": {
+                                                "type": "string",
+                                                "checks": [
+                                                  {},
+                                                  {}
+                                                ]
+                                              },
+                                              "type": "string"
+                                            }
+                                          },
+                                          "type": "nullable"
+                                        },
+                                        "defaultValue": null
+                                      },
+                                      "type": "default"
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "catchall": {
+                              "def": {
+                                "type": "never"
+                              },
+                              "type": "never"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "id": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "label": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "position": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "object",
+                                      "shape": {
+                                        "x": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        "y": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      },
+                                      "catchall": {
+                                        "def": {
+                                          "type": "never"
+                                        },
+                                        "type": "never"
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "kind": {
+                                "def": {
+                                  "type": "literal",
+                                  "values": [
+                                    "approval"
+                                  ]
+                                },
+                                "type": "literal",
+                                "values": {}
+                              },
+                              "data": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "question": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    },
+                                    "outputVar": {
+                                      "def": {
+                                        "type": "default",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "nullable",
+                                            "innerType": {
+                                              "def": {
+                                                "type": "string",
+                                                "checks": [
+                                                  {},
+                                                  {}
+                                                ]
+                                              },
+                                              "type": "string"
+                                            }
+                                          },
+                                          "type": "nullable"
+                                        },
+                                        "defaultValue": null
+                                      },
+                                      "type": "default"
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "catchall": {
+                              "def": {
+                                "type": "never"
+                              },
+                              "type": "never"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "id": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "label": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "position": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "object",
+                                      "shape": {
+                                        "x": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        "y": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      },
+                                      "catchall": {
+                                        "def": {
+                                          "type": "never"
+                                        },
+                                        "type": "never"
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "kind": {
+                                "def": {
+                                  "type": "literal",
+                                  "values": [
+                                    "condition"
+                                  ]
+                                },
+                                "type": "literal",
+                                "values": {}
+                              },
+                              "data": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "branch": {
+                                      "def": {
+                                        "type": "enum",
+                                        "entries": {
+                                          "IF": "IF",
+                                          "ELSE_IF": "ELSE_IF",
+                                          "ELSE": "ELSE"
+                                        }
+                                      },
+                                      "type": "enum",
+                                      "enum": {
+                                        "IF": "IF",
+                                        "ELSE_IF": "ELSE_IF",
+                                        "ELSE": "ELSE"
+                                      },
+                                      "options": [
+                                        "IF",
+                                        "ELSE_IF",
+                                        "ELSE"
+                                      ]
+                                    },
+                                    "predicate": {
+                                      "def": {
+                                        "type": "nullable",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "nullable"
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "catchall": {
+                              "def": {
+                                "type": "never"
+                              },
+                              "type": "never"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "id": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "label": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "position": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "object",
+                                      "shape": {
+                                        "x": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        "y": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      },
+                                      "catchall": {
+                                        "def": {
+                                          "type": "never"
+                                        },
+                                        "type": "never"
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "kind": {
+                                "def": {
+                                  "type": "literal",
+                                  "values": [
+                                    "set-variable"
+                                  ]
+                                },
+                                "type": "literal",
+                                "values": {}
+                              },
+                              "data": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "variable": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "catchall": {
+                              "def": {
+                                "type": "never"
+                              },
+                              "type": "never"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "id": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "label": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "position": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "object",
+                                      "shape": {
+                                        "x": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        "y": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      },
+                                      "catchall": {
+                                        "def": {
+                                          "type": "never"
+                                        },
+                                        "type": "never"
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "kind": {
+                                "def": {
+                                  "type": "literal",
+                                  "values": [
+                                    "goto"
+                                  ]
+                                },
+                                "type": "literal",
+                                "values": {}
+                              },
+                              "data": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "targetId": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "catchall": {
+                              "def": {
+                                "type": "never"
+                              },
+                              "type": "never"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "id": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "label": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "position": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "object",
+                                      "shape": {
+                                        "x": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        "y": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": []
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      },
+                                      "catchall": {
+                                        "def": {
+                                          "type": "never"
+                                        },
+                                        "type": "never"
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "kind": {
+                                "def": {
+                                  "type": "literal",
+                                  "values": [
+                                    "end"
+                                  ]
+                                },
+                                "type": "literal",
+                                "values": {}
+                              },
+                              "data": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {},
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "catchall": {
+                              "def": {
+                                "type": "never"
+                              },
+                              "type": "never"
+                            }
+                          },
+                          "type": "object"
+                        }
+                      ],
+                      "discriminator": "kind",
+                      "inclusive": false
+                    },
+                    "type": "union",
+                    "options": [
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "trigger"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {},
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "agent"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "agentSlug": {
+                                    "def": {
+                                      "type": "nullable",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "nullable"
+                                  },
+                                  "skills": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "array",
+                                          "element": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "array",
+                                        "element": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "defaultValue": []
+                                    },
+                                    "type": "default"
+                                  },
+                                  "harness": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  },
+                                  "requirePlanApproval": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "boolean"
+                                        },
+                                        "type": "boolean"
+                                      },
+                                      "defaultValue": true
+                                    },
+                                    "type": "default"
+                                  },
+                                  "sdlcStep": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "enum",
+                                              "entries": {
+                                                "design": "design",
+                                                "implement": "implement",
+                                                "review": "review",
+                                                "release": "release"
+                                              }
+                                            },
+                                            "type": "enum",
+                                            "enum": {
+                                              "design": "design",
+                                              "implement": "implement",
+                                              "review": "review",
+                                              "release": "release"
+                                            },
+                                            "options": [
+                                              "design",
+                                              "implement",
+                                              "review",
+                                              "release"
+                                            ]
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  },
+                                  "outputVar": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "gate"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "sdlcStep": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "enum",
+                                              "entries": {
+                                                "design": "design",
+                                                "implement": "implement",
+                                                "review": "review",
+                                                "release": "release"
+                                              }
+                                            },
+                                            "type": "enum",
+                                            "enum": {
+                                              "design": "design",
+                                              "implement": "implement",
+                                              "review": "review",
+                                              "release": "release"
+                                            },
+                                            "options": [
+                                              "design",
+                                              "implement",
+                                              "review",
+                                              "release"
+                                            ]
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  },
+                                  "outputVar": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "approval"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "question": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  },
+                                  "outputVar": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "condition"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "branch": {
+                                    "def": {
+                                      "type": "enum",
+                                      "entries": {
+                                        "IF": "IF",
+                                        "ELSE_IF": "ELSE_IF",
+                                        "ELSE": "ELSE"
+                                      }
+                                    },
+                                    "type": "enum",
+                                    "enum": {
+                                      "IF": "IF",
+                                      "ELSE_IF": "ELSE_IF",
+                                      "ELSE": "ELSE"
+                                    },
+                                    "options": [
+                                      "IF",
+                                      "ELSE_IF",
+                                      "ELSE"
+                                    ]
+                                  },
+                                  "predicate": {
+                                    "def": {
+                                      "type": "nullable",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "nullable"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "set-variable"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "variable": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "goto"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "targetId": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "end"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {},
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    ]
+                  }
+                },
+                "type": "array",
+                "element": {
+                  "def": {
+                    "type": "union",
+                    "options": [
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "trigger"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {},
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "agent"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "agentSlug": {
+                                    "def": {
+                                      "type": "nullable",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "nullable"
+                                  },
+                                  "skills": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "array",
+                                          "element": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "array",
+                                        "element": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "defaultValue": []
+                                    },
+                                    "type": "default"
+                                  },
+                                  "harness": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  },
+                                  "requirePlanApproval": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "boolean"
+                                        },
+                                        "type": "boolean"
+                                      },
+                                      "defaultValue": true
+                                    },
+                                    "type": "default"
+                                  },
+                                  "sdlcStep": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "enum",
+                                              "entries": {
+                                                "design": "design",
+                                                "implement": "implement",
+                                                "review": "review",
+                                                "release": "release"
+                                              }
+                                            },
+                                            "type": "enum",
+                                            "enum": {
+                                              "design": "design",
+                                              "implement": "implement",
+                                              "review": "review",
+                                              "release": "release"
+                                            },
+                                            "options": [
+                                              "design",
+                                              "implement",
+                                              "review",
+                                              "release"
+                                            ]
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  },
+                                  "outputVar": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "gate"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "sdlcStep": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "enum",
+                                              "entries": {
+                                                "design": "design",
+                                                "implement": "implement",
+                                                "review": "review",
+                                                "release": "release"
+                                              }
+                                            },
+                                            "type": "enum",
+                                            "enum": {
+                                              "design": "design",
+                                              "implement": "implement",
+                                              "review": "review",
+                                              "release": "release"
+                                            },
+                                            "options": [
+                                              "design",
+                                              "implement",
+                                              "review",
+                                              "release"
+                                            ]
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  },
+                                  "outputVar": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "approval"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "question": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  },
+                                  "outputVar": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "condition"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "branch": {
+                                    "def": {
+                                      "type": "enum",
+                                      "entries": {
+                                        "IF": "IF",
+                                        "ELSE_IF": "ELSE_IF",
+                                        "ELSE": "ELSE"
+                                      }
+                                    },
+                                    "type": "enum",
+                                    "enum": {
+                                      "IF": "IF",
+                                      "ELSE_IF": "ELSE_IF",
+                                      "ELSE": "ELSE"
+                                    },
+                                    "options": [
+                                      "IF",
+                                      "ELSE_IF",
+                                      "ELSE"
+                                    ]
+                                  },
+                                  "predicate": {
+                                    "def": {
+                                      "type": "nullable",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "nullable"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "set-variable"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "variable": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "goto"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {
+                                  "targetId": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                },
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "id": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "label": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "position": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "x": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "y": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": []
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "catchall": {
+                                      "def": {
+                                        "type": "never"
+                                      },
+                                      "type": "never"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "kind": {
+                              "def": {
+                                "type": "literal",
+                                "values": [
+                                  "end"
+                                ]
+                              },
+                              "type": "literal",
+                              "values": {}
+                            },
+                            "data": {
+                              "def": {
+                                "type": "object",
+                                "shape": {},
+                                "catchall": {
+                                  "def": {
+                                    "type": "never"
+                                  },
+                                  "type": "never"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    ],
+                    "discriminator": "kind",
+                    "inclusive": false
+                  },
+                  "type": "union",
+                  "options": [
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "id": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {},
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "label": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "position": {
+                            "def": {
+                              "type": "optional",
+                              "innerType": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "x": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    "y": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "type": "optional"
+                          },
+                          "kind": {
+                            "def": {
+                              "type": "literal",
+                              "values": [
+                                "trigger"
+                              ]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          },
+                          "data": {
+                            "def": {
+                              "type": "object",
+                              "shape": {},
+                              "catchall": {
+                                "def": {
+                                  "type": "never"
+                                },
+                                "type": "never"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        },
+                        "catchall": {
+                          "def": {
+                            "type": "never"
+                          },
+                          "type": "never"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "id": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {},
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "label": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "position": {
+                            "def": {
+                              "type": "optional",
+                              "innerType": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "x": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    "y": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "type": "optional"
+                          },
+                          "kind": {
+                            "def": {
+                              "type": "literal",
+                              "values": [
+                                "agent"
+                              ]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          },
+                          "data": {
+                            "def": {
+                              "type": "object",
+                              "shape": {
+                                "agentSlug": {
+                                  "def": {
+                                    "type": "nullable",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "nullable"
+                                },
+                                "skills": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "array",
+                                        "element": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "array",
+                                      "element": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "defaultValue": []
+                                  },
+                                  "type": "default"
+                                },
+                                "harness": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "nullable",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "nullable"
+                                    },
+                                    "defaultValue": null
+                                  },
+                                  "type": "default"
+                                },
+                                "requirePlanApproval": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "boolean"
+                                      },
+                                      "type": "boolean"
+                                    },
+                                    "defaultValue": true
+                                  },
+                                  "type": "default"
+                                },
+                                "sdlcStep": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "nullable",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "enum",
+                                            "entries": {
+                                              "design": "design",
+                                              "implement": "implement",
+                                              "review": "review",
+                                              "release": "release"
+                                            }
+                                          },
+                                          "type": "enum",
+                                          "enum": {
+                                            "design": "design",
+                                            "implement": "implement",
+                                            "review": "review",
+                                            "release": "release"
+                                          },
+                                          "options": [
+                                            "design",
+                                            "implement",
+                                            "review",
+                                            "release"
+                                          ]
+                                        }
+                                      },
+                                      "type": "nullable"
+                                    },
+                                    "defaultValue": null
+                                  },
+                                  "type": "default"
+                                },
+                                "outputVar": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "nullable",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "nullable"
+                                    },
+                                    "defaultValue": null
+                                  },
+                                  "type": "default"
+                                }
+                              },
+                              "catchall": {
+                                "def": {
+                                  "type": "never"
+                                },
+                                "type": "never"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        },
+                        "catchall": {
+                          "def": {
+                            "type": "never"
+                          },
+                          "type": "never"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "id": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {},
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "label": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "position": {
+                            "def": {
+                              "type": "optional",
+                              "innerType": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "x": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    "y": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "type": "optional"
+                          },
+                          "kind": {
+                            "def": {
+                              "type": "literal",
+                              "values": [
+                                "gate"
+                              ]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          },
+                          "data": {
+                            "def": {
+                              "type": "object",
+                              "shape": {
+                                "sdlcStep": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "nullable",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "enum",
+                                            "entries": {
+                                              "design": "design",
+                                              "implement": "implement",
+                                              "review": "review",
+                                              "release": "release"
+                                            }
+                                          },
+                                          "type": "enum",
+                                          "enum": {
+                                            "design": "design",
+                                            "implement": "implement",
+                                            "review": "review",
+                                            "release": "release"
+                                          },
+                                          "options": [
+                                            "design",
+                                            "implement",
+                                            "review",
+                                            "release"
+                                          ]
+                                        }
+                                      },
+                                      "type": "nullable"
+                                    },
+                                    "defaultValue": null
+                                  },
+                                  "type": "default"
+                                },
+                                "outputVar": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "nullable",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "nullable"
+                                    },
+                                    "defaultValue": null
+                                  },
+                                  "type": "default"
+                                }
+                              },
+                              "catchall": {
+                                "def": {
+                                  "type": "never"
+                                },
+                                "type": "never"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        },
+                        "catchall": {
+                          "def": {
+                            "type": "never"
+                          },
+                          "type": "never"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "id": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {},
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "label": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "position": {
+                            "def": {
+                              "type": "optional",
+                              "innerType": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "x": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    "y": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "type": "optional"
+                          },
+                          "kind": {
+                            "def": {
+                              "type": "literal",
+                              "values": [
+                                "approval"
+                              ]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          },
+                          "data": {
+                            "def": {
+                              "type": "object",
+                              "shape": {
+                                "question": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                },
+                                "outputVar": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "nullable",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "nullable"
+                                    },
+                                    "defaultValue": null
+                                  },
+                                  "type": "default"
+                                }
+                              },
+                              "catchall": {
+                                "def": {
+                                  "type": "never"
+                                },
+                                "type": "never"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        },
+                        "catchall": {
+                          "def": {
+                            "type": "never"
+                          },
+                          "type": "never"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "id": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {},
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "label": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "position": {
+                            "def": {
+                              "type": "optional",
+                              "innerType": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "x": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    "y": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "type": "optional"
+                          },
+                          "kind": {
+                            "def": {
+                              "type": "literal",
+                              "values": [
+                                "condition"
+                              ]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          },
+                          "data": {
+                            "def": {
+                              "type": "object",
+                              "shape": {
+                                "branch": {
+                                  "def": {
+                                    "type": "enum",
+                                    "entries": {
+                                      "IF": "IF",
+                                      "ELSE_IF": "ELSE_IF",
+                                      "ELSE": "ELSE"
+                                    }
+                                  },
+                                  "type": "enum",
+                                  "enum": {
+                                    "IF": "IF",
+                                    "ELSE_IF": "ELSE_IF",
+                                    "ELSE": "ELSE"
+                                  },
+                                  "options": [
+                                    "IF",
+                                    "ELSE_IF",
+                                    "ELSE"
+                                  ]
+                                },
+                                "predicate": {
+                                  "def": {
+                                    "type": "nullable",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "nullable"
+                                }
+                              },
+                              "catchall": {
+                                "def": {
+                                  "type": "never"
+                                },
+                                "type": "never"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        },
+                        "catchall": {
+                          "def": {
+                            "type": "never"
+                          },
+                          "type": "never"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "id": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {},
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "label": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "position": {
+                            "def": {
+                              "type": "optional",
+                              "innerType": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "x": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    "y": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "type": "optional"
+                          },
+                          "kind": {
+                            "def": {
+                              "type": "literal",
+                              "values": [
+                                "set-variable"
+                              ]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          },
+                          "data": {
+                            "def": {
+                              "type": "object",
+                              "shape": {
+                                "variable": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "def": {
+                                    "type": "string"
+                                  },
+                                  "type": "string"
+                                }
+                              },
+                              "catchall": {
+                                "def": {
+                                  "type": "never"
+                                },
+                                "type": "never"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        },
+                        "catchall": {
+                          "def": {
+                            "type": "never"
+                          },
+                          "type": "never"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "id": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {},
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "label": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "position": {
+                            "def": {
+                              "type": "optional",
+                              "innerType": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "x": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    "y": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "type": "optional"
+                          },
+                          "kind": {
+                            "def": {
+                              "type": "literal",
+                              "values": [
+                                "goto"
+                              ]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          },
+                          "data": {
+                            "def": {
+                              "type": "object",
+                              "shape": {
+                                "targetId": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              },
+                              "catchall": {
+                                "def": {
+                                  "type": "never"
+                                },
+                                "type": "never"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        },
+                        "catchall": {
+                          "def": {
+                            "type": "never"
+                          },
+                          "type": "never"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "id": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {},
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "label": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "position": {
+                            "def": {
+                              "type": "optional",
+                              "innerType": {
+                                "def": {
+                                  "type": "object",
+                                  "shape": {
+                                    "x": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    "y": {
+                                      "def": {
+                                        "type": "number",
+                                        "checks": []
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    }
+                                  },
+                                  "catchall": {
+                                    "def": {
+                                      "type": "never"
+                                    },
+                                    "type": "never"
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "type": "optional"
+                          },
+                          "kind": {
+                            "def": {
+                              "type": "literal",
+                              "values": [
+                                "end"
+                              ]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          },
+                          "data": {
+                            "def": {
+                              "type": "object",
+                              "shape": {},
+                              "catchall": {
+                                "def": {
+                                  "type": "never"
+                                },
+                                "type": "never"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        },
+                        "catchall": {
+                          "def": {
+                            "type": "never"
+                          },
+                          "type": "never"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "edges": {
+                "def": {
+                  "type": "array",
+                  "element": {
+                    "def": {
+                      "type": "object",
+                      "shape": {
+                        "source": {
+                          "def": {
+                            "type": "string",
+                            "checks": [
+                              {}
+                            ]
+                          },
+                          "type": "string"
+                        },
+                        "target": {
+                          "def": {
+                            "type": "string",
+                            "checks": [
+                              {}
+                            ]
+                          },
+                          "type": "string"
+                        }
+                      },
+                      "catchall": {
+                        "def": {
+                          "type": "never"
+                        },
+                        "type": "never"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "array",
+                "element": {
+                  "def": {
+                    "type": "object",
+                    "shape": {
+                      "source": {
+                        "def": {
+                          "type": "string",
+                          "checks": [
+                            {}
+                          ]
+                        },
+                        "type": "string"
+                      },
+                      "target": {
+                        "def": {
+                          "type": "string",
+                          "checks": [
+                            {}
+                          ]
+                        },
+                        "type": "string"
+                      }
+                    },
+                    "catchall": {
+                      "def": {
+                        "type": "never"
+                      },
+                      "type": "never"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "budget": {
+                "def": {
+                  "type": "object",
+                  "shape": {
+                    "maxSteps": {
+                      "def": {
+                        "type": "number",
+                        "check": "number_format",
+                        "abort": false,
+                        "format": "safeint",
+                        "checks": [
+                          {}
+                        ]
+                      },
+                      "type": "number",
+                      "isFinite": true
+                    },
+                    "timeoutMs": {
+                      "def": {
+                        "type": "number",
+                        "check": "number_format",
+                        "abort": false,
+                        "format": "safeint",
+                        "checks": [
+                          {}
+                        ]
+                      },
+                      "type": "number",
+                      "isFinite": true
+                    },
+                    "maxTokens": {
+                      "def": {
+                        "type": "nullable",
+                        "innerType": {
+                          "def": {
+                            "type": "number",
+                            "check": "number_format",
+                            "abort": false,
+                            "format": "safeint",
+                            "checks": [
+                              {}
+                            ]
+                          },
+                          "type": "number",
+                          "isFinite": true
+                        }
+                      },
+                      "type": "nullable"
+                    }
+                  },
+                  "catchall": {
+                    "def": {
+                      "type": "never"
+                    },
+                    "type": "never"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "catchall": {
+              "def": {
+                "type": "never"
+              },
+              "type": "never"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "catchall": {
+        "def": {
+          "type": "never"
+        },
+        "type": "never"
+      }
+    },
+    "type": "object"
+  },
+  "agent": {
+    "def": {
+      "type": "object",
+      "shape": {
+        "slug": {
+          "def": {
+            "type": "string",
+            "checks": [
+              {},
+              {}
+            ]
+          },
+          "type": "string"
+        },
+        "name": {
+          "def": {
+            "type": "string",
+            "checks": [
+              {},
+              {},
+              {}
+            ]
+          },
+          "type": "string"
+        },
+        "description": {
+          "def": {
+            "type": "default",
+            "innerType": {
+              "def": {
+                "type": "string",
+                "checks": [
+                  {},
+                  {}
+                ]
+              },
+              "type": "string"
+            },
+            "defaultValue": ""
+          },
+          "type": "default"
+        },
+        "instructions": {
+          "def": {
+            "type": "string",
+            "checks": [
+              {},
+              {},
+              {}
+            ]
+          },
+          "type": "string"
+        },
+        "minProjectRole": {
+          "def": {
+            "type": "default",
+            "innerType": {
+              "def": {
+                "type": "nullable",
+                "innerType": {
+                  "def": {
+                    "type": "enum",
+                    "entries": {
+                      "owner": "owner",
+                      "lead": "lead",
+                      "developer": "developer",
+                      "viewer": "viewer"
+                    }
+                  },
+                  "type": "enum",
+                  "enum": {
+                    "owner": "owner",
+                    "lead": "lead",
+                    "developer": "developer",
+                    "viewer": "viewer"
+                  },
+                  "options": [
+                    "owner",
+                    "lead",
+                    "developer",
+                    "viewer"
+                  ]
+                }
+              },
+              "type": "nullable"
+            },
+            "defaultValue": null
+          },
+          "type": "default"
+        },
+        "stage": {
+          "def": {
+            "type": "string",
+            "checks": [
+              {},
+              {},
+              {}
+            ]
+          },
+          "type": "string"
+        },
+        "executionTarget": {
+          "def": {
+            "type": "default",
+            "innerType": {
+              "def": {
+                "type": "enum",
+                "entries": {
+                  "local": "local",
+                  "server": "server"
+                }
+              },
+              "type": "enum",
+              "enum": {
+                "local": "local",
+                "server": "server"
+              },
+              "options": [
+                "local",
+                "server"
+              ]
+            },
+            "defaultValue": "local"
+          },
+          "type": "default"
+        },
+        "tools": {
+          "def": {
+            "type": "default",
+            "innerType": {
+              "def": {
+                "type": "array",
+                "element": {
+                  "def": {
+                    "type": "string",
+                    "checks": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "type": "string"
+                },
+                "checks": [
+                  {}
+                ]
+              },
+              "type": "array",
+              "element": {
+                "def": {
+                  "type": "string",
+                  "checks": [
+                    {},
+                    {}
+                  ]
+                },
+                "type": "string"
+              }
+            },
+            "defaultValue": []
+          },
+          "type": "default"
+        },
+        "model": {
+          "def": {
+            "type": "default",
+            "innerType": {
+              "def": {
+                "type": "nullable",
+                "innerType": {
+                  "def": {
+                    "type": "string",
+                    "checks": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "type": "string"
+                }
+              },
+              "type": "nullable"
+            },
+            "defaultValue": null
+          },
+          "type": "default"
+        }
+      },
+      "catchall": {
+        "def": {
+          "type": "never"
+        },
+        "type": "never"
+      }
+    },
+    "type": "object"
+  },
+  "skill": {
+    "def": {
+      "type": "object",
+      "shape": {
+        "slug": {
+          "def": {
+            "type": "string",
+            "checks": [
+              {},
+              {}
+            ]
+          },
+          "type": "string"
+        },
+        "name": {
+          "def": {
+            "type": "string",
+            "checks": [
+              {},
+              {},
+              {}
+            ]
+          },
+          "type": "string"
+        },
+        "description": {
+          "def": {
+            "type": "default",
+            "innerType": {
+              "def": {
+                "type": "string",
+                "checks": [
+                  {},
+                  {}
+                ]
+              },
+              "type": "string"
+            },
+            "defaultValue": ""
+          },
+          "type": "default"
+        },
+        "instructions": {
+          "def": {
+            "type": "string",
+            "checks": [
+              {},
+              {},
+              {}
+            ]
+          },
+          "type": "string"
+        },
+        "minProjectRole": {
+          "def": {
+            "type": "default",
+            "innerType": {
+              "def": {
+                "type": "nullable",
+                "innerType": {
+                  "def": {
+                    "type": "enum",
+                    "entries": {
+                      "owner": "owner",
+                      "lead": "lead",
+                      "developer": "developer",
+                      "viewer": "viewer"
+                    }
+                  },
+                  "type": "enum",
+                  "enum": {
+                    "owner": "owner",
+                    "lead": "lead",
+                    "developer": "developer",
+                    "viewer": "viewer"
+                  },
+                  "options": [
+                    "owner",
+                    "lead",
+                    "developer",
+                    "viewer"
+                  ]
+                }
+              },
+              "type": "nullable"
+            },
+            "defaultValue": null
+          },
+          "type": "default"
+        }
+      },
+      "catchall": {
+        "def": {
+          "type": "never"
+        },
+        "type": "never"
+      }
+    },
+    "type": "object"
+  },
+  "stories": {
+    "def": {
+      "type": "object",
+      "shape": {
+        "stories": {
+          "def": {
+            "type": "array",
+            "element": {
+              "def": {
+                "type": "object",
+                "shape": {
+                  "title": {
+                    "def": {
+                      "type": "string",
+                      "checks": [
+                        {},
+                        {},
+                        {}
+                      ]
+                    },
+                    "type": "string"
+                  },
+                  "description": {
+                    "def": {
+                      "type": "default",
+                      "innerType": {
+                        "def": {
+                          "type": "string",
+                          "checks": [
+                            {},
+                            {}
+                          ]
+                        },
+                        "type": "string"
+                      },
+                      "defaultValue": ""
+                    },
+                    "type": "default"
+                  },
+                  "acceptanceCriteria": {
+                    "def": {
+                      "type": "default",
+                      "innerType": {
+                        "def": {
+                          "type": "array",
+                          "element": {
+                            "def": {
+                              "type": "string",
+                              "checks": [
+                                {},
+                                {},
+                                {}
+                              ]
+                            },
+                            "type": "string"
+                          },
+                          "checks": [
+                            {}
+                          ]
+                        },
+                        "type": "array",
+                        "element": {
+                          "def": {
+                            "type": "string",
+                            "checks": [
+                              {},
+                              {},
+                              {}
+                            ]
+                          },
+                          "type": "string"
+                        }
+                      },
+                      "defaultValue": []
+                    },
+                    "type": "default"
+                  },
+                  "status": {
+                    "def": {
+                      "type": "default",
+                      "innerType": {
+                        "def": {
+                          "type": "enum",
+                          "entries": {
+                            "draft": "draft",
+                            "ready": "ready"
+                          }
+                        },
+                        "type": "enum",
+                        "enum": {
+                          "draft": "draft",
+                          "ready": "ready"
+                        },
+                        "options": [
+                          "draft",
+                          "ready"
+                        ]
+                      },
+                      "defaultValue": "draft"
+                    },
+                    "type": "default"
+                  },
+                  "priority": {
+                    "def": {
+                      "type": "default",
+                      "innerType": {
+                        "def": {
+                          "type": "enum",
+                          "entries": {
+                            "critical": "critical",
+                            "high": "high",
+                            "medium": "medium",
+                            "low": "low"
+                          }
+                        },
+                        "type": "enum",
+                        "enum": {
+                          "critical": "critical",
+                          "high": "high",
+                          "medium": "medium",
+                          "low": "low"
+                        },
+                        "options": [
+                          "critical",
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "defaultValue": "medium"
+                    },
+                    "type": "default"
+                  },
+                  "labels": {
+                    "def": {
+                      "type": "default",
+                      "innerType": {
+                        "def": {
+                          "type": "pipe",
+                          "in": {
+                            "def": {
+                              "type": "pipe",
+                              "in": {
+                                "def": {
+                                  "type": "array",
+                                  "element": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "pipe",
+                                          "in": {
+                                            "def": {
+                                              "type": "string"
+                                            },
+                                            "type": "string"
+                                          },
+                                          "out": {
+                                            "def": {
+                                              "type": "transform"
+                                            },
+                                            "type": "transform"
+                                          }
+                                        },
+                                        "type": "pipe",
+                                        "in": {
+                                          "def": {
+                                            "type": "string"
+                                          },
+                                          "type": "string"
+                                        },
+                                        "out": {
+                                          "def": {
+                                            "type": "transform"
+                                          },
+                                          "type": "transform"
+                                        }
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "pipe",
+                                        "in": {
+                                          "def": {
+                                            "type": "string"
+                                          },
+                                          "type": "string"
+                                        },
+                                        "out": {
+                                          "def": {
+                                            "type": "transform"
+                                          },
+                                          "type": "transform"
+                                        }
+                                      },
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "type": "array",
+                                "element": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "pipe",
+                                        "in": {
+                                          "def": {
+                                            "type": "string"
+                                          },
+                                          "type": "string"
+                                        },
+                                        "out": {
+                                          "def": {
+                                            "type": "transform"
+                                          },
+                                          "type": "transform"
+                                        }
+                                      },
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "out": {
+                                "def": {
+                                  "type": "transform"
+                                },
+                                "type": "transform"
+                              }
+                            },
+                            "type": "pipe",
+                            "in": {
+                              "def": {
+                                "type": "array",
+                                "element": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "pipe",
+                                        "in": {
+                                          "def": {
+                                            "type": "string"
+                                          },
+                                          "type": "string"
+                                        },
+                                        "out": {
+                                          "def": {
+                                            "type": "transform"
+                                          },
+                                          "type": "transform"
+                                        }
+                                      },
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "type": "array",
+                              "element": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "out": {
+                              "def": {
+                                "type": "transform"
+                              },
+                              "type": "transform"
+                            }
+                          },
+                          "out": {
+                            "def": {
+                              "type": "array",
+                              "element": {
+                                "def": {
+                                  "type": "string"
+                                },
+                                "type": "string"
+                              },
+                              "checks": [
+                                {}
+                              ]
+                            },
+                            "type": "array",
+                            "element": {
+                              "def": {
+                                "type": "string"
+                              },
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "type": "pipe",
+                        "in": {
+                          "def": {
+                            "type": "pipe",
+                            "in": {
+                              "def": {
+                                "type": "array",
+                                "element": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "pipe",
+                                        "in": {
+                                          "def": {
+                                            "type": "string"
+                                          },
+                                          "type": "string"
+                                        },
+                                        "out": {
+                                          "def": {
+                                            "type": "transform"
+                                          },
+                                          "type": "transform"
+                                        }
+                                      },
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "type": "array",
+                              "element": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "out": {
+                              "def": {
+                                "type": "transform"
+                              },
+                              "type": "transform"
+                            }
+                          },
+                          "type": "pipe",
+                          "in": {
+                            "def": {
+                              "type": "array",
+                              "element": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "type": "array",
+                            "element": {
+                              "def": {
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              },
+                              "type": "pipe",
+                              "in": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "string"
+                                  },
+                                  "type": "string"
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "transform"
+                                  },
+                                  "type": "transform"
+                                }
+                              },
+                              "out": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "out": {
+                            "def": {
+                              "type": "transform"
+                            },
+                            "type": "transform"
+                          }
+                        },
+                        "out": {
+                          "def": {
+                            "type": "array",
+                            "element": {
+                              "def": {
+                                "type": "string"
+                              },
+                              "type": "string"
+                            },
+                            "checks": [
+                              {}
+                            ]
+                          },
+                          "type": "array",
+                          "element": {
+                            "def": {
+                              "type": "string"
+                            },
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "defaultValue": []
+                    },
+                    "type": "default"
+                  },
+                  "dueDate": {
+                    "def": {
+                      "type": "default",
+                      "innerType": {
+                        "def": {
+                          "type": "nullable",
+                          "innerType": {
+                            "def": {
+                              "type": "string",
+                              "format": "date",
+                              "check": "string_format",
+                              "pattern": {}
+                            },
+                            "type": "string"
+                          }
+                        },
+                        "type": "nullable"
+                      },
+                      "defaultValue": null
+                    },
+                    "type": "default"
+                  },
+                  "tasks": {
+                    "def": {
+                      "type": "default",
+                      "innerType": {
+                        "def": {
+                          "type": "array",
+                          "element": {
+                            "def": {
+                              "type": "object",
+                              "shape": {
+                                "title": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    },
+                                    "defaultValue": ""
+                                  },
+                                  "type": "default"
+                                }
+                              },
+                              "catchall": {
+                                "def": {
+                                  "type": "never"
+                                },
+                                "type": "never"
+                              },
+                              "checks": []
+                            },
+                            "type": "object"
+                          },
+                          "checks": [
+                            {}
+                          ]
+                        },
+                        "type": "array",
+                        "element": {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "title": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "description": {
+                                "def": {
+                                  "type": "default",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  },
+                                  "defaultValue": ""
+                                },
+                                "type": "default"
+                              }
+                            },
+                            "catchall": {
+                              "def": {
+                                "type": "never"
+                              },
+                              "type": "never"
+                            },
+                            "checks": []
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "defaultValue": []
+                    },
+                    "type": "default"
+                  }
+                },
+                "catchall": {
+                  "def": {
+                    "type": "never"
+                  },
+                  "type": "never"
+                }
+              },
+              "type": "object"
+            },
+            "checks": [
+              {},
+              {}
+            ]
+          },
+          "type": "array",
+          "element": {
+            "def": {
+              "type": "object",
+              "shape": {
+                "title": {
+                  "def": {
+                    "type": "string",
+                    "checks": [
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "type": "string"
+                },
+                "description": {
+                  "def": {
+                    "type": "default",
+                    "innerType": {
+                      "def": {
+                        "type": "string",
+                        "checks": [
+                          {},
+                          {}
+                        ]
+                      },
+                      "type": "string"
+                    },
+                    "defaultValue": ""
+                  },
+                  "type": "default"
+                },
+                "acceptanceCriteria": {
+                  "def": {
+                    "type": "default",
+                    "innerType": {
+                      "def": {
+                        "type": "array",
+                        "element": {
+                          "def": {
+                            "type": "string",
+                            "checks": [
+                              {},
+                              {},
+                              {}
+                            ]
+                          },
+                          "type": "string"
+                        },
+                        "checks": [
+                          {}
+                        ]
+                      },
+                      "type": "array",
+                      "element": {
+                        "def": {
+                          "type": "string",
+                          "checks": [
+                            {},
+                            {},
+                            {}
+                          ]
+                        },
+                        "type": "string"
+                      }
+                    },
+                    "defaultValue": []
+                  },
+                  "type": "default"
+                },
+                "status": {
+                  "def": {
+                    "type": "default",
+                    "innerType": {
+                      "def": {
+                        "type": "enum",
+                        "entries": {
+                          "draft": "draft",
+                          "ready": "ready"
+                        }
+                      },
+                      "type": "enum",
+                      "enum": {
+                        "draft": "draft",
+                        "ready": "ready"
+                      },
+                      "options": [
+                        "draft",
+                        "ready"
+                      ]
+                    },
+                    "defaultValue": "draft"
+                  },
+                  "type": "default"
+                },
+                "priority": {
+                  "def": {
+                    "type": "default",
+                    "innerType": {
+                      "def": {
+                        "type": "enum",
+                        "entries": {
+                          "critical": "critical",
+                          "high": "high",
+                          "medium": "medium",
+                          "low": "low"
+                        }
+                      },
+                      "type": "enum",
+                      "enum": {
+                        "critical": "critical",
+                        "high": "high",
+                        "medium": "medium",
+                        "low": "low"
+                      },
+                      "options": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low"
+                      ]
+                    },
+                    "defaultValue": "medium"
+                  },
+                  "type": "default"
+                },
+                "labels": {
+                  "def": {
+                    "type": "default",
+                    "innerType": {
+                      "def": {
+                        "type": "pipe",
+                        "in": {
+                          "def": {
+                            "type": "pipe",
+                            "in": {
+                              "def": {
+                                "type": "array",
+                                "element": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "pipe",
+                                        "in": {
+                                          "def": {
+                                            "type": "string"
+                                          },
+                                          "type": "string"
+                                        },
+                                        "out": {
+                                          "def": {
+                                            "type": "transform"
+                                          },
+                                          "type": "transform"
+                                        }
+                                      },
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "type": "array",
+                              "element": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "out": {
+                              "def": {
+                                "type": "transform"
+                              },
+                              "type": "transform"
+                            }
+                          },
+                          "type": "pipe",
+                          "in": {
+                            "def": {
+                              "type": "array",
+                              "element": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "type": "array",
+                            "element": {
+                              "def": {
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              },
+                              "type": "pipe",
+                              "in": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "string"
+                                  },
+                                  "type": "string"
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "transform"
+                                  },
+                                  "type": "transform"
+                                }
+                              },
+                              "out": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "out": {
+                            "def": {
+                              "type": "transform"
+                            },
+                            "type": "transform"
+                          }
+                        },
+                        "out": {
+                          "def": {
+                            "type": "array",
+                            "element": {
+                              "def": {
+                                "type": "string"
+                              },
+                              "type": "string"
+                            },
+                            "checks": [
+                              {}
+                            ]
+                          },
+                          "type": "array",
+                          "element": {
+                            "def": {
+                              "type": "string"
+                            },
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "type": "pipe",
+                      "in": {
+                        "def": {
+                          "type": "pipe",
+                          "in": {
+                            "def": {
+                              "type": "array",
+                              "element": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "pipe",
+                                      "in": {
+                                        "def": {
+                                          "type": "string"
+                                        },
+                                        "type": "string"
+                                      },
+                                      "out": {
+                                        "def": {
+                                          "type": "transform"
+                                        },
+                                        "type": "transform"
+                                      }
+                                    },
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "type": "array",
+                            "element": {
+                              "def": {
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              },
+                              "type": "pipe",
+                              "in": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "string"
+                                  },
+                                  "type": "string"
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "transform"
+                                  },
+                                  "type": "transform"
+                                }
+                              },
+                              "out": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "out": {
+                            "def": {
+                              "type": "transform"
+                            },
+                            "type": "transform"
+                          }
+                        },
+                        "type": "pipe",
+                        "in": {
+                          "def": {
+                            "type": "array",
+                            "element": {
+                              "def": {
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "pipe",
+                                    "in": {
+                                      "def": {
+                                        "type": "string"
+                                      },
+                                      "type": "string"
+                                    },
+                                    "out": {
+                                      "def": {
+                                        "type": "transform"
+                                      },
+                                      "type": "transform"
+                                    }
+                                  },
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                }
+                              },
+                              "type": "pipe",
+                              "in": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "string"
+                                  },
+                                  "type": "string"
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "transform"
+                                  },
+                                  "type": "transform"
+                                }
+                              },
+                              "out": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "type": "array",
+                          "element": {
+                            "def": {
+                              "type": "pipe",
+                              "in": {
+                                "def": {
+                                  "type": "pipe",
+                                  "in": {
+                                    "def": {
+                                      "type": "string"
+                                    },
+                                    "type": "string"
+                                  },
+                                  "out": {
+                                    "def": {
+                                      "type": "transform"
+                                    },
+                                    "type": "transform"
+                                  }
+                                },
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "string"
+                                  },
+                                  "type": "string"
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "transform"
+                                  },
+                                  "type": "transform"
+                                }
+                              },
+                              "out": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              }
+                            },
+                            "type": "pipe",
+                            "in": {
+                              "def": {
+                                "type": "pipe",
+                                "in": {
+                                  "def": {
+                                    "type": "string"
+                                  },
+                                  "type": "string"
+                                },
+                                "out": {
+                                  "def": {
+                                    "type": "transform"
+                                  },
+                                  "type": "transform"
+                                }
+                              },
+                              "type": "pipe",
+                              "in": {
+                                "def": {
+                                  "type": "string"
+                                },
+                                "type": "string"
+                              },
+                              "out": {
+                                "def": {
+                                  "type": "transform"
+                                },
+                                "type": "transform"
+                              }
+                            },
+                            "out": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "out": {
+                          "def": {
+                            "type": "transform"
+                          },
+                          "type": "transform"
+                        }
+                      },
+                      "out": {
+                        "def": {
+                          "type": "array",
+                          "element": {
+                            "def": {
+                              "type": "string"
+                            },
+                            "type": "string"
+                          },
+                          "checks": [
+                            {}
+                          ]
+                        },
+                        "type": "array",
+                        "element": {
+                          "def": {
+                            "type": "string"
+                          },
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "defaultValue": []
+                  },
+                  "type": "default"
+                },
+                "dueDate": {
+                  "def": {
+                    "type": "default",
+                    "innerType": {
+                      "def": {
+                        "type": "nullable",
+                        "innerType": {
+                          "def": {
+                            "type": "string",
+                            "format": "date",
+                            "check": "string_format",
+                            "pattern": {}
+                          },
+                          "type": "string"
+                        }
+                      },
+                      "type": "nullable"
+                    },
+                    "defaultValue": null
+                  },
+                  "type": "default"
+                },
+                "tasks": {
+                  "def": {
+                    "type": "default",
+                    "innerType": {
+                      "def": {
+                        "type": "array",
+                        "element": {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "title": {
+                                "def": {
+                                  "type": "string",
+                                  "checks": [
+                                    {},
+                                    {},
+                                    {}
+                                  ]
+                                },
+                                "type": "string"
+                              },
+                              "description": {
+                                "def": {
+                                  "type": "default",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "string",
+                                      "checks": [
+                                        {},
+                                        {}
+                                      ]
+                                    },
+                                    "type": "string"
+                                  },
+                                  "defaultValue": ""
+                                },
+                                "type": "default"
+                              }
+                            },
+                            "catchall": {
+                              "def": {
+                                "type": "never"
+                              },
+                              "type": "never"
+                            },
+                            "checks": []
+                          },
+                          "type": "object"
+                        },
+                        "checks": [
+                          {}
+                        ]
+                      },
+                      "type": "array",
+                      "element": {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "title": {
+                              "def": {
+                                "type": "string",
+                                "checks": [
+                                  {},
+                                  {},
+                                  {}
+                                ]
+                              },
+                              "type": "string"
+                            },
+                            "description": {
+                              "def": {
+                                "type": "default",
+                                "innerType": {
+                                  "def": {
+                                    "type": "string",
+                                    "checks": [
+                                      {},
+                                      {}
+                                    ]
+                                  },
+                                  "type": "string"
+                                },
+                                "defaultValue": ""
+                              },
+                              "type": "default"
+                            }
+                          },
+                          "catchall": {
+                            "def": {
+                              "type": "never"
+                            },
+                            "type": "never"
+                          },
+                          "checks": []
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "defaultValue": []
+                  },
+                  "type": "default"
+                }
+              },
+              "catchall": {
+                "def": {
+                  "type": "never"
+                },
+                "type": "never"
+              }
+            },
+            "type": "object"
+          }
+        }
+      },
+      "catchall": {
+        "def": {
+          "type": "never"
+        },
+        "type": "never"
+      }
+    },
+    "type": "object"
+  }
+}
+```
+
+### DRAFT_STATUSES
+
+`submitting` while the things in it are being created.
+
+Values: `open`, `submitting`, `submitted`, `discarded`
+
+### DraftStatusSchema
+
+Type: `"open" | "submitting" | "submitted" | "discarded"`
+
+<details>
+<summary>JSON Schema of DraftStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "open",
+    "submitting",
+    "submitted",
+    "discarded"
+  ]
+}
+```
+
+</details>
+
+### DraftResultSchema
+
+What submitting a draft created.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `projectKey` | `string` | yes |  |
+| `created` | `object[]` | yes |  |
+| `warnings` | `string[]` | yes | What could not be created along with it, such as a task. |
+
+<details>
+<summary>JSON Schema of DraftResultSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "projectKey": {
+      "type": "string"
+    },
+    "created": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "projectKey",
+    "created",
+    "warnings"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DRAFT_MAX_LENGTH
+
+How long the data of a draft may be, written as JSON.
+
+```json
+200000
+```
+
+### ChatDraftSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `sessionId` | `string (uuid)` | yes |  |
+| `kind` | `"project" \| "workflow" \| "agent" \| "skill" \| "stories"` | yes |  |
+| `projectId` | `string (uuid) \| null` | yes | The project it is for. Null for a new project, and once the project is deleted. |
+| `data` | `record<string, any>` | yes | May be unfinished. `problems` says what is missing. |
+| `problems` | `string[]` | yes | Why it cannot be submitted yet. Empty when it can. |
+| `version` | `integer` | yes | Goes up with every change. |
+| `status` | `"open" \| "submitting" \| "submitted" \| "discarded"` | yes |  |
+| `result` | `object \| null` | yes | Null until it is submitted. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatDraftSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "sessionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "project",
+        "workflow",
+        "agent",
+        "skill",
+        "stories"
+      ]
+    },
+    "projectId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "version": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "submitting",
+        "submitted",
+        "discarded"
+      ]
+    },
+    "result": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "projectKey": {
+              "type": "string"
+            },
+            "created": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "projectKey",
+            "created",
+            "warnings"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "sessionId",
+    "kind",
+    "projectId",
+    "data",
+    "problems",
+    "version",
+    "status",
+    "result",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateChatDraftInputSchema
+
+The body of PATCH /chat/drafts/:id: the person's own edit. It replaces the data.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `version` | `integer` | yes |  |
+| `data` | `record<string, any>` | yes |  |
+
+<details>
+<summary>JSON Schema of UpdateChatDraftInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "data": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "version",
+    "data"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SubmitChatDraftInputSchema
+
+The body of POST /chat/drafts/:id/submit.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `version` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of SubmitChatDraftInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CHAT_TOOL_ACCESS
+
+`read` looks something up, `draft` changes only the draft of the chat, and `write` waits for a person's approval.
+
+Values: `read`, `draft`, `write`
+
+### ChatToolAccessSchema
+
+Type: `"read" | "draft" | "write"`
+
+<details>
+<summary>JSON Schema of ChatToolAccessSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "read",
+    "draft",
+    "write"
+  ]
+}
+```
+
+</details>
+
+### ChatToolInfoSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `label` | `string` | yes |  |
+| `access` | `"read" \| "draft" \| "write"` | yes |  |
+| `available` | `boolean` | yes | Whether the caller can use it in this project. |
+| `reason` | `string \| null` | yes | Why not. Null when it is available. |
+
+<details>
+<summary>JSON Schema of ChatToolInfoSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "access": {
+      "type": "string",
+      "enum": [
+        "read",
+        "draft",
+        "write"
+      ]
+    },
+    "available": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "label",
+    "access",
+    "available",
+    "reason"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatAssistantInfoSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `"default" \| "workflows" \| "projects" \| "agents" \| "skills" \| "stories" \| "memory" \| "runs" \| "portfolio" \| "repos"` | yes |  |
+| `label` | `string` | yes |  |
+| `description` | `string` | yes |  |
+| `draft` | `"project" \| "workflow" \| "agent" \| "skill" \| "stories" \| null` | yes | What it drafts, or null for nothing. |
+| `tools` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatAssistantInfoSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "enum": [
+        "default",
+        "workflows",
+        "projects",
+        "agents",
+        "skills",
+        "stories",
+        "memory",
+        "runs",
+        "portfolio",
+        "repos"
+      ]
+    },
+    "label": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "draft": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "project",
+            "workflow",
+            "agent",
+            "skill",
+            "stories"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "draft",
+              "write"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "access",
+          "available",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "name",
+    "label",
+    "description",
+    "draft",
+    "tools"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatAssistantsQuerySchema
+
+The query of GET /chat/assistants.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | `string` | no | The key of the project to check the tools for. |
+
+<details>
+<summary>JSON Schema of ChatAssistantsQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatAssistantListSchema
+
+The answer of GET /chat/assistants.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `assistants` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatAssistantListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "assistants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "default",
+              "workflows",
+              "projects",
+              "agents",
+              "skills",
+              "stories",
+              "memory",
+              "runs",
+              "portfolio",
+              "repos"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "workflow",
+                  "agent",
+                  "skill",
+                  "stories"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "access": {
+                  "type": "string",
+                  "enum": [
+                    "read",
+                    "draft",
+                    "write"
+                  ]
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "label",
+                "access",
+                "available",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "description",
+          "draft",
+          "tools"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "assistants"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ApprovalCardSchema
+
+A change an assistant wants to make. It happens only when the person approves it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `callId` | `string` | yes |  |
+| `tool` | `string` | yes |  |
+| `label` | `string` | yes | The name of the action, for the card. |
+| `input` | `record<string, any>` | yes | Exactly what will be done. |
+| `projectKey` | `string` | yes | The project it happens in. |
+| `expiresAt` | `string (date-time)` | yes | After this it can only be rejected. |
+| `signature` | `string` | yes | Proves that the API made this card for this person and this input. Send it back with the answer. |
+
+<details>
+<summary>JSON Schema of ApprovalCardSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "callId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tool": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "input": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "projectKey": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "callId",
+    "tool",
+    "label",
+    "input",
+    "projectKey",
+    "expiresAt",
+    "signature"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AnswerApprovalInputSchema
+
+The body of POST /chat/sessions/:id/approvals.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `callId` | `string` | yes |  |
+| `signature` | `string` | yes |  |
+| `approved` | `boolean` | yes |  |
+| `reason` | `string` | no | Why it is rejected, for the assistant. |
+
+<details>
+<summary>JSON Schema of AnswerApprovalInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "callId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "approved": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    }
+  },
+  "required": [
+    "callId",
+    "signature",
+    "approved"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatTurnInputSchema
+
+The body of POST /chat/sessions/:id/turns. A new message rejects the cards that are still open.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `content` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatTurnInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "content": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    }
+  },
+  "required": [
+    "content"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatSessionListSchema
+
+The answer of GET /chat/sessions.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sessions` | `object[]` | yes | The last used first. Without archived ones. |
+
+<details>
+<summary>JSON Schema of ChatSessionListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "assistant": {
+            "type": "string",
+            "enum": [
+              "default",
+              "workflows",
+              "projects",
+              "agents",
+              "skills",
+              "stories",
+              "memory",
+              "runs",
+              "portfolio",
+              "repos"
+            ]
+          },
+          "projectId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "archivedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "assistant",
+          "projectId",
+          "model",
+          "createdAt",
+          "updatedAt",
+          "archivedAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "sessions"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatSessionDetailSchema
+
+The answer of GET /chat/sessions/:id.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `session` | `object` | yes |  |
+| `messages` | `object[]` | yes |  |
+| `drafts` | `object[]` | yes | Newest first. |
+| `approvals` | `object[]` | yes | The cards that wait for an answer. |
+
+<details>
+<summary>JSON Schema of ChatSessionDetailSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "assistant": {
+          "type": "string",
+          "enum": [
+            "default",
+            "workflows",
+            "projects",
+            "agents",
+            "skills",
+            "stories",
+            "memory",
+            "runs",
+            "portfolio",
+            "repos"
+          ]
+        },
+        "projectId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "archivedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "assistant",
+        "projectId",
+        "model",
+        "createdAt",
+        "updatedAt",
+        "archivedAt"
+      ],
+      "additionalProperties": false
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "seq": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant",
+              "tool"
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "toolCalls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "arguments": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "arguments"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "toolCallId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "seq",
+          "role",
+          "content",
+          "toolCalls",
+          "toolCallId",
+          "metadata",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "drafts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "project",
+              "workflow",
+              "agent",
+              "skill",
+              "stories"
+            ]
+          },
+          "projectId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "submitting",
+              "submitted",
+              "discarded"
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "projectKey": {
+                    "type": "string"
+                  },
+                  "created": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "warnings": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "projectKey",
+                  "created",
+                  "warnings"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "kind",
+          "projectId",
+          "data",
+          "problems",
+          "version",
+          "status",
+          "result",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "callId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "projectKey": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "callId",
+          "tool",
+          "label",
+          "input",
+          "projectKey",
+          "expiresAt",
+          "signature"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "session",
+    "messages",
+    "drafts",
+    "approvals"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CHAT_END_REASONS
+
+Why an answer ended: it is complete, it waits for the person to answer cards, or the assistant used all the steps it has for one answer.
+
+Values: `complete`, `awaiting_approval`, `step_limit`
+
+### ChatStreamEventSchema
+
+One event of the stream that answers a turn or an approval, sent as the `data` of a server-sent event.
+
+Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { type: "approval_required" } | { type: "draft" } | { type: "done" } | { type: "error" }`
+
+<details>
+<summary>JSON Schema of ChatStreamEventSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "text"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "tool_call"
+        },
+        "callId": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "callId",
+        "tool",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "tool_result"
+        },
+        "callId": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "callId",
+        "tool",
+        "ok"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "approval_required"
+        },
+        "card": {
+          "type": "object",
+          "properties": {
+            "callId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tool": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "input": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            "projectKey": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "signature": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "callId",
+            "tool",
+            "label",
+            "input",
+            "projectKey",
+            "expiresAt",
+            "signature"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "card"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "draft"
+        },
+        "draft": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "sessionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "project",
+                "workflow",
+                "agent",
+                "skill",
+                "stories"
+              ]
+            },
+            "projectId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "version": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "open",
+                "submitting",
+                "submitted",
+                "discarded"
+              ]
+            },
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "projectKey": {
+                      "type": "string"
+                    },
+                    "created": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "projectKey",
+                    "created",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          "required": [
+            "id",
+            "sessionId",
+            "kind",
+            "projectId",
+            "data",
+            "problems",
+            "version",
+            "status",
+            "result",
+            "createdAt",
+            "updatedAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "draft"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "done"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "awaiting_approval",
+            "step_limit"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "error"
+        },
+        "error": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "error",
+        "message"
       ],
       "additionalProperties": false
     }

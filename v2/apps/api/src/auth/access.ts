@@ -42,6 +42,10 @@ export async function loadProjectAccess(db: Pick<Db, 'select'>, me: Me, key: str
   return access
 }
 
+/** The same by id. Null when it is archived or the caller may not see it. */
+export const findProjectById = (db: Pick<Db, 'select'>, me: Me, projectId: string): Promise<ProjectAccess | null> =>
+  findProjectAccess(db, me, eq(projects.id, projectId))
+
 /** Whether the caller may hear about a project now. Archived ones count, so that people learn of the archiving. */
 export async function canViewProject(db: Pick<Db, 'select'>, me: Me, projectId: string): Promise<boolean> {
   return (await findProjectAccess(db, me, eq(projects.id, projectId), { archived: true })) !== null

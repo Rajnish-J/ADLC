@@ -285,3 +285,29 @@ it('keeps the time limit for every other request', async () => {
   await forwardToApi(request('/api/v1/me', { headers: { cookie: await signedIn() } }))
   expect(timeout).toHaveBeenCalledWith(30_000)
 })
+
+it.each(['turns', 'approvals'])('keeps the answer of an assistant open past the time limit (%s)', async (action) => {
+  const headers = { cookie: await signedIn(), origin: 'http://localhost:3000', 'content-type': 'application/json' }
+  const signals = streamingApi()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const browser = new AbortController()
+  const path = `/api/v1/chat/sessions/0b8f6d3e-0000-4000-8000-000000000000/${action}`
+  const pending = forwardToApi(request(path, { method: 'POST', headers, body: '{}', signal: browser.signal }))
+  await vi.waitFor(() => expect(signals).toHaveLength(1))
+  await vi.advanceTimersByTimeAsync(1)
+  const response = await pending
+  expect(response.headers.get('cache-control')).toBe('no-store, no-transform')
+  await vi.advanceTimersByTimeAsync(120_000)
+  expect(signals[0]!.aborted).toBe(false)
+  browser.abort()
+  expect(signals[0]!.aborted).toBe(true)
+})
+
+it.each(['/chat/sessions', '/chat/drafts/1/submit', '/projects/DEMO/stories/turns'])(
+  'keeps the time limit for a POST to %s',
+  async (path) => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    await forwardToApi(request(`/api/v1${path}`, { method: 'POST', headers: { cookie: await signedIn() }, body: '{}' }))
+    expect(timeout).toHaveBeenCalledWith(30_000)
+  },
+)

@@ -39,6 +39,9 @@ import {
   type ChangedFile,
   type ChatAssistant,
   type ChatToolCall,
+  type DraftKind,
+  type DraftResult,
+  type DraftStatus,
   type FileRef,
   type IssueLink,
   type IssueState,
@@ -802,6 +805,34 @@ export const chatMessages = pgTable(
   (t) => [
     uniqueIndex('chat_messages_session_id_seq_unique').on(t.sessionId, t.seq),
     check('chat_messages_tool_call_id', sql`(${t.role} = 'tool') = (${t.toolCallId} is not null)`),
+  ],
+)
+
+/** Something new an assistant prepared in a chat. The person reviews it and submits it, or throws it away. */
+export const chatDrafts = pgTable(
+  'chat_drafts',
+  {
+    id,
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => chatSessions.id, { onDelete: 'cascade' }),
+    /** Null for a new project. */
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    /** Text, not an enum, so that a new kind needs no migration. */
+    kind: text('kind').$type<DraftKind>().notNull(),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    version: integer('version').notNull().default(1),
+    status: text('status').$type<DraftStatus>().notNull().default('open'),
+    result: jsonb('result').$type<DraftResult>(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('chat_drafts_session_id_idx').on(t.sessionId),
+    // An assistant always works on the one draft of its kind.
+    uniqueIndex('chat_drafts_session_id_kind_open_unique')
+      .on(t.sessionId, t.kind)
+      .where(sql`${t.status} in ('open', 'submitting')`),
   ],
 )
 
