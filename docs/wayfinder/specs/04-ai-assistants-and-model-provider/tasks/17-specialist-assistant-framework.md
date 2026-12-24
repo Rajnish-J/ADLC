@@ -2,7 +2,7 @@
 issue: 17
 title: "[AI] Specialist assistant framework"
 url: https://github.com/Rajnish-J/ADLC/issues/17
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#67 [Spec] AI assistants and model provider"
