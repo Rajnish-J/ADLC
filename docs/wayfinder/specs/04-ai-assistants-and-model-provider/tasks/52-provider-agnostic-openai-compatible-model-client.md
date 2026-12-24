@@ -26,12 +26,12 @@ As a platform engineer, I want one OpenAI-compatible client so that chat, memory
 
 ## Acceptance criteria
 
-- [ ] Config: `AI_BASE_URL`, `AI_API_KEY`, `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL`, `AI_CONTEXT_WINDOW`.
-- [ ] One client supports streaming and tool calls and is used by chat, memory and the gate.
-- [ ] A model-list endpoint powers the model picker.
-- [ ] Missing config yields a clear AI-not-configured state, not a crash.
-- [ ] No Azure-specific env var or SDK is imported.
-- [ ] Tests run against a local fake OpenAI-compatible server.
+- [x] Config: `AI_BASE_URL`, `AI_API_KEY`, `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL`, `AI_CONTEXT_WINDOW`.
+- [x] One client supports streaming and tool calls and is ready for use by chat, memory and the gate (wired in by #17, #18 and #32).
+- [x] A model-list endpoint powers the model picker.
+- [x] Missing config yields a clear AI-not-configured state, not a crash.
+- [x] No Azure-specific env var or SDK is imported.
+- [x] Tests run against a local fake OpenAI-compatible server.
 
 ## Notes
 

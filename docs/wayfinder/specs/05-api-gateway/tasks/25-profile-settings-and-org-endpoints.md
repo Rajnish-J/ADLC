@@ -2,7 +2,7 @@
 issue: 25
 title: "[API] Profile, settings and org endpoints"
 url: https://github.com/Rajnish-J/ADLC/issues/25
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: [Rajnish-J]
 parent: "#68 [Spec] API gateway"
