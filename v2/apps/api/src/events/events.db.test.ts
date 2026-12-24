@@ -186,6 +186,19 @@ it('tells only people who may see the project that it changed', async () => {
   }
 })
 
+it('tells people who could see a project that it was archived, and nobody else', async () => {
+  const owner = await person('owner')
+  const viewer = await listen((await person('viewer')).bearer)
+  const outsider = await listen((await person(null)).bearer)
+  const url = `${API_BASE_PATH}/projects/DEMO/archive`
+  expect((await app.inject({ method: 'POST', url, headers: { authorization: owner.bearer } })).statusCode).toBe(200)
+
+  const event = { type: 'project.changed', projectKey: 'DEMO', action: 'archived', actorId: owner.userId }
+  await vi.waitFor(() => expect(eventsOf(viewer)).toEqual([READY, event]))
+  await settled(outsider)
+  expect(eventsOf(outsider)).toEqual([READY])
+})
+
 it('says nothing when a change is refused or changes nothing', async () => {
   const owner = await person('owner')
   const stream = await listen(owner.bearer)

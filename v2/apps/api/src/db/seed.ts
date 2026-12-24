@@ -1,17 +1,8 @@
-import { DEFAULT_BOARD_COLUMNS } from '@adlc/contracts'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
+import { setUpBoard, setUpCatalog } from '../projects/service.js'
 import { BUILTIN_AGENTS, WORKFLOW_TEMPLATES } from './catalog.js'
 import type { Db } from './client.js'
-import {
-  agents,
-  organizations,
-  projectAgents,
-  projectBoards,
-  projectMembers,
-  projects,
-  users,
-  workflows,
-} from './schema.js'
+import { agents, organizations, projectMembers, projects, users, workflows } from './schema.js'
 
 const ORGANIZATION = { slug: 'demo', name: 'Demo Organization' }
 const ADMIN = { email: 'admin@adlc.local', displayName: 'Asha Admin', orgRole: 'org_admin' } as const
@@ -93,35 +84,4 @@ async function seedCatalog(tx: Transaction): Promise<void> {
         set: { description, spec },
       })
   }
-}
-
-/** Gives a project its own copies of the templates, unless it has workflows, and turns on the built-in agents. */
-async function setUpCatalog(tx: Transaction, projectId: string): Promise<void> {
-  const [workflow] = await tx.select().from(workflows).where(eq(workflows.projectId, projectId)).limit(1)
-  if (!workflow) {
-    await tx.insert(workflows).values(
-      WORKFLOW_TEMPLATES.map((spec, i) => ({
-        projectId,
-        name: spec.name,
-        description: spec.description,
-        isDefault: i === 0,
-        spec,
-      })),
-    )
-  }
-  const builtins = await tx.select({ agentId: agents.id }).from(agents).where(isNull(agents.projectId))
-  // An agent that somebody turned off stays off.
-  await tx
-    .insert(projectAgents)
-    .values(builtins.map(({ agentId }) => ({ projectId, agentId })))
-    .onConflictDoNothing()
-}
-
-/** Gives a project the default board, unless it has a board. */
-async function setUpBoard(tx: Transaction, projectId: string): Promise<void> {
-  const [board] = await tx.select().from(projectBoards).where(eq(projectBoards.projectId, projectId)).limit(1)
-  if (board) return
-  await tx
-    .insert(projectBoards)
-    .values({ projectId, name: 'Board', isDefault: true, columns: [...DEFAULT_BOARD_COLUMNS] })
 }

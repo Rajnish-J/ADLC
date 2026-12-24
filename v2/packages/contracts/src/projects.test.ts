@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { MemberSchema, ProjectSchema, UpdateProjectInputSchema, type Member, type Project } from '@adlc/contracts'
+import {
+  AddMemberInputSchema,
+  CreateProjectInputSchema,
+  MemberSchema,
+  PROJECT_KEY_PATTERN,
+  PROJECT_SETTINGS_MAX_LENGTH,
+  ProjectSchema,
+  suggestProjectKey,
+  UpdateProjectInputSchema,
+  type Member,
+  type Project,
+} from '@adlc/contracts'
 
 const project: Project = {
   id: '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33',
@@ -68,4 +79,58 @@ describe('UpdateProjectInput', () => {
       expect(UpdateProjectInputSchema.safeParse(input).success).toBe(false)
     },
   )
+})
+
+describe('UpdateProjectInput settings', () => {
+  it('accepts any values, and null to remove a key', () => {
+    const settings = { a: 1, b: { c: [true] }, d: null }
+    expect(UpdateProjectInputSchema.parse({ settings })).toEqual({ settings })
+  })
+
+  it.each([
+    ['a list', []],
+    ['too long', { a: 'x'.repeat(PROJECT_SETTINGS_MAX_LENGTH) }],
+    ['a null character', { a: '\u0000' }],
+    ['half a surrogate pair', { a: '\ud800' }],
+  ])('refuses settings that are %s', (_name, settings) => {
+    expect(UpdateProjectInputSchema.safeParse({ settings }).success).toBe(false)
+  })
+})
+
+describe('CreateProjectInput', () => {
+  it('trims, uppercases the key and fills in the description', () => {
+    expect(CreateProjectInputSchema.parse({ name: ' Demo ', key: ' demo ' })).toEqual({
+      name: 'Demo',
+      key: 'DEMO',
+      description: '',
+    })
+  })
+
+  it.each([{}, { name: ' ' }, { name: 'New', key: '1A' }, { name: 'New', settings: {} }])('refuses %j', (input) => {
+    expect(CreateProjectInputSchema.safeParse(input).success).toBe(false)
+  })
+})
+
+describe('AddMemberInput', () => {
+  it('lowercases the email', () => {
+    const input = AddMemberInputSchema.parse({ email: ' Ada@Example.com ', role: 'viewer' })
+    expect(input.email).toBe('ada@example.com')
+  })
+})
+
+describe('suggestProjectKey', () => {
+  it.each([
+    ['Payment Service', 'PS'],
+    ['demo', 'DEMO'],
+    ['Infrastructure', 'INFRAS'],
+    ['3D shop', 'SHOP'],
+    ['X', 'XX'],
+    ['Caf\u00e9 orders', 'CO'],
+    ['one two three four five six seven eight nine ten eleven', 'OTTFFSSENT'],
+    ['123', 'PRJ'],
+    ['\u65e5\u672c', 'PRJ'],
+  ])('suggests %s as %s', (name, key) => {
+    expect(suggestProjectKey(name)).toBe(key)
+    expect(key).toMatch(PROJECT_KEY_PATTERN)
+  })
 })
