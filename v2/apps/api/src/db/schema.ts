@@ -149,6 +149,8 @@ export const users = pgTable(
     displayName: text('display_name').notNull(),
     avatarUrl: text('avatar_url'),
     orgRole: orgRole('org_role').notNull().default('member'),
+    /** What the clients saved for this person. */
+    preferences: jsonb('preferences').$type<Record<string, unknown>>().notNull().default({}),
     /** Set when the account is deleted. The row stays for the audit log, and queries for active users must skip it. */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt,

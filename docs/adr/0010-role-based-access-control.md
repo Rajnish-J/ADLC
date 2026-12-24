@@ -49,8 +49,9 @@ it, and everything else calls `can()`.
 
 ### A person's own account is exempt
 
-Signing in and out, and creating or revoking personal access tokens, need no permission. They only touch the caller's
-own rows, and every role needs them. A permission every role holds could never refuse anyone.
+Signing in and out, creating or revoking personal access tokens, and changing one's own display name and preferences
+need no permission. They only touch the caller's own rows, and every role needs them. A permission every role holds
+could never refuse anyone.
 
 ## Consequences
 
@@ -60,9 +61,10 @@ own rows, and every role needs them. A permission every role holds could never r
   [#26](https://github.com/Rajnish-J/ADLC/issues/26)) must call the guard, and test a refused role. `updateProject()`
   in `v2/apps/api/src/projects/service.ts` is the example to follow.
 - `permissionChecks.test.ts` fails when a file in the API writes to the database without calling `assertCan()`, unless it
-  is on the test's list of exceptions: sign-in, sessions, access tokens, the seed and the
-  audit writer. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already checked. The
-  test looks at whole files, so a second unchecked function in a file that has a check still needs a reviewer.
+  is on the test's list of exceptions: sign-in, sessions, access tokens, one's own profile (`users/service.ts`), the
+  seed and the audit writer. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
+  checked. The test looks at whole files, so a second unchecked function in a file that has a check still needs a
+  reviewer.
 - Every service that changes something also calls `recordAudit()` in the same transaction
   ([#16](https://github.com/Rajnish-J/ADLC/issues/16)). `auditCoverage.test.ts` fails when a file writes to the database
   without it. It looks at whole files too.

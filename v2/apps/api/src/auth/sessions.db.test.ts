@@ -127,6 +127,8 @@ it('starts a session on sign-in, stores only its hash and answers /me with it', 
         orgRole: 'member',
       },
       organization: { id: orgId, name: 'Test', slug: 'test' },
+      capabilities: [],
+      preferences: {},
     },
   ])
 })

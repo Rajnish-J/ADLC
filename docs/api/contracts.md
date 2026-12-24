@@ -20,6 +20,8 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [health](#health)
 - [identity](#identity)
 - [memory](#memory)
+- [org](#org)
+- [profile](#profile)
 - [projects](#projects)
 - [rbac](#rbac)
 - [repositories](#repositories)
@@ -8049,6 +8051,423 @@ Fields that are left out do not change.
     },
     "pinned": {
       "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## org
+
+Source: [`org.ts`](../../v2/packages/contracts/src/org.ts)
+
+### OrgMembersSchema
+
+The answer of GET /org/members, for member pickers.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `users` | `object[]` | yes | Everyone in the caller's organization, by display name. Deleted accounts are left out. |
+
+<details>
+<summary>JSON Schema of OrgMembersSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "users": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "email": {
+            "type": "string",
+            "format": "lowercase",
+            "allOf": [
+              {
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              },
+              {
+                "pattern": "^[^A-Z]*$"
+              }
+            ]
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orgRole": {
+            "type": "string",
+            "enum": [
+              "org_admin",
+              "member"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "avatarUrl",
+          "orgRole"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "users"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PUBLIC_EMAIL_DOMAINS
+
+Mail providers where anyone can get an address. Allowing one would let anyone sign up.
+
+Values: `aol.com`, `gmail.com`, `gmx.com`, `gmx.de`, `googlemail.com`, `hotmail.com`, `icloud.com`, `live.com`, `mac.com`, `mail.com`, `me.com`, `msn.com`, `outlook.com`, `proton.me`, `protonmail.com`, `yahoo.com`, `yandex.com`, `zoho.com`
+
+### EmailDomainSchema
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of EmailDomainSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "maxLength": 253,
+  "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?![0-9]+$)[a-z0-9-]{0,61}[a-z0-9]$"
+}
+```
+
+</details>
+
+### OrgSettingsSchema
+
+The answer of GET /org/settings and PATCH /org/settings.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `organization` | `object` | yes |  |
+| `emailDomains` | `string[]` | yes | People whose verified email is at one of these domains may sign up. Sorted. |
+
+<details>
+<summary>JSON Schema of OrgSettingsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "organization": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "emailDomains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "organization",
+    "emailDomains"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateOrgSettingsInputSchema
+
+The body of PATCH /org/settings. Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | no |  |
+| `emailDomains` | `string[]` | no | Replaces the whole list. A public mail provider cannot be added. |
+
+<details>
+<summary>JSON Schema of UpdateOrgSettingsInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "emailDomains": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?![0-9]+$)[a-z0-9-]{0,61}[a-z0-9]$"
+      }
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateOrgMemberInputSchema
+
+The body of PATCH /org/members/:userId.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `orgRole` | `"org_admin" \| "member"` | yes |  |
+
+<details>
+<summary>JSON Schema of UpdateOrgMemberInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "orgRole": {
+      "type": "string",
+      "enum": [
+        "org_admin",
+        "member"
+      ]
+    }
+  },
+  "required": [
+    "orgRole"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## profile
+
+Source: [`profile.ts`](../../v2/packages/contracts/src/profile.ts)
+
+### MyProfileSchema
+
+The answer of GET /me and PATCH /me.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `user` | `object` | yes |  |
+| `organization` | `object` | yes |  |
+| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "memory.write" \| "memory.curate" \| "code.edit" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
+| `preferences` | `record<string, any>` | yes | Whatever the clients saved for this person. |
+
+<details>
+<summary>JSON Schema of MyProfileSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "user": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "email": {
+          "type": "string",
+          "format": "lowercase",
+          "allOf": [
+            {
+              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+            },
+            {
+              "pattern": "^[^A-Z]*$"
+            }
+          ]
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "avatarUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "orgRole": {
+          "type": "string",
+          "enum": [
+            "org_admin",
+            "member"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "displayName",
+        "avatarUrl",
+        "orgRole"
+      ],
+      "additionalProperties": false
+    },
+    "organization": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "org.manage",
+          "project.create",
+          "project.view",
+          "project.update",
+          "project.manage_members",
+          "board.edit",
+          "story.create",
+          "story.assign",
+          "story.pickup",
+          "story.edit",
+          "story.transition",
+          "agent.configure",
+          "workflow.edit",
+          "run.start",
+          "run.cancel",
+          "run.approve",
+          "work.report",
+          "memory.write",
+          "memory.curate",
+          "code.edit",
+          "repo.manage",
+          "audit.view"
+        ]
+      }
+    },
+    "preferences": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "user",
+    "organization",
+    "capabilities",
+    "preferences"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateMyProfileInputSchema
+
+The body of PATCH /me. Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `displayName` | `string` | no |  |
+| `preferences` | `record<string, any>` | no | Each key replaces the saved one, and null removes it. Keys that are left out stay as they are. |
+
+<details>
+<summary>JSON Schema of UpdateMyProfileInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "preferences": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
     }
   },
   "additionalProperties": false
