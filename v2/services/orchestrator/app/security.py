@@ -7,7 +7,7 @@ import hmac
 import uuid
 from dataclasses import dataclass
 
-from fastapi import Request
+from fastapi import APIRouter, Depends, Request
 
 from app.config import Config
 from app.errors import unauthorized
@@ -32,3 +32,8 @@ def require_gateway(request: Request) -> Caller:
         return Caller(user_id=str(uuid.UUID(user_id)))
     except ValueError:
         raise unauthorized() from None
+
+
+def gateway_router() -> APIRouter:
+    """A router whose routes only answer the gateway."""
+    return APIRouter(dependencies=[Depends(require_gateway)])

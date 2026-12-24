@@ -20,22 +20,22 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `personal_access_tokens` | None | API | |
 | `projects` | `projects` | API | #27 |
 | `project_members` | `project_members` | API | #27 |
-| `agents` | `agents` | Orchestrator | #31 |
+| `agents` | `agents` | Orchestrator | #29 |
 | `skills` | `skills` | Orchestrator | #31 |
-| `project_agents` | `project_agents` | Orchestrator | #31 |
-| `workflows` | `workflows` | Orchestrator | #31 |
+| `project_agents` | `project_agents` | Orchestrator | #29 |
+| `workflows` | `workflows` | Orchestrator | #29 |
 | `runs` | `runs` | Orchestrator | #29 |
 | `run_steps` | `run_steps` | Orchestrator | #29 |
 | `step_assignments` | `step_assignments` | Orchestrator | #30 |
 | `run_events` | `run_events` | API and orchestrator | #29 |
 | `run_evaluations` | `run_evaluations` | Orchestrator | #32 |
-| `run_changes` | `run_changes` | API | #29 |
+| `run_changes` | None | API | |
 | `run_feedback` | None | API | |
 | `stories` | `stories` | API | #29 |
 | `story_tasks` | `story_tasks` | API | #29 |
 | `project_boards` | None | API | |
 | `story_external_links` | None | API | |
-| `story_activity` | None | API | |
+| `story_activity` | `story_activity` | API and orchestrator | #29 |
 | `audit_log` | `audit_log` | API and orchestrator | #31 |
 | `memory_items` | None | API | |
 | `chat_sessions` | None | API | |
@@ -81,7 +81,8 @@ every memory item again. A Python mirror must use the same size.
 ## The `orchestrator` schema
 
 Migrations create the schema `orchestrator` and leave it empty. It is reserved for the checkpoint tables of LangGraph,
-which LangGraph creates and changes itself (#29). Never add a table to it in `schema.ts`.
+which LangGraph creates and changes itself when the
+orchestrator starts (`app/runs/checkpoints.py`). Never add a table to it in `schema.ts`.
 
 ## When you change `schema.ts`
 

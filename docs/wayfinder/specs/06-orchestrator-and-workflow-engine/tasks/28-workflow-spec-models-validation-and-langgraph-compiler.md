@@ -2,7 +2,7 @@
 issue: 28
 title: "[Orchestrator] Workflow spec models, validation and LangGraph compiler"
 url: https://github.com/Rajnish-J/ADLC/issues/28
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#69 [Spec] Orchestrator and workflow engine"

@@ -7,7 +7,22 @@ snapshot. Change both sides in the same pull request. Foreign keys are declared 
 
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, MetaData, PrimaryKeyConstraint, Table, Text, text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    Double,
+    ForeignKey,
+    Identity,
+    Integer,
+    MetaData,
+    PrimaryKeyConstraint,
+    Table,
+    Text,
+    text,
+)
 from sqlalchemy.dialects import postgresql
 
 metadata = MetaData()
@@ -15,6 +30,53 @@ metadata = MetaData()
 # Values come from @adlc/contracts (ORG_ROLES, PROJECT_ROLES).
 org_role = postgresql.ENUM("org_admin", "member", name="org_role", create_type=False)
 project_role = postgresql.ENUM("owner", "lead", "developer", "viewer", name="project_role", create_type=False)
+catalog_source = postgresql.ENUM("builtin", "platform", "repository", name="catalog_source", create_type=False)
+execution_target = postgresql.ENUM("local", "server", name="execution_target", create_type=False)
+story_status = postgresql.ENUM(
+    "draft", "ready", "in_progress", "in_review", "done", name="story_status", create_type=False
+)
+story_priority = postgresql.ENUM("critical", "high", "medium", "low", name="story_priority", create_type=False)
+task_status = postgresql.ENUM("todo", "in_progress", "done", name="task_status", create_type=False)
+story_activity_kind = postgresql.ENUM(
+    "created",
+    "updated",
+    "status_changed",
+    "assigned",
+    "unassigned",
+    "blocked",
+    "unblocked",
+    "task_added",
+    "task_updated",
+    "task_removed",
+    "link_added",
+    "link_removed",
+    "run_started",
+    "run_finished",
+    name="story_activity_kind",
+    create_type=False,
+)
+run_driver = postgresql.ENUM("extension", "orchestrator", name="run_driver", create_type=False)
+run_origin = postgresql.ENUM("extension", "server", "web", name="run_origin", create_type=False)
+run_status = postgresql.ENUM(
+    "requested",
+    "queued",
+    "running",
+    "awaiting_approval",
+    "completed",
+    "failed",
+    "cancelled",
+    "expired",
+    name="run_status",
+    create_type=False,
+)
+run_step_status = postgresql.ENUM(
+    "running", "succeeded", "failed", "skipped", "blocked", name="run_step_status", create_type=False
+)
+
+# In a column that may be empty, None is the SQL null and not the JSON one.
+_JSON = postgresql.JSONB(none_as_null=True)
+_EMPTY_LIST = text("'[]'::jsonb")
+_EMPTY_ARRAY = text("'{}'::text[]")
 
 
 def _id() -> Column[str]:
@@ -23,6 +85,14 @@ def _id() -> Column[str]:
 
 def _created_at() -> Column[datetime]:
     return Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()"))
+
+
+def _updated_at() -> Column[datetime]:
+    return Column("updated_at", DateTime(timezone=True), nullable=False, server_default=text("now()"))
+
+
+def _reference(name: str, target: str, *, ondelete: str, nullable: bool = False) -> Column[str]:
+    return Column(name, postgresql.UUID(as_uuid=False), ForeignKey(target, ondelete=ondelete), nullable=nullable)
 
 
 users = Table(
@@ -59,4 +129,179 @@ project_members = Table(
     Column("role", project_role, nullable=False),
     _created_at(),
     PrimaryKeyConstraint("project_id", "user_id"),
+)
+
+agents = Table(
+    "agents",
+    metadata,
+    _id(),
+    Column("slug", Text, nullable=False),
+    Column("source", catalog_source, nullable=False),
+    _reference("project_id", "projects.id", ondelete="CASCADE", nullable=True),
+    Column("branch", Text),
+    Column("source_path", Text),
+    Column("content_hash", Text),
+    Column("name", Text, nullable=False),
+    Column("description", Text, nullable=False, server_default=""),
+    Column("instructions", Text, nullable=False, server_default=""),
+    Column("min_project_role", project_role),
+    Column("issues", _JSON, nullable=False, server_default=_EMPTY_LIST),
+    _created_at(),
+    Column("stage", Text, nullable=False),
+    Column("execution_target", execution_target, nullable=False, server_default="local"),
+    Column("tools", postgresql.ARRAY(Text), nullable=False, server_default=_EMPTY_ARRAY),
+    Column("model", Text),
+)
+
+project_agents = Table(
+    "project_agents",
+    metadata,
+    _reference("project_id", "projects.id", ondelete="CASCADE"),
+    _reference("agent_id", "agents.id", ondelete="CASCADE"),
+    Column("enabled", Boolean, nullable=False, server_default=text("true")),
+    _updated_at(),
+    PrimaryKeyConstraint("project_id", "agent_id"),
+)
+
+workflows = Table(
+    "workflows",
+    metadata,
+    _id(),
+    _reference("project_id", "projects.id", ondelete="CASCADE", nullable=True),
+    Column("name", Text, nullable=False),
+    Column("description", Text, nullable=False, server_default=""),
+    Column("is_default", Boolean, nullable=False, server_default=text("false")),
+    Column("spec", _JSON, nullable=False),
+    Column("version", Integer, nullable=False, server_default=text("1")),
+    _created_at(),
+)
+
+stories = Table(
+    "stories",
+    metadata,
+    _id(),
+    _reference("project_id", "projects.id", ondelete="CASCADE"),
+    Column("number", Integer, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("description", Text, nullable=False, server_default=""),
+    Column("status", story_status, nullable=False, server_default="draft"),
+    Column("priority", story_priority, nullable=False, server_default="medium"),
+    _reference("assignee_id", "users.id", ondelete="SET NULL", nullable=True),
+    Column("labels", postgresql.ARRAY(Text), nullable=False, server_default=_EMPTY_ARRAY),
+    Column("acceptance_criteria", _JSON, nullable=False, server_default=_EMPTY_LIST),
+    Column("is_blocked", Boolean, nullable=False, server_default=text("false")),
+    Column("blocked_reason", Text),
+    Column("due_date", Date),
+    Column("rank", Double, nullable=False, server_default=text("0")),
+    Column("version", Integer, nullable=False, server_default=text("1")),
+    Column("next_task_number", Integer, nullable=False, server_default=text("1")),
+    _reference("created_by", "users.id", ondelete="SET NULL", nullable=True),
+    _created_at(),
+    _updated_at(),
+)
+
+story_tasks = Table(
+    "story_tasks",
+    metadata,
+    _id(),
+    _reference("story_id", "stories.id", ondelete="CASCADE"),
+    Column("number", Integer, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("description", Text, nullable=False, server_default=""),
+    Column("status", task_status, nullable=False, server_default="todo"),
+    _reference("assignee_id", "users.id", ondelete="SET NULL", nullable=True),
+    Column("issue", _JSON),
+    Column("rank", Double, nullable=False, server_default=text("0")),
+    Column("version", Integer, nullable=False, server_default=text("1")),
+    _reference("created_by", "users.id", ondelete="SET NULL", nullable=True),
+    _created_at(),
+    _updated_at(),
+)
+
+story_activity = Table(
+    "story_activity",
+    metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    _reference("story_id", "stories.id", ondelete="CASCADE"),
+    Column("kind", story_activity_kind, nullable=False),
+    _reference("actor_id", "users.id", ondelete="SET NULL", nullable=True),
+    Column("data", _JSON, nullable=False, server_default=text("'{}'::jsonb")),
+    _created_at(),
+)
+
+runs = Table(
+    "runs",
+    metadata,
+    _id(),
+    _reference("project_id", "projects.id", ondelete="CASCADE"),
+    _reference("story_id", "stories.id", ondelete="SET NULL", nullable=True),
+    _reference("task_id", "story_tasks.id", ondelete="SET NULL", nullable=True),
+    _reference("workflow_id", "workflows.id", ondelete="SET NULL", nullable=True),
+    Column("workflow_version", Integer),
+    Column("workflow_name", Text, nullable=False),
+    Column("spec_snapshot", _JSON, nullable=False),
+    Column("driver", run_driver, nullable=False),
+    Column("origin", run_origin, nullable=False),
+    Column("status", run_status, nullable=False),
+    _reference("user_id", "users.id", ondelete="SET NULL", nullable=True),
+    Column("harness", Text),
+    Column("model", Text),
+    Column("client_id", Text),
+    Column("prompt", Text),
+    Column("pending_approval", _JSON),
+    Column("error", Text),
+    Column("tokens_in", Integer, nullable=False, server_default=text("0")),
+    Column("tokens_out", Integer, nullable=False, server_default=text("0")),
+    _created_at(),
+    Column("claimed_at", DateTime(timezone=True)),
+    Column("started_at", DateTime(timezone=True)),
+    Column("finished_at", DateTime(timezone=True)),
+    _updated_at(),
+)
+
+run_steps = Table(
+    "run_steps",
+    metadata,
+    _reference("run_id", "runs.id", ondelete="CASCADE"),
+    Column("step_id", Text, nullable=False),
+    Column("seq", Integer, nullable=False),
+    Column("node_id", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("status", run_step_status, nullable=False),
+    Column("agent_slug", Text),
+    Column("skills", postgresql.ARRAY(Text), nullable=False, server_default=_EMPTY_ARRAY),
+    Column("skills_used", _JSON, nullable=False, server_default=_EMPTY_LIST),
+    Column("harness", Text),
+    Column("model", Text),
+    Column("plan", Text),
+    Column("output", Text),
+    Column("error", Text),
+    Column("approval", _JSON),
+    Column("gate_pass", Boolean),
+    Column("gate_reason", Text),
+    Column("changed_files", postgresql.ARRAY(Text), nullable=False, server_default=_EMPTY_ARRAY),
+    Column("tool_calls", Integer),
+    Column("tokens_in", Integer),
+    Column("tokens_out", Integer),
+    Column("started_at", DateTime(timezone=True)),
+    Column("finished_at", DateTime(timezone=True)),
+    PrimaryKeyConstraint("run_id", "step_id"),
+)
+
+run_events = Table(
+    "run_events",
+    metadata,
+    _reference("run_id", "runs.id", ondelete="CASCADE"),
+    Column("seq", Integer, nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("type", Text, nullable=False),
+    Column("step_id", Text),
+    Column("agent_name", Text),
+    Column("skill", Text),
+    Column("tool", Text),
+    Column("path", Text),
+    Column("summary", Text),
+    Column("data", _JSON, nullable=False, server_default=text("'{}'::jsonb")),
+    PrimaryKeyConstraint("run_id", "seq"),
 )

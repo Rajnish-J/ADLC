@@ -23,3 +23,15 @@ class HttpError(Exception):
 
 def unauthorized(message: str = "Sign in required.") -> HttpError:
     return HttpError(401, "unauthorized", message)
+
+
+def not_found(message: str) -> HttpError:
+    return HttpError(404, "not_found", message)
+
+
+def conflict(code: str, message: str, details: Any = None) -> HttpError:
+    return HttpError(409, code, message, details)
+
+
+def unavailable(code: str, message: str) -> HttpError:
+    return HttpError(503, code, message)
