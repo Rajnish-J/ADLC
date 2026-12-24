@@ -4191,7 +4191,7 @@ Pattern: `/^[A-Z][A-Z0-9]{1,9}$/`
 
 ### ProjectDetailsSchema
 
-The answer of GET and PATCH /projects/:key.
+One project: the answer of GET, POST and PATCH on projects, and of archiving one.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -4287,6 +4287,172 @@ The answer of GET and PATCH /projects/:key.
 
 </details>
 
+### ProjectListSchema
+
+The answer of GET /projects.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `projects` | `object[]` | yes | The active projects the caller may see, by name. |
+
+<details>
+<summary>JSON Schema of ProjectListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "key": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "settings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "archivedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "id",
+              "key",
+              "name",
+              "description",
+              "settings",
+              "archivedAt",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "lead",
+                  "developer",
+                  "viewer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "role"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "projects"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CreateProjectInputSchema
+
+The body of POST /projects.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `key` | `string` | no | Made from the name when left out. Lowercase letters are turned into uppercase. |
+| `name` | `string` | yes |  |
+| `description` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of CreateProjectInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "default": "",
+      "type": "string",
+      "maxLength": 10000
+    }
+  },
+  "required": [
+    "name",
+    "description"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PROJECT_SETTINGS_MAX_LENGTH
+
+How long a project's settings may be, written as JSON.
+
+```json
+16384
+```
+
+### areStorableSettings()
+
+Whether settings are small enough to save, and hold no character the database refuses: a null or half a pair.
+
+A helper function. See the source for its signature.
+
 ### UpdateProjectInputSchema
 
 The body of PATCH /projects/:key. Fields that are left out do not change.
@@ -4295,6 +4461,7 @@ The body of PATCH /projects/:key. Fields that are left out do not change.
 | --- | --- | --- | --- |
 | `name` | `string` | no |  |
 | `description` | `string` | no |  |
+| `settings` | `record<string, any>` | no | Each key replaces the saved one, and null removes it. Keys that are left out stay as they are. |
 
 <details>
 <summary>JSON Schema of UpdateProjectInputSchema</summary>
@@ -4312,6 +4479,13 @@ The body of PATCH /projects/:key. Fields that are left out do not change.
     "description": {
       "type": "string",
       "maxLength": 10000
+    },
+    "settings": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
     }
   },
   "additionalProperties": false
@@ -4414,6 +4588,194 @@ A user's membership of one project.
 ```
 
 </details>
+
+### MemberListSchema
+
+The answer of GET /projects/:key/members.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `members` | `object[]` | yes | By name. |
+
+<details>
+<summary>JSON Schema of MemberListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "email": {
+                "type": "string",
+                "format": "lowercase",
+                "allOf": [
+                  {
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  {
+                    "pattern": "^[^A-Z]*$"
+                  }
+                ]
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "avatarUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "orgRole": {
+                "type": "string",
+                "enum": [
+                  "org_admin",
+                  "member"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "email",
+              "displayName",
+              "avatarUrl",
+              "orgRole"
+            ],
+            "additionalProperties": false
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "lead",
+              "developer",
+              "viewer"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "user",
+          "role",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "members"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AddMemberInputSchema
+
+The body of POST /projects/:key/members.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | `string (email)` | yes | Of someone who already has an account in the organization. |
+| `role` | `"owner" \| "lead" \| "developer" \| "viewer"` | yes |  |
+
+<details>
+<summary>JSON Schema of AddMemberInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string",
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "lead",
+        "developer",
+        "viewer"
+      ]
+    }
+  },
+  "required": [
+    "email",
+    "role"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateMemberInputSchema
+
+The body of PATCH /projects/:key/members/:userId.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `role` | `"owner" \| "lead" \| "developer" \| "viewer"` | yes |  |
+
+<details>
+<summary>JSON Schema of UpdateMemberInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "lead",
+        "developer",
+        "viewer"
+      ]
+    }
+  },
+  "required": [
+    "role"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### suggestProjectKey()
+
+A key to start from for a project with this name, for example "Payment Service" gives PS. It may be taken.
+
+A helper function. See the source for its signature.
 
 ## rbac
 

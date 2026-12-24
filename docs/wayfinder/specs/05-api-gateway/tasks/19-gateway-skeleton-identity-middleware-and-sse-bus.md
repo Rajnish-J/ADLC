@@ -2,7 +2,7 @@
 issue: 19
 title: "[API] Gateway skeleton, identity middleware and SSE bus"
 url: https://github.com/Rajnish-J/ADLC/issues/19
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: [Rajnish-J]
 parent: "#68 [Spec] API gateway"

@@ -12,13 +12,21 @@ export interface ProjectAccess {
   actor: Actor
 }
 
-/** An active project of the caller's organization, and the caller's role in it. Null when the caller may not see it. */
-async function findProjectAccess(db: Pick<Db, 'select'>, me: Me, isProject: SQL): Promise<ProjectAccess | null> {
+/**
+ * A project of the caller's organization, and the caller's role in it. Null when the caller may not see it. Archived
+ * projects are left out unless asked for.
+ */
+async function findProjectAccess(
+  db: Pick<Db, 'select'>,
+  me: Me,
+  isProject: SQL,
+  { archived = false } = {},
+): Promise<ProjectAccess | null> {
   const [found] = await db
     .select({ project: projects, role: projectMembers.role })
     .from(projects)
     .leftJoin(projectMembers, and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, me.user.id)))
-    .where(and(eq(projects.orgId, me.organization.id), isProject, isNull(projects.archivedAt)))
+    .where(and(eq(projects.orgId, me.organization.id), isProject, archived ? undefined : isNull(projects.archivedAt)))
   const actor = actorFor(me.user, found?.role)
   return found && can(actor, 'project.view') ? { project: found.project, actor } : null
 }
@@ -34,9 +42,9 @@ export async function loadProjectAccess(db: Pick<Db, 'select'>, me: Me, key: str
   return access
 }
 
-/** Whether the caller may see an active project now. */
+/** Whether the caller may hear about a project now. Archived ones count, so that people learn of the archiving. */
 export async function canViewProject(db: Pick<Db, 'select'>, me: Me, projectId: string): Promise<boolean> {
-  return (await findProjectAccess(db, me, eq(projects.id, projectId))) !== null
+  return (await findProjectAccess(db, me, eq(projects.id, projectId), { archived: true })) !== null
 }
 
 /** Throws a 403 unless the actor has the permission. */

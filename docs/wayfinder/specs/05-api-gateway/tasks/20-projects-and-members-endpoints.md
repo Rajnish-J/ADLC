@@ -25,11 +25,11 @@ As an admin or owner, I want project and member endpoints so that I can create p
 
 ## Acceptance criteria
 
-- [ ] List, create and get projects; archive and update settings.
-- [ ] Add, update and remove members with role validation.
-- [ ] Permissions enforced by #15; org admins see all projects.
-- [ ] Mutations write audit entries and emit events.
-- [ ] Contract tests cover success, forbidden and not-found cases.
+- [x] List, create and get projects; archive and update settings.
+- [x] Add, update and remove members with role validation.
+- [x] Permissions enforced by #15; org admins see all projects.
+- [x] Mutations write audit entries and emit events.
+- [x] Contract tests cover success, forbidden and not-found cases.
 
 ## Notes
 

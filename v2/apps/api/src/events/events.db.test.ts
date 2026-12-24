@@ -186,6 +186,45 @@ it('tells only people who may see the project that it changed', async () => {
   }
 })
 
+it('tells people who could see a project that it was archived, and nobody else', async () => {
+  const owner = await person('owner')
+  const viewer = await listen((await person('viewer')).bearer)
+  const outsider = await listen((await person(null)).bearer)
+  const url = `${API_BASE_PATH}/projects/DEMO/archive`
+  expect((await app.inject({ method: 'POST', url, headers: { authorization: owner.bearer } })).statusCode).toBe(200)
+
+  const event = { type: 'project.changed', projectKey: 'DEMO', action: 'archived', actorId: owner.userId }
+  await vi.waitFor(() => expect(eventsOf(viewer)).toEqual([READY, event]))
+  await settled(outsider)
+  expect(eventsOf(outsider)).toEqual([READY])
+})
+
+it('tells about a new project, and about each change of its members', async () => {
+  const admin = await person(null, { orgRole: 'org_admin' })
+  const joining = await person(null)
+  const [{ email } = { email: '' }] = await db.select().from(users).where(eq(users.id, joining.userId))
+  const stream = await listen(admin.bearer)
+  const send = async (method: 'POST' | 'PATCH' | 'DELETE', path: string, payload?: object) => {
+    const headers = { authorization: admin.bearer }
+    const url = `${API_BASE_PATH}/projects${path}`
+    const response = await app.inject({ method, url, headers, ...(payload ? { payload } : {}) })
+    expect(response.statusCode).toBeLessThan(300)
+  }
+  await send('POST', '', { name: 'New', key: 'NEW' })
+  await send('POST', '/NEW/members', { email, role: 'viewer' })
+  await send('PATCH', `/NEW/members/${joining.userId}`, { role: 'developer' })
+  await send('DELETE', `/NEW/members/${joining.userId}`)
+
+  const actions = ['created', 'member.added', 'member.updated', 'member.removed']
+  const events = actions.map((action) => ({
+    type: 'project.changed',
+    projectKey: 'NEW',
+    action,
+    actorId: admin.userId,
+  }))
+  await vi.waitFor(() => expect(eventsOf(stream)).toEqual([READY, ...events]))
+})
+
 it('says nothing when a change is refused or changes nothing', async () => {
   const owner = await person('owner')
   const stream = await listen(owner.bearer)

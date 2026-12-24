@@ -17,7 +17,7 @@ export const ProjectSchema = z.object({
 })
 export type Project = z.infer<typeof ProjectSchema>
 
-/** The answer of GET and PATCH /projects/:key. */
+/** One project: the answer of GET, POST and PATCH on projects, and of archiving one. */
 export const ProjectDetailsSchema = z.object({
   project: ProjectSchema,
   /** The caller's role in the project. Null for an org admin who is not a member. */
@@ -25,11 +25,44 @@ export const ProjectDetailsSchema = z.object({
 })
 export type ProjectDetails = z.infer<typeof ProjectDetailsSchema>
 
+/** The answer of GET /projects. */
+export const ProjectListSchema = z.object({
+  /** The active projects the caller may see, by name. */
+  projects: z.array(ProjectDetailsSchema),
+})
+export type ProjectList = z.infer<typeof ProjectListSchema>
+
+const projectName = z.string().trim().min(1).max(200)
+const projectDescription = z.string().trim().max(10_000)
+
+/** The body of POST /projects. */
+export const CreateProjectInputSchema = z.strictObject({
+  /** Made from the name when left out. Lowercase letters are turned into uppercase. */
+  key: z.string().trim().toUpperCase().pipe(z.string().regex(PROJECT_KEY_PATTERN)).optional(),
+  name: projectName,
+  description: projectDescription.default(''),
+})
+export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>
+
+/** How long a project's settings may be, written as JSON. */
+export const PROJECT_SETTINGS_MAX_LENGTH = 16 * 1024
+
+/** Whether settings are small enough to save, and hold no character the database refuses: a null or half a pair. */
+export function areStorableSettings(settings: Record<string, unknown>): boolean {
+  const json = JSON.stringify(settings)
+  return json.length <= PROJECT_SETTINGS_MAX_LENGTH && !/\\u(0000|d[89a-f][0-9a-f]{2})/.test(json)
+}
+
 /** The body of PATCH /projects/:key. Fields that are left out do not change. */
 export const UpdateProjectInputSchema = z
   .strictObject({
-    name: z.string().trim().min(1).max(200).optional(),
-    description: z.string().trim().max(10_000).optional(),
+    name: projectName.optional(),
+    description: projectDescription.optional(),
+    /** Each key replaces the saved one, and null removes it. Keys that are left out stay as they are. */
+    settings: z
+      .record(z.string(), z.unknown())
+      .refine(areStorableSettings, { message: 'These settings are too large to save.' })
+      .optional(),
   })
   .refine((input) => Object.values(input).some((value) => value !== undefined), { message: 'Change something.' })
 export type UpdateProjectInput = z.infer<typeof UpdateProjectInputSchema>
@@ -42,3 +75,37 @@ export const MemberSchema = z.object({
   createdAt: z.iso.datetime(),
 })
 export type Member = z.infer<typeof MemberSchema>
+
+/** The answer of GET /projects/:key/members. */
+export const MemberListSchema = z.object({
+  /** By name. */
+  members: z.array(MemberSchema),
+})
+export type MemberList = z.infer<typeof MemberListSchema>
+
+/** The body of POST /projects/:key/members. */
+export const AddMemberInputSchema = z.strictObject({
+  /** Of someone who already has an account in the organization. */
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  role: ProjectRoleSchema,
+})
+export type AddMemberInput = z.infer<typeof AddMemberInputSchema>
+
+/** The body of PATCH /projects/:key/members/:userId. */
+export const UpdateMemberInputSchema = z.strictObject({ role: ProjectRoleSchema })
+export type UpdateMemberInput = z.infer<typeof UpdateMemberInputSchema>
+
+/** A key to start from for a project with this name, for example "Payment Service" gives PS. It may be taken. */
+export function suggestProjectKey(name: string): string {
+  const words = name
+    .normalize('NFKD')
+    .replace(/[^A-Za-z0-9\s_-]/g, '')
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+  // A key starts with a letter, so the words before the first one that does are left out.
+  const first = words.findIndex((word) => /^[A-Za-z]/.test(word))
+  if (first < 0) return 'PRJ'
+  const usable = words.slice(first)
+  const key = usable.length > 1 ? usable.map((word) => word[0]).join('') : usable[0]!.slice(0, 6)
+  return key.padEnd(2, 'X').slice(0, 10).toUpperCase()
+}
