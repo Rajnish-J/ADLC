@@ -2,6 +2,7 @@
 // The enum values come from @adlc/contracts, so the database and the API contract always agree.
 import {
   CATALOG_SOURCES,
+  CHAT_ROLES,
   EMBEDDING_DIMENSIONS,
   EXECUTION_TARGETS,
   GIT_CONNECTION_KINDS,
@@ -36,6 +37,8 @@ import {
   type AuditClient,
   type BoardColumn,
   type ChangedFile,
+  type ChatAssistant,
+  type ChatToolCall,
   type FileRef,
   type IssueLink,
   type IssueState,
@@ -89,6 +92,7 @@ export const storyPriority = pgEnum('story_priority', STORY_PRIORITIES)
 export const taskStatus = pgEnum('task_status', TASK_STATUSES)
 export const issueProvider = pgEnum('issue_provider', ISSUE_PROVIDERS)
 export const storyActivityKind = pgEnum('story_activity_kind', STORY_ACTIVITY_KINDS)
+export const chatRole = pgEnum('chat_role', CHAT_ROLES)
 export const memoryScope = pgEnum('memory_scope', MEMORY_SCOPES)
 export const memoryKind = pgEnum('memory_kind', MEMORY_KINDS)
 export const memoryStatus = pgEnum('memory_status', MEMORY_STATUSES)
@@ -752,6 +756,52 @@ export const memoryItems = pgTable(
         and (${t.embedding} is null) = (${t.embeddingHash} is null)
         and (${t.embedding} is null) = (${t.embeddedAt} is null)`,
     ),
+  ],
+)
+
+// Chat.
+
+/** A conversation with the assistants, private to the person who started it (`sessions` is the sign-in table). */
+export const chatSessions = pgTable(
+  'chat_sessions',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    /** Text, not an enum, so that a new assistant needs no migration. */
+    assistant: text('assistant').$type<ChatAssistant>().notNull().default('default'),
+    model: text('model'),
+    createdAt,
+    updatedAt,
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+  },
+  (t) => [index('chat_sessions_user_id_updated_at_idx').on(t.userId, t.updatedAt)],
+)
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id,
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => chatSessions.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    role: chatRole('role').notNull(),
+    content: text('content').notNull(),
+    toolCalls: jsonb('tool_calls').$type<ChatToolCall[]>().notNull().default([]),
+    toolCallId: text('tool_call_id'),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+    createdAt,
+  },
+  (t) => [
+    uniqueIndex('chat_messages_session_id_seq_unique').on(t.sessionId, t.seq),
+    check('chat_messages_tool_call_id', sql`(${t.role} = 'tool') = (${t.toolCallId} is not null)`),
   ],
 )
 

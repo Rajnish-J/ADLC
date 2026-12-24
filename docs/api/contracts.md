@@ -16,6 +16,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [auth](#auth)
 - [boards](#boards)
 - [catalog](#catalog)
+- [chat](#chat)
 - [errors](#errors)
 - [events](#events)
 - [health](#health)
@@ -6652,6 +6653,602 @@ The answer of GET /projects/:key/workflows.
 
 </details>
 
+## chat
+
+Source: [`chat.ts`](../../v2/packages/contracts/src/chat.ts)
+
+### CHAT_ROLES
+
+Values: `user`, `assistant`, `tool`
+
+### ChatRoleSchema
+
+Type: `"user" | "assistant" | "tool"`
+
+<details>
+<summary>JSON Schema of ChatRoleSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "user",
+    "assistant",
+    "tool"
+  ]
+}
+```
+
+</details>
+
+### CHAT_ASSISTANTS
+
+Values: `default`, `workflows`, `projects`, `agents`, `skills`, `stories`, `memory`, `runs`, `portfolio`, `repos`
+
+### ChatAssistantSchema
+
+Type: `"default" | "workflows" | "projects" | "agents" | "skills" | "stories" | "memory" | "runs" | "portfolio" | "repos"`
+
+<details>
+<summary>JSON Schema of ChatAssistantSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "default",
+    "workflows",
+    "projects",
+    "agents",
+    "skills",
+    "stories",
+    "memory",
+    "runs",
+    "portfolio",
+    "repos"
+  ]
+}
+```
+
+</details>
+
+### DEFAULT_CHAT_TITLE
+
+```json
+"New chat"
+```
+
+### ChatToolCallSchema
+
+A call the model made. `arguments` is the JSON text it wrote, which is not checked here.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | yes |  |
+| `name` | `string` | yes |  |
+| `arguments` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatToolCallSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arguments": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "arguments"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatSessionSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `title` | `string` | yes |  |
+| `assistant` | `"default" \| "workflows" \| "projects" \| "agents" \| "skills" \| "stories" \| "memory" \| "runs" \| "portfolio" \| "repos"` | yes | The assistant picked last. |
+| `projectId` | `string (uuid) \| null` | yes | The project the conversation is about. Null for none, or once the project is deleted. |
+| `model` | `string \| null` | yes | The model the person picked. Null for the default one. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+| `archivedAt` | `string (date-time) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatSessionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "assistant": {
+      "type": "string",
+      "enum": [
+        "default",
+        "workflows",
+        "projects",
+        "agents",
+        "skills",
+        "stories",
+        "memory",
+        "runs",
+        "portfolio",
+        "repos"
+      ]
+    },
+    "projectId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "archivedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "assistant",
+    "projectId",
+    "model",
+    "createdAt",
+    "updatedAt",
+    "archivedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatSessionMessageSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `sessionId` | `string (uuid)` | yes |  |
+| `seq` | `integer` | yes | The position in the session, from 1. |
+| `role` | `"user" \| "assistant" \| "tool"` | yes |  |
+| `content` | `string` | yes |  |
+| `toolCalls` | `object[]` | yes | The calls of an assistant message. Empty for other messages. |
+| `toolCallId` | `string \| null` | yes | The call a tool message answers. Null for other messages. |
+| `metadata` | `record<string, any> \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatSessionMessageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "sessionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "seq": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "user",
+        "assistant",
+        "tool"
+      ]
+    },
+    "content": {
+      "type": "string"
+    },
+    "toolCalls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "toolCallId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "metadata": {
+      "anyOf": [
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "sessionId",
+    "seq",
+    "role",
+    "content",
+    "toolCalls",
+    "toolCallId",
+    "metadata",
+    "createdAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CreateChatSessionInputSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | yes |  |
+| `assistant` | `"default" \| "workflows" \| "projects" \| "agents" \| "skills" \| "stories" \| "memory" \| "runs" \| "portfolio" \| "repos"` | yes |  |
+| `projectId` | `string (uuid) \| null` | yes |  |
+| `model` | `string \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of CreateChatSessionInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "title": {
+      "default": "New chat",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "assistant": {
+      "default": "default",
+      "type": "string",
+      "enum": [
+        "default",
+        "workflows",
+        "projects",
+        "agents",
+        "skills",
+        "stories",
+        "memory",
+        "runs",
+        "portfolio",
+        "repos"
+      ]
+    },
+    "projectId": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "model": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "title",
+    "assistant",
+    "projectId",
+    "model"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateChatSessionInputSchema
+
+Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | no |  |
+| `assistant` | `"default" \| "workflows" \| "projects" \| "agents" \| "skills" \| "stories" \| "memory" \| "runs" \| "portfolio" \| "repos"` | no |  |
+| `projectId` | `string (uuid) \| null` | no |  |
+| `model` | `string \| null` | no |  |
+| `archived` | `boolean` | no |  |
+
+<details>
+<summary>JSON Schema of UpdateChatSessionInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "assistant": {
+      "type": "string",
+      "enum": [
+        "default",
+        "workflows",
+        "projects",
+        "agents",
+        "skills",
+        "stories",
+        "memory",
+        "runs",
+        "portfolio",
+        "repos"
+      ]
+    },
+    "projectId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "archived": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AppendChatMessageSchema
+
+Type: `{ role: "user" } | { role: "assistant" } | { role: "tool" }`
+
+<details>
+<summary>JSON Schema of AppendChatMessageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "const": "user"
+        },
+        "content": {
+          "type": "string"
+        },
+        "metadata": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "const": "assistant"
+        },
+        "content": {
+          "type": "string"
+        },
+        "toolCalls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "arguments": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "const": "tool"
+        },
+        "content": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metadata": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "role",
+        "content",
+        "toolCallId"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
 ## errors
 
 Source: [`errors.ts`](../../v2/packages/contracts/src/errors.ts)
@@ -7602,7 +8199,7 @@ Type: `"manual" | "run" | "story_done" | "promotion" | "profile"`
 
 ### EMBEDDING_DIMENSIONS
 
-The length of every stored embedding vector. The database column has this size, so the model in `AI_EMBEDDING_MODEL` must return vectors of exactly this length (1536 fits OpenAI text-embedding-3-small). To change it: change this number, run `npm run db:generate -w @adlc/api` and commit the migration, then embed every memory item again. The migration has to drop the old vectors, because vectors of two sizes cannot be compared.
+The length of every stored embedding vector. The database column has this size, so the model in `AI_EMBEDDING_MODEL` must return vectors of exactly this length (1536 fits OpenAI text-embedding-3-small). To change it: change this number, run `npm run db:generate -w @adlc/api` and commit the migration, then embed every memory item again with `npm run memory:reindex`. The migration has to drop the old vectors (and their model, hash and time), because vectors of two sizes cannot be compared.
 
 ```json
 1536
@@ -8132,6 +8729,674 @@ Fields that are left out do not change.
       "type": "boolean"
     }
   },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MEMORY_MATCHES
+
+How a result was found: by meaning, by its words, or both.
+
+Values: `semantic`, `keyword`, `both`
+
+### MemoryMatchSchema
+
+Type: `"semantic" | "keyword" | "both"`
+
+<details>
+<summary>JSON Schema of MemoryMatchSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "semantic",
+    "keyword",
+    "both"
+  ]
+}
+```
+
+</details>
+
+### MAX_MEMORY_SEARCH_RESULTS
+
+```json
+50
+```
+
+### MemorySearchInputSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | `string` | yes |  |
+| `scope` | `"story" \| "project"` | no |  |
+| `storyId` | `string (uuid)` | no |  |
+| `kind` | `"note" \| "decision" \| "convention" \| "learning" \| "summary"` | no |  |
+| `status` | `"proposed" \| "accepted" \| "rejected" \| "archived"` | no | Accepted and proposed items when left out. |
+| `limit` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of MemorySearchInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "q": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "story",
+        "project"
+      ]
+    },
+    "storyId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "note",
+        "decision",
+        "convention",
+        "learning",
+        "summary"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "accepted",
+        "rejected",
+        "archived"
+      ]
+    },
+    "limit": {
+      "default": 20,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    }
+  },
+  "required": [
+    "q",
+    "limit"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MemorySearchResultSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `item` | `object` | yes | Its `source` says where the item came from. |
+| `score` | `number` | yes | From 0 to 1, higher is better. It ranks the results of one search; do not compare it between searches. |
+| `match` | `"semantic" \| "keyword" \| "both"` | yes |  |
+
+<details>
+<summary>JSON Schema of MemorySearchResultSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "item": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "story",
+            "project"
+          ]
+        },
+        "storyId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "note",
+            "decision",
+            "convention",
+            "learning",
+            "summary"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "accepted",
+            "rejected",
+            "archived"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "fileRefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "startLine": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "endLine": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "run",
+            "story_done",
+            "promotion",
+            "profile"
+          ]
+        },
+        "sourceRef": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "promotedFromId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdById": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decidedById": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decidedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decisionComment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "embeddingModel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "embeddedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "scope",
+        "storyId",
+        "kind",
+        "status",
+        "title",
+        "content",
+        "tags",
+        "pinned",
+        "fileRefs",
+        "source",
+        "sourceRef",
+        "promotedFromId",
+        "runId",
+        "createdById",
+        "decidedById",
+        "decidedAt",
+        "decisionComment",
+        "embeddingModel",
+        "embeddedAt",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "match": {
+      "type": "string",
+      "enum": [
+        "semantic",
+        "keyword",
+        "both"
+      ]
+    }
+  },
+  "required": [
+    "item",
+    "score",
+    "match"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MemorySearchSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `mode` | `"hybrid" \| "keyword"` | yes | `keyword` when no embedding model is set up or it could not be used. |
+| `results` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of MemorySearchSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "mode": {
+      "type": "string",
+      "enum": [
+        "hybrid",
+        "keyword"
+      ]
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "projectId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "story",
+                  "project"
+                ]
+              },
+              "storyId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "decision",
+                  "convention",
+                  "learning",
+                  "summary"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "proposed",
+                  "accepted",
+                  "rejected",
+                  "archived"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "fileRefs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "startLine": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "endLine": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "path"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "run",
+                  "story_done",
+                  "promotion",
+                  "profile"
+                ]
+              },
+              "sourceRef": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "promotedFromId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "runId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdById": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "decidedById": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "decidedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "decisionComment": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "embeddingModel": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "embeddedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "id",
+              "projectId",
+              "scope",
+              "storyId",
+              "kind",
+              "status",
+              "title",
+              "content",
+              "tags",
+              "pinned",
+              "fileRefs",
+              "source",
+              "sourceRef",
+              "promotedFromId",
+              "runId",
+              "createdById",
+              "decidedById",
+              "decidedAt",
+              "decisionComment",
+              "embeddingModel",
+              "embeddedAt",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "semantic",
+              "keyword",
+              "both"
+            ]
+          }
+        },
+        "required": [
+          "item",
+          "score",
+          "match"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "mode",
+    "results"
+  ],
   "additionalProperties": false
 }
 ```

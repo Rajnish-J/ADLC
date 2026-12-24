@@ -10,6 +10,8 @@ import {
   MEMORY_SOURCES,
   MEMORY_STATUSES,
   MemoryItemSchema,
+  MemorySearchInputSchema,
+  MemorySearchResultSchema,
   UpdateMemoryInputSchema,
 } from '@adlc/contracts'
 
@@ -119,5 +121,19 @@ describe('MemoryItemSchema', () => {
     expect(item).not.toHaveProperty('embeddingHash')
     expect(item).not.toHaveProperty('search')
     expect(item.embeddingModel).toBe('text-embedding-3-small')
+  })
+})
+
+describe('search', () => {
+  it('asks for 20 results unless told otherwise, and at most 50', () => {
+    expect(MemorySearchInputSchema.parse({ q: ' money ' })).toEqual({ q: 'money', limit: 20 })
+    expect(MemorySearchInputSchema.safeParse({ q: 'money', limit: 51 }).success).toBe(false)
+    expect(MemorySearchInputSchema.safeParse({ q: ' ' }).success).toBe(false)
+  })
+
+  it('gives every result a score and how it was found', () => {
+    const { shape } = MemorySearchResultSchema
+    expect(shape.match.options).toEqual(['semantic', 'keyword', 'both'])
+    expect(shape.score.safeParse(1.5).success).toBe(false)
   })
 })

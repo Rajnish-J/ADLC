@@ -29,6 +29,7 @@
     "db:down": "docker compose down",
     "db:migrate": "npm run build:packages && node scripts/with-env.mjs npm run db:migrate -w @adlc/api",
     "db:seed": "npm run build:packages && node scripts/with-env.mjs npm run db:seed -w @adlc/api",
+    "memory:reindex": "npm run build:packages && node scripts/with-env.mjs npm run memory:reindex -w @adlc/api --",
     "dev:api": "npm run build:packages && node scripts/with-env.mjs npm run dev -w @adlc/api",
     "dev:web": "npm run build:packages && node scripts/with-env.mjs npm run dev -w @adlc/web",
     "dev:orchestrator": "node scripts/with-env.mjs uv run --directory services/orchestrator python -m app --reload"

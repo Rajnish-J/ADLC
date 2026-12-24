@@ -61,13 +61,17 @@ could never refuse anyone.
   [#26](https://github.com/Rajnish-J/ADLC/issues/26)) must call the guard, and test a refused role. `updateProject()`
   in `v2/apps/api/src/projects/service.ts` is the example to follow.
 - `permissionChecks.test.ts` fails when a file in the API writes to the database without calling `assertCan()`, unless it
-  is on the test's list of exceptions: sign-in, sessions, access tokens, one's own profile (`users/service.ts`), the
-  seed and the audit writer. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
+  is on the test's list of exceptions: sign-in, sessions, access tokens, one's own profile (`users/service.ts`), one's
+  own chats (`chat/store.ts`), the seed, the memory reindex (`memory/reindex.ts`) and the audit writer. Chats are private
+  to their owner, and every query in the store is limited to that person. The reindex runs from the command line with no
+  signed-in person and only writes vectors. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
   checked. The test looks at whole files, so a second unchecked function in a file that has a check still needs a
   reviewer.
 - Every service that changes something also calls `recordAudit()` in the same transaction
   ([#16](https://github.com/Rajnish-J/ADLC/issues/16)). `auditCoverage.test.ts` fails when a file writes to the database
-  without it. It looks at whole files too.
+  without it. It looks at whole files too. Its exceptions are the seed, the memory reindex, which changes no data a
+  person wrote, and chats: keeping a conversation is not a change to platform data. What an assistant changes is audited
+  by the service that makes the change.
 - #20 must also keep the last owner of a project from being removed. The matrix does not cover that.
 - `loadProjectAccess()` does not find archived projects. Restoring one needs its own query.
 - The Python orchestrator needs the same rules ([#31](https://github.com/Rajnish-J/ADLC/issues/31)). It should get them

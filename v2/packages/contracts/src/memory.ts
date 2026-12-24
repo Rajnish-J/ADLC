@@ -28,7 +28,8 @@ export type MemorySource = z.infer<typeof MemorySourceSchema>
  * `AI_EMBEDDING_MODEL` must return vectors of exactly this length (1536 fits OpenAI text-embedding-3-small).
  *
  * To change it: change this number, run `npm run db:generate -w @adlc/api` and commit the migration, then embed every
- * memory item again. The migration has to drop the old vectors, because vectors of two sizes cannot be compared.
+ * memory item again with `npm run memory:reindex`. The migration has to drop the old vectors (and their model, hash and
+ * time), because vectors of two sizes cannot be compared.
  */
 export const EMBEDDING_DIMENSIONS = 1536
 
@@ -122,3 +123,37 @@ export const UpdateMemoryInputSchema = z.strictObject({
   pinned: z.boolean().optional(),
 })
 export type UpdateMemoryInput = z.input<typeof UpdateMemoryInputSchema>
+
+/** How a result was found: by meaning, by its words, or both. */
+export const MEMORY_MATCHES = ['semantic', 'keyword', 'both'] as const
+export const MemoryMatchSchema = z.enum(MEMORY_MATCHES)
+export type MemoryMatch = z.infer<typeof MemoryMatchSchema>
+
+export const MAX_MEMORY_SEARCH_RESULTS = 50
+
+export const MemorySearchInputSchema = z.strictObject({
+  q: z.string().trim().min(1).max(1_000),
+  scope: MemoryScopeSchema.optional(),
+  storyId: z.uuid().optional(),
+  kind: MemoryKindSchema.optional(),
+  /** Accepted and proposed items when left out. */
+  status: MemoryStatusSchema.optional(),
+  limit: z.int().min(1).max(MAX_MEMORY_SEARCH_RESULTS).default(20),
+})
+export type MemorySearchInput = z.input<typeof MemorySearchInputSchema>
+
+export const MemorySearchResultSchema = z.object({
+  /** Its `source` says where the item came from. */
+  item: MemoryItemSchema,
+  /** From 0 to 1, higher is better. It ranks the results of one search; do not compare it between searches. */
+  score: z.number().min(0).max(1),
+  match: MemoryMatchSchema,
+})
+export type MemorySearchResult = z.infer<typeof MemorySearchResultSchema>
+
+export const MemorySearchSchema = z.object({
+  /** `keyword` when no embedding model is set up or it could not be used. */
+  mode: z.enum(['hybrid', 'keyword']),
+  results: z.array(MemorySearchResultSchema),
+})
+export type MemorySearch = z.infer<typeof MemorySearchSchema>

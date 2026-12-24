@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "db:generate": "tsc -b ../../packages/contracts && drizzle-kit generate",
     "db:migrate": "tsx src/db/cli.ts migrate",
-    "db:seed": "tsx src/db/cli.ts seed"
+    "db:seed": "tsx src/db/cli.ts seed",
+    "memory:reindex": "tsx src/memory/cli.ts"
   },
   "dependencies": {
     "@adlc/contracts": "*",

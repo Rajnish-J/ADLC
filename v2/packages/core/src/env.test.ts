@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
 import {
   EnvError,
+  loadAiSettings,
   loadApiConfig,
   loadDatabaseUrl,
   loadPublicKeys,
@@ -123,4 +124,17 @@ it('requires the session secrets of each service in oauth mode only', () => {
   expect(() => requireOauthSecrets({ AUTH_JWKS: '{}' }, 'api')).not.toThrow()
   expect(() => requireOauthSecrets({ AUTH_MODE: 'dev' }, 'web')).not.toThrow()
   expect(() => requireOauthSecrets({ AUTH_MODE: 'dev' }, 'api')).not.toThrow()
+})
+
+describe('loadAiSettings', () => {
+  const ai = { AI_BASE_URL: 'http://localhost:11434/v1', AI_API_KEY: 'k', AI_CHAT_MODEL: 'chat' }
+
+  it('needs only the AI variables, and gives null without them', () => {
+    expect(loadAiSettings({})).toBeNull()
+    expect(loadAiSettings({ ...ai, AI_EMBEDDING_MODEL: 'embed' })).toMatchObject({ embeddingModel: 'embed' })
+  })
+
+  it('refuses a partly configured provider', () => {
+    expect(problemsOf(() => loadAiSettings({ AI_API_KEY: 'k' }))).toHaveLength(2)
+  })
 })

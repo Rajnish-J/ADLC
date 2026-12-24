@@ -61,14 +61,14 @@ Chat sessions and messages are persisted. Memory search uses pgvector when embed
 
 - [x] No Azure env var or SDK is imported.
 - [ ] Chat streams and calls tools against a fake provider in tests.
-- [ ] Memory search works with and without embeddings.
+- [x] Memory search works with and without embeddings.
 - [ ] Assistants cannot bypass approval cards.
 
 ## Tasks
 
 - [x] #52 [AI] Provider-agnostic OpenAI-compatible model client
 - [ ] #17 [AI] Specialist assistant framework
-- [ ] #18 [AI] Chat persistence and embeddings-backed memory search
+- [x] #18 [AI] Chat persistence and embeddings-backed memory search
 
 ## Risks and open questions
 
