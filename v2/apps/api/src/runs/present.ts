@@ -1,0 +1,33 @@
+// Rows of the run tables, in the shapes of the contracts.
+import type { Run, RunChanges, RunEvaluation, RunEvent, RunStep } from '@adlc/contracts'
+import type { runChanges, runEvaluations, runEvents, runs, runSteps } from '../db/schema.js'
+
+const iso = (date: Date) => date.toISOString()
+const isoOrNull = (date: Date | null) => date?.toISOString() ?? null
+
+export const toRun = (row: typeof runs.$inferSelect): Run => ({
+  ...row,
+  createdAt: iso(row.createdAt),
+  claimedAt: isoOrNull(row.claimedAt),
+  startedAt: isoOrNull(row.startedAt),
+  finishedAt: isoOrNull(row.finishedAt),
+  updatedAt: iso(row.updatedAt),
+})
+
+export const toStep = (row: typeof runSteps.$inferSelect): RunStep => ({
+  ...row,
+  startedAt: isoOrNull(row.startedAt),
+  finishedAt: isoOrNull(row.finishedAt),
+})
+
+export const toEvent = (row: typeof runEvents.$inferSelect): RunEvent => ({ ...row, at: iso(row.at) })
+
+export const toEvaluation = (row: typeof runEvaluations.$inferSelect): RunEvaluation => ({
+  ...row,
+  createdAt: iso(row.createdAt),
+})
+
+export const toChanges = (row: typeof runChanges.$inferSelect): RunChanges => ({
+  ...row,
+  updatedAt: iso(row.updatedAt),
+})

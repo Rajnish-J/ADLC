@@ -9,7 +9,10 @@ import { sendError, sendNotFound } from './errors.js'
 import { EventBus } from './events/bus.js'
 import { eventRoutes } from './events/routes.js'
 import { healthRoutes, type HealthProbes } from './health.js'
+import { OrchestratorClient, type OrchestratorOptions } from './orchestrator/client.js'
+import { orchestratorRoutes } from './orchestrator/internalRoutes.js'
 import { projectRoutes } from './projects/routes.js'
+import { runRoutes } from './runs/routes.js'
 import { storyRoutes } from './stories/routes.js'
 import { userRoutes } from './users/routes.js'
 
@@ -19,6 +22,8 @@ export interface AppOptions {
   /** What GET /healthz checks. Without it the route does not exist. */
   health?: HealthProbes
   bus?: EventBus
+  /** Who carries out changes of runs. Without it they answer 503, and the orchestrator has no route to call. */
+  orchestrator?: OrchestratorOptions
   /** How often an open event stream gets a sign of life. */
   heartbeatMs?: number
 }
@@ -44,6 +49,10 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
     if (auth.devSignIn) app.register(devAuthRoutes, auth)
 
     const { bus = new EventBus(), heartbeatMs } = options
+    const orchestrator = options.orchestrator ? new OrchestratorClient(options.orchestrator) : null
+    if (options.orchestrator) {
+      app.register(orchestratorRoutes, { db: auth.db, bus, token: options.orchestrator.token })
+    }
     const signedIn = async (v1: FastifyInstance) => {
       // Every route below needs a signed-in caller.
       v1.addHook('onRequest', requireUser(auth))
@@ -52,6 +61,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(tokenRoutes, routeOptions)
       v1.register(projectRoutes, routeOptions)
       v1.register(storyRoutes, routeOptions)
+      v1.register(runRoutes, { db: auth.db, bus, orchestrator })
       v1.register(auditRoutes, routeOptions)
       v1.register(eventRoutes, { db: auth.db, bus, heartbeatMs })
     }

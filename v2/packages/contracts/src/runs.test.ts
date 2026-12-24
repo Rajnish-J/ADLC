@@ -9,6 +9,8 @@ import {
   RunEventSchema,
   RunOriginSchema,
   RunRatingSchema,
+  RunListQuerySchema,
+  StartRunInputSchema,
   RunStatusSchema,
   RunStepStatusSchema,
   STEP_ASSIGNMENT_STATUSES,
@@ -90,5 +92,22 @@ describe('changes', () => {
     const commit = { sha: 'de5bbc8', message: 'Fix', committedAt: null }
     expect(RunCommitSchema.safeParse(commit).success).toBe(true)
     expect(RunCommitSchema.safeParse({ ...commit, sha: 'HEAD' }).success).toBe(false)
+  })
+})
+
+describe('run requests', () => {
+  const start = { workflowId: '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33', harness: 'claude-code' }
+
+  it('needs a story or a prompt, and a story for a task', () => {
+    expect(StartRunInputSchema.safeParse({ ...start, storyNumber: 1, taskNumber: 2 }).success).toBe(true)
+    expect(StartRunInputSchema.safeParse({ ...start, prompt: 'Fix the typo' }).success).toBe(true)
+    for (const bad of [start, { ...start, prompt: '  ' }, { ...start, prompt: 'x', taskNumber: 1 }]) {
+      expect(StartRunInputSchema.safeParse(bad).success).toBe(false)
+    }
+  })
+
+  it('reads the list query from text, with a default page size', () => {
+    expect(RunListQuerySchema.parse({ storyNumber: '3' })).toEqual({ storyNumber: 3, limit: 50 })
+    expect(RunListQuerySchema.safeParse({ limit: '101' }).success).toBe(false)
   })
 })

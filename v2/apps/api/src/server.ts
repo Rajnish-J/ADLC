@@ -21,7 +21,11 @@ try {
   const { db, close } = openDb(config.databaseUrl)
   const app = buildApp(
     publicKeys ? { db, publicKeys, issuer: config.webUrl, devSignIn: config.authMode === 'dev' } : undefined,
-    { logger: LOGGER, health: healthProbes(db, config.orchestratorUrl) },
+    {
+      logger: LOGGER,
+      health: healthProbes(db, config.orchestratorUrl),
+      orchestrator: { url: config.orchestratorUrl, token: config.orchestratorToken },
+    },
   )
   app.addHook('onClose', close)
   if (missing.length > 0) app.log.info(`Not configured (optional): ${missing.join(', ')}`)

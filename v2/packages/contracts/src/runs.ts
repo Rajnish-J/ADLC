@@ -1,5 +1,6 @@
 // Runs: one execution of a workflow, with its steps, assignments, verdicts, changes and feedback.
 import { z } from 'zod'
+import { RunEventSchema } from './runEvents.js'
 import { HarnessIdSchema, NodeKindSchema, SlugSchema, WorkflowSpecSchema } from './workflowSpec.js'
 
 /**
@@ -238,3 +239,98 @@ export const RunFeedbackSchema = z.object({
   updatedAt: z.iso.datetime(),
 })
 export type RunFeedback = z.infer<typeof RunFeedbackSchema>
+
+// The gateway's run endpoints (/api/v1/projects/:key/runs).
+
+/** The VS Code window a run is for. */
+export const RunClientIdSchema = z.string().regex(/^[\w-]{8,64}$/)
+
+/** The body of POST /projects/:key/runs. A run works on a story, or is a quick fix that only has a prompt. */
+export const StartRunInputSchema = z
+  .strictObject({
+    workflowId: z.uuid(),
+    harness: HarnessIdSchema,
+    storyNumber: z.int().positive().optional(),
+    /** A task of that story. */
+    taskNumber: z.int().positive().optional(),
+    /** The quick fix to make, or extra instructions for the story. */
+    prompt: z.string().trim().min(1).max(4_000).optional(),
+    model: z.string().min(1).max(120).optional(),
+    /** The VS Code window to send the run to. */
+    clientId: RunClientIdSchema.optional(),
+  })
+  .refine((input) => input.storyNumber !== undefined || input.prompt !== undefined, {
+    path: ['prompt'],
+    message: 'Pick a story or describe the fix.',
+  })
+  .refine((input) => input.taskNumber === undefined || input.storyNumber !== undefined, {
+    path: ['storyNumber'],
+    message: 'A task needs its story.',
+  })
+export type StartRunInput = z.infer<typeof StartRunInputSchema>
+
+/** The body of POST /projects/:key/runs/:id/claim. */
+export const ClaimRunInputSchema = z.strictObject({ clientId: RunClientIdSchema })
+export type ClaimRunInput = z.infer<typeof ClaimRunInputSchema>
+
+/** The body of POST /projects/:key/runs/:id/cancel. It may be left out. */
+export const CancelRunInputSchema = z.strictObject({ reason: z.string().trim().min(1).max(2_000).optional() })
+export type CancelRunInput = z.infer<typeof CancelRunInputSchema>
+
+/** The body of POST /projects/:key/runs/:id/approval. */
+export const ApproveRunInputSchema = z.strictObject({
+  /** The paused step being decided, so that a later pause is never approved by mistake. */
+  stepId: z.string().min(1).max(200),
+  approved: z.boolean(),
+  comment: z.string().trim().min(1).max(2_000).optional(),
+})
+export type ApproveRunInput = z.infer<typeof ApproveRunInputSchema>
+
+export const RUN_PAGE_SIZE = 50
+export const RUN_PAGE_SIZE_MAX = 100
+
+/** The query of GET /projects/:key/runs. */
+export const RunListQuerySchema = z.strictObject({
+  status: RunStatusSchema.optional(),
+  storyNumber: z.coerce.number().int().positive().max(999_999_999).optional(),
+  limit: z.coerce.number().int().min(1).max(RUN_PAGE_SIZE_MAX).default(RUN_PAGE_SIZE),
+  /** The `nextCursor` of the page before this one. */
+  before: z.uuid().optional(),
+})
+export type RunListQuery = z.infer<typeof RunListQuerySchema>
+
+/** The answer of GET /projects/:key/runs. */
+export const RunListSchema = z.object({
+  /** Newest first. */
+  runs: z.array(RunSchema),
+  /** Send it as `before` to get older runs. Null on the last page. */
+  nextCursor: z.uuid().nullable(),
+})
+export type RunList = z.infer<typeof RunListSchema>
+
+/** The most events a run's detail holds. */
+export const RUN_DETAIL_EVENTS_MAX = 1_000
+
+/** The answer of GET /projects/:key/runs/:id. */
+export const RunDetailSchema = z.object({
+  run: RunSchema,
+  steps: z.array(RunStepSchema),
+  /** In order. Only the latest ones when there are more than 1000. */
+  events: z.array(RunEventSchema),
+  eventsTruncated: z.boolean(),
+  evaluations: z.array(RunEvaluationSchema),
+  /** Null until the run reports what it changed. */
+  changes: RunChangesSchema.nullable(),
+})
+export type RunDetail = z.infer<typeof RunDetailSchema>
+
+/**
+ * The body of POST /internal/runs/:id/changed, which the orchestrator calls after it changes a run. With a `stepId`,
+ * one step of the run changed.
+ */
+export const RunChangedInputSchema = z.strictObject({
+  /** What happened, for example started or completed. */
+  action: z.string().min(1).max(100),
+  stepId: z.string().min(1).max(200).optional(),
+})
+export type RunChangedInput = z.infer<typeof RunChangedInputSchema>
