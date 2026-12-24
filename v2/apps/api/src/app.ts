@@ -4,6 +4,8 @@ import Fastify, { type FastifyInstance, type FastifyLoggerOptions, type FastifyS
 import { createAiClient } from './ai/client.js'
 import { aiRoutes } from './ai/routes.js'
 import { auditRoutes } from './audit/routes.js'
+import { approvalKey } from './chat/approvals.js'
+import { chatRoutes } from './chat/routes.js'
 import { requireUser } from './auth/bearer.js'
 import { devAuthRoutes } from './auth/devRoutes.js'
 import { internalAuthRoutes, type InternalAuthOptions } from './auth/routes.js'
@@ -60,11 +62,13 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
     if (options.orchestrator) {
       app.register(orchestratorRoutes, { db: auth.db, bus, token: options.orchestrator.token })
     }
+    const ai = createAiClient(options.ai ?? null)
+    const cardKey = approvalKey(options.orchestrator?.token ?? null)
     const signedIn = async (v1: FastifyInstance) => {
       // Every route below needs a signed-in caller.
       v1.addHook('onRequest', requireUser(auth))
       const routeOptions: RouteOptions = { ...auth, bus }
-      v1.register(aiRoutes, { ai: createAiClient(options.ai ?? null) })
+      v1.register(aiRoutes, { ai })
       v1.register(userRoutes, routeOptions)
       v1.register(orgRoutes, routeOptions)
       v1.register(tokenRoutes, routeOptions)
@@ -72,6 +76,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(storyRoutes, routeOptions)
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })
+      v1.register(chatRoutes, { db: auth.db, bus, orchestrator, ai, approvalKey: cardKey, heartbeatMs })
       v1.register(auditRoutes, routeOptions)
       v1.register(eventRoutes, { db: auth.db, bus, heartbeatMs })
     }

@@ -18,6 +18,12 @@ export interface RequestOrigin {
 export const clientOf = ({ authMethod, client }: RequestOrigin): AuditClient =>
   client ?? (authMethod === 'token' ? 'api' : 'web')
 
+/** The client to record for a change that the person approved or submitted in a chat. */
+export const chatClientOf = (origin: RequestOrigin): AuditClient => {
+  const client = clientOf(origin)
+  return client === 'web' || client === 'extension' || client === 'api' ? `${client}:chat` : client
+}
+
 export type NewAuditEntry = Omit<typeof auditLog.$inferInsert, 'id' | 'createdAt'>
 
 /**

@@ -2,7 +2,7 @@
 issue: 18
 title: "[AI] Chat persistence and embeddings-backed memory search"
 url: https://github.com/Rajnish-J/ADLC/issues/18
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#67 [Spec] AI assistants and model provider"

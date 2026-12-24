@@ -33,8 +33,8 @@ export const StoryActivitySchema = z.object({
 })
 export type StoryActivity = z.infer<typeof StoryActivitySchema>
 
-/** Where a change came from. */
-export const AUDIT_CLIENTS = ['web', 'extension', 'api'] as const
+/** Where a change came from. Those that end in `:chat` were made through an assistant, after a person approved them. */
+export const AUDIT_CLIENTS = ['web', 'extension', 'api', 'web:chat', 'extension:chat', 'api:chat'] as const
 export const AuditClientSchema = z.enum(AUDIT_CLIENTS)
 export type AuditClient = z.infer<typeof AuditClientSchema>
 

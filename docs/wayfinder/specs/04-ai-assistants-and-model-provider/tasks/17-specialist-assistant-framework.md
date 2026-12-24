@@ -25,12 +25,12 @@ As a user, I want specialist assistants that can draft and change platform data 
 
 ## Acceptance criteria
 
-- [ ] Assistants: default, workflows, projects, agents, skills, stories, memory, runs, portfolio, repos.
-- [ ] Tools are filtered by the caller's permissions.
-- [ ] New artifacts are drafted first and created only after Review and submit.
-- [ ] Mutations require a signed Approve/Reject card that the model cannot bypass.
-- [ ] Every change is audited with `via: web:chat` or `extension:chat`.
-- [ ] Tests cover tool filtering, draft submit and approval enforcement.
+- [x] Assistants: default, workflows, projects, agents, skills, stories, memory, runs, portfolio, repos.
+- [x] Tools are filtered by the caller's permissions.
+- [x] New artifacts are drafted first and created only after Review and submit.
+- [x] Mutations require a signed Approve/Reject card that the model cannot bypass.
+- [x] Every change is audited with `via: web:chat` or `extension:chat`.
+- [x] Tests cover tool filtering, draft submit and approval enforcement.
 
 ## Notes
 

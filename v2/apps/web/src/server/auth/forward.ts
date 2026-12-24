@@ -7,6 +7,8 @@ import { readWebAuth, requestSession } from './webAuth.ts'
 const PREFIX = `${API_BASE_PATH}/`
 /** Stays open for as long as the browser listens. */
 const EVENTS_PATH = `${PREFIX}events`
+/** An assistant's answer, which can take minutes. */
+const CHAT_STREAM_PATH = /^\/chat\/sessions\/[^/]+\/(turns|approvals)$/
 const TIMEOUT_MS = 30_000
 /** Only these headers cross, so the browser's Cookie and Authorization never reach the API. */
 const REQUEST_HEADERS = ['accept', 'content-type']
@@ -30,6 +32,10 @@ function apiPath(pathname: string): string | null {
   return pathname
 }
 
+/** Whether the answer is a stream that stays open. */
+const isStreamed = (method: string, path: string) =>
+  method === 'POST' ? CHAT_STREAM_PATH.test(path.slice(API_BASE_PATH.length)) : method === 'GET' && path === EVENTS_PATH
+
 const pick = (from: Headers, names: readonly string[]) => {
   const result = new Headers()
   for (const name of names) {
@@ -50,7 +56,7 @@ export async function forwardToApi(request: Request): Promise<Response> {
   const headers = pick(request.headers, REQUEST_HEADERS)
   headers.set('authorization', `Bearer ${await mintBearer(auth, session)}`)
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
-  const isStream = request.method === 'GET' && path === EVENTS_PATH
+  const isStream = isStreamed(request.method, path)
   const timeout = new AbortController()
   const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS)
   let response: Response

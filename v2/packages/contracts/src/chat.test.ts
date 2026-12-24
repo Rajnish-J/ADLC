@@ -4,6 +4,8 @@ import {
   CHAT_ASSISTANTS,
   CHAT_ROLES,
   CreateChatSessionInputSchema,
+  DRAFT_KINDS,
+  DRAFT_SCHEMAS,
   UpdateChatSessionInputSchema,
 } from '@adlc/contracts'
 
@@ -59,5 +61,17 @@ describe('message input', () => {
     expect(AppendChatMessageSchema.safeParse({ role: 'user', content: '', toolCalls: [call] }).success).toBe(false)
     expect(AppendChatMessageSchema.safeParse({ role: 'tool', content: '' }).success).toBe(false)
     expect(AppendChatMessageSchema.safeParse({ role: 'system', content: '' }).success).toBe(false)
+  })
+})
+
+describe('drafts', () => {
+  it('have a schema for every kind', () => {
+    expect(Object.keys(DRAFT_SCHEMAS)).toEqual([...DRAFT_KINDS])
+  })
+
+  it('hold stories with their tasks', () => {
+    const { stories } = DRAFT_SCHEMAS.stories.parse({ stories: [{ title: 'One', tasks: [{ title: 'Test' }] }] })
+    expect(stories).toMatchObject([{ title: 'One', status: 'draft', tasks: [{ title: 'Test', description: '' }] }])
+    expect(DRAFT_SCHEMAS.stories.safeParse({ stories: [] }).success).toBe(false)
   })
 })

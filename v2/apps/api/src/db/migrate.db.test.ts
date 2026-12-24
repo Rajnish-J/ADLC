@@ -29,6 +29,7 @@ describe('migrations', () => {
       ...[
         'agents',
         'audit_log',
+        'chat_drafts',
         'chat_messages',
         'chat_sessions',
         'git_connections',
