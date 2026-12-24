@@ -5,6 +5,7 @@ import { requireUser } from './auth/bearer.js'
 import { devAuthRoutes } from './auth/devRoutes.js'
 import { internalAuthRoutes, type InternalAuthOptions } from './auth/routes.js'
 import { tokenRoutes } from './auth/tokenRoutes.js'
+import { catalogRoutes } from './catalog/routes.js'
 import { sendError, sendNotFound } from './errors.js'
 import { EventBus } from './events/bus.js'
 import { eventRoutes } from './events/routes.js'
@@ -22,7 +23,7 @@ export interface AppOptions {
   /** What GET /healthz checks. Without it the route does not exist. */
   health?: HealthProbes
   bus?: EventBus
-  /** Who carries out changes of runs. Without it they answer 503, and the orchestrator has no route to call. */
+  /** Who changes runs and the catalog. Without it they answer 503, and the orchestrator has no route to call. */
   orchestrator?: OrchestratorOptions
   /** How often an open event stream gets a sign of life. */
   heartbeatMs?: number
@@ -62,6 +63,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(projectRoutes, routeOptions)
       v1.register(storyRoutes, routeOptions)
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
+      v1.register(catalogRoutes, { db: auth.db, orchestrator })
       v1.register(auditRoutes, routeOptions)
       v1.register(eventRoutes, { db: auth.db, bus, heartbeatMs })
     }
