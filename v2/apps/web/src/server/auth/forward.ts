@@ -1,9 +1,12 @@
-// The BFF proxy: /api/v1/<path> in the browser is <path> at the API, with a bearer in place of the cookie.
+// The BFF proxy: /api/v1/<path> in the browser is the same path at the API, with a bearer in place of the cookie.
 import 'server-only'
+import { API_BASE_PATH } from '@adlc/contracts'
 import { mintBearer } from './apiClient.ts'
 import { readWebAuth, requestSession } from './webAuth.ts'
 
-const PREFIX = '/api/v1/'
+const PREFIX = `${API_BASE_PATH}/`
+/** Stays open for as long as the browser listens. */
+const EVENTS_PATH = `${PREFIX}events`
 const TIMEOUT_MS = 30_000
 /** Only these headers cross, so the browser's Cookie and Authorization never reach the API. */
 const REQUEST_HEADERS = ['accept', 'content-type']
@@ -24,7 +27,7 @@ function apiPath(pathname: string): string | null {
   } catch {
     return null
   }
-  return `/${segments.join('/')}`
+  return pathname
 }
 
 const pick = (from: Headers, names: readonly string[]) => {
@@ -47,6 +50,9 @@ export async function forwardToApi(request: Request): Promise<Response> {
   const headers = pick(request.headers, REQUEST_HEADERS)
   headers.set('authorization', `Bearer ${await mintBearer(auth, session)}`)
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
+  const isStream = request.method === 'GET' && path === EVENTS_PATH
+  const timeout = new AbortController()
+  const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS)
   let response: Response
   try {
     response = await fetch(new URL(path + search, auth.apiUrl), {
@@ -56,12 +62,18 @@ export async function forwardToApi(request: Request): Promise<Response> {
       // Needed to send a body as it arrives.
       duplex: 'half',
       redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      // A browser that leaves ends its stream at the API too.
+      signal: isStream ? AbortSignal.any([timeout.signal, request.signal]) : AbortSignal.timeout(TIMEOUT_MS),
     } as RequestInit)
   } catch {
     return answer(502, 'api_unavailable', 'The service is not available right now. Try again later.')
+  } finally {
+    // For a stream, the limit covers only the time until it opens.
+    clearTimeout(timer)
   }
   const result = pick(response.headers, RESPONSE_HEADERS)
-  result.set('cache-control', 'no-store')
+  result.set('cache-control', isStream ? 'no-store, no-transform' : 'no-store')
+  // Compressing or buffering would hold events back.
+  if (isStream) result.set('x-accel-buffering', 'no')
   return new Response(response.body, { status: response.status, headers: result })
 }

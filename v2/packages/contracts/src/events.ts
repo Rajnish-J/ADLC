@@ -1,0 +1,30 @@
+// Live events, sent over Server-Sent Events by GET /api/v1/events. They carry ids only, and clients fetch what changed.
+// So a client that missed some events loads again when it reconnects, and never shows old data.
+import { z } from 'zod'
+import { PROJECT_KEY_PATTERN } from './projects.js'
+
+/** Every route for signed-in people starts with this. */
+export const API_BASE_PATH = '/api/v1'
+
+/** The `event:` name of every live event. */
+export const PLATFORM_EVENT = 'platform'
+
+/** The first event of every connection. */
+export const ReadyEventSchema = z.object({ type: z.literal('ready') })
+
+/** Something about a project itself changed. */
+export const ProjectChangedEventSchema = z.object({
+  type: z.literal('project.changed'),
+  projectKey: z.string().regex(PROJECT_KEY_PATTERN),
+  /** What happened, for example updated. */
+  action: z.string().min(1),
+  /** Null when the platform did it. */
+  actorId: z.uuid().nullable(),
+})
+
+/** Everything the stream sends. The tasks that add endpoints add their events here. */
+export const PlatformEventSchema = z.discriminatedUnion('type', [ReadyEventSchema, ProjectChangedEventSchema])
+export type PlatformEvent = z.infer<typeof PlatformEventSchema>
+
+/** An event about one project. Only people who may see the project get it. */
+export type ProjectEvent = Exclude<PlatformEvent, { type: 'ready' }>

@@ -143,11 +143,8 @@ export function signOutEverywhere(db: Db, sid: string, revokeTokens: boolean): P
   })
 }
 
-/**
- * The user of a live session, their organization and whether the sign-in is recent, or null. Using a session slides
- * its expiry.
- */
-export async function useSession(db: Db, sid: string, userId: string) {
+/** The user of a live session, their organization and whether the sign-in is recent, or null. Changes nothing. */
+export async function findSession(db: Pick<Db, 'select'>, sid: string, userId: string) {
   const [found] = await db
     .select({
       user: users,
@@ -159,6 +156,12 @@ export async function useSession(db: Db, sid: string, userId: string) {
     .innerJoin(users, eq(users.id, sessions.userId))
     .innerJoin(organizations, eq(organizations.id, users.orgId))
     .where(and(eq(sessions.id, sid), eq(sessions.userId, userId), isLive(), isNull(users.deletedAt)))
+  return found ?? null
+}
+
+/** The same, for a request. Using a session slides its expiry. */
+export async function useSession(db: Db, sid: string, userId: string) {
+  const found = await findSession(db, sid, userId)
   if (!found) return null
   // Written at most once a minute.
   await db

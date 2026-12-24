@@ -5,6 +5,7 @@ import { clientOf, recordAudit, type RequestOrigin } from '../audit/record.js'
 import { assertCan, loadProjectAccess, type ProjectAccess } from '../auth/access.js'
 import type { Db } from '../db/client.js'
 import { projects } from '../db/schema.js'
+import type { EventBus } from '../events/bus.js'
 
 const toDetails = ({ project, actor }: ProjectAccess): ProjectDetails => ({
   project: {
@@ -23,13 +24,16 @@ export async function getProject(db: Db, me: Me, key: string): Promise<ProjectDe
   return toDetails(await loadProjectAccess(db, me, key))
 }
 
-export function updateProject(
+/** With a bus, tells open clients about the change once it is saved. */
+export async function updateProject(
   db: Db,
   { me, ...origin }: { me: Me } & RequestOrigin,
   key: string,
   input: UpdateProjectInput,
+  bus?: EventBus,
 ): Promise<ProjectDetails> {
-  return db.transaction(async (tx) => {
+  let changed: typeof projects.$inferSelect | undefined
+  const details = await db.transaction(async (tx) => {
     const access = await loadProjectAccess(tx, me, key)
     assertCan(access.actor, 'project.update')
 
@@ -55,6 +59,12 @@ export function updateProject(
       after: { ...valuesOf(project!), authMethod: origin.authMethod },
       client: clientOf(origin),
     })
+    changed = project
     return toDetails({ ...access, project: project! })
   })
+  if (changed) {
+    const event = { type: 'project.changed', projectKey: changed.key, action: 'updated', actorId: me.user.id } as const
+    bus?.publish({ orgId: changed.orgId, projectId: changed.id, event })
+  }
+  return details
 }

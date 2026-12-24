@@ -8,6 +8,7 @@ import {
 import type { PublicSigningKey } from '@adlc/core/env'
 import type { FastifyInstance, onRequestAsyncHookHandler } from 'fastify'
 import type { Db } from '../db/client.js'
+import { describeFailure } from '../errors.js'
 import { internalTokenVerifier } from './internalToken.js'
 import { signOut, signOutEverywhere, startSession } from './sessions.js'
 import { signIn, SignInRefused } from './signIn.js'
@@ -82,10 +83,4 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
     }
     return reply.code(204).send()
   })
-}
-
-export function describeFailure(error: unknown): string {
-  const cause = error instanceof Error ? (error.cause ?? error) : error
-  if (!(cause instanceof Error)) return 'unknown error'
-  return 'code' in cause ? `${cause.name} ${String(cause.code)}` : cause.name
 }

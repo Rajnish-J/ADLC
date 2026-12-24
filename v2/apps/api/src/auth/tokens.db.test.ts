@@ -70,7 +70,7 @@ const call = (method: Method, url: string, authorization: string, payload?: obje
   app.inject({ method, url, headers: { authorization }, ...(payload ? { payload } : {}) })
 
 async function newToken(session: string, payload: object = { name: 'Laptop' }) {
-  const response = await call('POST', '/tokens', session, payload)
+  const response = await call('POST', '/api/v1/tokens', session, payload)
   expect(response.statusCode).toBe(201)
   const { token, accessToken } = response.json<{ token: string; accessToken: { id: string; expiresAt: string } }>()
   return { ...accessToken, token, bearer: `Bearer ${token}` }
@@ -81,7 +81,7 @@ const stored = async (id: string) =>
 const change = (id: string, values: Record<string, unknown>) =>
   db.update(personalAccessTokens).set(values).where(eq(personalAccessTokens.id, id))
 const listed = async (session: string) =>
-  (await call('GET', '/tokens', session)).json<{ tokens: { id: string }[] }>().tokens.map((token) => token.id)
+  (await call('GET', '/api/v1/tokens', session)).json<{ tokens: { id: string }[] }>().tokens.map((token) => token.id)
 /** Audit entries are never deleted, so each test reads only its own user's. */
 const audit = (userId: string) => db.select().from(auditLog).where(eq(auditLog.actorId, userId)).orderBy(auditLog.id)
 
@@ -96,7 +96,7 @@ it('creates a prefixed token that is shown once and stored only as a hash', asyn
   expect(JSON.stringify(row)).not.toContain(created.token)
   expect(row.lastUsedAt).toBeNull()
 
-  const list = await call('GET', '/tokens', ada.session)
+  const list = await call('GET', '/api/v1/tokens', ada.session)
   expect(list.body).not.toContain(created.token)
   expect(list.body).not.toContain(row.tokenHash)
 })
@@ -115,11 +115,11 @@ it.each([
 it('refuses a token without a name or with a lifetime that is not offered', async () => {
   const ada = await person()
   for (const payload of [{}, { name: ' ' }, { name: 'x', expiresInDays: null }, { name: 'x', expiresInDays: 1 }]) {
-    expect((await call('POST', '/tokens', ada.session, payload)).statusCode).toBe(400)
+    expect((await call('POST', '/api/v1/tokens', ada.session, payload)).statusCode).toBe(400)
   }
   const notJson = await app.inject({
     method: 'POST',
-    url: '/tokens',
+    url: '/api/v1/tokens',
     headers: { authorization: ada.session, 'content-type': 'application/json' },
     payload: '{',
   })
@@ -134,23 +134,23 @@ it('needs a sign-in from the last 10 minutes to create, which rotation does not 
     .set({ createdAt: sql`now() - interval '11 minutes'` })
     .where(eq(sessions.id, ada.sid))
 
-  const late = await call('POST', '/tokens', ada.session, { name: 'Another' })
+  const late = await call('POST', '/api/v1/tokens', ada.session, { name: 'Another' })
   expect([late.statusCode, late.json().error]).toEqual([403, 'recent_sign_in_required'])
 
   const sid = hashSessionId((await rotateSession(db, ada.sid))!)
   const rotated = await sign({ sub: ada.userId, sid }, 'adlc-api', 300)
-  expect((await call('POST', '/tokens', rotated, { name: 'Another' })).statusCode).toBe(403)
+  expect((await call('POST', '/api/v1/tokens', rotated, { name: 'Another' })).statusCode).toBe(403)
 
   // Listing and revoking do not ask for it.
   expect(await listed(rotated)).toEqual([created.id])
-  expect((await call('DELETE', `/tokens/${created.id}`, rotated)).statusCode).toBe(204)
+  expect((await call('DELETE', `/api/v1/tokens/${created.id}`, rotated)).statusCode).toBe(204)
 })
 
 it('signs in on the API, records authMethod = token and when the token was last used', async () => {
   const ada = await person()
   const { id, bearer } = await newToken(ada.session)
 
-  const me = await call('GET', '/me', bearer)
+  const me = await call('GET', '/api/v1/me', bearer)
   expect(me.statusCode).toBe(200)
   expect(me.json().user.id).toBe(ada.userId)
   expect((await call('GET', '/test/caller', bearer)).json()).toEqual({ authMethod: 'token' })
@@ -159,10 +159,10 @@ it('signs in on the API, records authMethod = token and when the token was last 
   expect(first).not.toBeNull()
 
   // Written at most once a minute.
-  await call('GET', '/me', bearer)
+  await call('GET', '/api/v1/me', bearer)
   expect((await stored(id)).lastUsedAt).toEqual(first)
   await change(id, { lastUsedAt: sql`now() - interval '2 minutes'` })
-  await call('GET', '/me', bearer)
+  await call('GET', '/api/v1/me', bearer)
   expect((await stored(id)).lastUsedAt!.getTime()).toBeGreaterThanOrEqual(first.getTime())
 })
 
@@ -172,9 +172,9 @@ it('refuses a token that is unknown, expired, revoked or whose user is deleted',
   const revoked = await newToken(ada.session)
   const orphaned = await newToken(ada.session)
   await change(expired.id, { expiresAt: sql`now() - interval '1 second'` })
-  expect((await call('DELETE', `/tokens/${revoked.id}`, ada.session)).statusCode).toBe(204)
+  expect((await call('DELETE', `/api/v1/tokens/${revoked.id}`, ada.session)).statusCode).toBe(204)
 
-  const status = async (bearer: string) => (await call('GET', '/me', bearer)).statusCode
+  const status = async (bearer: string) => (await call('GET', '/api/v1/me', bearer)).statusCode
   expect(await status(expired.bearer)).toBe(401)
   expect(await status(revoked.bearer)).toBe(401)
   expect(await status(`Bearer sdlc_pat_${'a'.repeat(43)}`)).toBe(401)
@@ -193,10 +193,10 @@ it('does not let a token list, create or revoke other tokens, or use the interna
   const other = await newToken(ada.session)
 
   for (const response of [
-    await call('GET', '/tokens', token.bearer),
-    await call('POST', '/tokens', token.bearer, { name: 'More' }),
-    await call('DELETE', `/tokens/${other.id}`, token.bearer),
-    await call('DELETE', `/tokens/${randomUUID()}`, token.bearer),
+    await call('GET', '/api/v1/tokens', token.bearer),
+    await call('POST', '/api/v1/tokens', token.bearer, { name: 'More' }),
+    await call('DELETE', `/api/v1/tokens/${other.id}`, token.bearer),
+    await call('DELETE', `/api/v1/tokens/${randomUUID()}`, token.bearer),
   ]) {
     expect([response.statusCode, response.json().error]).toEqual([403, 'session_required'])
   }
@@ -211,9 +211,9 @@ it('does not let a token list, create or revoke other tokens, or use the interna
 it.each(['current', 'its id'])('lets a token revoke itself by %s', async (by) => {
   const ada = await person()
   const token = await newToken(ada.session)
-  const response = await call('DELETE', `/tokens/${by === 'current' ? 'current' : token.id}`, token.bearer)
+  const response = await call('DELETE', `/api/v1/tokens/${by === 'current' ? 'current' : token.id}`, token.bearer)
   expect(response.statusCode).toBe(204)
-  expect((await call('GET', '/me', token.bearer)).statusCode).toBe(401)
+  expect((await call('GET', '/api/v1/me', token.bearer)).statusCode).toBe(401)
   expect((await audit(ada.userId)).at(-1)).toMatchObject({
     action: 'token.revoked',
     targetId: token.id,
@@ -224,7 +224,7 @@ it.each(['current', 'its id'])('lets a token revoke itself by %s', async (by) =>
 
 it('has no current token for a session', async () => {
   const ada = await person()
-  expect((await call('DELETE', '/tokens/current', ada.session)).statusCode).toBe(400)
+  expect((await call('DELETE', '/api/v1/tokens/current', ada.session)).statusCode).toBe(400)
 })
 
 it('keeps each person to their own tokens', async () => {
@@ -234,18 +234,18 @@ it('keeps each person to their own tokens', async () => {
 
   expect(await listed(bob.session)).toEqual([])
   for (const id of [token.id, randomUUID(), 'nonsense']) {
-    expect((await call('DELETE', `/tokens/${id}`, bob.session)).statusCode).toBe(404)
+    expect((await call('DELETE', `/api/v1/tokens/${id}`, bob.session)).statusCode).toBe(404)
   }
-  expect((await call('GET', '/me', token.bearer)).statusCode).toBe(200)
+  expect((await call('GET', '/api/v1/me', token.bearer)).statusCode).toBe(200)
 })
 
 it('audits creation and revocation without the token or its hash', async () => {
   const ada = await person()
   const { id, token } = await newToken(ada.session)
   const { tokenHash } = await stored(id)
-  await call('DELETE', `/tokens/${id}`, ada.session)
+  await call('DELETE', `/api/v1/tokens/${id}`, ada.session)
   // Revoking again changes and records nothing.
-  expect((await call('DELETE', `/tokens/${id}`, ada.session)).statusCode).toBe(404)
+  expect((await call('DELETE', `/api/v1/tokens/${id}`, ada.session)).statusCode).toBe(404)
 
   const entries = await audit(ada.userId)
   const target = { orgId, targetType: 'personal_access_token', targetId: id, client: 'web' }
@@ -274,7 +274,7 @@ it.each([true, false])('signs out every session, revoking tokens: %s', async (re
 
   expect((await signOutEverywhere(ada.sid, revokeTokens)).statusCode).toBe(204)
 
-  const status = async (authorization: string) => (await call('GET', '/me', authorization)).statusCode
+  const status = async (authorization: string) => (await call('GET', '/api/v1/me', authorization)).statusCode
   expect(await status(ada.session)).toBe(401)
   expect(await status(laptop)).toBe(401)
   expect(await status(token.bearer)).toBe(revokeTokens ? 401 : 200)
@@ -295,5 +295,5 @@ it('changes nothing for a session that is no longer live', async () => {
     .where(eq(sessions.id, ada.sid))
 
   expect((await signOutEverywhere(ada.sid, true)).statusCode).toBe(401)
-  expect((await call('GET', '/me', token.bearer)).statusCode).toBe(200)
+  expect((await call('GET', '/api/v1/me', token.bearer)).statusCode).toBe(200)
 })

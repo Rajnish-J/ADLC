@@ -1,9 +1,8 @@
 // Personal access tokens: create, list and revoke. A token cannot list or create tokens, and can revoke only itself.
 import { CreateAccessTokenSchema, UserSchema } from '@adlc/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { sendError } from '../errors.js'
-import { requireUser } from './bearer.js'
-import type { InternalAuthOptions } from './routes.js'
+import type { RouteOptions } from '../app.js'
+import { parse } from '../errors.js'
 import { createAccessToken, listAccessTokens, revokeAccessToken, type Actor } from './tokens.js'
 
 const TokenIdSchema = UserSchema.shape.id
@@ -21,11 +20,7 @@ const sessionRequired = (reply: FastifyReply) =>
 const notFound = (reply: FastifyReply) =>
   reply.code(404).send({ error: 'not_found', message: 'There is no such token.' })
 
-export async function tokenRoutes(app: FastifyInstance, options: InternalAuthOptions): Promise<void> {
-  const { db } = options
-  app.setErrorHandler(sendError)
-  app.addHook('onRequest', requireUser(options))
-
+export async function tokenRoutes(app: FastifyInstance, { db }: RouteOptions): Promise<void> {
   app.get('/tokens', async (request, reply) => {
     if (request.authMethod !== 'session') return sessionRequired(reply)
     return { tokens: await listAccessTokens(db, request.me!.user.id) }
@@ -38,11 +33,8 @@ export async function tokenRoutes(app: FastifyInstance, options: InternalAuthOpt
         .code(403)
         .send({ error: 'recent_sign_in_required', message: 'Sign in again, then create the token.' })
     }
-    const body = CreateAccessTokenSchema.safeParse(request.body)
-    if (!body.success) {
-      return reply.code(400).send({ error: 'invalid_request', message: 'Give the token a name and a lifetime.' })
-    }
-    return reply.code(201).send(await createAccessToken(db, actorOf(request), body.data))
+    const input = parse(CreateAccessTokenSchema, request.body, 'Give the token a name and a lifetime.')
+    return reply.code(201).send(await createAccessToken(db, actorOf(request), input))
   })
 
   /** How a client signs itself out: it does not need to know the token's id. */

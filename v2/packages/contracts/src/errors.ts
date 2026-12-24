@@ -6,5 +6,7 @@ export const ApiErrorSchema = z.object({
   error: z.string().min(1),
   /** For the person. */
   message: z.string().min(1),
+  /** More about the problem. For invalid_request, the fields that are wrong: a list of path and message. */
+  details: z.unknown().optional(),
 })
 export type ApiError = z.infer<typeof ApiErrorSchema>

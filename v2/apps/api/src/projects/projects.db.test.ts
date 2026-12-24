@@ -51,7 +51,7 @@ async function person(role: ProjectRole | null, orgRole: OrgRole = 'member') {
   const call = (method: 'GET' | 'PATCH', payload?: object, key = 'DEMO') =>
     app.inject({
       method,
-      url: `/projects/${key}`,
+      url: `/api/v1/projects/${key}`,
       headers: { authorization: `Bearer ${token}` },
       ...(payload ? { payload } : {}),
     })
@@ -110,6 +110,8 @@ it('refuses bad input and callers who are not signed in', async () => {
   for (const payload of [{}, { name: '' }, { name: 'New', key: 'NEW' }]) {
     expect((await call('PATCH', payload)).statusCode).toBe(400)
   }
-  expect((await app.inject({ method: 'PATCH', url: '/projects/DEMO', payload: { name: 'New' } })).statusCode).toBe(401)
+  expect(
+    (await app.inject({ method: 'PATCH', url: '/api/v1/projects/DEMO', payload: { name: 'New' } })).statusCode,
+  ).toBe(401)
   expect((await stored()).name).toBe('Demo')
 })
