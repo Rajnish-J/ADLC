@@ -1,5 +1,8 @@
 import { API_BASE_PATH } from '@adlc/contracts'
+import type { AiSettings } from '@adlc/core/env'
 import Fastify, { type FastifyInstance, type FastifyLoggerOptions, type FastifyServerOptions } from 'fastify'
+import { createAiClient } from './ai/client.js'
+import { aiRoutes } from './ai/routes.js'
 import { auditRoutes } from './audit/routes.js'
 import { requireUser } from './auth/bearer.js'
 import { devAuthRoutes } from './auth/devRoutes.js'
@@ -26,6 +29,8 @@ export interface AppOptions {
   bus?: EventBus
   /** Who changes runs and the catalog. Without it they answer 503, and the orchestrator has no route to call. */
   orchestrator?: OrchestratorOptions
+  /** The AI provider. Left out or null, AI is not configured. */
+  ai?: AiSettings | null
   /** How often an open event stream gets a sign of life. */
   heartbeatMs?: number
 }
@@ -59,6 +64,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       // Every route below needs a signed-in caller.
       v1.addHook('onRequest', requireUser(auth))
       const routeOptions: RouteOptions = { ...auth, bus }
+      v1.register(aiRoutes, { ai: createAiClient(options.ai ?? null) })
       v1.register(userRoutes, routeOptions)
       v1.register(orgRoutes, routeOptions)
       v1.register(tokenRoutes, routeOptions)

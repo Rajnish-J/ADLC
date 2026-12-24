@@ -12,6 +12,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 
 - [accessTokens](#accesstokens)
 - [activity](#activity)
+- [ai](#ai)
 - [auth](#auth)
 - [boards](#boards)
 - [catalog](#catalog)
@@ -1073,6 +1074,84 @@ The answer of GET /projects/:key/stories/:number/activity.
     "entries",
     "actors",
     "nextCursor"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## ai
+
+Source: [`ai.ts`](../../v2/packages/contracts/src/ai.ts)
+
+### AiModelsSchema
+
+The answer of GET /ai/models, for the model picker.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `configured` | `boolean` | yes | False when no AI provider is set up. The list is then empty and the other fields are null. |
+| `models` | `object[]` | yes | The models a person can pick, sorted by id. Only the default one when the provider gives no list. |
+| `defaultModel` | `string \| null` | yes | The model used when a person has not picked one (AI_CHAT_MODEL). |
+| `contextWindow` | `integer \| null` | yes | How many tokens a conversation may use (AI_CONTEXT_WINDOW), or null when it is not set. |
+
+<details>
+<summary>JSON Schema of AiModelsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "configured": {
+      "type": "boolean"
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "defaultModel": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "contextWindow": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "configured",
+    "models",
+    "defaultModel",
+    "contextWindow"
   ],
   "additionalProperties": false
 }

@@ -25,6 +25,7 @@ try {
       logger: LOGGER,
       health: healthProbes(db, config.orchestratorUrl),
       orchestrator: { url: config.orchestratorUrl, token: config.orchestratorToken },
+      ai: config.ai,
     },
   )
   app.addHook('onClose', close)
