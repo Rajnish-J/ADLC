@@ -199,6 +199,32 @@ it('tells people who could see a project that it was archived, and nobody else',
   expect(eventsOf(outsider)).toEqual([READY])
 })
 
+it('tells about a new project, and about each change of its members', async () => {
+  const admin = await person(null, { orgRole: 'org_admin' })
+  const joining = await person(null)
+  const [{ email } = { email: '' }] = await db.select().from(users).where(eq(users.id, joining.userId))
+  const stream = await listen(admin.bearer)
+  const send = async (method: 'POST' | 'PATCH' | 'DELETE', path: string, payload?: object) => {
+    const headers = { authorization: admin.bearer }
+    const url = `${API_BASE_PATH}/projects${path}`
+    const response = await app.inject({ method, url, headers, ...(payload ? { payload } : {}) })
+    expect(response.statusCode).toBeLessThan(300)
+  }
+  await send('POST', '', { name: 'New', key: 'NEW' })
+  await send('POST', '/NEW/members', { email, role: 'viewer' })
+  await send('PATCH', `/NEW/members/${joining.userId}`, { role: 'developer' })
+  await send('DELETE', `/NEW/members/${joining.userId}`)
+
+  const actions = ['created', 'member.added', 'member.updated', 'member.removed']
+  const events = actions.map((action) => ({
+    type: 'project.changed',
+    projectKey: 'NEW',
+    action,
+    actorId: admin.userId,
+  }))
+  await vi.waitFor(() => expect(eventsOf(stream)).toEqual([READY, ...events]))
+})
+
 it('says nothing when a change is refused or changes nothing', async () => {
   const owner = await person('owner')
   const stream = await listen(owner.bearer)
