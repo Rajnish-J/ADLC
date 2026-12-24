@@ -24,11 +24,11 @@ As a user, I want chat history and semantic memory search so that assistants rem
 
 ## Acceptance criteria
 
-- [ ] Tables and contracts for chat sessions and messages.
-- [ ] Memory search uses pgvector when embeddings are configured and keyword search otherwise.
-- [ ] A reindex command embeds existing memory items in batches.
-- [ ] Search results include score and source.
-- [ ] Tests cover both search modes and the reindex job.
+- [x] Tables and contracts for chat sessions and messages.
+- [x] Memory search uses pgvector when embeddings are configured and keyword search otherwise.
+- [x] A reindex command embeds existing memory items in batches.
+- [x] Search results include score and source.
+- [x] Tests cover both search modes and the reindex job.
 
 ## Notes
 

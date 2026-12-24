@@ -2,7 +2,7 @@
 issue: 52
 title: "[AI] Provider-agnostic OpenAI-compatible model client"
 url: https://github.com/Rajnish-J/ADLC/issues/52
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#67 [Spec] AI assistants and model provider"
