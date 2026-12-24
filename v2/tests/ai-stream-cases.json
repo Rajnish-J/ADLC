@@ -1,0 +1,378 @@
+{
+  "requests": [
+    {
+      "name": "only a message",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hi"
+          }
+        ]
+      },
+      "body": {
+        "model": "chat-model",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hi"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an empty list of tools is left out",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hi"
+          }
+        ],
+        "tools": []
+      },
+      "body": {
+        "model": "chat-model",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hi"
+          }
+        ]
+      }
+    },
+    {
+      "name": "instructions, a tool round and tools",
+      "input": {
+        "system": "Be brief.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Find x"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "a",
+                "name": "search",
+                "arguments": "{\"q\":\"x\"}"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "content": "nothing",
+            "toolCallId": "a"
+          },
+          {
+            "role": "assistant",
+            "content": "I found nothing."
+          },
+          {
+            "role": "user",
+            "content": "Thanks"
+          }
+        ],
+        "tools": [
+          {
+            "name": "search",
+            "description": "Searches.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "body": {
+        "model": "chat-model",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "search",
+              "description": "Searches.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "system",
+            "content": "Be brief."
+          },
+          {
+            "role": "user",
+            "content": "Find x"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "a",
+                "type": "function",
+                "function": {
+                  "name": "search",
+                  "arguments": "{\"q\":\"x\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "content": "nothing",
+            "tool_call_id": "a"
+          },
+          {
+            "role": "assistant",
+            "content": "I found nothing."
+          },
+          {
+            "role": "user",
+            "content": "Thanks"
+          }
+        ]
+      }
+    }
+  ],
+  "streams": [
+    {
+      "name": "text, with usage in a chunk of its own",
+      "chunks": [
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Hel\"},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"lo\"},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+        "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":7}}\n\n",
+        "data: [DONE]\n\n"
+      ],
+      "expect": {
+        "text": "Hello",
+        "toolCalls": [],
+        "finishReason": "stop",
+        "usage": {
+          "promptTokens": 11,
+          "completionTokens": 7
+        }
+      }
+    },
+    {
+      "name": "usage on the last chunk with text",
+      "chunks": [
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":7}}\n\n",
+        "data: [DONE]\n\n"
+      ],
+      "expect": {
+        "text": "Hi",
+        "toolCalls": [],
+        "finishReason": "stop",
+        "usage": {
+          "promptTokens": 11,
+          "completionTokens": 7
+        }
+      }
+    },
+    {
+      "name": "events cut anywhere, with comments and CRLF",
+      "chunks": [
+        ": keep-",
+        "alive\r\n",
+        "\r\ndata:",
+        " {\"choi",
+        "ces\":[{",
+        "\"index\"",
+        ":0,\"del",
+        "ta\":{\"c",
+        "ontent\"",
+        ":\"Gr\\u0",
+        "0fc\\u00",
+        "dfe \"},",
+        "\"finish",
+        "_reason",
+        "\":null}",
+        "]}\r\n\r\nd",
+        "ata: {\"",
+        "choices",
+        "\":[{\"in",
+        "dex\":0,",
+        "\"delta\"",
+        ":{\"cont",
+        "ent\":\"\\",
+        "ud83d\\u",
+        "dc4b\"},",
+        "\"finish",
+        "_reason",
+        "\":\"stop",
+        "\"}]}\r\n\r",
+        "\ndata: ",
+        "[DONE]\r",
+        "\n\r\n"
+      ],
+      "expect": {
+        "text": "Grüße 👋",
+        "toolCalls": [],
+        "finishReason": "stop",
+        "usage": {
+          "promptTokens": 0,
+          "completionTokens": 0
+        }
+      }
+    },
+    {
+      "name": "tool arguments in pieces, two calls at once",
+      "chunks": [
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"a\",\"function\":{\"name\":\"search\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"b\",\"function\":{\"name\":\"read\",\"arguments\":\"{\\\"id\\\"\"}}]},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"q\\\":\\\"x\"}}]},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\":1}\"}}]},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"}\"}}]},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+        "data: [DONE]\n\n"
+      ],
+      "expect": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "a",
+            "name": "search",
+            "arguments": "{\"q\":\"x\"}"
+          },
+          {
+            "id": "b",
+            "name": "read",
+            "arguments": "{\"id\":1}"
+          }
+        ],
+        "finishReason": "tool_calls",
+        "usage": {
+          "promptTokens": 0,
+          "completionTokens": 0
+        }
+      }
+    },
+    {
+      "name": "tool calls without an index",
+      "chunks": [
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"id\":\"a\",\"function\":{\"name\":\"search\",\"arguments\":\"{\"}}]},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"}\"}}]},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"id\":\"b\",\"function\":{\"name\":\"read\",\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+        "data: [DONE]\n\n"
+      ],
+      "expect": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "a",
+            "name": "search",
+            "arguments": "{}"
+          },
+          {
+            "id": "b",
+            "name": "read",
+            "arguments": "{}"
+          }
+        ],
+        "finishReason": "tool_calls",
+        "usage": {
+          "promptTokens": 0,
+          "completionTokens": 0
+        }
+      }
+    },
+    {
+      "name": "a tool call without an id gets one",
+      "chunks": [
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"search\",\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+        "data: [DONE]\n\n"
+      ],
+      "expect": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": null,
+            "name": "search",
+            "arguments": "{}"
+          }
+        ],
+        "finishReason": "tool_calls",
+        "usage": {
+          "promptTokens": 0,
+          "completionTokens": 0
+        }
+      }
+    },
+    {
+      "name": "no DONE and no empty line after the finish reason",
+      "chunks": ["data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":\"stop\"}]}"],
+      "expect": {
+        "text": "Hi",
+        "toolCalls": [],
+        "finishReason": "stop",
+        "usage": {
+          "promptTokens": 0,
+          "completionTokens": 0
+        }
+      }
+    },
+    {
+      "name": "a cut off answer",
+      "chunks": ["data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hal\"},\"finish_reason\":null}]}\n\n"],
+      "error": "bad_response"
+    },
+    {
+      "name": "not an event stream",
+      "chunks": ["{\"choices\":[]}"],
+      "error": "bad_response"
+    },
+    {
+      "name": "a chunk that is not JSON",
+      "chunks": ["data: {oops\n\n"],
+      "error": "bad_response"
+    },
+    {
+      "name": "a tool call without a name",
+      "chunks": [
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"a\",\"function\":{\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n",
+        "data: [DONE]\n\n"
+      ],
+      "error": "bad_response"
+    },
+    {
+      "name": "an error in the stream",
+      "chunks": [
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":null}]}\n\n",
+        "data: {\"error\":{\"message\":\"overloaded\"}}\n\n",
+        "data: [DONE]\n\n"
+      ],
+      "error": "rejected"
+    }
+  ]
+}

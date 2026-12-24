@@ -14,7 +14,7 @@ Start each one in its own terminal:
 | Command | Service | Address | What it does today |
 | --- | --- | --- | --- |
 | `npm run db:up` | Postgres 16 with pgvector | `127.0.0.1:5432` | Holds every table. Bound to localhost only. |
-| `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | Sign-in, tokens, projects, the audit log and live events under `/api/v1`. `GET /healthz` reports the database and the orchestrator |
+| `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | Sign-in, tokens, projects, the audit log, the AI model list and live events under `/api/v1`. `GET /healthz` reports the database and the orchestrator |
 | `npm run dev:orchestrator` | Orchestrator (FastAPI) | `http://127.0.0.1:4100` | `GET /health` returns `{"status":"ok","service":"adlc-orchestrator"}` |
 | `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | Shows one page with the platform name |
 

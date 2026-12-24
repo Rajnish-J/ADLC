@@ -7,5 +7,5 @@
     "outDir": "dist"
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/db/testDatabase.ts"]
+  "exclude": ["src/**/*.test.ts", "src/db/testDatabase.ts", "src/ai/fakeProvider.ts"]
 }

@@ -3,6 +3,7 @@ import { PLATFORM_NAME } from '@adlc/core'
 
 export * from './accessTokens.js'
 export * from './activity.js'
+export * from './ai.js'
 export * from './auth.js'
 export * from './boards.js'
 export * from './catalog.js'
