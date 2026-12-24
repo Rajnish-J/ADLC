@@ -27,12 +27,12 @@ As a team member, I want catalog endpoints so that agents, skills and workflows 
 
 ## Acceptance criteria
 
-- [ ] List and get agents, skills and workflows with source badges (builtin, platform, repository).
-- [ ] Create and update platform agents, skills and workflows.
-- [ ] Enable or disable agents per project.
-- [ ] Facades call the orchestrator with the shared token and user id.
-- [ ] Tests cover facade errors and permission checks.
-- [ ] Mutations write audit entries with `recordAudit()` (#16).
+- [x] List and get agents, skills and workflows with source badges (builtin, platform, repository).
+- [x] Create and update platform agents, skills and workflows.
+- [x] Enable or disable agents per project.
+- [x] Facades call the orchestrator with the shared token and user id.
+- [x] Tests cover facade errors and permission checks.
+- [x] Mutations write audit entries with `recordAudit()` (#16).
 
 ## Notes
 

@@ -2,7 +2,7 @@
 issue: 24
 title: "[API] Runs, approvals and SSE"
 url: https://github.com/Rajnish-J/ADLC/issues/24
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: [Rajnish-J]
 parent: "#68 [Spec] API gateway"
