@@ -1,0 +1,164 @@
+"""The workflow spec: the JSON a workflow is stored as, and the graph a run is compiled from.
+
+The models follow packages/contracts/src/workflowSpec.ts: the same limits, the same defaults, and unknown settings are
+refused. tests/workflow-cases.json is run against both, so change them together. Like the contract, they check the
+shape of each part. Rules about the whole graph are in app/workflows/validate.py.
+"""
+
+from collections.abc import Mapping
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic.alias_generators import to_camel
+
+Slug = Annotated[str, StringConstraints(max_length=100, pattern=r"^[a-z0-9][a-z0-9-]*$")]
+HarnessId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
+SdlcStep = Literal["design", "implement", "review", "release"]
+Branch = Literal["IF", "ELSE_IF", "ELSE"]
+Variable = Annotated[str, StringConstraints(min_length=1, max_length=200)]
+NodeId = Annotated[str, StringConstraints(min_length=1, max_length=200)]
+# The largest whole number that JavaScript holds exactly, which is also the limit of zod's int().
+PositiveInt = Annotated[int, Field(gt=0, le=2**53 - 1)]
+
+
+class SpecModel(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True, alias_generator=to_camel)
+
+
+class Position(SpecModel):
+    x: float
+    y: float
+
+
+class NodeFields(SpecModel):
+    id: NodeId
+    label: Annotated[str, StringConstraints(max_length=300)]
+    position: Position | None = None
+
+    @field_validator("position", mode="before")
+    @classmethod
+    def _leave_out_instead_of_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Leave the position out instead of null.")
+        return value
+
+
+class NoData(SpecModel):
+    pass
+
+
+class TriggerNode(NodeFields):
+    kind: Literal["trigger"]
+    data: NoData
+
+
+class AgentData(SpecModel):
+    agent_slug: Slug | None
+    skills: list[Slug] = []
+    harness: HarnessId | None = None
+    """The harness this step must run in. None means the harness of the run."""
+    require_plan_approval: bool = True
+    sdlc_step: SdlcStep | None = None
+    output_var: Variable | None = None
+
+
+class AgentNode(NodeFields):
+    kind: Literal["agent"]
+    data: AgentData
+
+
+class GateData(SpecModel):
+    sdlc_step: SdlcStep | None = None
+    """None means the stage of the agent step before the gate."""
+    output_var: Variable | None = None
+
+
+class GateNode(NodeFields):
+    kind: Literal["gate"]
+    data: GateData
+
+
+class ApprovalData(SpecModel):
+    question: Annotated[str, StringConstraints(min_length=1, max_length=2_000)]
+    output_var: Variable | None = None
+
+
+class ApprovalNode(NodeFields):
+    kind: Literal["approval"]
+    data: ApprovalData
+
+
+class ConditionData(SpecModel):
+    branch: Branch
+    predicate: Annotated[str, StringConstraints(min_length=1, max_length=2_000)] | None
+
+
+class ConditionNode(NodeFields):
+    kind: Literal["condition"]
+    data: ConditionData
+
+
+class SetVariableData(SpecModel):
+    variable: Variable
+    value: str
+
+
+class SetVariableNode(NodeFields):
+    kind: Literal["set-variable"]
+    data: SetVariableData
+
+
+class GotoData(SpecModel):
+    target_id: NodeId
+
+
+class GotoNode(NodeFields):
+    kind: Literal["goto"]
+    data: GotoData
+
+
+class EndNode(NodeFields):
+    kind: Literal["end"]
+    data: NoData
+
+
+WorkflowNode = Annotated[
+    TriggerNode | AgentNode | GateNode | ApprovalNode | ConditionNode | SetVariableNode | GotoNode | EndNode,
+    Field(discriminator="kind"),
+]
+
+
+class WorkflowEdge(SpecModel):
+    source: Annotated[str, StringConstraints(min_length=1)]
+    target: Annotated[str, StringConstraints(min_length=1)]
+
+
+class RunBudget(SpecModel):
+    """Limits that stop a run that loops or hangs."""
+
+    max_steps: PositiveInt
+    timeout_ms: PositiveInt
+    """Working time. Waiting for a person does not count."""
+    max_tokens: PositiveInt | None
+    """None means no limit."""
+
+
+class WorkflowSpec(SpecModel):
+    spec_version: Literal[1]
+    name: Annotated[str, StringConstraints(min_length=1, max_length=100)]
+    description: Annotated[str, StringConstraints(max_length=2_000)]
+    nodes: list[WorkflowNode]
+    edges: list[WorkflowEdge]
+    budget: RunBudget
+
+    @field_validator("spec_version", mode="before")
+    @classmethod
+    def _true_is_not_a_version(cls, value: object) -> object:
+        if isinstance(value, bool):  # In Python, True == 1.
+            raise ValueError("The version is a number.")
+        return value
+
+
+def parse_spec(raw: Mapping[str, Any]) -> WorkflowSpec:
+    """The spec in a JSON value. Raises pydantic's ValidationError when its shape is wrong."""
+    return WorkflowSpec.model_validate(raw)
