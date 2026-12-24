@@ -26,7 +26,16 @@ describe('migrations', () => {
       await column(sql`select table_name as value from information_schema.tables
         where table_schema = 'public' order by table_name`),
     ).toEqual([
-      ...['agents', 'audit_log', 'git_connections', 'github_user_tokens', 'invitations', 'memory_items'],
+      ...[
+        'agents',
+        'audit_log',
+        'chat_messages',
+        'chat_sessions',
+        'git_connections',
+        'github_user_tokens',
+        'invitations',
+        'memory_items',
+      ],
       ...['oauth_identities', 'organization_email_domains', 'organizations', 'personal_access_tokens'],
       ...['project_agents', 'project_boards', 'project_members', 'project_repositories', 'projects'],
       ...['repo_blobs', 'repo_branches', 'repo_file_drafts', 'repo_files', 'repo_syncs'],
@@ -42,6 +51,7 @@ describe('migrations', () => {
         from pg_type t join pg_enum e on e.enumtypid = t.oid group by t.typname order by t.typname`),
     ).toEqual([
       'catalog_source: builtin, platform, repository',
+      'chat_role: user, assistant, tool',
       'execution_target: local, server',
       'git_connection_kind: app_installation, pat',
       'git_provider: github',

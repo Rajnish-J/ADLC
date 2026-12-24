@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import {
+  AppendChatMessageSchema,
+  CHAT_ASSISTANTS,
+  CHAT_ROLES,
+  CreateChatSessionInputSchema,
+  UpdateChatSessionInputSchema,
+} from '@adlc/contracts'
+
+describe('chat value lists', () => {
+  it('hold the agreed values', () => {
+    expect(CHAT_ROLES).toEqual(['user', 'assistant', 'tool'])
+    expect(CHAT_ASSISTANTS).toEqual([
+      'default',
+      'workflows',
+      'projects',
+      'agents',
+      'skills',
+      'stories',
+      'memory',
+      'runs',
+      'portfolio',
+      'repos',
+    ])
+  })
+})
+
+describe('session input', () => {
+  it('starts a general chat with the default model', () => {
+    expect(CreateChatSessionInputSchema.parse({})).toEqual({
+      title: 'New chat',
+      assistant: 'default',
+      projectId: null,
+      model: null,
+    })
+  })
+
+  it('refuses an unknown assistant, an empty title and unknown fields', () => {
+    expect(CreateChatSessionInputSchema.safeParse({ assistant: 'other' }).success).toBe(false)
+    expect(CreateChatSessionInputSchema.safeParse({ title: '  ' }).success).toBe(false)
+    expect(UpdateChatSessionInputSchema.safeParse({ userId: 'x' }).success).toBe(false)
+  })
+})
+
+describe('message input', () => {
+  const call = { id: 'call_1', name: 'search', arguments: '{}' }
+
+  it('takes a user, assistant and tool message', () => {
+    for (const message of [
+      { role: 'user', content: 'Hello' },
+      { role: 'assistant', content: '', toolCalls: [call] },
+      { role: 'tool', content: '[]', toolCallId: 'call_1' },
+    ]) {
+      expect(AppendChatMessageSchema.parse(message)).toEqual(message)
+    }
+  })
+
+  it('keeps tool calls on assistant messages and call ids on tool messages', () => {
+    expect(AppendChatMessageSchema.safeParse({ role: 'user', content: '', toolCalls: [call] }).success).toBe(false)
+    expect(AppendChatMessageSchema.safeParse({ role: 'tool', content: '' }).success).toBe(false)
+    expect(AppendChatMessageSchema.safeParse({ role: 'system', content: '' }).success).toBe(false)
+  })
+})

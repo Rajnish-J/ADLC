@@ -174,6 +174,12 @@ export function loadApiConfig(env: Env): ApiConfig {
   return reader.finish({ databaseUrl, orchestratorToken, ...readShared(reader) })
 }
 
+/** The AI settings alone, for tools that need nothing else (the memory reindex). Null when AI is not configured. */
+export function loadAiSettings(env: Env): AiSettings | null {
+  const reader = new Reader(env)
+  return reader.finish(readAi(reader))
+}
+
 /** The database address alone, for tools that need nothing else (migrations and seed). */
 export function loadDatabaseUrl(env: Env): string {
   const reader = new Reader(env)

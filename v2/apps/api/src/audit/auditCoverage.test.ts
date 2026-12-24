@@ -1,4 +1,5 @@
 // Keeps the audit log complete: a file that writes to the database records it, or is on the short list of exceptions.
+// A new exception needs a reason in ADR 0010.
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
@@ -18,8 +19,11 @@ const filesWhere = (test: (source: string) => boolean) =>
 /** A Drizzle write names a table, unlike a route such as app.delete('/tokens'). */
 const WRITES = /\.(insert|update|delete)\(\s*[a-z]\w*\s*\)/i
 
-it('every file that writes also records it, except the seed, which runs without a caller', () => {
-  expect(filesWhere((source) => WRITES.test(source) && !/\brecordAudit\(/.test(source))).toEqual(['db/seed.ts'])
+/** The seed and the reindex run without a caller. Chats are a person's own notes, not changes to platform data. */
+const EXEMPT = ['chat/store.ts', 'db/seed.ts', 'memory/reindex.ts']
+
+it('every file that writes also records it, or is a known exception', () => {
+  expect(filesWhere((source) => WRITES.test(source) && !/\brecordAudit\(/.test(source))).toEqual(EXEMPT)
 })
 
 it('only the audit writer adds entries, and nothing changes or deletes them', () => {

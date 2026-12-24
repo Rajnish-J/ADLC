@@ -38,6 +38,8 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `story_activity` | None | API | |
 | `audit_log` | `audit_log` | API and orchestrator | #31 |
 | `memory_items` | None | API | |
+| `chat_sessions` | None | API | |
+| `chat_messages` | None | API | |
 | `git_connections` | None | API | |
 | `github_user_tokens` | None | API | |
 | `project_repositories` | None | API | |
