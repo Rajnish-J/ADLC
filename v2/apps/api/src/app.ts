@@ -12,6 +12,7 @@ import { eventRoutes } from './events/routes.js'
 import { healthRoutes, type HealthProbes } from './health.js'
 import { OrchestratorClient, type OrchestratorOptions } from './orchestrator/client.js'
 import { orchestratorRoutes } from './orchestrator/internalRoutes.js'
+import { orgRoutes } from './org/routes.js'
 import { projectRoutes } from './projects/routes.js'
 import { runRoutes } from './runs/routes.js'
 import { storyRoutes } from './stories/routes.js'
@@ -58,7 +59,8 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       // Every route below needs a signed-in caller.
       v1.addHook('onRequest', requireUser(auth))
       const routeOptions: RouteOptions = { ...auth, bus }
-      v1.register(userRoutes)
+      v1.register(userRoutes, routeOptions)
+      v1.register(orgRoutes, routeOptions)
       v1.register(tokenRoutes, routeOptions)
       v1.register(projectRoutes, routeOptions)
       v1.register(storyRoutes, routeOptions)

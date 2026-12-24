@@ -2,7 +2,7 @@
 issue: 23
 title: "[API] Catalog endpoints"
 url: https://github.com/Rajnish-J/ADLC/issues/23
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#68 [Spec] API gateway"
