@@ -1,0 +1,2195 @@
+{
+  "accepted": [
+    {
+      "name": "every kind of node",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {},
+            "position": {
+              "x": 0,
+              "y": -12.5
+            }
+          },
+          {
+            "id": "plan",
+            "kind": "agent",
+            "label": "Plan",
+            "data": {
+              "agentSlug": "planner"
+            }
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": ["testing"],
+              "harness": "claude-code",
+              "requirePlanApproval": false,
+              "sdlcStep": "implement",
+              "outputVar": "Local.Change"
+            }
+          },
+          {
+            "id": "check",
+            "kind": "gate",
+            "label": "Check",
+            "data": {
+              "outputVar": "Local.GateResult"
+            }
+          },
+          {
+            "id": "failed",
+            "kind": "condition",
+            "label": "Failed",
+            "data": {
+              "branch": "IF",
+              "predicate": "=Not(Local.GateResult.pass)"
+            }
+          },
+          {
+            "id": "passed",
+            "kind": "condition",
+            "label": "Passed",
+            "data": {
+              "branch": "ELSE",
+              "predicate": null
+            }
+          },
+          {
+            "id": "again",
+            "kind": "goto",
+            "label": "Again",
+            "data": {
+              "targetId": "build"
+            }
+          },
+          {
+            "id": "note",
+            "kind": "set-variable",
+            "label": "Note",
+            "data": {
+              "variable": "Local.Round",
+              "value": ""
+            }
+          },
+          {
+            "id": "merge",
+            "kind": "approval",
+            "label": "Merge",
+            "data": {
+              "question": "Ready to merge?"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "plan"
+          },
+          {
+            "source": "plan",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "check"
+          },
+          {
+            "source": "check",
+            "target": "failed"
+          },
+          {
+            "source": "check",
+            "target": "passed"
+          },
+          {
+            "source": "failed",
+            "target": "again"
+          },
+          {
+            "source": "passed",
+            "target": "note"
+          },
+          {
+            "source": "note",
+            "target": "merge"
+          },
+          {
+            "source": "merge",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      },
+      "parsed": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {},
+            "position": {
+              "x": 0,
+              "y": -12.5
+            }
+          },
+          {
+            "id": "plan",
+            "kind": "agent",
+            "label": "Plan",
+            "data": {
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "outputVar": null,
+              "agentSlug": "planner"
+            }
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": ["testing"],
+              "harness": "claude-code",
+              "requirePlanApproval": false,
+              "sdlcStep": "implement",
+              "outputVar": "Local.Change"
+            }
+          },
+          {
+            "id": "check",
+            "kind": "gate",
+            "label": "Check",
+            "data": {
+              "sdlcStep": null,
+              "outputVar": "Local.GateResult"
+            }
+          },
+          {
+            "id": "failed",
+            "kind": "condition",
+            "label": "Failed",
+            "data": {
+              "branch": "IF",
+              "predicate": "=Not(Local.GateResult.pass)"
+            }
+          },
+          {
+            "id": "passed",
+            "kind": "condition",
+            "label": "Passed",
+            "data": {
+              "branch": "ELSE",
+              "predicate": null
+            }
+          },
+          {
+            "id": "again",
+            "kind": "goto",
+            "label": "Again",
+            "data": {
+              "targetId": "build"
+            }
+          },
+          {
+            "id": "note",
+            "kind": "set-variable",
+            "label": "Note",
+            "data": {
+              "variable": "Local.Round",
+              "value": ""
+            }
+          },
+          {
+            "id": "merge",
+            "kind": "approval",
+            "label": "Merge",
+            "data": {
+              "question": "Ready to merge?",
+              "outputVar": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "plan"
+          },
+          {
+            "source": "plan",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "check"
+          },
+          {
+            "source": "check",
+            "target": "failed"
+          },
+          {
+            "source": "check",
+            "target": "passed"
+          },
+          {
+            "source": "failed",
+            "target": "again"
+          },
+          {
+            "source": "passed",
+            "target": "note"
+          },
+          {
+            "source": "note",
+            "target": "merge"
+          },
+          {
+            "source": "merge",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an unfinished workflow",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [],
+        "edges": [],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an agent step without an agent",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "plan",
+            "kind": "agent",
+            "label": "",
+            "data": {
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "outputVar": null,
+              "agentSlug": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an edge to a node that does not exist",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "gone"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "the longest texts",
+      "spec": {
+        "specVersion": 1,
+        "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+        "description": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+            "kind": "approval",
+            "label": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+            "data": {
+              "question": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+              "outputVar": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "the longest slug and harness",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "plan",
+            "kind": "agent",
+            "label": "Plan",
+            "data": {
+              "skills": [],
+              "harness": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "outputVar": null,
+              "agentSlug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a limit on tokens",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": 9007199254740991
+        }
+      }
+    }
+  ],
+  "rejected": [
+    {
+      "name": "another format version",
+      "spec": {
+        "specVersion": 2,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a version that is text",
+      "spec": {
+        "specVersion": "1",
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a version that is true",
+      "spec": {
+        "specVersion": true,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an unknown setting of the workflow",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        },
+        "pattern": "sequential"
+      }
+    },
+    {
+      "name": "no name",
+      "spec": {
+        "specVersion": 1,
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an empty name",
+      "spec": {
+        "specVersion": 1,
+        "name": "",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a name that is too long",
+      "spec": {
+        "specVersion": 1,
+        "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a description that is too long",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "no budget",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a budget without steps",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 0,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a budget with half a step",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 1.5,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a budget that is text",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": "300000",
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a budget without maxTokens",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000
+        }
+      }
+    },
+    {
+      "name": "a number that is too large",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": 9007199254740992
+        }
+      }
+    },
+    {
+      "name": "an edge without a target",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an edge from nowhere",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an edge with a label",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done",
+            "label": "x"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an unknown kind",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "webhook",
+            "label": "N",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a node without a kind",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "label": "N",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an empty id",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "",
+            "kind": "end",
+            "label": "N",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an id that is too long",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+            "kind": "end",
+            "label": "N",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a label that is too long",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "end",
+            "label": "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "no label",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "end",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "no data",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "end",
+            "label": "N"
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a position that is null",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "end",
+            "label": "N",
+            "data": {},
+            "position": null
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "half a position",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "end",
+            "label": "N",
+            "data": {},
+            "position": {
+              "x": 1
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "settings of another kind",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "end",
+            "label": "N",
+            "data": {
+              "question": "Why?"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an agent step that does not name its agent",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "agent",
+            "label": "N",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a slug with capitals",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "agent",
+            "label": "N",
+            "data": {
+              "agentSlug": "PR Author"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a slug that ends in a line break",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "agent",
+            "label": "N",
+            "data": {
+              "agentSlug": "planner\n"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a slug that is too long",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "agent",
+            "label": "N",
+            "data": {
+              "agentSlug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a skill that is not a slug",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "agent",
+            "label": "N",
+            "data": {
+              "agentSlug": "planner",
+              "skills": ["../x"]
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "skills that are null",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "agent",
+            "label": "N",
+            "data": {
+              "agentSlug": "planner",
+              "skills": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a harness that is too long",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "agent",
+            "label": "N",
+            "data": {
+              "agentSlug": "planner",
+              "harness": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a misspelled setting",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "agent",
+            "label": "N",
+            "data": {
+              "agentSlug": "planner",
+              "harnes": "copilot"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a yes that is text",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "agent",
+            "label": "N",
+            "data": {
+              "agentSlug": "planner",
+              "requirePlanApproval": "true"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an unknown stage",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "gate",
+            "label": "N",
+            "data": {
+              "sdlcStep": "deploy"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an empty variable",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "gate",
+            "label": "N",
+            "data": {
+              "outputVar": ""
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an approval without a question",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "approval",
+            "label": "N",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a question that is too long",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "approval",
+            "label": "N",
+            "data": {
+              "question": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an unknown branch",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "condition",
+            "label": "N",
+            "data": {
+              "branch": "else",
+              "predicate": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a condition without a predicate",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "condition",
+            "label": "N",
+            "data": {
+              "branch": "ELSE"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an empty predicate",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "condition",
+            "label": "N",
+            "data": {
+              "branch": "IF",
+              "predicate": ""
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a value that is a number",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "set-variable",
+            "label": "N",
+            "data": {
+              "variable": "Local.X",
+              "value": 1
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a goto without a target",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "n",
+            "kind": "goto",
+            "label": "N",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    }
+  ]
+}

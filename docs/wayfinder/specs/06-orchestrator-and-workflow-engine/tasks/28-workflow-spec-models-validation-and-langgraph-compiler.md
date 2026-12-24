@@ -22,12 +22,12 @@ As a workflow author, I want spec validation and a LangGraph compiler so that ev
 
 ## Acceptance criteria
 
-- [ ] Pydantic models match `packages/core` workflow spec types.
-- [ ] Validation rejects unknown nodes, dangling edges, bad conditions and missing agents.
-- [ ] Compiler emits a `StateGraph` with conditional edges and native cycles.
-- [ ] Agent nodes expand to request/approve/execute with side-effect-free replay.
-- [ ] Shared fixtures are used by TS and Python tests.
-- [ ] Tests cover branching, loops and parallel branches.
+- [x] Pydantic models match `packages/core` workflow spec types.
+- [x] Validation rejects unknown nodes, dangling edges, bad conditions and missing agents.
+- [x] Compiler emits a `StateGraph` with conditional edges and native cycles.
+- [x] Agent nodes expand to request/approve/execute with side-effect-free replay.
+- [x] Shared fixtures are used by TS and Python tests.
+- [x] Tests cover branching, loops and parallel branches.
 
 ## Notes
 

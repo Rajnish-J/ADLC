@@ -1,0 +1,542 @@
+"""Runs compiled workflows from start to end, with a harness, a gate and people that the test plays."""
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
+from workflow_specs import agent, in_a_row, node, otherwise, put, when, workflow
+
+from app.workflows.compiler import GateRequest, StepRequest, Verdict, compile_workflow
+from app.workflows.spec import WorkflowSpec
+from app.workflows.state import initial_state, iso, working_time
+from app.workflows.validate import InvalidWorkflowError
+
+APPROVE = {"approved": True, "comment": None, "decidedBy": "3f0c8f3e-0000-4000-8000-000000000001"}
+REJECT = {**APPROVE, "approved": False, "comment": "Too risky"}
+
+
+class World:
+    """One run, and what it does to the outside world."""
+
+    def __init__(self, spec: WorkflowSpec, verdicts: list[bool] | None = None) -> None:
+        self.spec = spec
+        self.verdicts = verdicts or []
+        self.requests: list[StepRequest] = []
+        self.gates: list[GateRequest] = []
+        self.broken = False
+        self.now = datetime(2026, 1, 1, tzinfo=UTC)
+        self.saver = InMemorySaver()
+        self.compile()
+
+    async def request_step(self, request: StepRequest) -> None:
+        if self.broken:
+            raise RuntimeError("secret detail")
+        self.requests.append(request)
+
+    async def evaluate_gate(self, request: GateRequest) -> Verdict:
+        if self.broken:
+            raise RuntimeError("secret detail")
+        self.gates.append(request)
+        passed = self.verdicts.pop(0)
+        return Verdict(passed, "Good" if passed else "No tests")
+
+    def compile(self) -> None:
+        """What a restarted process does: a new graph with the saved checkpoints."""
+        self.graph = compile_workflow(self.spec, self, self.saver, default_harness="copilot", clock=lambda: self.now)
+
+    def _go(self, given: Any) -> None:
+        asyncio.run(self.graph.ainvoke(given, {"configurable": {"thread_id": "run"}}, durability="sync"))
+
+    def start(self, **variables: Any) -> "World":
+        self._go(initial_state("Fix the login", self.now, variables))
+        return self
+
+    @property
+    def snapshot(self) -> Any:
+        return asyncio.run(self.graph.aget_state({"configurable": {"thread_id": "run"}}))
+
+    @property
+    def state(self) -> dict[str, Any]:
+        values: dict[str, Any] = self.snapshot.values
+        return values
+
+    @property
+    def waiting(self) -> list[dict[str, Any]]:
+        return [item.value for item in self.snapshot.interrupts]
+
+    @property
+    def asked(self) -> list[tuple[str, str]]:
+        """The step and what it waits for."""
+        return sorted((item["stepId"], item.get("phase") or item["kind"]) for item in self.waiting)
+
+    def answer(self, step_id: str, result: dict[str, Any]) -> None:
+        [id] = [item.id for item in self.snapshot.interrupts if item.value["stepId"] == step_id]
+        self._go(Command(resume={id: result}))
+
+    def work(self, *step_ids: str, output: str = "Done") -> None:
+        for step_id in step_ids:
+            self.answer(step_id, {"output": output})
+
+    @property
+    def steps(self) -> list[str]:
+        return [step["stepId"] for step in self.state["steps"]]
+
+    def step(self, step_id: str) -> dict[str, Any]:
+        found: dict[str, Any] = next(step for step in self.state["steps"] if step["stepId"] == step_id)
+        return found
+
+    def assert_completed(self) -> None:
+        assert self.snapshot.next == ()
+        assert self.state["failure"] is None
+
+    def assert_failed(self, message: str) -> None:
+        assert self.snapshot.next == ()
+        assert self.state["failure"] == message
+
+
+# Agent steps
+
+
+def test_an_agent_step_plans_waits_for_a_person_and_executes() -> None:
+    world = World(in_a_row(agent("build", plan=True, skills=["testing"], outputVar="Local.Change"))).start()
+    assert world.waiting == [
+        {"waitFor": "harness", "stepId": "build-1", "nodeId": "build", "phase": "plan", "harness": "copilot"}
+    ]
+    world.answer("build-1", {"plan": "1. Fix it", "tokensIn": 10, "tokensOut": 5})
+    assert world.waiting == [
+        {
+            "waitFor": "person",
+            "stepId": "build-1",
+            "kind": "plan",
+            "question": 'Approve the plan for "Build"?',
+            "context": "1. Fix it",
+        }
+    ]
+    world.answer("build-1", APPROVE)
+    assert world.asked == [("build-1", "execute")]
+    world.answer(
+        "build-1",
+        {
+            "output": "Fixed",
+            "model": "a-model",
+            "skillsUsed": [{"slug": "testing", "evidence": "declared"}],
+            "changedFiles": ["login.ts"],
+            "toolCalls": 3,
+            "tokensIn": 20,
+            "tokensOut": 7,
+        },
+    )
+    world.assert_completed()
+    first = StepRequest(
+        step_id="build-1",
+        node_id="build",
+        phase="plan",
+        agent_slug="planner",
+        skills=("testing",),
+        harness="copilot",
+        task="Fix the login",
+        approved_plan=None,
+    )
+    assert world.requests[0] == first
+    assert (world.requests[1].phase, world.requests[1].approved_plan) == ("execute", "1. Fix it")
+    assert len(world.requests) == 2
+    assert world.state["variables"]["Local.Change"] == "Fixed"
+    assert world.state["tokens"] == 42
+    assert world.state["steps"] == [
+        {
+            "stepId": "build-1",
+            "seq": 1,
+            "nodeId": "build",
+            "kind": "agent",
+            "label": "Build",
+            "status": "succeeded",
+            "agentSlug": "planner",
+            "skills": ["testing"],
+            "skillsUsed": [{"slug": "testing", "evidence": "declared"}],
+            "harness": "copilot",
+            "model": "a-model",
+            "plan": "1. Fix it",
+            "output": "Fixed",
+            "error": None,
+            "approval": APPROVE,
+            "gatePass": None,
+            "gateReason": None,
+            "changedFiles": ["login.ts"],
+            "toolCalls": 3,
+            "tokensIn": 30,
+            "tokensOut": 12,
+            "startedAt": "2026-01-01T00:00:00.000Z",
+            "finishedAt": "2026-01-01T00:00:00.000Z",
+        }
+    ]
+
+
+def test_without_plan_approval_a_step_is_executed_at_once_in_its_own_harness() -> None:
+    world = World(in_a_row(agent("a", harness="claude-code"), agent("b"))).start()
+    world.work("a-1", output="From a")
+    world.work("b-1")
+    world.assert_completed()
+    assert [(r.step_id, r.phase, r.harness, r.task) for r in world.requests] == [
+        ("a-1", "execute", "claude-code", "Fix the login"),
+        ("b-1", "execute", "copilot", "From a"),
+    ]
+
+
+def test_a_restart_between_all_waits_repeats_no_work() -> None:
+    world = World(in_a_row(agent("a", plan=True), node("ok", "approval", question="Ship?"), agent("b"))).start()
+    answers: list[tuple[str, dict[str, Any]]] = [
+        ("a-1", {"plan": "The plan"}),
+        ("a-1", APPROVE),
+        ("a-1", {"output": "Done"}),
+        ("ok-1", APPROVE),
+        ("b-1", {"output": "Done"}),
+    ]
+    for step_id, result in answers:
+        world.compile()
+        world.answer(step_id, result)
+    world.assert_completed()
+    assert [(r.step_id, r.phase) for r in world.requests] == [("a-1", "plan"), ("a-1", "execute"), ("b-1", "execute")]
+    assert world.steps == ["a-1", "ok-1", "b-1"]
+
+
+def test_a_rejected_plan_ends_the_run() -> None:
+    world = World(in_a_row(agent("a", plan=True))).start()
+    world.answer("a-1", {"plan": "The plan"})
+    world.answer("a-1", REJECT)
+    world.assert_failed('The plan for "A" was rejected: Too risky')
+    assert (world.step("a-1")["status"], world.step("a-1")["approval"]) == ("blocked", REJECT)
+    assert len(world.requests) == 1
+
+
+@pytest.mark.parametrize("plan", [True, False])
+def test_a_harness_that_fails_ends_the_run(plan: bool) -> None:
+    world = World(in_a_row(agent("a", plan=plan), agent("b"))).start()
+    world.answer("a-1", {"error": "No access", "tokensIn": 4})
+    world.assert_failed('"A" failed: No access')
+    assert (world.step("a-1")["status"], world.state["tokens"]) == ("failed", 4)
+
+
+def test_a_step_that_cannot_be_handed_over_ends_the_run_without_details() -> None:
+    world = World(in_a_row(agent("a")))
+    world.broken = True
+    world.start()
+    world.assert_failed('"A" could not be handed to copilot.')
+
+
+# Gates and approvals
+
+
+def test_a_gate_judges_the_latest_output_at_the_stage_of_its_agent() -> None:
+    gates = [node("g1", "gate"), node("g2", "gate", sdlcStep="release")]
+    world = World(in_a_row(agent("a", sdlcStep="design"), *gates), [True, True]).start()
+    world.work("a-1", output="A design")
+    world.assert_completed()
+    assert world.gates == [
+        GateRequest("g1-1", "g1", "design", "A design"),
+        GateRequest("g2-1", "g2", "release", "A design"),
+    ]
+    assert (world.step("g1-1")["gatePass"], world.step("g1-1")["gateReason"]) == (True, "Good")
+
+
+def test_a_gate_without_an_agent_before_it_uses_the_implement_stage() -> None:
+    world = World(in_a_row(node("g", "gate")), [True]).start()
+    assert world.gates == [GateRequest("g-1", "g", "implement", "")]
+
+
+@pytest.mark.parametrize("data", [{}, {"outputVar": "Local.Gate"}])
+def test_a_failed_gate_ends_the_run_when_no_condition_follows(data: dict[str, Any]) -> None:
+    world = World(in_a_row(node("g", "gate", **data), agent("a")), [False]).start()
+    world.assert_failed('"G" did not pass: No tests')
+    assert world.step("g-1")["status"] == "blocked"
+    assert world.requests == []
+
+
+def test_a_gate_that_breaks_ends_the_run_without_details() -> None:
+    world = World(in_a_row(node("g", "gate")))
+    world.broken = True
+    world.start()
+    world.assert_failed('"G" could not be evaluated.')
+
+
+def fix_loop(**budget: Any) -> WorkflowSpec:
+    return workflow(
+        [
+            agent("build"),
+            node("check", "gate", outputVar="Local.Gate"),
+            when("failed", "=Not(Local.Gate.pass)"),
+            otherwise("passed"),
+            node("again", "goto", targetId="build"),
+        ],
+        "start build check failed again",
+        "check passed done",
+        **budget,
+    )
+
+
+def test_a_failed_gate_can_loop_back_until_it_passes() -> None:
+    world = World(fix_loop(), [False, True]).start()
+    world.work("build-1", "build-2")
+    world.assert_completed()
+    assert world.steps == ["build-1", "check-1", "again-1", "build-2", "check-2"]
+    assert [step["seq"] for step in world.state["steps"]] == [1, 2, 3, 4, 5]
+    assert world.state["variables"]["Local.Gate"] == {"pass": True, "reason": "Good"}
+
+
+def test_an_approval_shows_the_latest_output() -> None:
+    world = World(in_a_row(agent("a"), node("ok", "approval", question="Ship?"))).start()
+    world.work("a-1", output="The change")
+    assert world.waiting == [
+        {"waitFor": "person", "stepId": "ok-1", "kind": "approval", "question": "Ship?", "context": "The change"}
+    ]
+    world.answer("ok-1", APPROVE)
+    world.assert_completed()
+
+
+def test_a_rejected_approval_ends_the_run_when_no_condition_follows() -> None:
+    world = World(in_a_row(node("ok", "approval", question="Ship?"), agent("a"))).start()
+    world.answer("ok-1", REJECT)
+    world.assert_failed('"Ok" was rejected: Too risky')
+    assert world.requests == []
+
+
+def test_a_rejected_approval_can_be_handled() -> None:
+    spec = workflow(
+        [
+            node("ok", "approval", question="Ship?", outputVar="Local.Ok"),
+            when("yes", "Local.Ok.approved"),
+            otherwise("no"),
+            agent("ship"),
+            agent("rework"),
+        ],
+        "start ok yes ship done",
+        "ok no rework done",
+    )
+    world = World(spec).start()
+    world.answer("ok-1", REJECT)
+    assert world.asked == [("rework-1", "execute")]
+    assert world.state["variables"]["Local.Ok"] == REJECT
+
+
+# Branches
+
+
+BRANCHES = workflow(
+    [
+        when("else", None, "ELSE"),  # Before the IF, to show that the order of the edges does not matter.
+        when("bug", 'Local.Kind = "bug"'),
+        when("chore", 'Local.Kind = "chore"', "ELSE_IF"),
+        when("urgent", "Local.Urgent"),
+        otherwise("calm"),
+        put("fix-now"),
+        put("fix-later"),
+        put("tidy"),
+        put("other"),
+    ],
+    "start else other done",
+    "start bug urgent fix-now done",
+    "bug calm fix-later done",
+    "start chore tidy done",
+)
+
+
+@pytest.mark.parametrize(
+    ("variables", "step"),
+    [
+        ({"Local.Kind": "bug", "Local.Urgent": True}, "fix-now-1"),
+        ({"Local.Kind": "bug"}, "fix-later-1"),
+        ({"Local.Kind": "chore"}, "tidy-1"),
+        ({"Local.Kind": "feature"}, "other-1"),
+    ],
+)
+def test_the_first_condition_that_holds_is_followed(variables: dict[str, Any], step: str) -> None:
+    world = World(BRANCHES).start(**variables)
+    world.assert_completed()
+    assert world.steps == [step]
+
+
+def test_no_condition_holds() -> None:
+    world = World(workflow([put("a"), when("if", "false")], "start a if done")).start()
+    world.assert_failed('No condition after "A" holds, and there is no other way on.')
+
+
+def test_a_condition_next_to_a_plain_edge_is_optional() -> None:
+    world = World(workflow([put("extra"), when("if", "false")], "start done", "start if extra done")).start()
+    world.assert_completed()
+    assert world.steps == []
+
+
+# Loops and budgets
+
+
+def test_a_loop_without_an_exit_is_stopped_by_the_budget() -> None:
+    world = World(fix_loop(maxSteps=7), [False] * 9).start()
+    for attempt in range(1, 4):
+        world.work(f"build-{attempt}")
+    world.assert_failed("The run stopped after 7 steps, the most it may take. Look for a loop without an exit.")
+    assert len(world.steps) == 7
+
+
+def test_a_long_loop_fits_in_the_limit_of_langgraph() -> None:
+    spec = workflow(
+        [put("a"), node("again", "goto", targetId="a"), when("if", "Local.Stop"), otherwise("else")],
+        "start a if done",
+        "a else again",
+        maxSteps=300,
+    )
+    World(spec).start().assert_failed(
+        "The run stopped after 300 steps, the most it may take. Look for a loop without an exit."
+    )
+
+
+def test_the_token_budget() -> None:
+    world = World(in_a_row(agent("a"), agent("b"), maxTokens=10)).start()
+    world.answer("a-1", {"output": "x", "tokensIn": 6, "tokensOut": 5})
+    world.assert_failed("The run stopped because it used more than 10 tokens.")
+    assert world.steps == ["a-1"]
+
+
+def test_only_working_time_counts() -> None:
+    world = World(in_a_row(agent("a", plan=True), agent("b"), timeoutMs=60_000)).start()
+    world.now += timedelta(seconds=30)
+    world.answer("a-1", {"plan": "The plan"})
+    world.now += timedelta(days=2)
+    world.answer("a-1", APPROVE)
+    assert world.asked == [("a-1", "execute")]
+    world.now += timedelta(seconds=31)
+    world.work("a-1")
+    world.assert_failed("The run stopped because it worked for longer than 60 seconds.")
+
+
+def test_waits_that_overlap_count_once() -> None:
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def at(minute: int) -> str:
+        return iso(start + timedelta(minutes=minute))
+
+    state = initial_state("Task", start)
+    state["pauses"] = [[at(10), at(30)], [at(20), at(40)], [at(25), at(26)], [at(50), at(55)]]
+    assert working_time(state, start + timedelta(minutes=60)) == timedelta(minutes=25)
+
+
+# Parallel branches
+
+
+def test_parallel_branches_are_resumed_in_any_order_and_meet_once() -> None:
+    spec = workflow([agent("a"), agent("b", harness="codex"), agent("j")], "start a j done", "start b j")
+    world = World(spec).start()
+    assert world.asked == [("a-1", "execute"), ("b-1", "execute")]
+    world.work("b-1")
+    assert world.asked == [("a-1", "execute")]
+    world.compile()
+    world.work("a-1")
+    assert world.asked == [("j-1", "execute")]
+    world.work("j-1")
+    world.assert_completed()
+    assert [r.step_id for r in world.requests] == ["a-1", "b-1", "j-1"]
+
+
+def test_branches_of_different_lengths_meet_once() -> None:
+    spec = workflow([put("a1"), put("a2"), put("a3"), put("b"), agent("j")], "start a1 a2 a3 j done", "start b j")
+    world = World(spec).start()
+    world.work("j-1")
+    world.assert_completed()
+    assert world.steps == ["a1-1", "b-1", "a2-1", "a3-1", "j-1"]
+
+
+@pytest.mark.parametrize("names", [("inner", "outer"), ("z", "a")])
+def test_joins_inside_each_other_each_run_once(names: tuple[str, str]) -> None:
+    inner, outer = names
+    spec = workflow(
+        [put("fork"), put("x"), put("y"), put("side"), put(outer), put("tail"), put(inner)],
+        f"start side {outer} done",
+        f"start fork x {inner} tail {outer}",
+        f"fork y {inner}",
+    )
+    world = World(spec).start()
+    world.assert_completed()
+    assert world.steps[-3:] == [f"{inner}-1", "tail-1", f"{outer}-1"]
+    assert len(world.steps) == len(spec.nodes) - 2
+
+
+def test_a_join_in_a_loop_runs_once_each_time() -> None:
+    spec = workflow(
+        [
+            put("fork"),
+            put("a"),
+            put("b"),
+            put("b2"),
+            node("j", "gate", outputVar="Local.Gate"),
+            when("bad", "Not(Local.Gate.pass)"),
+            otherwise("good"),
+            node("again", "goto", targetId="fork"),
+        ],
+        "start fork a j bad again",
+        "fork b b2 j good done",
+    )
+    world = World(spec, [False, True]).start()
+    world.assert_completed()
+    assert sorted(world.steps) == sorted(
+        [f"{id}-{turn}" for id in ("fork", "a", "b", "b2", "j") for turn in (1, 2)] + ["again-1"]
+    )
+
+
+def test_a_branch_keeps_what_its_sibling_wrote() -> None:
+    spec = workflow(
+        [put("a", "Local.Shared", "new"), put("b1", "Local.B1"), put("b2", "Local.B2"), put("j", "Local.J")],
+        "start a j done",
+        "start b1 b2 j",
+    )
+    variables = World(spec).start(**{"Local.Shared": "old"}).state["variables"]
+    assert variables["Local.Shared"] == "new"
+    assert {"Local.B1", "Local.B2", "Local.J"} <= variables.keys()
+
+
+def test_a_failure_in_one_branch_starts_nothing_new_in_the_other() -> None:
+    spec = workflow([node("g", "gate"), put("b"), agent("c"), agent("j")], "start g j done", "start b c j")
+    world = World(spec, [False]).start()
+    world.assert_failed('"G" did not pass: No tests')
+    assert world.requests == []
+
+
+# Everything else
+
+
+@pytest.mark.parametrize("id", ["a|b:c/run", "__start__", "é ✓ 100%", "a" * 190])
+def test_any_id_can_be_used(id: str) -> None:
+    spec = workflow([put(id.replace(" ", "_"))], f"start {id.replace(' ', '_')} done")
+    world = World(spec).start()
+    world.assert_completed()
+    assert world.steps == [f"{id.replace(' ', '_')}-1"]
+
+
+def test_ids_that_look_alike_do_not_collide() -> None:
+    world = World(in_a_row(put("a"), put("a/run"), put("a%2Frun"))).start()
+    world.assert_completed()
+    assert world.steps == ["a-1", "a/run-1", "a%2Frun-1"]
+
+
+def test_set_variable_evaluates_expressions() -> None:
+    world = World(in_a_row(put("a", "Local.A", "=Local.Count > 1"), put("b", "Local.B", "Local.Count")))
+    variables = world.start(**{"Local.Count": 2}).state["variables"]
+    assert (variables["Local.A"], variables["Local.B"]) == (True, "Local.Count")
+
+
+def test_a_workflow_with_problems_is_not_compiled() -> None:
+    with pytest.raises(InvalidWorkflowError, match='"A" has no agent') as error:
+        World(in_a_row(agent("a", agentSlug=None)))
+    assert [problem.code for problem in error.value.problems] == ["missing_agent"]
+
+
+def test_every_step_is_a_node_of_the_graph() -> None:
+    world = World(fix_loop(), [])
+    assert set(world.graph.get_graph().nodes) == {
+        "__start__",
+        "build/execute",
+        "build/execute-wait",
+        "check/run",
+        "again/run",
+        "__end__",
+    }

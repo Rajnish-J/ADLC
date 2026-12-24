@@ -1,0 +1,522 @@
+"""Compiles a workflow into a LangGraph graph.
+
+The trigger becomes the start and an end becomes the end. Conditions become conditional edges. Every other node becomes
+one or more graph nodes, named after its id and what they do:
+
+    agent         id/plan -> id/plan-wait -> id/approve -> id/execute -> id/execute-wait
+                  id/execute -> id/execute-wait, when nobody has to approve the plan
+    approval      id/ask -> id/wait
+    gate, set-variable and goto   id/run
+    a step where parallel branches meet   id/join -> id/merge, before its own nodes
+
+A run waits by interrupting the graph. LangGraph then runs the waiting node again from its first line, and after a crash
+it can run any node again. So the nodes that wait only wait and write down the answer. What reaches the outside world is
+in the nodes before them and in the gate, through `RunHooks`, with a step id that stays the same.
+"""
+
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Literal, Protocol
+from urllib.parse import quote
+
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import interrupt
+
+from app.workflows.conditions import Expression, is_true, parse_expression, parse_value
+from app.workflows.graph import Graph
+from app.workflows.spec import (
+    AgentNode,
+    ApprovalNode,
+    ConditionNode,
+    EndNode,
+    GateNode,
+    GotoNode,
+    SdlcStep,
+    SetVariableNode,
+    TriggerNode,
+    WorkflowNode,
+    WorkflowSpec,
+)
+from app.workflows.state import LAST_OUTPUT, RunState, Step, iso, over_budget
+from app.workflows.validate import InvalidWorkflowError, graph_problems
+
+logger = logging.getLogger(__name__)
+
+Update = dict[str, Any]
+Action = Callable[[RunState], Awaitable[Update]]
+CompiledWorkflow = CompiledStateGraph[RunState, None, RunState, RunState]
+
+DEFAULT_STAGE: SdlcStep = "implement"
+
+
+@dataclass(frozen=True)
+class StepRequest:
+    """Work for a harness."""
+
+    step_id: str
+    node_id: str
+    phase: Literal["plan", "execute"]
+    agent_slug: str
+    skills: tuple[str, ...]
+    harness: str
+    task: str
+    """The output of the agent step before this one, or the task of the run."""
+    approved_plan: str | None
+
+
+@dataclass(frozen=True)
+class GateRequest:
+    step_id: str
+    node_id: str
+    stage: SdlcStep
+    output: str
+    """What is judged: the output of the latest agent step."""
+
+
+@dataclass(frozen=True)
+class Verdict:
+    passed: bool
+    reason: str
+
+
+class RunHooks(Protocol):
+    """What a run needs from the outside world.
+
+    Either can be called again with the same step id (and phase) after a crash. The second call must not do the work
+    twice.
+    """
+
+    async def request_step(self, request: StepRequest) -> None:
+        """Hands a step to a harness. The run then waits, and is resumed with the result:
+
+        - of a plan: `plan`;
+        - of an execution: `output`, `model`, `skillsUsed`, `changedFiles` and `toolCalls`;
+        - of both: `tokensIn` and `tokensOut`, or `error` when the harness could not do it.
+        """
+
+    async def evaluate_gate(self, request: GateRequest) -> Verdict: ...
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def compile_workflow(
+    spec: WorkflowSpec,
+    hooks: RunHooks,
+    checkpointer: BaseCheckpointSaver[Any],
+    *,
+    default_harness: str,
+    clock: Callable[[], datetime] = _utc_now,
+) -> CompiledWorkflow:
+    """The graph of a run. Start it with `initial_state()`.
+
+    Compiling the same spec again gives the same graph, so a run can go on in another process. Interrupts hold
+    `waitFor`: "harness" (with `stepId`, `nodeId`, `phase` and `harness`) or "person" (with the fields of
+    PendingApprovalSchema). Resume the first with a result as described at `RunHooks`, and the second with an
+    ApprovalDecisionSchema.
+
+    Raises an InvalidWorkflowError when the workflow cannot run. Whether the project has the agents is not checked
+    here: call `validate_workflow` before a run starts.
+    """
+    problems = graph_problems(spec)
+    if problems:
+        raise InvalidWorkflowError(problems)
+    return _Compiler(spec, hooks, default_harness, clock).compile(checkpointer)
+
+
+def new_step(state: RunState, node: WorkflowNode, now: datetime) -> Step:
+    """A node that runs again gets another step, with the next number."""
+    runs = sum(step["nodeId"] == node.id for step in state["steps"])
+    return {
+        "stepId": f"{node.id}-{runs + 1}",
+        "nodeId": node.id,
+        "kind": node.kind,
+        "label": node.label,
+        "status": "running",
+        "agentSlug": None,
+        "skills": [],
+        "skillsUsed": [],
+        "harness": None,
+        "model": None,
+        "plan": None,
+        "output": None,
+        "error": None,
+        "approval": None,
+        "gatePass": None,
+        "gateReason": None,
+        "changedFiles": [],
+        "toolCalls": None,
+        "tokensIn": None,
+        "tokensOut": None,
+        "startedAt": iso(now),
+        "finishedAt": None,
+    }
+
+
+def _current_step(state: RunState, node: WorkflowNode) -> Step:
+    return next(step for step in reversed(state["steps"]) if step["nodeId"] == node.id)
+
+
+def _latest_agent_step(state: RunState) -> Step | None:
+    done = (step for step in reversed(state["steps"]) if step["kind"] == "agent" and step["status"] == "succeeded")
+    return next(done, None)
+
+
+def _tokens(step: Step, result: dict[str, Any]) -> tuple[Step, int]:
+    """The token counts of the step with those of the result added, and how many were added."""
+    used = {name: int(result.get(name) or 0) for name in ("tokensIn", "tokensOut")}
+    return {name: (step[name] or 0) + count for name, count in used.items()}, sum(used.values())
+
+
+class _Compiler:
+    def __init__(
+        self, spec: WorkflowSpec, hooks: RunHooks, default_harness: str, clock: Callable[[], datetime]
+    ) -> None:
+        self.spec = spec
+        self.hooks = hooks
+        self.default_harness = default_harness
+        self.clock = clock
+        self.graph = Graph(spec)
+        self.trigger = next(node.id for node in spec.nodes if isinstance(node, TriggerNode))
+        self.joins = self.graph.joins()
+        self.earlier_joins = self.graph.earlier(self.joins, self.trigger)
+        self.predicates: dict[str, Expression] = {
+            node.id: parse_expression(node.data.predicate or "true")
+            for node in spec.nodes
+            if isinstance(node, ConditionNode)
+        }
+        self.builder: StateGraph[RunState, None, RunState, RunState] = StateGraph(RunState)
+
+    def compile(self, checkpointer: BaseCheckpointSaver[Any]) -> CompiledWorkflow:
+        self._leave(START, self.trigger)
+        for node in self.spec.nodes:
+            match node:
+                case AgentNode():
+                    phases = self._agent(node)
+                case ApprovalNode():
+                    phases = self._approval(node)
+                case GateNode():
+                    phases = {"run": self._gate(node)}
+                case SetVariableNode():
+                    phases = {"run": self._set_variable(node)}
+                case GotoNode():
+                    phases = {"run": self._goto(node)}
+                case _:
+                    continue
+            names = [self._name(node.id, phase) for phase in phases]
+            for name, action in zip(names, phases.values(), strict=True):
+                self._add(name, action)
+            for name, following in zip(names, names[1:], strict=False):
+                self._go(name, self._always(following), [following])
+            if node.id in self.joins:
+                self._join(node, names[0])
+            self._leave(names[-1], node.id)
+        # A step takes at most 5 graph steps, and a join before it 2, or 4 when it has to wait for an earlier one.
+        limit = 10 * (self.spec.budget.max_steps + 1)
+        return self.builder.compile(checkpointer=checkpointer).with_config({"recursion_limit": limit})
+
+    # Nodes and edges
+
+    @staticmethod
+    def _name(id: str, phase: str) -> str:
+        # LangGraph reserves some characters and names. Encoded, two ids can never give the same name either.
+        return f"{quote(id, safe=' ')}/{phase}"
+
+    def _add(self, name: str, action: Action, *, defer: bool = False) -> None:
+        async def run(state: RunState) -> Update:
+            # A parallel branch may have failed the run in the graph step before this one.
+            return {} if state["failure"] else await action(state)
+
+        self.builder.add_node(name, run, defer=defer)
+
+    def _go(self, name: str, route: Callable[[RunState], list[str]], possible: list[str]) -> None:
+        def next_nodes(state: RunState) -> list[str]:
+            return [END] if state["failure"] else route(state)
+
+        self.builder.add_conditional_edges(name, next_nodes, list(dict.fromkeys([*possible, END])))
+
+    @staticmethod
+    def _always(name: str) -> Callable[[RunState], list[str]]:
+        return lambda _state: [name]
+
+    def _entry(self, id: str) -> str:
+        node = self.graph.nodes[id]
+        if isinstance(node, EndNode):
+            return END
+        if id in self.joins:
+            return self._name(id, "join")
+        if isinstance(node, AgentNode):
+            return self._name(id, "plan" if node.data.require_plan_approval else "execute")
+        return self._name(id, "ask" if isinstance(node, ApprovalNode) else "run")
+
+    def _leave(self, name: str, id: str) -> None:
+        """The edges after the last graph node of a step, through any conditions."""
+        possible = self._possible(id)
+        unmatched = self._name(id, "unmatched")
+        if self._can_be_stuck(id):
+            possible.append(unmatched)
+
+            async def stuck(_state: RunState) -> Update:
+                label = self.graph.nodes[id].label or id
+                return {"failure": f'No condition after "{label}" holds, and there is no other way on.'}
+
+            self._add(unmatched, stuck)
+            self._go(unmatched, self._always(END), [])
+
+        def route(state: RunState) -> list[str]:
+            return list(dict.fromkeys(self._chosen(id, state["variables"]))) or [unmatched]
+
+        self._go(name, route, possible)
+
+    def _chosen(self, id: str, variables: dict[str, Any]) -> list[str]:
+        entries = [self._entry(target) for target in self.graph.steps_after(id)]
+        for condition in self.graph.conditions_after(id):
+            if is_true(self.predicates[condition.id](variables)):
+                return [*entries, *self._chosen(condition.id, variables)]
+        return entries
+
+    def _possible(self, id: str) -> list[str]:
+        entries = [self._entry(target) for target in self.graph.steps_after(id)]
+        for condition in self.graph.conditions_after(id):
+            entries += self._possible(condition.id)
+        return entries
+
+    def _can_be_stuck(self, id: str) -> bool:
+        """Whether there can be no way on after this node, because none of its conditions holds."""
+        if self.graph.steps_after(id):
+            return False
+        conditions = self.graph.conditions_after(id)
+        return all(condition.data.branch != "ELSE" for condition in conditions) or any(
+            self._can_be_stuck(condition.id) for condition in conditions
+        )
+
+    def _join(self, node: WorkflowNode, entry: str) -> None:
+        """Makes parallel branches that meet at a node run it once.
+
+        LangGraph holds a deferred node back until nothing else runs. It then starts all of them at the same time. When
+        an earlier join is one of them, its branch still has to arrive here, so this one goes back to waiting.
+        """
+        join, merge = self._name(node.id, "join"), self._name(node.id, "merge")
+
+        async def reached(_state: RunState) -> Update:
+            return {"joining": [node.id]}
+
+        async def hold(state: RunState) -> Update:
+            return {"held": {node.id: not self.earlier_joins[node.id].isdisjoint(state["joining"])}}
+
+        self._add(join, reached, defer=True)
+        self._add(merge, hold)
+        self._go(join, self._always(merge), [merge])
+        self._go(merge, lambda state: [join if state["held"][node.id] else entry], [join, entry])
+
+    # Kinds of steps
+
+    def _start(self, state: RunState, node: WorkflowNode) -> tuple[Step, Update | None]:
+        """A new step, or an update that fails the run when its budget is used up."""
+        now = self.clock()
+        problem = over_budget(self.spec.budget, state, now, new_step=True)
+        return new_step(state, node, now), {"failure": problem} if problem else None
+
+    def _finish(self, step: Step, status: str = "succeeded", **fields: Any) -> Step:
+        return {**step, **fields, "status": status, "finishedAt": iso(self.clock())}
+
+    def _fail(self, step: Step, message: str, status: str = "failed", **fields: Any) -> Update:
+        return {"steps": [self._finish(step, status, error=message, **fields)], "failure": message}
+
+    def _handles_no(self, node: GateNode | ApprovalNode) -> bool:
+        """Whether the workflow says what happens after a no. Without that, a no ends the run."""
+        return node.data.output_var is not None and bool(self.graph.conditions_after(node.id))
+
+    def _agent(self, node: AgentNode) -> dict[str, Action]:
+        data = node.data
+        harness = data.harness or self.default_harness
+        label = node.label or node.id
+
+        async def request(state: RunState, step: Step, phase: Literal["plan", "execute"]) -> Update:
+            order = StepRequest(
+                step_id=step["stepId"],
+                node_id=node.id,
+                phase=phase,
+                agent_slug=data.agent_slug or "",
+                skills=tuple(data.skills),
+                harness=harness,
+                task=str(state["variables"].get(LAST_OUTPUT) or ""),
+                approved_plan=step["plan"],
+            )
+            try:
+                await self.hooks.request_step(order)
+            except Exception:
+                logger.exception("Step %s could not be handed to %s", order.step_id, harness)
+                return self._fail(step, f'"{label}" could not be handed to {harness}.')
+            return {"steps": [step]}
+
+        async def begin(state: RunState, phase: Literal["plan", "execute"]) -> Update:
+            step, refused = self._start(state, node)
+            step |= {"agentSlug": data.agent_slug, "skills": list(data.skills), "harness": harness}
+            return refused or await request(state, step, phase)
+
+        def wait(state: RunState, phase: Literal["plan", "execute"]) -> tuple[Step, dict[str, Any], Update | None]:
+            """The step with the tokens that were used, the result, and an update when the harness failed."""
+            step = _current_step(state, node)
+            result: dict[str, Any] = interrupt(
+                {
+                    "waitFor": "harness",
+                    "stepId": step["stepId"],
+                    "nodeId": node.id,
+                    "phase": phase,
+                    "harness": harness,
+                }
+            )
+            counts, used = _tokens(step, result)
+            step = {**step, **counts}
+            failed = None
+            if result.get("error"):
+                failed = {**self._fail(step, f'"{label}" failed: {result["error"]}'), "tokens": used}
+            return step, {**result, "tokens": used}, failed
+
+        async def plan(state: RunState) -> Update:
+            return await begin(state, "plan")
+
+        async def plan_wait(state: RunState) -> Update:
+            step, result, failed = wait(state, "plan")
+            return failed or {
+                "steps": [{**step, "plan": str(result.get("plan") or "")}],
+                "tokens": result["tokens"],
+                "asked_at": {node.id: iso(self.clock())},
+            }
+
+        async def approve(state: RunState) -> Update:
+            step = _current_step(state, node)
+            decision, pause = self._ask(state, node, step, "plan", f'Approve the plan for "{label}"?', step["plan"])
+            if decision["approved"]:
+                return {**pause, "steps": [{**step, "approval": decision}]}
+            message = _refusal(f'The plan for "{label}" was rejected', decision)
+            return {**pause, **self._fail(step, message, "blocked", approval=decision)}
+
+        async def execute(state: RunState) -> Update:
+            if not data.require_plan_approval:
+                return await begin(state, "execute")
+            step = _current_step(state, node)
+            problem = over_budget(self.spec.budget, state, self.clock(), new_step=False)
+            return self._fail(step, problem) if problem else await request(state, step, "execute")
+
+        async def execute_wait(state: RunState) -> Update:
+            step, result, failed = wait(state, "execute")
+            if failed:
+                return failed
+            output = str(result.get("output") or "")
+            done = self._finish(
+                step,
+                output=output,
+                model=result.get("model"),
+                skillsUsed=list(result.get("skillsUsed") or []),
+                changedFiles=list(result.get("changedFiles") or []),
+                toolCalls=result.get("toolCalls"),
+            )
+            variables = {LAST_OUTPUT: output, **({data.output_var: output} if data.output_var else {})}
+            return {"steps": [done], "tokens": result["tokens"], "variables": variables}
+
+        if data.require_plan_approval:
+            return {
+                "plan": plan,
+                "plan-wait": plan_wait,
+                "approve": approve,
+                "execute": execute,
+                "execute-wait": execute_wait,
+            }
+        return {"execute": execute, "execute-wait": execute_wait}
+
+    def _ask(
+        self,
+        state: RunState,
+        node: WorkflowNode,
+        step: Step,
+        kind: Literal["plan", "approval"],
+        question: str,
+        context: str | None,
+    ) -> tuple[dict[str, Any], Update]:
+        """Waits for a person. Gives the decision, and an update with the time it took."""
+        answer: dict[str, Any] = interrupt(
+            {"waitFor": "person", "stepId": step["stepId"], "kind": kind, "question": question, "context": context}
+        )
+        decision = {
+            "approved": answer.get("approved") is True,
+            "comment": answer.get("comment"),
+            "decidedBy": answer.get("decidedBy"),
+        }
+        return decision, {"pauses": [[state["asked_at"][node.id], iso(self.clock())]]}
+
+    def _approval(self, node: ApprovalNode) -> dict[str, Action]:
+        async def ask(state: RunState) -> Update:
+            step, refused = self._start(state, node)
+            return refused or {"steps": [step], "asked_at": {node.id: step["startedAt"]}}
+
+        async def wait(state: RunState) -> Update:
+            step = _current_step(state, node)
+            work = _latest_agent_step(state)
+            context = work["output"] if work else None
+            decision, pause = self._ask(state, node, step, "approval", node.data.question, context)
+            if not decision["approved"] and not self._handles_no(node):
+                message = _refusal(f'"{node.label or node.id}" was rejected', decision)
+                return {**pause, **self._fail(step, message, "blocked", approval=decision)}
+            variables = {node.data.output_var: decision} if node.data.output_var else {}
+            return {**pause, "steps": [self._finish(step, approval=decision)], "variables": variables}
+
+        return {"ask": ask, "wait": wait}
+
+    def _gate(self, node: GateNode) -> Action:
+        async def run(state: RunState) -> Update:
+            step, refused = self._start(state, node)
+            if refused:
+                return refused
+            work = _latest_agent_step(state)
+            request = GateRequest(
+                step_id=step["stepId"],
+                node_id=node.id,
+                stage=node.data.sdlc_step or self._stage(work) or DEFAULT_STAGE,
+                output=(work["output"] or "") if work else "",
+            )
+            label = node.label or node.id
+            try:
+                verdict = await self.hooks.evaluate_gate(request)
+            except Exception:
+                logger.exception("Gate %s could not be evaluated", request.step_id)
+                return self._fail(step, f'"{label}" could not be evaluated.')
+            result: dict[str, Any] = {"gatePass": verdict.passed, "gateReason": verdict.reason}
+            if not verdict.passed and not self._handles_no(node):
+                return self._fail(step, f'"{label}" did not pass: {verdict.reason}', "blocked", **result)
+            variable = {"pass": verdict.passed, "reason": verdict.reason}
+            variables = {node.data.output_var: variable} if node.data.output_var else {}
+            return {"steps": [self._finish(step, **result)], "variables": variables}
+
+        return run
+
+    def _stage(self, step: Step | None) -> SdlcStep | None:
+        node = self.graph.nodes[step["nodeId"]] if step else None
+        return node.data.sdlc_step if isinstance(node, AgentNode) else None
+
+    def _set_variable(self, node: SetVariableNode) -> Action:
+        value = parse_value(node.data.value)
+
+        async def run(state: RunState) -> Update:
+            step, refused = self._start(state, node)
+            variables = {node.data.variable: value(state["variables"])}
+            return refused or {"steps": [self._finish(step)], "variables": variables}
+
+        return run
+
+    def _goto(self, node: GotoNode) -> Action:
+        async def run(state: RunState) -> Update:
+            step, refused = self._start(state, node)
+            return refused or {"steps": [self._finish(step)]}
+
+        return run
+
+
+def _refusal(what: str, decision: dict[str, Any]) -> str:
+    return f"{what}: {decision['comment']}" if decision["comment"] else f"{what}."
