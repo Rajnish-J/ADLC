@@ -32,7 +32,7 @@ import type { EventBus } from '../events/bus.js'
 /** Who makes a change. */
 export type Caller = { me: Me } & RequestOrigin
 
-type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
+export type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 type ProjectRow = typeof projects.$inferSelect
 
 const toDetails = ({ project, actor }: ProjectAccess): ProjectDetails => ({
@@ -64,7 +64,12 @@ const toMember = (user: typeof users.$inferSelect, membership: typeof projectMem
  * For a change: the project and the caller's role, read after the project is locked. Changes of one project therefore
  * happen one after the other, so none of them works with a role, an owner or a state that another is replacing.
  */
-async function lockProject(tx: Transaction, me: Me, key: string, permission: Permission): Promise<ProjectAccess> {
+export async function lockProject(
+  tx: Transaction,
+  me: Me,
+  key: string,
+  permission: Permission,
+): Promise<ProjectAccess> {
   // "no key update" lets other transactions go on adding rows that belong to the project.
   await tx
     .select({ id: projects.id })
@@ -76,23 +81,32 @@ async function lockProject(tx: Transaction, me: Me, key: string, permission: Per
   return access
 }
 
-/** Records a change of a project by the caller. */
-async function record(
-  tx: Transaction,
+/** The audit entry of a change the caller makes in a project. */
+export function auditEntry(
   { me, ...origin }: Caller,
   project: ProjectRow,
   entry: Pick<NewAuditEntry, 'action' | 'targetType' | 'targetId' | 'before' | 'after'>,
-): Promise<void> {
+): NewAuditEntry {
   // How the caller signed in goes with the new values, or with the old ones when something was removed.
   const { authMethod } = origin
-  await recordAudit(tx, {
+  return {
     ...entry,
     ...(entry.after ? { after: { ...entry.after, authMethod } } : { before: { ...entry.before, authMethod } }),
     orgId: project.orgId,
     projectId: project.id,
     actorId: me.user.id,
     client: clientOf(origin),
-  })
+  }
+}
+
+/** Records a change of a project by the caller. */
+async function record(
+  tx: Transaction,
+  caller: Caller,
+  project: ProjectRow,
+  entry: Pick<NewAuditEntry, 'action' | 'targetType' | 'targetId' | 'before' | 'after'>,
+): Promise<void> {
+  await recordAudit(tx, auditEntry(caller, project, entry))
 }
 
 /** Call it after the change is committed. */

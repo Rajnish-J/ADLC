@@ -18,6 +18,7 @@ export const PERMISSION_MATRIX = {
   'project.view': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'yes', viewer: 'yes' },
   'project.update': { org_admin: 'yes', owner: 'yes', lead: 'no', developer: 'no', viewer: 'no' },
   'project.manage_members': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
+  'board.edit': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'story.create': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'story.assign': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'story.pickup': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'yes', viewer: 'no' },

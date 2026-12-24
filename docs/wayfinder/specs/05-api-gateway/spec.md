@@ -71,7 +71,7 @@ Catalog and run routes call the orchestrator with the shared token and user id. 
 
 - [x] #19 [API] Gateway skeleton, identity middleware and SSE bus
 - [x] #20 [API] Projects and members endpoints
-- [ ] #21 [API] Stories, tasks and boards endpoints
+- [x] #21 [API] Stories, tasks and boards endpoints
 - [ ] #22 [API] Memory endpoints
 - [ ] #23 [API] Catalog endpoints
 - [ ] #24 [API] Runs, approvals and SSE

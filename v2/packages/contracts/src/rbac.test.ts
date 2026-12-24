@@ -33,6 +33,7 @@ const EXPECTED: Record<Permission, string> = {
   'project.view': 'YYYYY-',
   'project.update': 'YY----',
   'project.manage_members': 'YYY---',
+  'board.edit': 'YYY---',
   'story.create': 'YYY---',
   'story.assign': 'YYY---',
   'story.pickup': 'YYYY--',

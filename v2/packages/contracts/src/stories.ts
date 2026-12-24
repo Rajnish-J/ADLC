@@ -1,6 +1,7 @@
 // Stories: the work a team plans, and the rules for moving a story through its statuses.
 import { z } from 'zod'
 import { UserSchema } from './identity.js'
+import { StoryExternalLinkSchema } from './tasks.js'
 
 export const STORY_STATUSES = ['draft', 'ready', 'in_progress', 'in_review', 'done'] as const
 export const StoryStatusSchema = z.enum(STORY_STATUSES)
@@ -140,3 +141,40 @@ export const TransitionStoryInputSchema = z.strictObject({
   to: StoryStatusSchema,
 })
 export type TransitionStoryInput = z.infer<typeof TransitionStoryInputSchema>
+
+/** The answer of GET /projects/:key/stories and of GET /me/stories. */
+export const StoryListSchema = z.object({
+  /** By rank, then number. GET /me/stories orders by project key first. */
+  stories: z.array(StorySchema),
+})
+export type StoryList = z.infer<typeof StoryListSchema>
+
+/** The answer of GET /projects/:key/stories/:number. */
+export const StoryDetailsSchema = z.object({
+  story: StorySchema,
+  /** The issues linked to the story, oldest first. */
+  links: z.array(StoryExternalLinkSchema),
+})
+export type StoryDetails = z.infer<typeof StoryDetailsSchema>
+
+/**
+ * The body of POST /projects/:key/stories/:number/assign. Assigning a ready story starts it, and unassigning a story
+ * in progress makes it ready again.
+ */
+export const AssignStoryInputSchema = z.strictObject({
+  version: z.int().positive(),
+  /** A member of the project who is not a viewer. Null unassigns. */
+  assigneeId: z.uuid().nullable(),
+})
+export type AssignStoryInput = z.infer<typeof AssignStoryInputSchema>
+
+/** The body of POST /projects/:key/stories/:number/move: a card dropped on the board. */
+export const MoveStoryInputSchema = z.strictObject({
+  /** The column it was dropped into. */
+  to: StoryStatusSchema,
+  /** The id of the story it was dropped after. */
+  afterId: z.uuid().optional(),
+  /** The id of the story it was dropped before. Used when `afterId` is left out or no longer in the column. */
+  beforeId: z.uuid().optional(),
+})
+export type MoveStoryInput = z.infer<typeof MoveStoryInputSchema>

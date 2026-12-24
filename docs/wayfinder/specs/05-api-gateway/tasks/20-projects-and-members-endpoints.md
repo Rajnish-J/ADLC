@@ -2,7 +2,7 @@
 issue: 20
 title: "[API] Projects and members endpoints"
 url: https://github.com/Rajnish-J/ADLC/issues/20
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#68 [Spec] API gateway"

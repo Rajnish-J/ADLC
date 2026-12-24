@@ -89,3 +89,25 @@ export const AuditPageSchema = z.object({
   nextCursor: z.int().positive().nullable(),
 })
 export type AuditPage = z.infer<typeof AuditPageSchema>
+
+export const ACTIVITY_PAGE_SIZE = 50
+export const ACTIVITY_PAGE_SIZE_MAX = 100
+
+/** The query of GET /projects/:key/stories/:number/activity. */
+export const StoryActivityQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(ACTIVITY_PAGE_SIZE_MAX).default(ACTIVITY_PAGE_SIZE),
+  /** The `nextCursor` of the page before this one. */
+  before: z.coerce.number().int().positive().optional(),
+})
+export type StoryActivityQuery = z.infer<typeof StoryActivityQuerySchema>
+
+/** The answer of GET /projects/:key/stories/:number/activity. */
+export const StoryActivityPageSchema = z.object({
+  /** Newest first. */
+  entries: z.array(StoryActivitySchema),
+  /** The people the entries name. Someone who no longer exists is left out. */
+  actors: z.array(z.object({ id: z.uuid(), displayName: z.string() })),
+  /** Send it as `before` to get older entries. Null on the last page. */
+  nextCursor: z.int().positive().nullable(),
+})
+export type StoryActivityPage = z.infer<typeof StoryActivityPageSchema>

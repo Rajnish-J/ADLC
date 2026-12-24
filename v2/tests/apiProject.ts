@@ -1,0 +1,95 @@
+// What the story, task and board tests share: an API on its own database, a project, and people in each role.
+import { DEFAULT_BOARD_COLUMNS, type OrgRole, type ProjectRole } from '@adlc/contracts'
+import { asc, eq } from 'drizzle-orm'
+import { buildApp } from '../apps/api/src/app.js'
+import { createAccessToken } from '../apps/api/src/auth/tokens.js'
+import { openDb } from '../apps/api/src/db/client.js'
+import { runMigrations } from '../apps/api/src/db/migrate.js'
+import {
+  auditLog,
+  organizations,
+  projectBoards,
+  projectMembers,
+  projects,
+  storyActivity,
+  users,
+} from '../apps/api/src/db/schema.js'
+import { createTestDatabase } from '../apps/api/src/db/testDatabase.js'
+import { EventBus, type BusItem } from '../apps/api/src/events/bus.js'
+import type { Caller } from '../apps/api/src/projects/service.js'
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+
+export async function openTestApi() {
+  const database = await createTestDatabase()
+  const connection = openDb(database.url)
+  const { db } = connection
+  await runMigrations(db)
+  const [organization] = await db.insert(organizations).values({ name: 'Test', slug: 'test' }).returning()
+  const orgId = organization!.id
+  const bus = new EventBus()
+  const events: BusItem[] = []
+  bus.subscribe((item) => events.push(item))
+  const app = buildApp({ db, publicKeys: [], issuer: 'http://localhost:3000' }, { bus })
+  let people = 0
+
+  async function addProject(key: string) {
+    const [project] = await db.insert(projects).values({ orgId, key, name: key }).returning()
+    await db
+      .insert(projectBoards)
+      .values({ projectId: project!.id, name: 'Board', isDefault: true, columns: [...DEFAULT_BOARD_COLUMNS] })
+    return project!
+  }
+
+  async function join(projectId: string, userId: string, role: ProjectRole) {
+    await db.insert(projectMembers).values({ projectId, userId, role })
+  }
+
+  async function person(role: ProjectRole | null, projectId?: string, orgRole: OrgRole = 'member') {
+    const name = `${role ?? orgRole}${++people}`
+    const [user] = await db
+      .insert(users)
+      .values({ orgId, email: `${name}@example.com`, displayName: name, orgRole })
+      .returning()
+    if (role && projectId) await join(projectId, user!.id, role)
+    const actor = { userId: user!.id, orgId, authMethod: 'session' } as const
+    const { token } = await createAccessToken(db, actor, { name: 'Test', expiresInDays: 30 })
+    const call = (method: Method, path: string, payload?: object) =>
+      app.inject({
+        method,
+        url: `/api/v1${path}`,
+        headers: { authorization: `Bearer ${token}` },
+        ...(payload ? { payload } : {}),
+      })
+    const caller: Caller = {
+      me: {
+        user: { id: user!.id, email: user!.email, displayName: name, avatarUrl: null, orgRole },
+        organization: { id: orgId, name: 'Test', slug: 'test' },
+      },
+      authMethod: 'session',
+    }
+    return { id: user!.id, caller, call }
+  }
+
+  return {
+    db,
+    events,
+    addProject,
+    join,
+    person,
+    audit: () => db.select().from(auditLog).orderBy(asc(auditLog.id)),
+    activity: (storyId: string) =>
+      db.select().from(storyActivity).where(eq(storyActivity.storyId, storyId)).orderBy(asc(storyActivity.id)),
+    /** Removes the projects and people. The audit log cannot be emptied. */
+    async reset() {
+      await db.delete(projects)
+      await db.delete(users)
+      events.length = 0
+    },
+    async close() {
+      await app.close()
+      await connection.close()
+      await database.drop()
+    },
+  }
+}

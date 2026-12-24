@@ -10,6 +10,7 @@ import { EventBus } from './events/bus.js'
 import { eventRoutes } from './events/routes.js'
 import { healthRoutes, type HealthProbes } from './health.js'
 import { projectRoutes } from './projects/routes.js'
+import { storyRoutes } from './stories/routes.js'
 import { userRoutes } from './users/routes.js'
 
 export interface AppOptions {
@@ -50,6 +51,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(userRoutes)
       v1.register(tokenRoutes, routeOptions)
       v1.register(projectRoutes, routeOptions)
+      v1.register(storyRoutes, routeOptions)
       v1.register(auditRoutes, routeOptions)
       v1.register(eventRoutes, { db: auth.db, bus, heartbeatMs })
     }

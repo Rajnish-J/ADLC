@@ -27,13 +27,13 @@ As a team member, I want story, task and board endpoints so that I can plan and 
 
 ## Acceptance criteria
 
-- [ ] Story list, create, get, update, transition, assign and pickup.
-- [ ] Task list, create, update and delete as story children.
-- [ ] Board read/update with columns, ordering and external links.
-- [ ] My-stories endpoint across projects.
-- [ ] Validation via contracts; permissions via #15.
-- [ ] Tests cover transitions, illegal moves and role boundaries.
-- [ ] Mutations write audit entries with `recordAudit()` (#16).
+- [x] Story list, create, get, update, transition, assign and pickup.
+- [x] Task list, create, update and delete as story children.
+- [x] Board read/update with columns, ordering and external links.
+- [x] My-stories endpoint across projects.
+- [x] Validation via contracts; permissions via #15.
+- [x] Tests cover transitions, illegal moves and role boundaries.
+- [x] Mutations write audit entries with `recordAudit()` (#16).
 
 ## Notes
 
