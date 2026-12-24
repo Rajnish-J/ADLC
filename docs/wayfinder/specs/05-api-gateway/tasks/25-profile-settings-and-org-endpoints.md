@@ -4,7 +4,7 @@ title: "[API] Profile, settings and org endpoints"
 url: https://github.com/Rajnish-J/ADLC/issues/25
 state: open
 labels: [wayfinder:task]
-assignees: []
+assignees: [Rajnish-J]
 parent: "#68 [Spec] API gateway"
 blocked_by:
   - "#6 [Data] Identity, org, project and membership schema"
@@ -24,10 +24,10 @@ As a user, I want profile, settings and org endpoints so that I can manage my ac
 
 ## Acceptance criteria
 
-- [ ] `GET /api/v1/me` with capabilities; update display name and preferences.
-- [ ] Org directory for member pickers; org settings for admins.
-- [ ] Access-token management contract for the web settings page.
-- [ ] Tests cover self-service and admin-only boundaries.
+- [x] `GET /api/v1/me` with capabilities; update display name and preferences.
+- [x] Org directory for member pickers; org settings for admins.
+- [x] Access-token management contract for the web settings page.
+- [x] Tests cover self-service and admin-only boundaries.
 
 ## Notes
 

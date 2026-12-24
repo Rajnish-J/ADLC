@@ -75,7 +75,7 @@ Catalog and run routes call the orchestrator with the shared token and user id. 
 - [ ] #22 [API] Memory endpoints
 - [x] #23 [API] Catalog endpoints
 - [x] #24 [API] Runs, approvals and SSE
-- [ ] #25 [API] Profile, settings and org endpoints
+- [x] #25 [API] Profile, settings and org endpoints
 
 ## Risks and open questions
 
