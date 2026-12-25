@@ -1,6 +1,6 @@
 'use client'
 // Below `md` this floating dock replaces the sidebar. "Menu" opens the sidebar as a sheet with everything else.
-import { FolderKanban, Menu, Palette, UserRound } from 'lucide-react'
+import { FolderKanban, LayoutDashboard, Menu, Palette, UserRound } from 'lucide-react'
 import Link from 'next/link.js'
 import { usePathname } from 'next/navigation.js'
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
@@ -9,7 +9,8 @@ import { useSidebar } from '../ui/sidebar.tsx'
 import { isCurrent } from './nav.ts'
 
 const ITEMS = [
-  { label: 'Projects', icon: FolderKanban, href: '/' },
+  { label: 'Dashboard', icon: LayoutDashboard, href: '/' },
+  { label: 'Projects', icon: FolderKanban, href: '/projects' },
   { label: 'Appearance', icon: Palette, href: '/settings/appearance' },
   { label: 'Account', icon: UserRound, href: '/account' },
 ] as const

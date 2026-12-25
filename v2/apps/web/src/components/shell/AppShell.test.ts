@@ -33,7 +33,12 @@ it('names who is signed in', () => {
 })
 
 it.each([
-  ['/', '/projects/DEMO', true],
+  ['/', '/', true],
+  ['/', '/projects/DEMO', false],
+  ['/projects', '/projects', true],
+  ['/projects', '/projects/DEMO', true],
+  ['/projects', '/projects/DEMO/members', true],
+  ['/projects', '/', false],
   ['/', '/account', false],
   ['/account', '/account', true],
 ])('is %s current on %s: %s', (href, pathname, current) => {

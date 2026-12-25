@@ -9,6 +9,8 @@ import {
   type CancelRunInput,
   type ClaimRunInput,
   type Me,
+  type MyRunList,
+  type MyRunListQuery,
   type NextAssignment,
   type NextAssignmentInput,
   RunSchema,
@@ -16,6 +18,7 @@ import {
   type RunDetail,
   type RunList,
   type RunListQuery,
+  storyKey,
   type StartRunInput,
   type SubmitAssignmentInput,
 } from '@adlc/contracts'
@@ -27,7 +30,7 @@ import { runChanges, runEvaluations, runEvents, runs, runSteps, stories, storyTa
 import { forbidden, notFound } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
 import { orchestratorUnavailable, type OrchestratorClient } from '../orchestrator/client.js'
-import { auditEntry, type Caller } from '../projects/service.js'
+import { auditEntry, listProjects, type Caller } from '../projects/service.js'
 import { findStory, numberFrom } from '../stories/common.js'
 import { announceRun } from './announce.js'
 import { toChanges, toEvaluation, toEvent, toRun, toStep } from './present.js'
@@ -81,6 +84,30 @@ export async function listRuns(db: Db, me: Me, key: string, query: RunListQuery)
     .limit(limit + 1)
   const page = rows.slice(0, limit)
   return { runs: page.map(toRun), nextCursor: rows.length > limit ? page.at(-1)!.id : null }
+}
+
+/** The latest runs in every active project the caller may see. */
+export async function listMyRuns(db: Db, me: Me, { limit }: MyRunListQuery): Promise<MyRunList> {
+  const { projects } = await listProjects(db, me)
+  const keys = new Map(projects.map(({ project }) => [project.id, project.key]))
+  if (keys.size === 0) return { runs: [] }
+  const rows = await db
+    .select({ run: runs, story: { number: stories.number, title: stories.title } })
+    .from(runs)
+    .leftJoin(stories, eq(stories.id, runs.storyId))
+    .where(inArray(runs.projectId, [...keys.keys()]))
+    .orderBy(desc(runs.createdAt), desc(runs.id))
+    .limit(limit)
+  return {
+    runs: rows.map(({ run, story }) => {
+      const projectKey = keys.get(run.projectId)!
+      return {
+        run: toRun(run),
+        projectKey,
+        story: story && { key: storyKey(projectKey, story.number), title: story.title },
+      }
+    }),
+  }
 }
 
 export async function getRun(db: Db, me: Me, key: string, runId: string): Promise<RunDetail> {

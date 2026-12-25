@@ -1,4 +1,4 @@
-// The sections of the app. Those without an `href` are not built yet: #34 to #39 add them.
+// The sections of the app. Those without an `href` are not built yet: #35 to #39 add them.
 import {
   Activity,
   Bot,
@@ -6,6 +6,7 @@ import {
   Code,
   FolderKanban,
   KeyRound,
+  LayoutDashboard,
   MessageSquare,
   Palette,
   SquareKanban,
@@ -14,7 +15,8 @@ import {
 } from 'lucide-react'
 
 export const SECTIONS = [
-  { label: 'Projects', icon: FolderKanban, href: '/' },
+  { label: 'Dashboard', icon: LayoutDashboard, href: '/' },
+  { label: 'Projects', icon: FolderKanban, href: '/projects' },
   { label: 'Stories', icon: SquareKanban },
   { label: 'Workflows', icon: Workflow },
   { label: 'Code', icon: Code },
@@ -32,4 +34,4 @@ export const PERSONAL = [
 
 /** A project's page belongs to Projects. */
 export const isCurrent = (href: string, pathname: string) =>
-  href === '/' ? pathname === '/' || pathname.startsWith('/projects/') : pathname === href
+  pathname === href || (href === '/projects' && pathname.startsWith('/projects/'))

@@ -10,7 +10,9 @@
   "include": [
     "vitest.config.ts",
     "vitest.db.config.ts",
+    "playwright.config.ts",
     "tests",
+    "e2e",
     "packages/*/src/**/*.test.ts",
     "apps/*/src/**/*.test.ts"
   ],

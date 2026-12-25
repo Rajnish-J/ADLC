@@ -2,7 +2,7 @@
 issue: 33
 title: "[Web] App shell, auth pages and design system"
 url: https://github.com/Rajnish-J/ADLC/issues/33
-state: open
+state: closed
 labels: [wayfinder:prototype]
 assignees: []
 parent: "#70 [Spec] Web application"

@@ -3,6 +3,7 @@ import {
   ApproveRunInputSchema,
   CancelRunInputSchema,
   ClaimRunInputSchema,
+  MyRunListQuerySchema,
   NextAssignmentInputSchema,
   RunListQuerySchema,
   StartRunInputSchema,
@@ -16,6 +17,7 @@ import {
   cancelRun,
   claimRun,
   getRun,
+  listMyRuns,
   listRuns,
   nextAssignment,
   startRun,
@@ -36,6 +38,8 @@ const RUNS = '/projects/:key/runs'
 const RUN = `${RUNS}/:id`
 
 export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<void> {
+  app.get('/me/runs', (request) => listMyRuns(deps.db, request.me!, parse(MyRunListQuerySchema, request.query)))
+
   app.get<ProjectRoute>(RUNS, (request) => {
     const query = parse(RunListQuerySchema, request.query)
     return listRuns(deps.db, request.me!, request.params.key, query)
