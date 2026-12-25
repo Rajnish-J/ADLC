@@ -1,10 +1,11 @@
 # 0009: One GitHub App for sign-in and repository access
 
-**Status:** proposed, 2026-12-22 ([#47](https://github.com/Rajnish-J/ADLC/issues/47)), from the research in
-[#49](https://github.com/Rajnish-J/ADLC/issues/49). Accepted when GitHub sign-in
+**Status:** accepted, 2026-12-25. Proposed 2026-12-22 ([#47](https://github.com/Rajnish-J/ADLC/issues/47)), from the research in
+[#49](https://github.com/Rajnish-J/ADLC/issues/49), and accepted as GitHub sign-in
 ([#11](https://github.com/Rajnish-J/ADLC/issues/11)) and the GitHub provider core
-([#40](https://github.com/Rajnish-J/ADLC/issues/40)) ship. Specs [#66](https://github.com/Rajnish-J/ADLC/issues/66) and
-[#71](https://github.com/Rajnish-J/ADLC/issues/71).
+([#40](https://github.com/Rajnish-J/ADLC/issues/40)) shipped. `GITHUB_APP_SLUG` and `GITHUB_WEBHOOK_SECRET` arrive with
+the repository endpoints ([#26](https://github.com/Rajnish-J/ADLC/issues/26)). Specs
+[#66](https://github.com/Rajnish-J/ADLC/issues/66) and [#71](https://github.com/Rajnish-J/ADLC/issues/71).
 
 ## Context
 
