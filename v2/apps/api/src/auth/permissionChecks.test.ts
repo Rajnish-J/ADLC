@@ -7,7 +7,8 @@ const SRC = fileURLToPath(new URL('..', import.meta.url))
 
 /**
  * They write only the caller's own account or chats, run without a caller, or, for audit/record.ts, only write the entry of a
- * change its caller has checked. Adding a file here needs a reason in ADR 0010.
+ * change its caller has checked. The repository syncs run in the background: the caller of `enqueue()` checks first.
+ * Adding a file here needs a reason in ADR 0010.
  */
 const EXEMPT = [
   'audit/record.ts',
@@ -17,6 +18,8 @@ const EXEMPT = [
   'chat/store.ts',
   'db/seed.ts',
   'memory/reindex.ts',
+  'repos/jobs.ts',
+  'repos/sync.ts',
   'users/service.ts',
 ]
 

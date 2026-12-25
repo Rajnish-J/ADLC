@@ -19893,6 +19893,14 @@ A text file larger than this is listed but not stored.
 1048576
 ```
 
+### REPO_MAX_FILES
+
+A branch with more files than this, after .gitignore, is not mirrored.
+
+```json
+50000
+```
+
 ### GitShaSchema
 
 A git object id: SHA-1 (40 characters) or SHA-256 (64).

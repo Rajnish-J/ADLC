@@ -43,6 +43,9 @@ export type RepoFileStatus = z.infer<typeof RepoFileStatusSchema>
 /** A text file larger than this is listed but not stored. */
 export const REPO_MAX_FILE_BYTES = 1024 * 1024
 
+/** A branch with more files than this, after .gitignore, is not mirrored. */
+export const REPO_MAX_FILES = 50_000
+
 /** A git object id: SHA-1 (40 characters) or SHA-256 (64). */
 export const GitShaSchema = z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/, 'Not a git object id.')
 

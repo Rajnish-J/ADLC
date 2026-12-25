@@ -8,6 +8,12 @@ export interface OAuthClient {
   clientSecret: string
 }
 
+/** The GitHub App, for the tokens that read repositories (ADR 0009). */
+export interface GitHubApp {
+  appId: string
+  privateKey: string
+}
+
 export interface AiSettings {
   baseUrl: string
   apiKey: string
@@ -25,6 +31,7 @@ export interface SharedConfig {
   sessionSecret: string | null
   google: OAuthClient | null
   github: OAuthClient | null
+  githubApp: GitHubApp | null
   ai: AiSettings | null
   repoCredentialKey: string | null
 }
@@ -115,6 +122,11 @@ function readOAuth(reader: Reader, label: string, prefix: string): OAuthClient |
   return values && { clientId: values[0], clientSecret: values[1] }
 }
 
+function readGitHubApp(reader: Reader): GitHubApp | null {
+  const values = reader.group('the GitHub App', ['GITHUB_APP_ID', 'GITHUB_APP_PRIVATE_KEY'])
+  return values && { appId: values[0], privateKey: values[1] }
+}
+
 function readAi(reader: Reader): AiSettings | null {
   const values = reader.group('AI', ['AI_BASE_URL', 'AI_API_KEY', 'AI_CHAT_MODEL'])
   if (!values) return null
@@ -159,6 +171,7 @@ function readShared(reader: Reader): SharedConfig {
     sessionSecret: reader.optional('AUTH_SESSION_SECRET'),
     google: readOAuth(reader, 'Google sign-in', 'GOOGLE'),
     github: readOAuth(reader, 'GitHub sign-in', 'GITHUB'),
+    githubApp: readGitHubApp(reader),
     ai: readAi(reader),
     repoCredentialKey: reader.optional('REPO_CREDENTIAL_KEY'),
   }
@@ -270,6 +283,7 @@ export function notConfigured(config: SharedConfig): string[] {
     ['web sessions', config.sessionSecret],
     ['Google sign-in', config.google],
     ['GitHub sign-in', config.github],
+    ['GitHub App', config.githubApp],
     ['AI', config.ai],
     ['repo vault', config.repoCredentialKey],
   ]

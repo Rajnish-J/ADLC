@@ -62,6 +62,7 @@ describe('loadApiConfig', () => {
       sessionSecret: null,
       google: { clientId: 'g', clientSecret: 's' },
       github: null,
+      githubApp: null,
       ai: {
         baseUrl: 'http://localhost:11434/v1',
         apiKey: 'k',

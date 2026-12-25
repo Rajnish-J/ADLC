@@ -4,12 +4,23 @@ import { EnvError, loadApiConfig, loadPublicKeys, notConfigured, requireOauthSec
 import { buildApp } from './app.js'
 import { openDb } from './db/client.js'
 import { healthProbes } from './health.js'
+import { CredentialCipher } from './repos/cipher.js'
+import { GitHubClient } from './repos/github.js'
+import { RepoSyncRunner } from './repos/jobs.js'
+import { redactSecrets } from './repos/redact.js'
 
 const HOST = '127.0.0.1'
 const PORT = 4000
 
-/** Requests are logged without their headers. Should a log line ever hold them, the credentials are left out. */
-const LOGGER = { level: 'info', redact: ['req.headers.authorization', 'req.headers.cookie'] }
+/**
+ * Requests are logged without their headers. Should a log line ever hold them, the credentials are left out, and so is
+ * anything that looks like a GitHub token.
+ */
+const LOGGER = {
+  level: 'info',
+  redact: ['req.headers.authorization', 'req.headers.cookie'],
+  hooks: { streamWrite: redactSecrets },
+}
 
 try {
   const { host } = parseArgs({ options: { host: { type: 'string', default: HOST } } }).values
@@ -19,6 +30,11 @@ try {
   const missing = notConfigured(config)
   if (!publicKeys) missing.push('sign-in keys')
   const { db, close } = openDb(config.databaseUrl)
+  const repoSync = new RepoSyncRunner({
+    db,
+    github: new GitHubClient({ app: config.githubApp }),
+    cipher: config.repoCredentialKey ? new CredentialCipher(config.repoCredentialKey) : null,
+  })
   const app = buildApp(
     publicKeys ? { db, publicKeys, issuer: config.webUrl, devSignIn: config.authMode === 'dev' } : undefined,
     {
@@ -26,6 +42,7 @@ try {
       health: healthProbes(db, config.orchestratorUrl),
       orchestrator: { url: config.orchestratorUrl, token: config.orchestratorToken },
       ai: config.ai,
+      repoSync,
     },
   )
   app.addHook('onClose', close)

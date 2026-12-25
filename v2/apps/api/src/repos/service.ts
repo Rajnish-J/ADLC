@@ -1,4 +1,4 @@
-// Reads the repository of a project for a person. Linking and syncing come with the GitHub provider (#40).
+// Reads the repository of a project for a person. Syncs run in jobs.ts; linking comes with the repository endpoints (#26).
 import type { Me } from '@adlc/contracts'
 import { asc, desc, eq } from 'drizzle-orm'
 import { loadProjectAccess } from '../auth/access.js'
