@@ -7,10 +7,12 @@ import {
 } from '@adlc/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { Db } from '../db/client.js'
-import { HttpError, parse } from '../errors.js'
+import { describeFailure, HttpError, parse } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
 import type { Caller } from '../projects/service.js'
+import { clearRepositoryCatalog } from './catalogImport.js'
 import { discardDraft, listDrafts, listFolder, readFile, reviewDraft, saveDraft } from './code.js'
+import { commitDrafts, createBranch } from './commit.js'
 import { createTokenConnection, deleteGitConnection, listGitConnections } from './connections.js'
 import type { RepoSyncRunner } from './jobs.js'
 import {
@@ -22,6 +24,7 @@ import {
   unlinkRepository,
 } from './link.js'
 import { listRepositoryBranches, listRepositorySyncs } from './service.js'
+import { authorizeGitHub, getGitHubAuthorization, removeGitHubAuthorization } from './userTokens.js'
 
 /** A file of 1 MiB grows when it is written as JSON. */
 const DRAFT_BODY_LIMIT = 2 * 1024 * 1024
@@ -49,6 +52,15 @@ export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRo
     throw new HttpError(503, 'repo_sync_unavailable', 'Repository syncs are not running on the server.')
   }
 
+  app.get('/me/github-authorization', (request) => getGitHubAuthorization(db, request.me!))
+
+  app.post('/me/github-authorization', (request) => authorizeGitHub(syncs().deps, callerOf(request), request.body))
+
+  app.delete('/me/github-authorization', async (request, reply) => {
+    await removeGitHubAuthorization(syncs().deps, callerOf(request))
+    return reply.code(204).send()
+  })
+
   app.get('/git-connections', (request) => listGitConnections(db, request.me!))
 
   app.post('/git-connections', async (request, reply) => {
@@ -71,7 +83,15 @@ export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRo
   })
 
   app.delete<ProjectRoute>(PROJECT, async (request, reply) => {
-    await unlinkRepository(db, bus, callerOf(request), request.params.key)
+    const caller = callerOf(request)
+    const { projectId, repositoryId } = await unlinkRepository(db, bus, caller, request.params.key)
+    if (sync) {
+      // The link is gone already, so a failure here does not fail the request.
+      const asked = { requestedById: caller.me.user.id, client: caller.client ?? 'web' }
+      await clearRepositoryCatalog(sync.deps, projectId, repositoryId, asked).catch((error) =>
+        request.log.error({ failure: describeFailure(error) }, 'The imported agents were not removed'),
+      )
+    }
     return reply.code(204).send()
   })
 
@@ -90,6 +110,16 @@ export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRo
     // `null` means the files are already there.
     if (queued) reply.code(202)
     return queued
+  })
+
+  app.post<ProjectRoute>(`${PROJECT}/branches`, async (request, reply) => {
+    const branch = await createBranch(syncs(), callerOf(request), request.params.key, request.body)
+    return reply.code(201).send(branch)
+  })
+
+  app.post<ProjectRoute>(`${PROJECT}/commits`, async (request, reply) => {
+    const commit = await commitDrafts(syncs(), callerOf(request), request.params.key, request.body)
+    return reply.code(201).send(commit)
   })
 
   app.get<ProjectRoute>(`${PROJECT}/files`, (request) => {

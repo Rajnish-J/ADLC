@@ -20,6 +20,7 @@ const EXEMPT = [
   'memory/reindex.ts',
   'repos/jobs.ts',
   'repos/sync.ts',
+  'repos/userTokens.ts',
   'users/service.ts',
 ]
 

@@ -5,11 +5,14 @@ import { and, asc, eq, isNull, notInArray } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { recordAudit } from '../audit/record.js'
 import { projectRepositories, projects, repoSyncs } from '../db/schema.js'
+import type { OrchestratorClient } from '../orchestrator/client.js'
 import { describeFailure, HttpError, notFound } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
+import { importRepositoryCatalog } from './catalogImport.js'
 import { GitError } from './git.js'
 import { redactSecrets } from './redact.js'
 import { runSync, type SyncDeps, type SyncJob } from './sync.js'
+import type { UserAuthSettings } from './userTokens.js'
 
 const CONCURRENCY = 2
 
@@ -18,6 +21,10 @@ export type SyncRow = typeof repoSyncs.$inferSelect
 export interface RunnerDeps extends SyncDeps {
   /** Tells open clients that a sync ended. */
   bus?: EventBus | undefined
+  /** Writes the agents and skills a sync finds. Without it nothing is imported. */
+  orchestrator?: OrchestratorClient | null | undefined
+  /** For commits and branches, which are made as the user. */
+  userAuth?: UserAuthSettings | null | undefined
 }
 
 export interface EnqueueOptions {
@@ -155,7 +162,8 @@ export class RepoSyncRunner {
 
     let outcome = 'synced'
     try {
-      const stats = await runSync(this.deps, job, this.stopping.signal)
+      const synced = await runSync(this.deps, job, this.stopping.signal)
+      const stats = { ...synced, catalog: await this.importCatalog(job) }
       await db.update(repoSyncs).set({ status: 'succeeded', stats, finishedAt: new Date() }).where(thisSync)
       if (full) await db.update(projectRepositories).set({ status: 'ready', lastError: null }).where(thisRepository)
     } catch (error) {
@@ -174,6 +182,16 @@ export class RepoSyncRunner {
     await this.announce(job, outcome).catch((error) =>
       this.log?.error({ failure: describeFailure(error) }, 'The end of a repository sync was not announced'),
     )
+  }
+
+  /** A sync stands on its own: when the import fails, the next sync tries again. */
+  private async importCatalog({ repositoryId, branch, requestedById, client }: SyncJob) {
+    try {
+      return await importRepositoryCatalog(this.deps, repositoryId, branch, { requestedById, client })
+    } catch (error) {
+      this.log?.error({ failure: describeFailure(error) }, 'The agents of a repository were not imported')
+      return null
+    }
   }
 
   private async announce({ repositoryId, requestedById }: SyncJob, action: string): Promise<void> {

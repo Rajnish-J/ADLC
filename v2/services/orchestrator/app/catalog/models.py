@@ -103,3 +103,40 @@ class UpdateWorkflow(_Changes):
         if self.is_default is False:
             raise ValueError("Choose another workflow to take the default away.")
         return self
+
+
+class _Imported(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, extra="forbid")
+
+
+class ImportSkill(_Imported):
+    """A skill found in a repository. Unlike one made in the platform, it may lack instructions; `issues` says so."""
+
+    slug: Slug
+    name: Name
+    description: Description = ""
+    instructions: Annotated[str, Field(max_length=1_048_576)] = ""
+    source_path: Annotated[str, Field(min_length=1, max_length=1_000)]
+    content_hash: Annotated[str, Field(min_length=1, max_length=128)]
+    issues: Annotated[list[Annotated[str, Field(max_length=500)]], Field(max_length=20)] = []
+
+
+class ImportAgent(ImportSkill):
+    stage: Stage
+    tools: Tools = []
+    model: Model | None = None
+
+
+class ImportCatalog(_Imported):
+    """The body of POST /catalog/import: everything the default branch defines. `branch` is null without one."""
+
+    project_id: UUID
+    branch: Annotated[str, Field(min_length=1, max_length=255)] | None
+    agents: Annotated[list[ImportAgent], Field(max_length=500)] = []
+    skills: Annotated[list[ImportSkill], Field(max_length=500)] = []
+
+    @model_validator(mode="after")
+    def _entries_need_a_branch(self) -> Self:
+        if self.branch is None and (self.agents or self.skills):
+            raise ValueError("Say which branch the entries are on.")
+        return self

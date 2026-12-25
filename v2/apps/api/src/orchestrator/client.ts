@@ -84,10 +84,15 @@ export class OrchestratorClient {
     await this.send('catalog', 'PUT', userId, `/catalog/agents/${encodeURIComponent(agentId)}/enabled`, body)
   }
 
+  /** POST /catalog/import: what a repository's default branch defines. No person is behind it. */
+  importCatalog(body: object): Promise<unknown> {
+    return this.send('catalog', 'POST', null, '/catalog/import', body)
+  }
+
   private async send(
     service: Service,
     method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
-    userId: string,
+    userId: string | null,
     path: string,
     body: object,
   ): Promise<unknown> {
@@ -97,7 +102,11 @@ export class OrchestratorClient {
     try {
       response = await fetch(`${url.replace(/\/+$/, '')}${path}`, {
         method,
-        headers: { 'content-type': 'application/json', [INTERNAL_TOKEN_HEADER]: token, [USER_HEADER]: userId },
+        headers: {
+          'content-type': 'application/json',
+          [INTERNAL_TOKEN_HEADER]: token,
+          ...(userId === null ? {} : { [USER_HEADER]: userId }),
+        },
         body: JSON.stringify(body),
         // A redirect would take the token somewhere else.
         redirect: 'error',

@@ -17,17 +17,19 @@ const FlowSchema = z.object({
 export type Flow = z.infer<typeof FlowSchema>
 
 const NAME = 'adlc_oauth'
+/** Connecting GitHub for commits has a cookie of its own, so that neither flow can be finished as the other. */
+export const CONNECT_COOKIE = 'adlc_github_connect'
 
-export function flowCookie(webUrl: string, flow: Flow): string {
+export function flowCookie(webUrl: string, flow: Flow, name = NAME): string {
   const value = Buffer.from(JSON.stringify(flow)).toString('base64url')
-  return serializeCookie(webUrl, NAME, value, FLOW_SECONDS)
+  return serializeCookie(webUrl, name, value, FLOW_SECONDS)
 }
 
-export const clearedFlowCookie = (webUrl: string): string => serializeCookie(webUrl, NAME, '', 0)
+export const clearedFlowCookie = (webUrl: string, name = NAME): string => serializeCookie(webUrl, name, '', 0)
 
 /** The flow this browser started, or null when there is none or it cannot be read. */
-export function readFlow(webUrl: string, cookieHeader: string | null): Flow | null {
-  const value = readCookie(webUrl, NAME, cookieHeader)
+export function readFlow(webUrl: string, cookieHeader: string | null, name = NAME): Flow | null {
+  const value = readCookie(webUrl, name, cookieHeader)
   if (!value) return null
   try {
     const json = Buffer.from(value, 'base64url').toString()

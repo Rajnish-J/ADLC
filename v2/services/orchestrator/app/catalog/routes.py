@@ -8,11 +8,12 @@ from uuid import UUID
 
 from fastapi import Depends
 
-from app.catalog import service
+from app.catalog import imports, service
 from app.catalog.models import (
     CreateAgent,
     CreateSkill,
     CreateWorkflow,
+    ImportCatalog,
     SetEnabled,
     UpdateAgent,
     UpdateSkill,
@@ -20,9 +21,11 @@ from app.catalog.models import (
 )
 from app.db.engine import get_engine
 from app.db.tables import agents, skills
-from app.security import Caller, gateway_router, require_gateway
+from app.security import Caller, gateway_router, require_gateway, service_router
 
 router = gateway_router()
+# A sync of a repository has no user when GitHub started it.
+import_router = service_router()
 
 Who = Annotated[Caller, Depends(require_gateway)]
 
@@ -60,3 +63,8 @@ async def create_workflow(body: CreateWorkflow, caller: Who) -> dict[str, str]:
 @router.patch("/catalog/workflows/{workflow_id}", status_code=204)
 async def update_workflow(workflow_id: UUID, body: UpdateWorkflow, caller: Who) -> None:
     await service.update_workflow(get_engine(), caller.user_id, str(workflow_id), body)
+
+
+@import_router.post("/catalog/import")
+async def import_catalog(body: ImportCatalog) -> dict[str, int]:
+    return await imports.import_repository(get_engine(), body)

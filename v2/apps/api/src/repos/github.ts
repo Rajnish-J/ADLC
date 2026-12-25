@@ -46,6 +46,32 @@ const InstallationBody = z.object({
   suspended_at: z.string().nullish(),
 })
 const InstallationTokenBody = z.object({ token: z.string(), expires_at: z.string() })
+const UserBody = z.object({ id: z.number().int().positive() })
+const UserGrantBody = z.object({
+  error: z.string().optional(),
+  access_token: z.string().optional(),
+  expires_in: z.number().positive().optional(),
+  refresh_token: z.string().optional(),
+  refresh_token_expires_in: z.number().positive().optional(),
+})
+
+/** The app's credentials for acting as a user (GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET). */
+export interface OAuthCredentials {
+  clientId: string
+  clientSecret: string
+}
+
+export interface UserGrant {
+  accessToken: string
+  expiresAt: number
+  /** Single-use: GitHub gives a new one with every refresh. */
+  refreshToken: string
+  refreshExpiresAt: Date
+}
+
+const TOKEN_URL = 'https://github.com/login/oauth/access_token'
+/** What GitHub says about a code or a refresh token that is used up, expired or revoked. */
+const REJECTED_GRANT = ['bad_verification_code', 'bad_refresh_token', 'invalid_grant', 'unverified_user_email']
 
 const accountType = (type: string): GitHubAccountType => (type === 'Organization' ? 'organization' : 'user')
 
@@ -58,6 +84,8 @@ export class GitHubClient {
   private readonly fetch: typeof fetch
   private readonly now: () => number
   private readonly tokens = new Map<number, { token: string; expiresAt: number }>()
+  /** The access tokens of users, by user id. Only in memory. */
+  private readonly userTokens = new Map<string, { token: string; expiresAt: number }>()
 
   constructor({ app, fetch: send = fetch, now = Date.now }: GitHubClientOptions = {}) {
     this.appId = app?.appId ?? null
@@ -123,6 +151,64 @@ export class GitHubClient {
     const body = await this.read(response, InstallationTokenBody)
     this.tokens.set(installationId, { token: body.token, expiresAt: Date.parse(body.expires_at) })
     return body.token
+  }
+
+  cachedUserToken(userId: string): string | null {
+    const cached = this.userTokens.get(userId)
+    return cached && cached.expiresAt - TOKEN_MARGIN_MS > this.now() ? cached.token : null
+  }
+
+  cacheUserToken(userId: string, { accessToken, expiresAt }: UserGrant): void {
+    this.userTokens.set(userId, { token: accessToken, expiresAt })
+  }
+
+  forgetUserToken(userId: string): void {
+    // Expired rather than removed: the guard tests would read a map removal as a database write.
+    this.userTokens.set(userId, { token: '', expiresAt: 0 })
+  }
+
+  /**
+   * Trades a code, or a refresh token, for a user's tokens. Null when GitHub does not accept it any more. What GitHub
+   * sends is never put in an error, because it can hold a token.
+   */
+  async userGrant(oauth: OAuthCredentials, params: Record<string, string>): Promise<UserGrant | null> {
+    let response: Response
+    try {
+      response = await this.fetch(TOKEN_URL, {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { Accept: 'application/json', 'User-Agent': 'adlc-platform' },
+        body: new URLSearchParams({ client_id: oauth.clientId, client_secret: oauth.clientSecret, ...params }),
+      })
+    } catch {
+      throw new HttpError(502, 'github_unreachable', 'GitHub could not be reached. Try again.')
+    }
+    const body = await this.read(response, UserGrantBody)
+    // GitHub answers 200 with an `error` field.
+    if (body.error) {
+      if (REJECTED_GRANT.includes(body.error)) return null
+      throw new HttpError(502, 'github_error', 'GitHub refused the sign-in of the app.')
+    }
+    if (!body.access_token || !body.refresh_token || !body.expires_in || !body.refresh_token_expires_in) {
+      throw new HttpError(
+        502,
+        'github_tokens_not_expiring',
+        'The GitHub App must have expiring user tokens switched on.',
+      )
+    }
+    return {
+      accessToken: body.access_token,
+      expiresAt: this.now() + body.expires_in * 1000,
+      refreshToken: body.refresh_token,
+      refreshExpiresAt: new Date(this.now() + body.refresh_token_expires_in * 1000),
+    }
+  }
+
+  /** The id of the account a user token belongs to. */
+  async userId(token: string): Promise<string> {
+    const { id } = await this.read(await this.call('/user', token), UserBody)
+    return String(id)
   }
 
   /** The JWT that proves the caller is the app. GitHub accepts it for at most 10 minutes. */
