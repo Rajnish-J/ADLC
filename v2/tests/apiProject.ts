@@ -1,7 +1,7 @@
 // What the story, task and board tests share: an API on its own database, a project, and people in each role.
 import { DEFAULT_BOARD_COLUMNS, type OrgRole, type ProjectRole } from '@adlc/contracts'
 import { asc, eq } from 'drizzle-orm'
-import { buildApp } from '../apps/api/src/app.js'
+import { buildApp, type AppOptions } from '../apps/api/src/app.js'
 import { createAccessToken } from '../apps/api/src/auth/tokens.js'
 import { openDb } from '../apps/api/src/db/client.js'
 import { runMigrations } from '../apps/api/src/db/migrate.js'
@@ -20,7 +20,7 @@ import type { Caller } from '../apps/api/src/projects/service.js'
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
-export async function openTestApi() {
+export async function openTestApi({ ai }: Pick<AppOptions, 'ai'> = {}) {
   const database = await createTestDatabase()
   const connection = openDb(database.url)
   const { db } = connection
@@ -30,7 +30,7 @@ export async function openTestApi() {
   const bus = new EventBus()
   const events: BusItem[] = []
   bus.subscribe((item) => events.push(item))
-  const app = buildApp({ db, publicKeys: [], issuer: 'http://localhost:3000' }, { bus })
+  const app = buildApp({ db, publicKeys: [], issuer: 'http://localhost:3000' }, { bus, ai: ai ?? null })
   let people = 0
 
   async function addProject(key: string) {
