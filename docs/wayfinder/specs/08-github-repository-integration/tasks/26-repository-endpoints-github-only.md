@@ -2,7 +2,7 @@
 issue: 26
 title: "[API] Repository endpoints (GitHub only)"
 url: https://github.com/Rajnish-J/ADLC/issues/26
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#71 [Spec] GitHub repository integration"

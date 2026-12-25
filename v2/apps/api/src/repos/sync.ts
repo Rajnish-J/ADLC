@@ -39,6 +39,9 @@ export interface SyncDeps extends ProviderDeps {
   maxFiles?: number
 }
 
+export const remoteUrlOf = (deps: SyncDeps, repository: RepositoryRow): string =>
+  deps.remoteUrl?.(repository) ?? `https://github.com/${repository.owner}/${repository.name}.git`
+
 export interface SyncJob {
   id: string
   repositoryId: string
@@ -84,7 +87,7 @@ export async function runSync(deps: SyncDeps, job: SyncJob, signal?: AbortSignal
   const { db } = deps
   const [repository] = await db.select().from(projectRepositories).where(eq(projectRepositories.id, job.repositoryId))
   if (!repository) throw new HttpError(404, 'not_found', 'The repository was disconnected.')
-  const url = deps.remoteUrl?.(repository) ?? `https://github.com/${repository.owner}/${repository.name}.git`
+  const url = remoteUrlOf(deps, repository)
   const remote: GitOptions = {
     token: await repositoryToken(deps, repository),
     signal,

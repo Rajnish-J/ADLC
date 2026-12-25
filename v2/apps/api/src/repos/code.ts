@@ -1,5 +1,5 @@
 // The mirrored code of a project: folders, files and each person's drafts. Every member reads the code; editing needs
-// `code.edit`. A draft belongs to its author, and nobody else sees it. Committing it comes with #41.
+// `code.edit`. A draft belongs to its author, and nobody else sees it. commit.ts commits it.
 import {
   RepoDraftSummarySchema,
   SaveDraftInputSchema,

@@ -1,7 +1,7 @@
 """The FastAPI application.
 
 `/health` is open. Every other route goes on a router from `gateway_router()`, which only answers requests that carry
-the shared token and the user's id (app/security.py).
+the shared token and the user's id (app/security.py). The one exception, `service_router()`, needs the token alone.
 """
 
 import os
@@ -13,6 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import SERVICE_NAME
+from app.catalog.routes import import_router as catalog_import_routes
 from app.catalog.routes import router as catalog_routes
 from app.config import Config, load_config
 from app.db.engine import dispose_engine, init_engine
@@ -59,6 +60,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         return {"status": "ok", "service": SERVICE_NAME}
 
     app.include_router(catalog_routes)
+    app.include_router(catalog_import_routes)
     app.include_router(run_routes)
     app.include_router(harness_routes)
     return app

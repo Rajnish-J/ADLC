@@ -5,6 +5,7 @@ import { buildApp } from './app.js'
 import { openDb } from './db/client.js'
 import { EventBus } from './events/bus.js'
 import { healthProbes } from './health.js'
+import { OrchestratorClient } from './orchestrator/client.js'
 import { CredentialCipher } from './repos/cipher.js'
 import { GitHubClient } from './repos/github.js'
 import { RepoSyncRunner } from './repos/jobs.js'
@@ -32,18 +33,24 @@ try {
   if (!publicKeys) missing.push('sign-in keys')
   const { db, close } = openDb(config.databaseUrl)
   const bus = new EventBus()
+  const orchestrator = { url: config.orchestratorUrl, token: config.orchestratorToken }
   const repoSync = new RepoSyncRunner({
     db,
     bus,
     github: new GitHubClient({ app: config.githubApp }),
     cipher: config.repoCredentialKey ? new CredentialCipher(config.repoCredentialKey) : null,
+    orchestrator: new OrchestratorClient(orchestrator),
+    userAuth: config.github && {
+      client: config.github,
+      redirectUri: new URL('/api/auth/github/connect/callback', config.webUrl).href,
+    },
   })
   const app = buildApp(
     publicKeys ? { db, publicKeys, issuer: config.webUrl, devSignIn: config.authMode === 'dev' } : undefined,
     {
       logger: LOGGER,
       health: healthProbes(db, config.orchestratorUrl),
-      orchestrator: { url: config.orchestratorUrl, token: config.orchestratorToken },
+      orchestrator,
       ai: config.ai,
       repoSync,
       githubWebhookSecret: config.githubWebhookSecret,

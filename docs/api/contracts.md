@@ -20526,6 +20526,44 @@ Whether a user let the platform act as them on GitHub, which commits and branche
 
 </details>
 
+### AuthorizeGitHubInputSchema
+
+The body of POST /me/github-authorization: what GitHub sent the web app after the user agreed.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `code` | `string` | yes |  |
+| `codeVerifier` | `string` | yes | The PKCE verifier of the flow the code belongs to. |
+
+<details>
+<summary>JSON Schema of AuthorizeGitHubInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "codeVerifier": {
+      "type": "string",
+      "minLength": 43,
+      "maxLength": 128
+    }
+  },
+  "required": [
+    "code",
+    "codeVerifier"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### ProjectRepositorySchema
 
 | Field | Type | Required | Description |
@@ -21122,6 +21160,195 @@ One person's edit of one file on one branch, kept until they commit or discard i
     "path",
     "baseBlobSha",
     "content"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MAX_COMMIT_PATHS
+
+```json
+50
+```
+
+### CommitInputSchema
+
+The body of POST /projects/:key/repository/commits: the caller's drafts of these files, as one commit.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branch` | `string` | yes |  |
+| `message` | `string` | yes |  |
+| `paths` | `string[]` | yes |  |
+
+<details>
+<summary>JSON Schema of CommitInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "paths": {
+      "minItems": 1,
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      }
+    }
+  },
+  "required": [
+    "branch",
+    "message",
+    "paths"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CommitResultSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sha` | `string` | yes |  |
+| `branch` | `string` | yes |  |
+| `paths` | `string[]` | yes |  |
+| `webUrl` | `string (uri)` | yes | The commit on GitHub. |
+
+<details>
+<summary>JSON Schema of CommitResultSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "webUrl": {
+      "type": "string",
+      "format": "uri"
+    }
+  },
+  "required": [
+    "sha",
+    "branch",
+    "paths",
+    "webUrl"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CommitConflictSchema
+
+One file of a `commit_conflict` answer, in its `details`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | yes |  |
+| `baseBlobSha` | `string` | yes |  |
+| `currentBlobSha` | `string \| null` | yes | What the branch has now. Null when the file is gone. |
+
+<details>
+<summary>JSON Schema of CommitConflictSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "baseBlobSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "currentBlobSha": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "path",
+    "baseBlobSha",
+    "currentBlobSha"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CreateBranchInputSchema
+
+The body of POST /projects/:key/repository/branches.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `from` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of CreateBranchInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "from": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    }
+  },
+  "required": [
+    "name",
+    "from"
   ],
   "additionalProperties": false
 }

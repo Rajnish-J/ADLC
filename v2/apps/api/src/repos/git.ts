@@ -7,7 +7,18 @@ import { redactSecrets } from './redact.js'
 
 export class GitError extends Error {
   constructor(
-    readonly kind: 'auth' | 'not_found' | 'network' | 'timeout' | 'aborted' | 'missing_git' | 'other',
+    /** The last three are answers to a push. */
+    readonly kind:
+      | 'auth'
+      | 'not_found'
+      | 'network'
+      | 'timeout'
+      | 'aborted'
+      | 'missing_git'
+      | 'other'
+      | 'rejected'
+      | 'protected'
+      | 'forbidden',
     message: string,
   ) {
     super(message)
@@ -25,6 +36,8 @@ export interface GitOptions {
   signal?: AbortSignal
   /** For tests, which fetch from a repository on disk. */
   allowFile?: boolean
+  /** The index file and the author of a commit. */
+  env?: Record<string, string>
 }
 
 const DEFAULT_TIMEOUT_MS = 5 * 60_000
@@ -38,7 +51,7 @@ const BASE_CONFIG = [
   'maintenance.auto=false',
 ].flatMap((setting) => ['-c', setting])
 
-function gitEnv({ token, allowFile }: GitOptions): NodeJS.ProcessEnv {
+function gitEnv({ token, allowFile, env: extra }: GitOptions): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     GIT_TERMINAL_PROMPT: '0',
@@ -51,12 +64,27 @@ function gitEnv({ token, allowFile }: GitOptions): NodeJS.ProcessEnv {
   }
   // Never inherit what a caller of the API set for its own repository.
   for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_CONFIG_COUNT']) delete env[name]
+  Object.assign(env, extra)
   if (token) {
     env.GIT_CONFIG_COUNT = '1'
     env.GIT_CONFIG_KEY_0 = 'http.https://github.com/.extraHeader'
     env.GIT_CONFIG_VALUE_0 = `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`
   }
   return env
+}
+
+/** Why GitHub did not take a push, or null when it is one of the failures any command can have. */
+function pushFailure(stderr: string): GitError | null {
+  if (/protected branch|GH006|GH013|rule violations|hook declined/i.test(stderr)) {
+    return new GitError('protected', 'GitHub does not allow this push: the branch is protected.')
+  }
+  if (/\[(remote )?rejected\]|non-fast-forward|stale info|fetch first|cannot lock ref/i.test(stderr)) {
+    return new GitError('rejected', 'The branch changed while pushing.')
+  }
+  if (/Permission to .+ denied|Write access to repository not granted|returned error: 403/i.test(stderr)) {
+    return new GitError('forbidden', 'GitHub does not let your account write to this repository.')
+  }
+  return null
 }
 
 function classify(stderr: string): GitError {
@@ -106,8 +134,10 @@ export function runGit(args: string[], options: GitOptions = {}): Promise<Buffer
     child.on('close', (code) => {
       done()
       if (stopped) reject(stopped)
-      else if (code !== 0) reject(classify(Buffer.concat(errors).toString('utf8')))
-      else resolve(Buffer.concat(out))
+      else if (code !== 0) {
+        const stderr = Buffer.concat(errors).toString('utf8')
+        reject((args[0] === 'push' && pushFailure(stderr)) || classify(stderr))
+      } else resolve(Buffer.concat(out))
     })
     // git may exit before it has read all input; the close handler reports that.
     child.stdin.on('error', () => {})

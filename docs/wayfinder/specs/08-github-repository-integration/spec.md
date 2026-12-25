@@ -74,7 +74,7 @@ Import agents and skills from `.claude/agents`, `.claude/skills/*/SKILL.md`, `.g
 
 - [x] #40 [Repo] GitHub provider core
 - [x] #26 [API] Repository endpoints (GitHub only)
-- [ ] #41 [Repo] Code editing, commit, branch and catalog import
+- [x] #41 [Repo] Code editing, commit, branch and catalog import
 
 ## Risks and open questions
 

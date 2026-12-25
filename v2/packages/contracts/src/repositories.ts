@@ -180,6 +180,14 @@ export const GitHubAuthorizationSchema = z.object({
 })
 export type GitHubAuthorization = z.infer<typeof GitHubAuthorizationSchema>
 
+/** The body of POST /me/github-authorization: what GitHub sent the web app after the user agreed. */
+export const AuthorizeGitHubInputSchema = z.strictObject({
+  code: z.string().min(1).max(500),
+  /** The PKCE verifier of the flow the code belongs to. */
+  codeVerifier: z.string().min(43).max(128),
+})
+export type AuthorizeGitHubInput = z.infer<typeof AuthorizeGitHubInputSchema>
+
 // Repositories
 
 export const ProjectRepositorySchema = z.object({
@@ -296,6 +304,47 @@ export const SaveDraftInputSchema = z.strictObject({
   }),
 })
 export type SaveDraftInput = z.infer<typeof SaveDraftInputSchema>
+
+// Commits and branches
+
+export const MAX_COMMIT_PATHS = 50
+
+/** The body of POST /projects/:key/repository/commits: the caller's drafts of these files, as one commit. */
+export const CommitInputSchema = z.strictObject({
+  branch: BranchNameSchema,
+  message: z.string().trim().min(1).max(2_000),
+  paths: z
+    .array(RepoPathSchema)
+    .min(1)
+    .max(MAX_COMMIT_PATHS)
+    .refine((paths) => new Set(paths).size === paths.length, 'Name each file once.'),
+})
+export type CommitInput = z.infer<typeof CommitInputSchema>
+
+export const CommitResultSchema = z.object({
+  sha: GitShaSchema,
+  branch: z.string(),
+  paths: z.array(z.string()),
+  /** The commit on GitHub. */
+  webUrl: z.url(),
+})
+export type CommitResult = z.infer<typeof CommitResultSchema>
+
+/** One file of a `commit_conflict` answer, in its `details`. */
+export const CommitConflictSchema = z.object({
+  path: z.string(),
+  baseBlobSha: GitShaSchema,
+  /** What the branch has now. Null when the file is gone. */
+  currentBlobSha: GitShaSchema.nullable(),
+})
+export type CommitConflict = z.infer<typeof CommitConflictSchema>
+
+/** The body of POST /projects/:key/repository/branches. */
+export const CreateBranchInputSchema = z.strictObject({
+  name: BranchNameSchema,
+  from: BranchNameSchema,
+})
+export type CreateBranchInput = z.infer<typeof CreateBranchInputSchema>
 
 // Syncs
 

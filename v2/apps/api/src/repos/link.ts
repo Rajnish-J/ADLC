@@ -139,9 +139,14 @@ export async function linkRepository(
   return presentRepository(row)
 }
 
-/** Removes the link with everything mirrored for it, drafts included. */
-export async function unlinkRepository(db: Db, bus: EventBus, caller: Caller, key: string): Promise<void> {
-  const project = await db.transaction(async (tx) => {
+/** Removes the link with everything mirrored for it, drafts included. Says what was unlinked from which project. */
+export async function unlinkRepository(
+  db: Db,
+  bus: EventBus,
+  caller: Caller,
+  key: string,
+): Promise<{ projectId: string; repositoryId: string }> {
+  const { project, repositoryId } = await db.transaction(async (tx) => {
     const access = await lockProject(tx, caller.me, key, 'project.view')
     assertCan(access.actor, 'repo.manage')
     const row = await requireRepository(tx, access)
@@ -155,9 +160,10 @@ export async function unlinkRepository(db: Db, bus: EventBus, caller: Caller, ke
         before: { owner: row.owner, name: row.name },
       }),
     )
-    return access.project
+    return { project: access.project, repositoryId: row.id }
   })
   announce(bus, caller, project, 'unlinked')
+  return { projectId: project.id, repositoryId }
 }
 
 /** Queues a full sync. */
