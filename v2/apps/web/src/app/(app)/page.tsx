@@ -1,43 +1,50 @@
-// The projects home. #34 adds "my stories" and recent runs.
-import { ProjectListSchema } from '@adlc/contracts'
+// The dashboard: my stories, recent runs and projects.
+import { MyRunListSchema, ProjectListSchema, StoryListSchema } from '@adlc/contracts'
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
+import Link from 'next/link'
 import { Page } from '../../components/Page.tsx'
-import { Badge } from '../../components/ui/badge.tsx'
+import { RowListSkeleton } from '../../components/RowList.tsx'
 import { getFromApi } from '../../server/auth/getFromApi.ts'
 import { getMe } from '../../server/auth/getMe.ts'
+import { MyStories } from './MyStories.tsx'
 import { ProjectCards, ProjectCardsSkeleton } from './ProjectCards.tsx'
+import { RecentRuns } from './RecentRuns.tsx'
+import { Section } from './Section.tsx'
 
-export const metadata: Metadata = { title: 'Projects' }
+export const metadata: Metadata = { title: 'Dashboard' }
 
-const HEADER = {
-  crumbs: { section: 'Projects' },
-  title: 'Projects',
-  description: 'The projects you can open.',
-}
+const PROJECTS_SHOWN = 6
 
-async function Projects() {
-  const { projects } = ProjectListSchema.parse(await getFromApi('/projects'))
-  const count = `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`
-  return (
-    <Page {...HEADER} badges={<Badge variant="secondary">{count}</Badge>}>
-      <ProjectCards projects={projects} />
-    </Page>
-  )
-}
-
-export default async function HomePage() {
+export default async function DashboardPage() {
   // Awaited here, so that a visitor without a session is redirected before anything is sent.
   await getMe('/')
   return (
-    <Suspense
-      fallback={
-        <Page {...HEADER}>
-          <ProjectCardsSkeleton />
-        </Page>
-      }
-    >
-      <Projects />
-    </Suspense>
+    <Page crumbs={{ section: 'Dashboard' }} title="Dashboard" description="Your work, across your projects.">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section
+          title="My stories"
+          skeleton={<RowListSkeleton label="Loading your stories" />}
+          load={async () => <MyStories {...StoryListSchema.parse(await getFromApi('/me/stories'))} />}
+        />
+        <Section
+          title="Recent runs"
+          skeleton={<RowListSkeleton label="Loading recent runs" />}
+          load={async () => <RecentRuns {...MyRunListSchema.parse(await getFromApi('/me/runs?limit=8'))} />}
+        />
+      </div>
+      <Section
+        title="Projects"
+        action={
+          <Link href="/projects" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+            All projects
+          </Link>
+        }
+        skeleton={<ProjectCardsSkeleton />}
+        load={async () => {
+          const { projects } = ProjectListSchema.parse(await getFromApi('/projects'))
+          return <ProjectCards projects={projects.slice(0, PROJECTS_SHOWN)} />
+        }}
+      />
+    </Page>
   )
 }

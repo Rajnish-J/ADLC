@@ -376,6 +376,28 @@ export const RunListSchema = z.object({
 })
 export type RunList = z.infer<typeof RunListSchema>
 
+export const MY_RUNS_DEFAULT_LIMIT = 10
+
+/** The query of GET /me/runs. */
+export const MyRunListQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(RUN_PAGE_SIZE_MAX).default(MY_RUNS_DEFAULT_LIMIT),
+})
+export type MyRunListQuery = z.infer<typeof MyRunListQuerySchema>
+
+/** The answer of GET /me/runs. */
+export const MyRunListSchema = z.object({
+  /** Newest first, whoever started them, from every active project the caller may see. */
+  runs: z.array(
+    z.object({
+      run: RunSchema,
+      projectKey: z.string(),
+      /** The story the run works on. Null for a run without a story, or once the story is deleted. */
+      story: z.object({ key: z.string(), title: z.string() }).nullable(),
+    }),
+  ),
+})
+export type MyRunList = z.infer<typeof MyRunListSchema>
+
 /** The most events a run's detail holds. */
 export const RUN_DETAIL_EVENTS_MAX = 1_000
 

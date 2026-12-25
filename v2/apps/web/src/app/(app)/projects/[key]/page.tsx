@@ -1,19 +1,23 @@
-// One project.
-import { actorFor, PROJECT_KEY_PATTERN, ProjectDetailsSchema } from '@adlc/contracts'
-import { notFound } from 'next/navigation'
+import { StoryListSchema } from '@adlc/contracts'
 import { getFromApi } from '../../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../../server/auth/getMe.ts'
-import { ProjectView } from './ProjectView.tsx'
+import { StoryRows } from './lists.tsx'
+import { openProject, projectMetadata, projectPath, type ProjectPageProps } from './openProject.ts'
+import { ProjectFrame } from './ProjectFrame.tsx'
 
-export async function generateMetadata({ params }: { params: Promise<{ key: string }> }) {
-  return { title: (await params).key.toUpperCase() }
+export const generateMetadata = projectMetadata()
+
+async function Stories({ projectKey }: { projectKey: string }) {
+  const answer = await getFromApi(`/projects/${projectKey}/stories`, `/projects/${projectKey}`)
+  return <StoryRows {...StoryListSchema.parse(answer)} />
 }
 
-export default async function ProjectPage({ params }: { params: Promise<{ key: string }> }) {
-  const key = (await params).key.toUpperCase()
-  if (!PROJECT_KEY_PATTERN.test(key)) notFound()
-  const path = `/projects/${key}` as const
-  const [{ user }, details] = await Promise.all([getMe(path), getFromApi(path, path)])
-  const { project, role } = ProjectDetailsSchema.parse(details)
-  return <ProjectView project={project} actor={actorFor(user, role)} />
+export default async function StoriesPage({ params }: ProjectPageProps) {
+  const path = await projectPath(params)
+  const { project, actor } = await openProject(await getMe(path), path)
+  return (
+    <ProjectFrame project={project} actor={actor} tab="Stories">
+      <Stories projectKey={project.key} />
+    </ProjectFrame>
+  )
 }

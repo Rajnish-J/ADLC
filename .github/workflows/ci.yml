@@ -63,6 +63,57 @@ jobs:
           npm run db:generate -w @adlc/api
           test -z "$(git status --porcelain apps/api/migrations)"
 
+  e2e:
+    name: Browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: v2
+    services:
+      postgres:
+        # Keep in step with v2/docker-compose.yml.
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: adlc
+          POSTGRES_PASSWORD: adlc_ci_password
+          POSTGRES_DB: adlc
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U adlc -d adlc"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://adlc:adlc_ci_password@127.0.0.1:5432/adlc
+      NODE_ENV: development
+      AUTH_MODE: dev
+      ORCHESTRATOR_TOKEN: ci-orchestrator-token
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: v2/.nvmrc
+          cache: npm
+          cache-dependency-path: v2/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Make sign-in keys for this run only
+        run: |
+          node scripts/auth-keys.mjs > .env
+          echo "AUTH_SESSION_SECRET=$(openssl rand -hex 32)" >> .env
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            v2/playwright-report
+            v2/test-results
+          retention-days: 7
+
   docs:
     name: Docs
     runs-on: ubuntu-latest

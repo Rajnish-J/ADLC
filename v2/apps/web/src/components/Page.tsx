@@ -9,12 +9,14 @@ interface PageProps {
   description?: string
   /** Counts or status, beside the title. */
   badges?: ReactNode
+  /** Buttons at the right of the header. */
+  actions?: ReactNode
   /** Tabs under the header. */
   tabs?: ReactNode
   children: ReactNode
 }
 
-export function Page({ crumbs, title, description, badges, tabs, children }: PageProps) {
+export function Page({ crumbs, title, description, badges, actions, tabs, children }: PageProps) {
   return (
     <div className="flex h-full flex-1 flex-col overflow-hidden">
       <HeaderBreadcrumb {...crumbs} />
@@ -22,6 +24,7 @@ export function Page({ crumbs, title, description, badges, tabs, children }: Pag
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{title}</h1>
           {badges}
+          {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
         {description && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>}
       </div>

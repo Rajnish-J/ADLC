@@ -21,6 +21,7 @@
     "format": "prettier --write .",
     "test": "npm run build:packages && vitest run",
     "test:db": "npm run build:packages && node scripts/with-env.mjs vitest run --config vitest.db.config.ts",
+    "test:e2e": "npm run build:packages && node scripts/with-env.mjs playwright test",
     "build": "npm run build --workspaces --if-present",
     "docs:api": "npm run build:packages && node scripts/api-reference.mjs",
     "docs:api:check": "npm run build:packages && node scripts/api-reference.mjs --check",
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",

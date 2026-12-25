@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import {
   API_BASE_PATH,
   ApiErrorSchema,
+  MyRunListSchema,
   PlatformEventSchema,
   RunDetailSchema,
   RunListSchema,
@@ -18,6 +19,7 @@ import { createAccessToken } from '../auth/tokens.js'
 import { WORKFLOW_TEMPLATES } from '../db/catalog.js'
 import { EventBus, type BusItem } from '../events/bus.js'
 import {
+  organizations,
   projects,
   runChanges,
   runEvaluations,
@@ -401,6 +403,50 @@ it('lists the runs of a project, newest first, in pages and filtered', async () 
   expect((await viewer.call('GET', `${RUNS}?status=nope`)).statusCode).toBe(400)
   await api.db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, projectId))
   expect((await viewer.call('GET', RUNS)).statusCode).toBe(404)
+})
+
+it('lists the latest runs of every project the caller may see', async () => {
+  const at = (day: number) => new Date(Date.UTC(2026, 0, day))
+  const joined = await api.addProject('JOINED')
+  const hidden = await api.addProject('HIDDEN')
+  const archived = await api.addProject('OLD')
+  for (const { id } of [joined, archived]) await api.join(id, viewer.id, 'viewer')
+  await api.db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, archived.id))
+  const [elsewhere] = await api.db
+    .insert(organizations)
+    .values({ name: 'Elsewhere', slug: `elsewhere-${projectId}` })
+    .returning()
+  const [foreign] = await api.db
+    .insert(projects)
+    .values({ orgId: elsewhere!.id, key: 'FOREIGN', name: 'Foreign' })
+    .returning()
+
+  const withStory = await addRun({ createdAt: at(1) })
+  const quickFix = await addRun({ projectId: joined.id, storyId: null, workflowId: null, createdAt: at(2) })
+  // Newer than the visible ones, so that they would fill the page if they counted.
+  const others = []
+  for (const { id } of [hidden, archived, foreign!]) {
+    others.push(await addRun({ projectId: id, storyId: null, workflowId: null, createdAt: at(3) }))
+  }
+
+  const list = async (who: { call: Person['call'] }, query = '') =>
+    MyRunListSchema.parse((await who.call('GET', `/me/runs${query}`)).json()).runs
+  expect((await list(viewer)).map(({ run, projectKey, story }) => [run.id, projectKey, story])).toEqual([
+    [quickFix.id, 'JOINED', null],
+    [withStory.id, 'DEMO', { key: 'DEMO-1', title: 'Login' }],
+  ])
+  expect((await list(viewer, '?limit=1')).map(({ run }) => run.id)).toEqual([quickFix.id])
+  expect(await list(outsider)).toEqual([])
+
+  // An org admin sees every active project of their own organization.
+  const admin = await api.person(null, undefined, 'org_admin')
+  const seen = (await list({ call: admin.call as Person['call'] })).map(({ run }) => run.id)
+  expect(seen).toEqual([others[0]!.id, quickFix.id, withStory.id])
+
+  for (const query of ['?limit=0', '?limit=101', '?status=running']) {
+    expect((await viewer.call('GET', `/me/runs${query}`)).statusCode).toBe(400)
+  }
+  expect((await app.inject({ url: `${API_BASE_PATH}/me/runs` })).statusCode).toBe(401)
 })
 
 const report = (runId: string, payload: object, token: string | null = TOKEN) =>
