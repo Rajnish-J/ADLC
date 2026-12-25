@@ -2,7 +2,7 @@
 issue: 31
 title: "[Orchestrator] Catalog ownership"
 url: https://github.com/Rajnish-J/ADLC/issues/31
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#69 [Spec] Orchestrator and workflow engine"
