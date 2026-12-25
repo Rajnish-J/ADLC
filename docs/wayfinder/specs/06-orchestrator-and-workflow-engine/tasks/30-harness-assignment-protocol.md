@@ -2,7 +2,7 @@
 issue: 30
 title: "[Orchestrator] Harness assignment protocol"
 url: https://github.com/Rajnish-J/ADLC/issues/30
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#69 [Spec] Orchestrator and workflow engine"
