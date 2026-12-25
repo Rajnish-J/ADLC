@@ -153,11 +153,11 @@ export class RepoSyncRunner {
     if (claimed.length === 0) return
     if (full) await db.update(projectRepositories).set({ status: 'syncing' }).where(thisRepository)
 
+    let outcome = 'synced'
     try {
       const stats = await runSync(this.deps, job, this.stopping.signal)
       await db.update(repoSyncs).set({ status: 'succeeded', stats, finishedAt: new Date() }).where(thisSync)
       if (full) await db.update(projectRepositories).set({ status: 'ready', lastError: null }).where(thisRepository)
-      await this.announce(job, 'synced')
     } catch (error) {
       // The row stays `running`, so the next start runs it again.
       if (this.stopping.signal.aborted) return
@@ -168,8 +168,12 @@ export class RepoSyncRunner {
       if (full) {
         await db.update(projectRepositories).set({ status: 'failed', lastError: message }).where(thisRepository)
       }
-      await this.announce(job, 'sync_failed')
+      outcome = 'sync_failed'
     }
+    // Outside the try: a problem with the event must not change how the sync ended.
+    await this.announce(job, outcome).catch((error) =>
+      this.log?.error({ failure: describeFailure(error) }, 'The end of a repository sync was not announced'),
+    )
   }
 
   private async announce({ repositoryId, requestedById }: SyncJob, action: string): Promise<void> {
