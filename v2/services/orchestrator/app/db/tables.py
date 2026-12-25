@@ -158,6 +158,24 @@ agents = Table(
     Column("model", Text),
 )
 
+skills = Table(
+    "skills",
+    metadata,
+    _id(),
+    Column("slug", Text, nullable=False),
+    Column("source", catalog_source, nullable=False),
+    _reference("project_id", "projects.id", ondelete="CASCADE", nullable=True),
+    Column("branch", Text),
+    Column("source_path", Text),
+    Column("content_hash", Text),
+    Column("name", Text, nullable=False),
+    Column("description", Text, nullable=False, server_default=""),
+    Column("instructions", Text, nullable=False, server_default=""),
+    Column("min_project_role", project_role),
+    Column("issues", _JSON, nullable=False, server_default=_EMPTY_LIST),
+    _created_at(),
+)
+
 project_agents = Table(
     "project_agents",
     metadata,

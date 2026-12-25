@@ -24,6 +24,8 @@
     "build": "npm run build --workspaces --if-present",
     "docs:api": "npm run build:packages && node scripts/api-reference.mjs",
     "docs:api:check": "npm run build:packages && node scripts/api-reference.mjs --check",
+    "rbac:generate": "npm run build:packages && node scripts/rbac-json.mjs",
+    "rbac:check": "npm run build:packages && node scripts/rbac-json.mjs --check",
     "docs:lint": "cd .. && markdownlint-cli2",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
