@@ -73,11 +73,11 @@ Read-only canvas first, then edit mode for agent, harness, skills, condition and
 - [ ] Sign in with Google and GitHub from the browser.
 - [ ] Core journey works: project, story, run, approve.
 - [ ] Controls are permission-gated.
-- [ ] Shell is responsive and accessible.
+- [x] Shell is responsive and accessible.
 
 ## Tasks
 
-- [ ] #33 [Web] App shell, auth pages and design system
+- [x] #33 [Web] App shell, auth pages and design system
 - [ ] #34 [Web] Dashboard, projects and project home
 - [ ] #35 [Web] Story board, story detail and tasks
 - [ ] #36 [Web] Members, settings, activity and audit

@@ -2,7 +2,7 @@
 issue: 71
 title: "[Spec] GitHub repository integration"
 url: https://github.com/Rajnish-J/ADLC/issues/71
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"

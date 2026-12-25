@@ -4,6 +4,7 @@ import { loadWebConfig } from '@adlc/core/env'
 import { devSignInAtApi } from './apiClient.ts'
 import { safeReturnPath } from './returnPath.ts'
 import { sessionCookie, sessionHash } from './sessionCookie.ts'
+import { toLoginPage } from './signInRedirect.ts'
 import { readWebAuth, requestSession } from './webAuth.ts'
 
 const answer = (status: number, error: string, message: string) =>
@@ -14,7 +15,11 @@ export async function devSignIn(request: Request): Promise<Response> {
   const { authMode, webUrl } = loadWebConfig(process.env)
   if (authMode !== 'dev') return answer(404, 'not_found', 'There is nothing here.')
   const auth = readWebAuth()
-  if (!auth) return answer(503, 'not_configured', 'This sign-in method is not configured.')
+  if (!auth) {
+    return (
+      toLoginPage(request, 'not_configured') ?? answer(503, 'not_configured', 'This sign-in method is not configured.')
+    )
+  }
   const form = await request.formData().catch(() => null)
   const userId = form?.get('userId')
   if (typeof userId !== 'string') return answer(400, 'invalid_request', 'Choose a user.')
@@ -34,6 +39,9 @@ export async function devSignIn(request: Request): Promise<Response> {
     return new Response(null, { status: 303, headers })
   } catch (error) {
     console.error('Dev sign-in failed:', error instanceof Error ? error.message : 'unknown error')
-    return answer(502, 'sign_in_failed', 'Sign-in is not available right now. Try again later.')
+    return (
+      toLoginPage(request, 'sign_in_failed', typeof returnTo === 'string' ? returnTo : null) ??
+      answer(502, 'sign_in_failed', 'Sign-in is not available right now. Try again later.')
+    )
   }
 }

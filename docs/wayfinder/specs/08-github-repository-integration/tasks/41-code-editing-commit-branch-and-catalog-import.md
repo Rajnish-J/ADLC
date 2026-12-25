@@ -2,7 +2,7 @@
 issue: 41
 title: "[Repo] Code editing, commit, branch and catalog import"
 url: https://github.com/Rajnish-J/ADLC/issues/41
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#71 [Spec] GitHub repository integration"
