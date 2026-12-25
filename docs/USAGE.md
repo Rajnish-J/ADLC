@@ -16,7 +16,7 @@ Start each one in its own terminal:
 | `npm run db:up` | Postgres 16 with pgvector | `127.0.0.1:5432` | Holds every table. Bound to localhost only. |
 | `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | Sign-in, tokens, projects, the audit log, the AI model list and live events under `/api/v1`. `GET /healthz` reports the database and the orchestrator |
 | `npm run dev:orchestrator` | Orchestrator (FastAPI) | `http://127.0.0.1:4100` | `GET /health` returns `{"status":"ok","service":"adlc-orchestrator"}` |
-| `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | Sign-in, a list of your projects, a project, your account and access tokens. Needs the API and, to sign in, the [auth settings](INSTALL.md) |
+| `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | Sign-in, a dashboard, your projects with search and create, a home for each project, your account and access tokens. Needs the API and, to sign in, the [auth settings](INSTALL.md) |
 
 `dev:api` and `dev:web` build the shared packages first and reload when the code changes. `dev:orchestrator` runs
 uvicorn with `--reload`. Each service checks its environment before it starts and lists anything missing
@@ -89,6 +89,7 @@ npm run lint             # ESLint and Prettier; `npm run format` fixes formattin
 npm run typecheck
 npm test                 # unit tests, no database needed
 npm run test:db          # database tests; needs `npm run db:up`
+npm run test:e2e         # browser tests; needs a migrated and seeded database, and `npx playwright install chromium` once
 npm run build
 
 # Docs, from v2/
@@ -100,4 +101,4 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 ```
 
 Each database test file creates its own database and drops it afterwards, so `test:db` never touches your development
-data.
+data. `test:e2e` does: it signs in as a seeded user and creates a project on every run.
