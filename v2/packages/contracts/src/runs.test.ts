@@ -3,6 +3,9 @@ import {
   CATALOG_SOURCES,
   CatalogSourceSchema,
   ChangedFileSchema,
+  HarnessWindowInputSchema,
+  NextAssignmentSchema,
+  SubmitAssignmentInputSchema,
   RUN_STATUSES,
   RunCommitSchema,
   RunDriverSchema,
@@ -109,5 +112,36 @@ describe('run requests', () => {
   it('reads the list query from text, with a default page size', () => {
     expect(RunListQuerySchema.parse({ storyNumber: '3' })).toEqual({ storyNumber: 3, limit: 50 })
     expect(RunListQuerySchema.safeParse({ limit: '101' }).success).toBe(false)
+  })
+})
+
+describe('the harness protocol', () => {
+  const clientId = 'window-1234'
+
+  it('takes a window with at least one harness', () => {
+    expect(HarnessWindowInputSchema.safeParse({ harnesses: ['copilot'] }).success).toBe(true)
+    for (const harnesses of [[], ['Claude Code'], Array(21).fill('copilot')]) {
+      expect(HarnessWindowInputSchema.safeParse({ harnesses }).success).toBe(false)
+    }
+  })
+
+  it('takes a result that has a plan, an output or an error', () => {
+    for (const result of [{ plan: '' }, { output: 'Done', toolCalls: 1 }, { error: 'It broke' }]) {
+      expect(SubmitAssignmentInputSchema.safeParse({ clientId, ...result }).success).toBe(true)
+    }
+    for (const result of [{}, { tokensIn: 1 }, { output: 'x', toolCalls: -1 }, { error: '' }, { output: 'x', a: 1 }]) {
+      expect(SubmitAssignmentInputSchema.safeParse({ clientId, ...result }).success).toBe(false)
+    }
+  })
+
+  it('knows the four answers to what comes next', () => {
+    for (const answer of [
+      { status: 'handoff', harness: 'copilot' },
+      { status: 'wait', runStatus: 'awaiting_approval' },
+      { status: 'done', runStatus: 'completed' },
+    ]) {
+      expect(NextAssignmentSchema.parse(answer)).toEqual(answer)
+    }
+    expect(NextAssignmentSchema.safeParse({ status: 'assignment' }).success).toBe(false)
   })
 })

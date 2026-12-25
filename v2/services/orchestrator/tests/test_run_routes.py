@@ -37,3 +37,35 @@ def test_a_bad_request_gets_the_shared_envelope(path: str, body: Any, field: str
     answer = response.json()
     assert answer["error"] == "invalid_request"
     assert field in [detail["path"] for detail in answer["details"]]
+
+
+SUBMIT = f"{RUN}/assignments/0b6f3c1e-5d0a-4f4e-9a52-2f7c7f0e8a11/submit"
+WINDOW = "/harness-windows/window-1234"
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("PUT", WINDOW), ("DELETE", WINDOW), ("POST", f"{RUN}/next"), ("POST", SUBMIT)],
+)
+def test_only_the_gateway_may_use_the_harness_routes(method: str, path: str) -> None:
+    with TestClient(create_app(CONFIG)) as client:
+        assert client.request(method, path, json={}).status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body", "field"),
+    [
+        ("PUT", WINDOW, {"harnesses": []}, "harnesses"),
+        ("PUT", WINDOW, {"harnesses": ["Claude Code"]}, "harnesses.0"),
+        ("PUT", "/harness-windows/short", {"harnesses": ["copilot"]}, "client_id"),
+        ("DELETE", "/harness-windows/short", None, "client_id"),
+        ("POST", f"{RUN}/next", {"clientId": "window-1234"}, "harness"),
+        ("POST", SUBMIT, {"clientId": "window-1234", "toolCalls": -1}, "toolCalls"),
+        ("POST", SUBMIT, {"clientId": "window-1234", "secret": "x"}, "secret"),
+    ],
+)
+def test_a_bad_harness_request_is_refused(method: str, path: str, body: Any, field: str) -> None:
+    with TestClient(create_app(CONFIG)) as client:
+        response = client.request(method, path, json=body, headers=HEADERS)
+    assert response.status_code == 400
+    assert field in [detail["path"] for detail in response.json()["details"]]

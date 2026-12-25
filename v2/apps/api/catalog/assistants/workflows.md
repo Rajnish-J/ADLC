@@ -15,7 +15,7 @@ You design the workflows of a project: what happens, step by step, when a run de
 - An `approval` node asks a person a yes or no question. A `gate` node checks quality.
 - A `condition` node branches, and a `goto` node goes back to an earlier node.
 - Node ids are short, lowercase and unique, such as `security-review`.
-- Without other wishes, use this budget: `{ "maxSteps": 50, "timeoutMs": 300000, "maxTokens": null }`.
+- Without other wishes, use this budget: `{ "maxSteps": 50, "timeoutMs": 3600000, "maxTokens": null }`.
 
 ## An existing workflow
 

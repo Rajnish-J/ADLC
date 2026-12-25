@@ -23,8 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.tables import agents, project_agents, runs, stories, story_tasks, workflows
 from app.errors import HttpError, conflict, not_found, unavailable
+from app.harness.assignments import HarnessHooks
+from app.harness.windows import require_harnesses, required_harnesses
 from app.runs.checkpoints import Locks
-from app.runs.hooks import PendingHooks
 from app.runs.notify import Notifier
 from app.runs.store import (
     ACTIVE,
@@ -114,13 +115,13 @@ class Runner:
         saver: BaseCheckpointSaver[Any],
         locks: Locks,
         notifier: Notifier,
-        hooks: Callable[[str], RunHooks] = PendingHooks,
+        hooks: Callable[[str], RunHooks] | None = None,
     ) -> None:
         self.engine = engine
         self.saver = saver
         self.locks = locks
         self.notifier = notifier
-        self.hooks = hooks
+        self.hooks: Callable[[str], RunHooks] = hooks or (lambda run_id: HarnessHooks(engine, run_id))
         self._tasks: set[asyncio.Task[None]] = set()
         self._driving: dict[str, asyncio.Task[None]] = {}
         """By run: the task that holds its lock in this process."""
@@ -154,6 +155,8 @@ class Runner:
                 .where(project_agents.c.project_id == request.project_id, project_agents.c.enabled)
             )
             _check_workflow(workflow["spec"], set((await connection.execute(enabled)).scalars()))
+            required = required_harnesses(parse_spec(workflow["spec"]), request.harness)
+            await require_harnesses(connection, user_id, request.client_id, required)
             values = {
                 "project_id": request.project_id,
                 "story_id": request.story_id,
@@ -222,6 +225,9 @@ class Runner:
                 stale = await is_stale(connection, run["created_at"])
                 changes = await end_run(connection, run_id, End("expired", EXPIRED)) if stale else None
                 if not stale:
+                    harness = run["harness"] or DEFAULT_HARNESS
+                    required = required_harnesses(parse_spec(run["spec_snapshot"]), harness)
+                    await require_harnesses(connection, run["user_id"], client_id, required)
                     graph = self._graph(run)
                     given = initial_state(await describe_task(connection, run_id), datetime.now(UTC))
                     await connection.execute(
@@ -274,7 +280,7 @@ class Runner:
     async def resume_step(
         self, run_id: str, step_id: str, phase: Literal["plan", "execute"], result: dict[str, Any]
     ) -> None:
-        """A harness hands in its result, as described at `RunHooks`. For the harness protocol (#30)."""
+        """A harness hands in its result, as described at `RunHooks`."""
 
         async def record() -> Drive:
             run = await self._run(run_id)

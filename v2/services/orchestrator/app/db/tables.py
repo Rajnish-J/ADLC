@@ -73,6 +73,11 @@ run_step_status = postgresql.ENUM(
     "running", "succeeded", "failed", "skipped", "blocked", name="run_step_status", create_type=False
 )
 
+step_phase = postgresql.ENUM("plan", "execute", name="step_phase", create_type=False)
+step_assignment_status = postgresql.ENUM(
+    "pending", "delivered", "submitted", "cancelled", name="step_assignment_status", create_type=False
+)
+
 # In a column that may be empty, None is the SQL null and not the JSON one.
 _JSON = postgresql.JSONB(none_as_null=True)
 _EMPTY_LIST = text("'[]'::jsonb")
@@ -304,4 +309,32 @@ run_events = Table(
     Column("summary", Text),
     Column("data", _JSON, nullable=False, server_default=text("'{}'::jsonb")),
     PrimaryKeyConstraint("run_id", "seq"),
+)
+
+step_assignments = Table(
+    "step_assignments",
+    metadata,
+    _id(),
+    _reference("run_id", "runs.id", ondelete="CASCADE"),
+    Column("step_id", Text, nullable=False),
+    Column("node_id", Text, nullable=False),
+    Column("phase", step_phase, nullable=False),
+    Column("harness", Text, nullable=False),
+    Column("status", step_assignment_status, nullable=False, server_default="pending"),
+    Column("payload", _JSON, nullable=False),
+    Column("result", _JSON),
+    Column("interrupt_id", Text),
+    _created_at(),
+    Column("delivered_at", DateTime(timezone=True)),
+    Column("submitted_at", DateTime(timezone=True)),
+)
+
+harness_windows = Table(
+    "harness_windows",
+    metadata,
+    _reference("user_id", "users.id", ondelete="CASCADE"),
+    Column("client_id", Text, nullable=False),
+    Column("harnesses", postgresql.ARRAY(Text), nullable=False),
+    Column("last_seen_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    PrimaryKeyConstraint("user_id", "client_id"),
 )

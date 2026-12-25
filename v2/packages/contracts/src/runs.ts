@@ -146,7 +146,7 @@ export const StepAssignmentSchema = z.object({
   phase: StepPhaseSchema,
   harness: HarnessIdSchema,
   status: StepAssignmentStatusSchema,
-  /** What the harness receives. The harness protocol (#30) defines the fields. */
+  /** What the harness receives, as in HarnessAssignmentSchema. */
   payload: z.record(z.string(), z.unknown()),
   /** What the harness sent back. */
   result: z.record(z.string(), z.unknown()).nullable(),
@@ -285,6 +285,74 @@ export const ApproveRunInputSchema = z.strictObject({
   comment: z.string().trim().min(1).max(2_000).optional(),
 })
 export type ApproveRunInput = z.infer<typeof ApproveRunInputSchema>
+
+// The harness protocol: a VS Code window says which harnesses it has, takes the steps of its runs and hands in their
+// results.
+
+/** The body of PUT /harness-windows/:clientId, sent every 15 seconds. */
+export const HarnessWindowInputSchema = z.strictObject({ harnesses: z.array(HarnessIdSchema).min(1).max(20) })
+export type HarnessWindowInput = z.infer<typeof HarnessWindowInputSchema>
+
+/** The `details` of the 409 `missing_harnesses` that a start or a claim can answer. */
+export const MissingHarnessesSchema = z.object({ missing: z.array(HarnessIdSchema).min(1) })
+export type MissingHarnesses = z.infer<typeof MissingHarnessesSchema>
+
+/** The body of POST /projects/:key/runs/:id/next: the harness that asks, in the window that claimed the run. */
+export const NextAssignmentInputSchema = z.strictObject({ clientId: RunClientIdSchema, harness: HarnessIdSchema })
+export type NextAssignmentInput = z.infer<typeof NextAssignmentInputSchema>
+
+/** One phase of a step, as a harness gets it. */
+export const HarnessAssignmentSchema = z.object({
+  id: z.uuid(),
+  stepId: z.string(),
+  nodeId: z.string(),
+  phase: StepPhaseSchema,
+  harness: HarnessIdSchema,
+  agentSlug: z.string(),
+  skills: z.array(z.string()),
+  /** The output of the agent step before this one, or the task of the run. */
+  task: z.string(),
+  /** The plan that was approved. Null for a plan, and for a step that needs no approval. */
+  approvedPlan: z.string().nullable(),
+})
+export type HarnessAssignment = z.infer<typeof HarnessAssignmentSchema>
+
+/**
+ * What a harness does next. `handoff`: the next step belongs to another harness, so this one ends its turn. `wait`:
+ * there is no step now, so ask again later. `done`: the run is over.
+ */
+export const NextAssignmentSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('assignment'), assignment: HarnessAssignmentSchema }),
+  z.object({ status: z.literal('handoff'), harness: HarnessIdSchema }),
+  z.object({ status: z.literal('wait'), runStatus: RunStatusSchema }),
+  z.object({ status: z.literal('done'), runStatus: RunStatusSchema }),
+])
+export type NextAssignment = z.infer<typeof NextAssignmentSchema>
+
+const count = z.int().nonnegative().max(2_147_483_647)
+
+/**
+ * The body of POST /projects/:key/runs/:id/assignments/:assignmentId/submit. A plan takes `plan`, an execution takes
+ * `output`, and either takes `error` when the harness could not do it.
+ */
+export const SubmitAssignmentInputSchema = z
+  .strictObject({
+    clientId: RunClientIdSchema,
+    plan: z.string().max(200_000).optional(),
+    output: z.string().max(200_000).optional(),
+    model: z.string().min(1).max(120).optional(),
+    skillsUsed: z.array(SkillUseSchema).max(100).optional(),
+    changedFiles: z.array(z.string().max(1_000)).max(2_000).optional(),
+    toolCalls: count.optional(),
+    tokensIn: count.optional(),
+    tokensOut: count.optional(),
+    error: z.string().min(1).max(2_000).optional(),
+  })
+  .refine((input) => [input.plan, input.output, input.error].some((value) => value !== undefined), {
+    path: ['output'],
+    message: 'Send a plan, an output or an error.',
+  })
+export type SubmitAssignmentInput = z.infer<typeof SubmitAssignmentInputSchema>
 
 export const RUN_PAGE_SIZE = 50
 export const RUN_PAGE_SIZE_MAX = 100

@@ -145,7 +145,7 @@ export const RunBudgetSchema = z.strictObject({
 })
 export type RunBudget = z.infer<typeof RunBudgetSchema>
 
-export const DEFAULT_RUN_BUDGET: Readonly<RunBudget> = { maxSteps: 50, timeoutMs: 5 * 60_000, maxTokens: null }
+export const DEFAULT_RUN_BUDGET: Readonly<RunBudget> = { maxSteps: 50, timeoutMs: 60 * 60_000, maxTokens: null }
 
 export const WorkflowSpecSchema = z.strictObject({
   /** The version of this format. */

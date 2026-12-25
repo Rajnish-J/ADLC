@@ -3,13 +3,25 @@ import {
   ApproveRunInputSchema,
   CancelRunInputSchema,
   ClaimRunInputSchema,
+  NextAssignmentInputSchema,
   RunListQuerySchema,
   StartRunInputSchema,
+  SubmitAssignmentInputSchema,
 } from '@adlc/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
-import { approveRun, cancelRun, claimRun, getRun, listRuns, startRun, type RunDeps } from './service.js'
+import {
+  approveRun,
+  cancelRun,
+  claimRun,
+  getRun,
+  listRuns,
+  nextAssignment,
+  startRun,
+  submitAssignment,
+  type RunDeps,
+} from './service.js'
 
 type ProjectRoute = { Params: { key: string } }
 type RunRoute = { Params: { key: string; id: string } }
@@ -50,4 +62,19 @@ export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<vo
     const input = parse(ApproveRunInputSchema, request.body, 'Say which step you decide, and whether you approve it.')
     return approveRun(deps, callerOf(request), request.params.key, request.params.id, input)
   })
+
+  app.post<RunRoute>(`${RUN}/next`, (request) => {
+    const input = parse(NextAssignmentInputSchema, request.body, 'Say which window and harness asks for a step.')
+    return nextAssignment(deps, callerOf(request), request.params.key, request.params.id, input)
+  })
+
+  app.post<{ Params: RunRoute['Params'] & { assignmentId: string } }>(
+    `${RUN}/assignments/:assignmentId/submit`,
+    async (request, reply) => {
+      const input = parse(SubmitAssignmentInputSchema, request.body, 'Send the result of the step.')
+      const { key, id, assignmentId } = request.params
+      await submitAssignment(deps, callerOf(request), key, id, assignmentId, input)
+      return reply.code(204).send()
+    },
+  )
 }

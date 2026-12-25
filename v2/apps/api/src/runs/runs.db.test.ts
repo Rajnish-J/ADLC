@@ -34,6 +34,7 @@ const RUNS = '/projects/DEMO/runs'
 const SPEC: WorkflowSpec = WORKFLOW_TEMPLATES[0]!
 
 interface Call {
+  method: string
   path: string
   headers: IncomingHttpHeaders
   body: Record<string, unknown>
@@ -82,6 +83,8 @@ async function orchestrate({ path, headers, body }: Call): Promise<object> {
       .returning()
     return { runId: run!.id }
   }
+  if (path.startsWith('/harness-windows/') || path.endsWith('/submit')) return {}
+  if (path.endsWith('/next')) return { status: 'handoff', harness: 'copilot' }
   const [, , runId, action] = path.split('/')
   const status: RunStatus =
     action === 'cancel' ? 'cancelled' : action === 'claim' ? 'awaiting_approval' : body.approved ? 'running' : 'failed'
@@ -118,7 +121,7 @@ beforeAll(async () => {
     let text = ''
     request.on('data', (chunk) => (text += chunk))
     request.on('end', async () => {
-      const call = { path: request.url!, headers: request.headers, body: JSON.parse(text) }
+      const call = { method: request.method!, path: request.url!, headers: request.headers, body: JSON.parse(text) }
       calls.push(call)
       if (answer?.status === 0) return
       const reply = answer ?? { status: 200, body: JSON.stringify(await orchestrate(call)) }
@@ -452,4 +455,62 @@ it('streams run and step events to those who may see the project, and to nobody 
   )
   expect(outside()).toEqual([{ type: 'ready' }])
   leaving.abort()
+})
+
+const WINDOW = '/harness-windows/window-1234'
+const windowCall = (who: Person, method: 'PUT' | 'DELETE', path: string, payload?: object) =>
+  app.inject({
+    method,
+    url: `${API_BASE_PATH}${path}`,
+    headers: { authorization: who.bearer },
+    ...(payload ? { payload } : {}),
+  })
+
+it("tells the orchestrator about the caller's own VS Code windows", async () => {
+  expect((await windowCall(developer, 'PUT', WINDOW, { harnesses: ['copilot'] })).statusCode).toBe(204)
+  expect((await windowCall(developer, 'DELETE', WINDOW)).statusCode).toBe(204)
+  expect(calls.map(({ method, path, headers }) => [method, path, headers['x-adlc-user-id']])).toEqual([
+    ['PUT', WINDOW, developer.id],
+    ['DELETE', WINDOW, developer.id],
+  ])
+  expect(calls[0]!.body).toEqual({ harnesses: ['copilot'] })
+
+  calls = []
+  expect((await windowCall(developer, 'PUT', WINDOW, { harnesses: [] })).statusCode).toBe(400)
+  expect((await windowCall(developer, 'PUT', '/harness-windows/short', { harnesses: ['x'] })).statusCode).toBe(400)
+  expect((await app.inject({ method: 'DELETE', url: `${API_BASE_PATH}${WINDOW}` })).statusCode).toBe(401)
+  expect(calls).toEqual([])
+})
+
+it('passes the steps of a run to and from the person who started it, and nobody else', async () => {
+  const run = await addRun()
+  const assignmentId = '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33'
+  const next = `${RUNS}/${run.id}/next`
+  const submit = `${RUNS}/${run.id}/assignments/${assignmentId}/submit`
+  const asked = { clientId: 'window-1234', harness: 'claude-code' }
+  const result = { clientId: 'window-1234', output: 'Done' }
+
+  for (const who of [lead, other, viewer]) {
+    expect((await who.call('POST', next, asked)).statusCode).toBe(403)
+    expect((await who.call('POST', submit, result)).statusCode).toBe(403)
+  }
+  expect((await outsider.call('POST', next, asked)).statusCode).toBe(404)
+  expect((await developer.call('POST', next, { clientId: 'window-1234' })).statusCode).toBe(400)
+  expect((await developer.call('POST', submit, { clientId: 'window-1234' })).statusCode).toBe(400)
+  expect((await developer.call('POST', submit.replace(assignmentId, 'nope'), result)).statusCode).toBe(404)
+  expect(calls).toEqual([])
+
+  expect((await developer.call('POST', next, asked)).json()).toEqual({ status: 'handoff', harness: 'copilot' })
+  expect((await developer.call('POST', submit, result)).statusCode).toBe(204)
+  expect(calls.map(({ path, body }) => [path, body])).toEqual([
+    [`/runs/${run.id}/next`, asked],
+    [`/runs/${run.id}/assignments/${assignmentId}/submit`, result],
+  ])
+
+  answer = { status: 409, body: JSON.stringify({ error: 'other_window', message: 'Another window.' }) }
+  expect(code(await developer.call('POST', next, asked))).toBe('other_window')
+  answer = { status: 200, body: '{}' }
+  expect(code(await developer.call('POST', next, asked))).toBe('bad_gateway')
+  // The steps are recorded by the orchestrator, not in the audit log.
+  expect(await runActions()).toEqual([])
 })

@@ -22,6 +22,7 @@ from app.db.tables import (
     users,
     workflows,
 )
+from app.harness.windows import heartbeat
 from app.runs.checkpoints import Locks, create_saver, saver_pool
 from app.runs.notify import Change, Notifier
 from app.runs.runner import Runner, RunRequest
@@ -29,6 +30,7 @@ from app.workflows.compiler import GateRequest, RunHooks, StepRequest, Verdict
 from app.workflows.spec import WorkflowSpec
 
 WINDOW = "window-1234"
+HARNESSES = ("claude-code", "copilot")
 
 
 class Hooks:
@@ -113,6 +115,7 @@ class Project:
         self.agent_id = await self._add(agents, slug="planner", source="builtin", name="Planner", stage="design")
         async with self.engine.begin() as connection:
             await connection.execute(insert(project_agents).values(project_id=self.id, agent_id=self.agent_id))
+            await heartbeat(connection, self.user_id, WINDOW, HARNESSES)
         return self
 
     async def add_story(self, number: int, **values: Any) -> str:

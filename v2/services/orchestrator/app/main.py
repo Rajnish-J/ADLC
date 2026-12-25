@@ -16,6 +16,7 @@ from app import SERVICE_NAME
 from app.config import Config, load_config
 from app.db.engine import dispose_engine, init_engine
 from app.errors import HttpError
+from app.harness.routes import router as harness_routes
 from app.runs.routes import router as run_routes
 from app.runs.runtime import Runtime
 from app.security import gateway_router
@@ -57,4 +58,5 @@ def create_app(config: Config | None = None) -> FastAPI:
         return {"status": "ok", "service": SERVICE_NAME}
 
     app.include_router(run_routes)
+    app.include_router(harness_routes)
     return app

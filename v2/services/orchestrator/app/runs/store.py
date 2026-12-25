@@ -13,7 +13,7 @@ from sqlalchemy import RowMapping, func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.db.tables import run_events, run_steps, runs, story_activity
+from app.db.tables import run_events, run_steps, runs, step_assignments, story_activity
 from app.runs.notify import Change
 from app.workflows.state import RunState, Step
 
@@ -21,6 +21,8 @@ RunStatus = Literal[
     "requested", "queued", "running", "awaiting_approval", "completed", "failed", "cancelled", "expired"
 ]
 ENDED: frozenset[str] = frozenset({"completed", "failed", "cancelled", "expired"})
+OPEN_ASSIGNMENTS: tuple[str, ...] = ("pending", "delivered")
+"""A step that a harness has still to do."""
 UNCLAIMED: frozenset[str] = frozenset({"requested", "queued"})
 ACTIVE: frozenset[str] = frozenset({"running", "awaiting_approval"})
 REQUEST_TTL = timedelta(minutes=2)
@@ -140,6 +142,11 @@ async def end_run(
     if state is not None:
         changes = await save_progress(connection, run_id, state) or []
     changes += await _close_steps(connection, run_id, end)
+    await connection.execute(
+        update(step_assignments)
+        .where(step_assignments.c.run_id == run_id, step_assignments.c.status.in_(OPEN_ASSIGNMENTS))
+        .values(status="cancelled")
+    )
     await connection.execute(
         update(runs)
         .where(runs.c.id == run_id)

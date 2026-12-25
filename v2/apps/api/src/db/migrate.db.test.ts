@@ -34,6 +34,7 @@ describe('migrations', () => {
         'chat_sessions',
         'git_connections',
         'github_user_tokens',
+        'harness_windows',
         'invitations',
         'memory_items',
       ],

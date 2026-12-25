@@ -9,7 +9,6 @@ from app.config import Config
 from app.db.engine import get_engine
 from app.errors import unavailable
 from app.runs.checkpoints import Locks, create_saver, saver_pool
-from app.runs.hooks import PendingHooks
 from app.runs.notify import Notifier
 from app.runs.runner import Runner
 from app.runs.sweeper import INTERVAL_SECONDS, sweep_forever
@@ -28,7 +27,7 @@ class Runtime:
     def __init__(
         self,
         config: Config,
-        hooks: Callable[[str], RunHooks] = PendingHooks,
+        hooks: Callable[[str], RunHooks] | None = None,
         sweep_interval: float = INTERVAL_SECONDS,
     ) -> None:
         self._config = config
