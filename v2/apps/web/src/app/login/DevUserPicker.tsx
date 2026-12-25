@@ -1,4 +1,5 @@
 // Dev mode only: the seeded users, one button each.
+import { Button } from '../../components/ui/button.tsx'
 import { devUsersAtApi } from '../../server/auth/apiClient.ts'
 import type { WebAuth } from '../../server/auth/webAuth.ts'
 
@@ -17,13 +18,16 @@ export async function DevUserPicker({ auth, returnTo }: { auth: WebAuth | null; 
   return (
     <form method="post" action="/api/auth/dev/sign-in">
       <input type="hidden" name="returnTo" value={returnTo} />
-      <ul>
+      <p className="mb-3 text-center text-sm text-muted-foreground">Development mode: pick a seeded user.</p>
+      <ul className="flex flex-col gap-3">
         {users.map(({ id, displayName, email, orgRole }) => (
-          <li key={id}>
-            <button type="submit" name="userId" value={id}>
+          <li key={id} className="flex flex-col gap-1">
+            <Button type="submit" variant="outline" name="userId" value={id} className="h-12 w-full rounded-2xl">
               Continue as {displayName}
-            </button>{' '}
-            {email} ({orgRole})
+            </Button>
+            <span className="text-center text-xs break-all text-muted-foreground">
+              {email} ({orgRole})
+            </span>
           </li>
         ))}
       </ul>

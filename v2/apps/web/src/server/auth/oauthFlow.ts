@@ -14,6 +14,7 @@ import { clearedFlowCookie, FLOW_SECONDS, flowCookie, readFlow } from './flowCoo
 import { safeReturnPath } from './returnPath.ts'
 import { sessionCookie, sessionHash } from './sessionCookie.ts'
 import { SignInFailure } from './signInError.ts'
+import { toLoginPage } from './signInRedirect.ts'
 import { requestSession, type WebAuth } from './webAuth.ts'
 
 export interface Provider {
@@ -52,7 +53,7 @@ export async function startSignIn(provider: Provider, request: Request): Promise
     const url = provider.authorizationUrl(client, redirectUri, state, codeVerifier)
     return redirect(url, flowCookie(webUrl, flow))
   } catch (error) {
-    return failure(provider, error)
+    return failure(provider, error, request, new URL(request.url).searchParams.get('returnTo'))
   }
 }
 
@@ -70,7 +71,8 @@ export async function finishSignIn(provider: Provider, request: Request): Promis
     const session = await sessionCookie(webUrl, settings.sessionSecret, { sessionId, userId })
     return redirect(new URL(returnTo, webUrl), cookie, session)
   } catch (error) {
-    return failure(provider, error, cookie)
+    const returnTo = readFlow(webUrl, request.headers.get('cookie'))?.returnTo
+    return failure(provider, error, request, returnTo, cookie)
   }
 }
 
@@ -123,12 +125,18 @@ function redirect(url: URL, ...cookies: string[]): Response {
   return new Response(null, { status: 302, headers: result })
 }
 
-function failure(provider: Provider, error: unknown, cookie?: string): Response {
+function failure(
+  provider: Provider,
+  error: unknown,
+  request: Request,
+  returnTo: string | null | undefined,
+  cookie?: string,
+): Response {
   const known = error instanceof SignInFailure ? error : new SignInFailure('sign_in_failed', 'unexpected error')
   if (known.detail) console.error(`${provider.name} sign-in failed: ${known.code} (${known.detail})`)
   const { status, message } = SIGN_IN_ERROR_DETAILS[known.code]
   const body: SignInError = { error: known.code, message }
   const result = headers(cookie)
   if (known.retryAfterSeconds !== undefined) result.set('retry-after', String(known.retryAfterSeconds))
-  return Response.json(body, { status, headers: result })
+  return toLoginPage(request, known.code, returnTo, result) ?? Response.json(body, { status, headers: result })
 }

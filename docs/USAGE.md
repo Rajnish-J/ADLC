@@ -16,7 +16,7 @@ Start each one in its own terminal:
 | `npm run db:up` | Postgres 16 with pgvector | `127.0.0.1:5432` | Holds every table. Bound to localhost only. |
 | `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | Sign-in, tokens, projects, the audit log, the AI model list and live events under `/api/v1`. `GET /healthz` reports the database and the orchestrator |
 | `npm run dev:orchestrator` | Orchestrator (FastAPI) | `http://127.0.0.1:4100` | `GET /health` returns `{"status":"ok","service":"adlc-orchestrator"}` |
-| `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | Shows one page with the platform name |
+| `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | Sign-in, a list of your projects, a project, your account and access tokens. Needs the API and, to sign in, the [auth settings](INSTALL.md) |
 
 `dev:api` and `dev:web` build the shared packages first and reload when the code changes. `dev:orchestrator` runs
 uvicorn with `--reload`. Each service checks its environment before it starts and lists anything missing
