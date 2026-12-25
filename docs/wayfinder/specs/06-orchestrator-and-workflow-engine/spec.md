@@ -66,7 +66,7 @@ The gate builds a dataset from a step output and calls the AI client as judge. R
 
 - [x] A run survives an orchestrator restart.
 - [x] Every node runs as a real LangGraph node.
-- [ ] Per-step harness pinning works.
+- [x] Per-step harness pinning works.
 - [ ] Gate verdicts are stored without Foundry.
 
 ## Tasks
@@ -74,7 +74,7 @@ The gate builds a dataset from a step output and calls the AI client as judge. R
 - [x] #27 [Orchestrator] FastAPI service skeleton and schema parity
 - [x] #28 [Orchestrator] Workflow spec models, validation and LangGraph compiler
 - [x] #29 [Orchestrator] Run lifecycle with durable checkpoints
-- [ ] #30 [Orchestrator] Harness assignment protocol
+- [x] #30 [Orchestrator] Harness assignment protocol
 - [ ] #31 [Orchestrator] Catalog ownership
 - [ ] #32 [Orchestrator] Provider-agnostic gate evaluator
 

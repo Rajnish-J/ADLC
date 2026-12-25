@@ -9,12 +9,15 @@ import {
   type CancelRunInput,
   type ClaimRunInput,
   type Me,
+  type NextAssignment,
+  type NextAssignmentInput,
   RunSchema,
   type Run,
   type RunDetail,
   type RunList,
   type RunListQuery,
   type StartRunInput,
+  type SubmitAssignmentInput,
 } from '@adlc/contracts'
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { recordAudit } from '../audit/record.js'
@@ -202,6 +205,42 @@ export async function approveRun(
   await required(deps).runAction(caller.me.user.id, run.id, 'approval', body)
   const action = approved ? 'approved' : 'rejected'
   return accepted(deps, caller, access, run.id, action, `run.${action}`, { stepId }, stepId)
+}
+
+/** A run whose steps the caller takes: one of their own, if they may still start runs. */
+async function ownRun(db: Db, me: Me, key: string, runId: string) {
+  const access = await loadProjectAccess(db, me, key)
+  const run = await findRun(db, access, runId)
+  if (run.userId !== me.user.id) throw forbidden('This run was started by someone else.')
+  assertCan(access.actor, 'run.start', { ownerId: run.userId })
+  return run
+}
+
+// The steps of a run change nothing here: the orchestrator records and reports what comes of them.
+
+export async function nextAssignment(
+  deps: RunDeps,
+  caller: Caller,
+  key: string,
+  runId: string,
+  input: NextAssignmentInput,
+): Promise<NextAssignment> {
+  const run = await ownRun(deps.db, caller.me, key, runId)
+  return required(deps).nextAssignment(caller.me.user.id, run.id, input)
+}
+
+export async function submitAssignment(
+  deps: RunDeps,
+  caller: Caller,
+  key: string,
+  runId: string,
+  assignmentId: string,
+  input: SubmitAssignmentInput,
+): Promise<void> {
+  const run = await ownRun(deps.db, caller.me, key, runId)
+  // Anything but a uuid would make the orchestrator refuse the request as a whole.
+  if (!RunSchema.shape.id.safeParse(assignmentId).success) throw notFound('There is no such assignment.')
+  await required(deps).submitAssignment(caller.me.user.id, run.id, assignmentId, input)
 }
 
 function required({ orchestrator }: RunDeps): OrchestratorClient {

@@ -27,6 +27,7 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `runs` | `runs` | Orchestrator | #29 |
 | `run_steps` | `run_steps` | Orchestrator | #29 |
 | `step_assignments` | `step_assignments` | Orchestrator | #30 |
+| `harness_windows` | `harness_windows` | Orchestrator | #30 |
 | `run_events` | `run_events` | API and orchestrator | #29 |
 | `run_evaluations` | `run_evaluations` | Orchestrator | #32 |
 | `run_changes` | None | API | |

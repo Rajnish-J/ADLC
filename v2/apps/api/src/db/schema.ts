@@ -624,6 +624,20 @@ export const stepAssignments = pgTable(
   ],
 )
 
+/** The VS Code windows that are open. A window says that it is there every 15 seconds, with the harnesses it has. */
+export const harnessWindows = pgTable(
+  'harness_windows',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').notNull(),
+    harnesses: text('harnesses').array().notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
+)
+
 /** The event log of a run. The contract checks `type`, so a new event type needs no migration. */
 export const runEvents = pgTable(
   'run_events',

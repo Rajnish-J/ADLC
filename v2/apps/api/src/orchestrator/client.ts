@@ -1,6 +1,6 @@
 // The gateway's side of the orchestrator, which owns the run lifecycle. Every call carries the shared token and the
 // signed-in user's id. Its refusals reach the caller unchanged, in the shared error envelope.
-import { ApiErrorSchema, RunSchema } from '@adlc/contracts'
+import { ApiErrorSchema, NextAssignmentSchema, RunSchema, type NextAssignment } from '@adlc/contracts'
 import { HttpError } from '../errors.js'
 
 export const INTERNAL_TOKEN_HEADER = 'x-adlc-internal-token'
@@ -41,6 +41,30 @@ export class OrchestratorClient {
     await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/${action}`, body)
   }
 
+  /** PUT /harness-windows/:clientId: the window is there, with these harnesses. */
+  async windowOpen(userId: string, clientId: string, body: object): Promise<void> {
+    await this.send('run', 'PUT', userId, `/harness-windows/${encodeURIComponent(clientId)}`, body)
+  }
+
+  /** DELETE /harness-windows/:clientId. */
+  async windowClosed(userId: string, clientId: string): Promise<void> {
+    await this.send('run', 'DELETE', userId, `/harness-windows/${encodeURIComponent(clientId)}`, {})
+  }
+
+  /** POST /runs/:id/next. */
+  async nextAssignment(userId: string, runId: string, body: object): Promise<NextAssignment> {
+    const answer = await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/next`, body)
+    const next = NextAssignmentSchema.safeParse(answer)
+    if (!next.success) throw badAnswer()
+    return next.data
+  }
+
+  /** POST /runs/:id/assignments/:assignmentId/submit. */
+  async submitAssignment(userId: string, runId: string, assignmentId: string, body: object): Promise<void> {
+    const path = `/runs/${encodeURIComponent(runId)}/assignments/${encodeURIComponent(assignmentId)}/submit`
+    await this.send('run', 'POST', userId, path, body)
+  }
+
   /** POST /catalog/:kind. Returns the id of the entry it created. */
   async createEntry(userId: string, kind: CatalogKind, body: object): Promise<string> {
     const answer = (await this.send('catalog', 'POST', userId, `/catalog/${kind}`, body)) as
@@ -62,7 +86,7 @@ export class OrchestratorClient {
 
   private async send(
     service: Service,
-    method: 'POST' | 'PATCH' | 'PUT',
+    method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     userId: string,
     path: string,
     body: object,

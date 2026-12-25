@@ -14,6 +14,7 @@ import { catalogRoutes } from './catalog/routes.js'
 import { sendError, sendNotFound } from './errors.js'
 import { EventBus } from './events/bus.js'
 import { eventRoutes } from './events/routes.js'
+import { harnessRoutes } from './harness/routes.js'
 import { healthRoutes, type HealthProbes } from './health.js'
 import { OrchestratorClient, type OrchestratorOptions } from './orchestrator/client.js'
 import { orchestratorRoutes } from './orchestrator/internalRoutes.js'
@@ -75,6 +76,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(projectRoutes, routeOptions)
       v1.register(storyRoutes, routeOptions)
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
+      v1.register(harnessRoutes, { orchestrator })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })
       v1.register(chatRoutes, { db: auth.db, bus, orchestrator, ai, approvalKey: cardKey, heartbeatMs })
       v1.register(auditRoutes, routeOptions)

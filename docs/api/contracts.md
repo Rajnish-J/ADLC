@@ -23093,7 +23093,7 @@ One phase of an agent step, handed to a harness.
 | `phase` | `"plan" \| "execute"` | yes |  |
 | `harness` | `string` | yes |  |
 | `status` | `"pending" \| "delivered" \| "submitted" \| "cancelled"` | yes |  |
-| `payload` | `record<string, any>` | yes | What the harness receives. The harness protocol (#30) defines the fields. |
+| `payload` | `record<string, any>` | yes | What the harness receives, as in HarnessAssignmentSchema. |
 | `result` | `record<string, any> \| null` | yes | What the harness sent back. |
 | `createdAt` | `string (date-time)` | yes |  |
 | `deliveredAt` | `string (date-time) \| null` | yes |  |
@@ -23954,6 +23954,461 @@ The body of POST /projects/:key/runs/:id/approval.
   "required": [
     "stepId",
     "approved"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### HarnessWindowInputSchema
+
+The body of PUT /harness-windows/:clientId, sent every 15 seconds.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `harnesses` | `string[]` | yes |  |
+
+<details>
+<summary>JSON Schema of HarnessWindowInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "harnesses": {
+      "minItems": 1,
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+      }
+    }
+  },
+  "required": [
+    "harnesses"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MissingHarnessesSchema
+
+The `details` of the 409 `missing_harnesses` that a start or a claim can answer.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `missing` | `string[]` | yes |  |
+
+<details>
+<summary>JSON Schema of MissingHarnessesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "missing": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+      }
+    }
+  },
+  "required": [
+    "missing"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### NextAssignmentInputSchema
+
+The body of POST /projects/:key/runs/:id/next: the harness that asks, in the window that claimed the run.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `clientId` | `string` | yes |  |
+| `harness` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of NextAssignmentInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "clientId": {
+      "type": "string",
+      "pattern": "^[\\w-]{8,64}$"
+    },
+    "harness": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+    }
+  },
+  "required": [
+    "clientId",
+    "harness"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### HarnessAssignmentSchema
+
+One phase of a step, as a harness gets it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `stepId` | `string` | yes |  |
+| `nodeId` | `string` | yes |  |
+| `phase` | `"plan" \| "execute"` | yes |  |
+| `harness` | `string` | yes |  |
+| `agentSlug` | `string` | yes |  |
+| `skills` | `string[]` | yes |  |
+| `task` | `string` | yes | The output of the agent step before this one, or the task of the run. |
+| `approvedPlan` | `string \| null` | yes | The plan that was approved. Null for a plan, and for a step that needs no approval. |
+
+<details>
+<summary>JSON Schema of HarnessAssignmentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "stepId": {
+      "type": "string"
+    },
+    "nodeId": {
+      "type": "string"
+    },
+    "phase": {
+      "type": "string",
+      "enum": [
+        "plan",
+        "execute"
+      ]
+    },
+    "harness": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+    },
+    "agentSlug": {
+      "type": "string"
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "task": {
+      "type": "string"
+    },
+    "approvedPlan": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "stepId",
+    "nodeId",
+    "phase",
+    "harness",
+    "agentSlug",
+    "skills",
+    "task",
+    "approvedPlan"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### NextAssignmentSchema
+
+What a harness does next. `handoff`: the next step belongs to another harness, so this one ends its turn. `wait`: there is no step now, so ask again later. `done`: the run is over.
+
+Type: `{ status: "assignment" } | { status: "handoff" } | { status: "wait" } | { status: "done" }`
+
+<details>
+<summary>JSON Schema of NextAssignmentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "assignment"
+        },
+        "assignment": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "stepId": {
+              "type": "string"
+            },
+            "nodeId": {
+              "type": "string"
+            },
+            "phase": {
+              "type": "string",
+              "enum": [
+                "plan",
+                "execute"
+              ]
+            },
+            "harness": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+            },
+            "agentSlug": {
+              "type": "string"
+            },
+            "skills": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "task": {
+              "type": "string"
+            },
+            "approvedPlan": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "stepId",
+            "nodeId",
+            "phase",
+            "harness",
+            "agentSlug",
+            "skills",
+            "task",
+            "approvedPlan"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "status",
+        "assignment"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "handoff"
+        },
+        "harness": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+        }
+      },
+      "required": [
+        "status",
+        "harness"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "wait"
+        },
+        "runStatus": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "queued",
+            "running",
+            "awaiting_approval",
+            "completed",
+            "failed",
+            "cancelled",
+            "expired"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "runStatus"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "done"
+        },
+        "runStatus": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "queued",
+            "running",
+            "awaiting_approval",
+            "completed",
+            "failed",
+            "cancelled",
+            "expired"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "runStatus"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### SubmitAssignmentInputSchema
+
+The body of POST /projects/:key/runs/:id/assignments/:assignmentId/submit. A plan takes `plan`, an execution takes `output`, and either takes `error` when the harness could not do it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `clientId` | `string` | yes |  |
+| `plan` | `string` | no |  |
+| `output` | `string` | no |  |
+| `model` | `string` | no |  |
+| `skillsUsed` | `object[]` | no |  |
+| `changedFiles` | `string[]` | no |  |
+| `toolCalls` | `integer` | no |  |
+| `tokensIn` | `integer` | no |  |
+| `tokensOut` | `integer` | no |  |
+| `error` | `string` | no |  |
+
+<details>
+<summary>JSON Schema of SubmitAssignmentInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "clientId": {
+      "type": "string",
+      "pattern": "^[\\w-]{8,64}$"
+    },
+    "plan": {
+      "type": "string",
+      "maxLength": 200000
+    },
+    "output": {
+      "type": "string",
+      "maxLength": 200000
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "skillsUsed": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "evidence": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "declared"
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "changedFiles": {
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 1000
+      }
+    },
+    "toolCalls": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "tokensIn": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "tokensOut": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "error": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    }
+  },
+  "required": [
+    "clientId"
   ],
   "additionalProperties": false
 }
@@ -29818,7 +30273,7 @@ Limits that stop a run that loops or hangs.
 ```json
 {
   "maxSteps": 50,
-  "timeoutMs": 300000,
+  "timeoutMs": 3600000,
   "maxTokens": null
 }
 ```

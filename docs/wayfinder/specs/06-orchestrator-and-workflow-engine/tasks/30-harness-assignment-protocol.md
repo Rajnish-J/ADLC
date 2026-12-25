@@ -24,12 +24,12 @@ As a run owner, I want per-step harness assignment so that Plan can run in Claud
 
 ## Acceptance criteria
 
-- [ ] Create, deliver, submit and cancel step assignments.
-- [ ] Steps may pin a harness; unpinned steps use the run harness.
-- [ ] A run starts only if one online window has every required harness.
-- [ ] Missing harnesses return 409 `missing_harnesses`.
-- [ ] Handoff ends the current harness turn.
-- [ ] Tests cover pinned, unpinned and missing harnesses.
+- [x] Create, deliver, submit and cancel step assignments.
+- [x] Steps may pin a harness; unpinned steps use the run harness.
+- [x] A run starts only if one online window has every required harness.
+- [x] Missing harnesses return 409 `missing_harnesses`.
+- [x] Handoff ends the current harness turn.
+- [x] Tests cover pinned, unpinned and missing harnesses.
 
 ## Notes
 

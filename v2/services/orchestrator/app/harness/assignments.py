@@ -1,0 +1,196 @@
+"""The steps that are handed to a harness: one assignment for a plan and one for an execution.
+
+A window asks for the next one, and hands in the result. The result is saved before the run goes on with it, so a
+process that stops in between loses nothing: the sweeper sends it again.
+"""
+
+import logging
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any
+
+from sqlalchemy import RowMapping, and_, func, not_, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from app.db.tables import harness_windows, run_steps, runs, step_assignments
+from app.errors import HttpError, conflict, not_found
+from app.runs.store import ACTIVE, ENDED, OPEN_ASSIGNMENTS, UNCLAIMED, find_run
+from app.workflows.compiler import GateRequest, StepRequest, Verdict
+
+if TYPE_CHECKING:
+    from app.runs.runner import Runner
+
+logger = logging.getLogger(__name__)
+
+OFFLINE_LIMIT = timedelta(minutes=10)
+"""How long a step waits for a window that is not there."""
+OFFLINE = f"The VS Code window was offline for {OFFLINE_LIMIT.seconds // 60} minutes."
+
+
+class HarnessHooks:
+    """What a run needs from the outside world."""
+
+    def __init__(self, engine: AsyncEngine, run_id: str) -> None:
+        self.engine = engine
+        self.run_id = run_id
+
+    async def request_step(self, request: StepRequest) -> None:
+        """Creates the assignment. Asking again for the same step and phase changes nothing."""
+        async with self.engine.begin() as connection:
+            run = await find_run(connection, self.run_id, lock=True)
+            if run is None or run["status"] in ENDED:
+                return
+            values = {
+                "run_id": self.run_id,
+                "step_id": request.step_id,
+                "node_id": request.node_id,
+                "phase": request.phase,
+                "harness": request.harness,
+                "payload": {
+                    "agentSlug": request.agent_slug,
+                    "skills": list(request.skills),
+                    "task": request.task,
+                    "approvedPlan": request.approved_plan,
+                },
+            }
+            once = ["run_id", "step_id", "phase"]
+            await connection.execute(
+                insert(step_assignments).values(values).on_conflict_do_nothing(index_elements=once)
+            )
+
+    async def evaluate_gate(self, request: GateRequest) -> Verdict:
+        """Fails the run: work that nobody checked must not pass a gate. The gate evaluator (#32) replaces this."""
+        raise NotImplementedError("There is no gate evaluator yet.")
+
+
+async def _claimed_run(connection: AsyncConnection, user_id: str, run_id: str, client_id: str) -> RowMapping:
+    """The run, locked, when this user and window may work on it."""
+    run = await find_run(connection, run_id, lock=True)
+    if run is None:
+        raise not_found("There is no such run.")
+    if str(run["user_id"]) != user_id:
+        raise HttpError(403, "forbidden", "This run was started by someone else.")
+    if run["client_id"] not in (None, client_id):
+        raise conflict("other_window", "This run is for another VS Code window.")
+    return run
+
+
+async def next_assignment(
+    engine: AsyncEngine, user_id: str, run_id: str, client_id: str, harness: str
+) -> dict[str, Any]:
+    """What a harness does next: a step, a handoff to another harness, waiting, or nothing more.
+
+    A step is given again until its result is in. A handoff ends the turn of the harness that asked.
+    """
+    async with engine.begin() as connection:
+        run = await _claimed_run(connection, user_id, run_id, client_id)
+        if run["status"] in ENDED:
+            return {"status": "done", "runStatus": run["status"]}
+        if run["status"] in UNCLAIMED:
+            raise conflict("not_claimed", "Claim the run first.")
+        query = (
+            select(step_assignments)
+            .where(step_assignments.c.run_id == run_id, step_assignments.c.status.in_(OPEN_ASSIGNMENTS))
+            .order_by(step_assignments.c.created_at, step_assignments.c.step_id)
+        )
+        waiting = (await connection.execute(query)).mappings().all()
+        mine = next((item for item in waiting if item["harness"] == harness), None)
+        if mine is None:
+            if waiting:
+                return {"status": "handoff", "harness": waiting[0]["harness"]}
+            return {"status": "wait", "runStatus": run["status"]}
+        await connection.execute(
+            update(step_assignments)
+            .where(step_assignments.c.id == mine["id"])
+            .values(status="delivered", delivered_at=func.coalesce(step_assignments.c.delivered_at, func.now()))
+        )
+    assignment = {"id": str(mine["id"]), "stepId": mine["step_id"], "nodeId": mine["node_id"], "phase": mine["phase"]}
+    return {"status": "assignment", "assignment": {**assignment, "harness": mine["harness"], **mine["payload"]}}
+
+
+async def submit(
+    runner: "Runner", user_id: str, run_id: str, assignment_id: str, client_id: str, result: dict[str, Any]
+) -> None:
+    """Saves the result of a step and lets the run go on. Sending the same result again changes nothing."""
+    async with runner.engine.begin() as connection:
+        run = await _claimed_run(connection, user_id, run_id, client_id)
+        query = select(step_assignments).where(
+            step_assignments.c.id == assignment_id, step_assignments.c.run_id == run_id
+        )
+        item = (await connection.execute(query)).mappings().one_or_none()
+        if item is None:
+            raise not_found("There is no such assignment.")
+        if item["status"] == "submitted":
+            if item["result"] == result:
+                return
+            raise conflict("already_submitted", "This step has another result already.")
+        if run["status"] in ENDED:
+            raise conflict("run_ended", f"This run is already {run['status']}.")
+        if item["status"] != "delivered":
+            raise conflict("not_delivered", "Ask for the step before you hand in its result.")
+        wanted = "plan" if item["phase"] == "plan" else "output"
+        other = "output" if wanted == "plan" else "plan"
+        if "error" not in result and (wanted not in result or other in result):
+            raise conflict("wrong_phase", f"This step takes the {wanted} or an error.")
+        await connection.execute(
+            update(step_assignments)
+            .where(step_assignments.c.id == assignment_id)
+            .values(status="submitted", result=result, submitted_at=func.now())
+        )
+    await _resume(runner, run_id, item["step_id"], item["phase"], result)
+
+
+async def _resume(runner: "Runner", run_id: str, step_id: str, phase: Any, result: dict[str, Any]) -> None:
+    """A run that cannot take the result now gets it from the sweeper."""
+    try:
+        await runner.resume_step(run_id, step_id, phase, result)
+    except HttpError as error:
+        logger.info("Step %s of run %s did not go on: %s", step_id, run_id, error.code)
+    except Exception:
+        logger.exception("Step %s of run %s could not go on", step_id, run_id)
+
+
+async def resend_results(runner: "Runner") -> None:
+    """Gives runs the results that are saved but did not reach their graph."""
+    taken = and_(step_assignments.c.phase == "plan", run_steps.c.plan.is_not(None))
+    query = (
+        select(step_assignments)
+        .join(runs, runs.c.id == step_assignments.c.run_id)
+        .join(
+            run_steps,
+            and_(run_steps.c.run_id == runs.c.id, run_steps.c.step_id == step_assignments.c.step_id),
+        )
+        .where(
+            runs.c.driver == "orchestrator",
+            runs.c.status.in_(ACTIVE),
+            run_steps.c.status == "running",
+            step_assignments.c.status == "submitted",
+            not_(taken),
+        )
+    )
+    async with runner.engine.connect() as connection:
+        found = (await connection.execute(query)).mappings().all()
+    for item in found:
+        await _resume(runner, str(item["run_id"]), item["step_id"], item["phase"], item["result"])
+
+
+async def fail_offline_steps(runner: "Runner") -> None:
+    """Fails the steps whose window has been away for too long, counted from when the step was there to be taken."""
+    window = and_(harness_windows.c.user_id == runs.c.user_id, harness_windows.c.client_id == runs.c.client_id)
+    # greatest() leaves out a null, which is what a window that was never there gives.
+    seen = func.greatest(harness_windows.c.last_seen_at, step_assignments.c.created_at)
+    query = (
+        select(step_assignments)
+        .join(runs, runs.c.id == step_assignments.c.run_id)
+        .outerjoin(harness_windows, window)
+        .where(
+            runs.c.driver == "orchestrator",
+            runs.c.status.in_(ACTIVE),
+            step_assignments.c.status.in_(OPEN_ASSIGNMENTS),
+            seen < func.now() - OFFLINE_LIMIT,
+        )
+    )
+    async with runner.engine.connect() as connection:
+        found = (await connection.execute(query)).mappings().all()
+    for item in found:
+        await _resume(runner, str(item["run_id"]), item["step_id"], item["phase"], {"error": OFFLINE})
