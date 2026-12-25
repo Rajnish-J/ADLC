@@ -143,9 +143,11 @@ def test_a_gateway_that_is_down_does_not_hold_up_a_run(database: str) -> None:
         until(service.app.state.runtime.ready.is_set)
         run_id = service.post(client, "/runs", body).json()["runId"]
         service.post(client, f"/runs/{run_id}/claim", {"clientId": WINDOW})
-        # There is no gate evaluator yet, and an unchecked gate never passes.
+        # No agent step came before the gate, so there is nothing to judge, and such a gate never passes.
         until(lambda: service.status(run_id) == "failed")
-    assert service.one("SELECT error FROM runs")["error"] == '"Gate" could not be evaluated.'
+    assert service.one("SELECT error FROM runs")["error"].startswith(
+        '"Gate" did not pass: task_adherence: The step produced no output'
+    )
     service.db.close()
 
 

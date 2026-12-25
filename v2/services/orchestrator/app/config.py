@@ -45,6 +45,8 @@ class Config:
     ai: AiSettings | None
     not_configured: tuple[str, ...]
     """The optional features that are switched off because their variables are not set."""
+    gate_policy_file: str | None = None
+    """Changes the default policy of the quality gates (app/gates/policy.py)."""
 
 
 class _Reader:
@@ -138,4 +140,5 @@ def load_config(env: Mapping[str, str]) -> Config:
         api_url=api_url,
         ai=ai,
         not_configured=tuple(name for name, value in features.items() if value is None),
+        gate_policy_file=reader.optional("GATE_POLICY_FILE"),
     )

@@ -261,6 +261,27 @@ def test_a_gate_that_breaks_ends_the_run_without_details() -> None:
     world.assert_failed('"G" could not be evaluated.')
 
 
+@pytest.mark.parametrize("passed", [True, False], ids=["passed", "blocked"])
+def test_the_tokens_of_a_judge_count_for_the_run(passed: bool) -> None:
+    class Judged(World):
+        async def evaluate_gate(self, request: GateRequest) -> Verdict:
+            return Verdict(passed, "Judged", tokens_in=70, tokens_out=5)
+
+    world = Judged(in_a_row(node("g", "gate"))).start()
+    step = world.step("g-1")
+    assert (step["tokensIn"], step["tokensOut"], world.state["tokens"]) == (70, 5, 75)
+
+
+def test_the_tokens_of_a_judge_use_up_the_budget() -> None:
+    class Judged(World):
+        async def evaluate_gate(self, request: GateRequest) -> Verdict:
+            return Verdict(True, "Good", tokens_in=70, tokens_out=5)
+
+    world = Judged(in_a_row(node("g", "gate"), agent("a"), maxTokens=50)).start()
+    world.assert_failed("The run stopped because it used more than 50 tokens.")
+    assert world.requests == []
+
+
 def fix_loop(**budget: Any) -> WorkflowSpec:
     return workflow(
         [
