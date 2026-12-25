@@ -25,12 +25,12 @@ As a platform engineer, I want a GitHub-only provider so that linking, syncing a
 
 ## Acceptance criteria
 
-- [ ] Parse `github.com/<owner>/<repo>` URLs; reject other hosts.
-- [ ] Validate a token against GitHub before saving; encrypt with AES-256-GCM.
-- [ ] Clone with `ls-remote` + shallow fetch into a temp bare repo, then delete it.
-- [ ] Apply nested `.gitignore`; never store `node_modules/`, `.git/`, secrets or binaries.
-- [ ] Deduplicate blobs by git SHA across branches.
-- [ ] Tests cover parsing, ignore rules, token validation and sync limits.
+- [x] Parse `github.com/<owner>/<repo>` URLs; reject other hosts.
+- [x] Validate a token against GitHub before saving; encrypt with AES-256-GCM.
+- [x] Clone with `ls-remote` + shallow fetch into a temp bare repo, then delete it.
+- [x] Apply nested `.gitignore`; never store `node_modules/`, `.git/`, secrets or binaries.
+- [x] Deduplicate blobs by git SHA across branches.
+- [x] Tests cover parsing, ignore rules, token validation and sync limits.
 
 ## Notes
 

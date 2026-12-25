@@ -21,6 +21,7 @@ import { OrchestratorClient, type OrchestratorOptions } from './orchestrator/cli
 import { orchestratorRoutes } from './orchestrator/internalRoutes.js'
 import { orgRoutes } from './org/routes.js'
 import { projectRoutes } from './projects/routes.js'
+import type { RepoSyncRunner } from './repos/jobs.js'
 import { runRoutes } from './runs/routes.js'
 import { storyRoutes } from './stories/routes.js'
 import { userRoutes } from './users/routes.js'
@@ -35,6 +36,8 @@ export interface AppOptions {
   orchestrator?: OrchestratorOptions
   /** The AI provider. Left out or null, AI is not configured. */
   ai?: AiSettings | null
+  /** Runs the repository syncs while the API is up. */
+  repoSync?: RepoSyncRunner
   /** How often an open event stream gets a sign of life. */
   heartbeatMs?: number
 }
@@ -52,6 +55,14 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
   app.setErrorHandler(sendError)
   app.setNotFoundHandler(sendNotFound)
   acceptEmptyJson(app)
+
+  const { repoSync } = options
+  if (repoSync) {
+    // Not awaited: the API answers while the syncs run.
+    app.addHook('onReady', async () => void repoSync.start(app.log))
+    // Before the database pool closes.
+    app.addHook('preClose', () => repoSync.stop())
+  }
 
   app.get('/health', async () => ({ status: 'ok', service: 'adlc-api' }))
   if (options.health) app.register(healthRoutes, options.health)

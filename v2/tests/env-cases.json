@@ -3,7 +3,7 @@
     "name": "only the required values",
     "env": { "DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db", "ORCHESTRATOR_TOKEN": "t" },
     "problems": [],
-    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "AI", "repo vault"]
+    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "GitHub App", "AI", "repo vault"]
   },
   {
     "name": "everything set",
@@ -19,6 +19,8 @@
       "GOOGLE_CLIENT_SECRET": "gs",
       "GITHUB_CLIENT_ID": "h",
       "GITHUB_CLIENT_SECRET": "hs",
+      "GITHUB_APP_ID": "1",
+      "GITHUB_APP_PRIVATE_KEY": "pem",
       "AI_BASE_URL": "https://ai.example.com/v1",
       "AI_API_KEY": "k",
       "AI_CHAT_MODEL": "chat",
@@ -59,7 +61,7 @@
     "name": "AI extras alone do not switch AI on",
     "env": { "DATABASE_URL": "postgres://u:p@db/db", "ORCHESTRATOR_TOKEN": "t", "AI_CONTEXT_WINDOW": "128000" },
     "problems": [],
-    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "AI", "repo vault"]
+    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "GitHub App", "AI", "repo vault"]
   },
   {
     "name": "malformed values",
@@ -94,7 +96,7 @@
       "NODE_ENV": "development"
     },
     "problems": [],
-    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "AI", "repo vault"]
+    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "GitHub App", "AI", "repo vault"]
   },
   {
     "name": "dev mode in tests on the loopback address",
@@ -106,7 +108,7 @@
       "WEB_URL": "http://127.0.0.1:3000"
     },
     "problems": [],
-    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "AI", "repo vault"]
+    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "GitHub App", "AI", "repo vault"]
   },
   {
     "name": "dev mode is refused in production",

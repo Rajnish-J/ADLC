@@ -65,14 +65,14 @@ Import agents and skills from `.claude/agents`, `.claude/skills/*/SKILL.md`, `.g
 
 ## Acceptance criteria
 
-- [ ] Only github.com URLs are accepted.
-- [ ] Tokens are validated before save and encrypted at rest.
-- [ ] No Azure Repos code or fields remain.
+- [x] Only github.com URLs are accepted.
+- [x] Tokens are validated before save and encrypted at rest.
+- [x] No Azure Repos code or fields remain.
 - [ ] Conflicting drafts are flagged, not overwritten.
 
 ## Tasks
 
-- [ ] #40 [Repo] GitHub provider core
+- [x] #40 [Repo] GitHub provider core
 - [ ] #26 [API] Repository endpoints (GitHub only)
 - [ ] #41 [Repo] Code editing, commit, branch and catalog import
 

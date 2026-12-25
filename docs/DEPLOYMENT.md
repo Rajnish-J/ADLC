@@ -45,6 +45,7 @@ for development only. The rules are the same everywhere ([ADR 0005](adr/0005-env
 - Use a long random `ORCHESTRATOR_TOKEN`, shared by the API and the orchestrator only.
 - Generate `AUTH_SESSION_SECRET` and `REPO_CREDENTIAL_KEY` with `openssl rand -base64 32`. Keep them in your platform's
   secret store, not in files.
+- Keep `GITHUB_APP_PRIVATE_KEY` in the secret store too. The API host needs `git`, to copy repositories.
 - Never set `AUTH_MODE=dev`. It is for local development only, and the auth spec makes boot fail when it is combined with
   `NODE_ENV=production`.
 

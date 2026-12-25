@@ -62,9 +62,12 @@ could never refuse anyone.
   in `v2/apps/api/src/projects/service.ts` is the example to follow.
 - `permissionChecks.test.ts` fails when a file in the API writes to the database without calling `assertCan()`, unless it
   is on the test's list of exceptions: sign-in, sessions, access tokens, one's own profile (`users/service.ts`), one's
-  own chats (`chat/store.ts`), the seed, the memory reindex (`memory/reindex.ts`) and the audit writer. Chats are private
+  own chats (`chat/store.ts`), the seed, the memory reindex (`memory/reindex.ts`), the repository syncs (`repos/jobs.ts`
+  and `repos/sync.ts`) and the audit writer. Chats are private
   to their owner, and every query in the store is limited to that person. The reindex runs from the command line with no
-  signed-in person and only writes vectors. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
+  signed-in person and only writes vectors. Syncs run in the background, also when the API starts, with no signed-in
+  person, and only mirror what GitHub holds. Whatever calls `RepoSyncRunner.enqueue()` has to check the caller first
+  ([#26](https://github.com/Rajnish-J/ADLC/issues/26)). The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
   checked. The test looks at whole files, so a second unchecked function in a file that has a check still needs a
   reviewer.
 - Every service that changes something also calls `recordAudit()` in the same transaction

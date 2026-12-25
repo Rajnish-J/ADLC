@@ -57,6 +57,7 @@ cp .env.example .env
 | Auth | `AUTH_MODE`, `AUTH_SESSION_SECRET`, `GOOGLE_CLIENT_*`, `GITHUB_CLIENT_*` | Sign-in (optional until the auth spec lands) |
 | AI | `AI_BASE_URL`, `AI_API_KEY`, `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL`, `AI_CONTEXT_WINDOW` | Any OpenAI-compatible provider (optional) |
 | Repo vault | `REPO_CREDENTIAL_KEY` | Encrypting stored repository tokens (optional) |
+| GitHub App | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | Reading the repositories of owners who install the app (optional) |
 
 How the values are read:
 

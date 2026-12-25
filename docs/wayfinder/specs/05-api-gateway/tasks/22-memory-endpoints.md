@@ -2,7 +2,7 @@
 issue: 22
 title: "[API] Memory endpoints"
 url: https://github.com/Rajnish-J/ADLC/issues/22
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#68 [Spec] API gateway"
