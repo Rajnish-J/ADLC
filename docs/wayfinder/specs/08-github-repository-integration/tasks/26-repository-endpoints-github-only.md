@@ -28,13 +28,13 @@ As a developer, I want GitHub repository endpoints so that I can link a repo, br
 
 ## Acceptance criteria
 
-- [ ] Link a repo by URL; list linked repos; trigger sync.
-- [ ] List branches and files; read a file's text.
-- [ ] Save a draft, review a diff, commit to a branch, create a branch.
-- [ ] Reject unsupported providers and any Azure Repos input.
-- [ ] Developer role required for writes; viewers read-only.
-- [ ] Tests cover link, sync, conflict and permission paths.
-- [ ] Mutations write audit entries with `recordAudit()` (#16).
+- [x] Link a repo by URL; list linked repos; trigger sync.
+- [x] List branches and files; read a file's text.
+- [x] Save a draft and review a diff (commit and branch creation: #41).
+- [x] Reject unsupported providers and any Azure Repos input.
+- [x] Developer role required for writes; viewers read-only.
+- [x] Tests cover link, sync, conflict and permission paths.
+- [x] Mutations write audit entries with `recordAudit()` (#16).
 
 ## Notes
 

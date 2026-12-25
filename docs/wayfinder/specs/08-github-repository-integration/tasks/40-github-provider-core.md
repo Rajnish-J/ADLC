@@ -2,7 +2,7 @@
 issue: 40
 title: "[Repo] GitHub provider core"
 url: https://github.com/Rajnish-J/ADLC/issues/40
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#71 [Spec] GitHub repository integration"
