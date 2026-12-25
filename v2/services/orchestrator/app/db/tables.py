@@ -294,6 +294,24 @@ run_steps = Table(
     PrimaryKeyConstraint("run_id", "step_id"),
 )
 
+run_evaluations = Table(
+    "run_evaluations",
+    metadata,
+    _reference("run_id", "runs.id", ondelete="CASCADE"),
+    Column("step_id", Text, nullable=False),
+    Column("evaluator", Text, nullable=False),
+    Column("score", Double),
+    Column("threshold", Double),
+    Column("pass", Boolean, nullable=False),
+    Column("required", Boolean, nullable=False),
+    Column("reason", Text),
+    Column("tokens_in", Integer),
+    Column("tokens_out", Integer),
+    Column("details", _JSON),
+    _created_at(),
+    PrimaryKeyConstraint("run_id", "step_id", "evaluator"),
+)
+
 run_events = Table(
     "run_events",
     metadata,

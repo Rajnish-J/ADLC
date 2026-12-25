@@ -5,9 +5,12 @@ import logging
 from collections.abc import Callable
 from contextlib import AsyncExitStack
 
+from app.ai.client import create_ai_client
 from app.config import Config
 from app.db.engine import get_engine
 from app.errors import unavailable
+from app.gates.policy import load_policy
+from app.harness.assignments import HarnessHooks
 from app.runs.checkpoints import Locks, create_saver, saver_pool
 from app.runs.notify import Notifier
 from app.runs.runner import Runner
@@ -32,6 +35,8 @@ class Runtime:
     ) -> None:
         self._config = config
         self._hooks = hooks
+        self._policy = load_policy(config.gate_policy_file)
+        self._ai = create_ai_client(config.ai)
         self._sweep_interval = sweep_interval
         self._runner: Runner | None = None
         self._main: asyncio.Task[None] | None = None
@@ -74,7 +79,9 @@ class Runtime:
             stack.push_async_callback(locks.pool.close)
             await locks.pool.open(wait=True)
             notifier = Notifier(self._config.api_url, self._config.orchestrator_token)
-            runner = Runner(get_engine(), saver, locks, notifier, self._hooks)
+            engine = get_engine()
+            hooks = self._hooks or (lambda run_id: HarnessHooks(engine, run_id, self._policy, self._ai))
+            runner = Runner(engine, saver, locks, notifier, hooks)
             background = [
                 asyncio.create_task(notifier.deliver()),
                 asyncio.create_task(sweep_forever(runner, self._sweep_interval)),

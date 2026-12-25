@@ -22,12 +22,12 @@ As an owner, I want gates evaluated by the configured AI provider so that qualit
 
 ## Acceptance criteria
 
-- [ ] A gate builds a dataset from a step's output and calls the AI client as judge.
-- [ ] Required and advisory evaluators are supported with thresholds.
-- [ ] Fail-closed policy is configurable and documented.
-- [ ] Verdicts are stored in `run_evaluations` with score, threshold and reason.
-- [ ] No Foundry import or Azure env var remains.
-- [ ] Tests cover pass, fail, advisory and missing-config paths.
+- [x] A gate builds a dataset from a step's output and calls the AI client as judge.
+- [x] Required and advisory evaluators are supported with thresholds.
+- [x] Fail-closed policy is configurable and documented.
+- [x] Verdicts are stored in `run_evaluations` with score, threshold and reason.
+- [x] No Foundry import or Azure env var remains.
+- [x] Tests cover pass, fail, advisory and missing-config paths.
 
 ## Notes
 

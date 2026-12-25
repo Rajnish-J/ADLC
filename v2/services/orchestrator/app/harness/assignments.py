@@ -12,8 +12,11 @@ from sqlalchemy import RowMapping, and_, func, not_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from app.ai.client import AiClient
 from app.db.tables import harness_windows, run_steps, runs, step_assignments
 from app.errors import HttpError, conflict, not_found
+from app.gates.evaluator import GateEvaluator
+from app.gates.policy import DEFAULT_POLICY, GatePolicy
 from app.runs.store import ACTIVE, ENDED, OPEN_ASSIGNMENTS, UNCLAIMED, find_run
 from app.workflows.compiler import GateRequest, StepRequest, Verdict
 
@@ -30,9 +33,12 @@ OFFLINE = f"The VS Code window was offline for {OFFLINE_LIMIT.seconds // 60} min
 class HarnessHooks:
     """What a run needs from the outside world."""
 
-    def __init__(self, engine: AsyncEngine, run_id: str) -> None:
+    def __init__(
+        self, engine: AsyncEngine, run_id: str, policy: GatePolicy = DEFAULT_POLICY, ai: AiClient | None = None
+    ) -> None:
         self.engine = engine
         self.run_id = run_id
+        self.gate = GateEvaluator(engine, run_id, policy, ai)
 
     async def request_step(self, request: StepRequest) -> None:
         """Creates the assignment. Asking again for the same step and phase changes nothing."""
@@ -59,8 +65,8 @@ class HarnessHooks:
             )
 
     async def evaluate_gate(self, request: GateRequest) -> Verdict:
-        """Fails the run: work that nobody checked must not pass a gate. The gate evaluator (#32) replaces this."""
-        raise NotImplementedError("There is no gate evaluator yet.")
+        """Has the AI judge the output, by the policy of the stage (app/gates/policy.py)."""
+        return await self.gate.evaluate(request)
 
 
 async def _claimed_run(connection: AsyncConnection, user_id: str, run_id: str, client_id: str) -> RowMapping:

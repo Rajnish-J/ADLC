@@ -81,6 +81,9 @@ class GateRequest:
 class Verdict:
     passed: bool
     reason: str
+    tokens_in: int = 0
+    """What judging took. It counts for the run like the tokens of a harness."""
+    tokens_out: int = 0
 
 
 class RunHooks(Protocol):
@@ -487,12 +490,17 @@ class _Compiler:
             except Exception:
                 logger.exception("Gate %s could not be evaluated", request.step_id)
                 return self._fail(step, f'"{label}" could not be evaluated.')
+            used = 0
+            if verdict.tokens_in or verdict.tokens_out:
+                counts, used = _tokens(step, {"tokensIn": verdict.tokens_in, "tokensOut": verdict.tokens_out})
+                step = {**step, **counts}
             result: dict[str, Any] = {"gatePass": verdict.passed, "gateReason": verdict.reason}
             if not verdict.passed and not self._handles_no(node):
-                return self._fail(step, f'"{label}" did not pass: {verdict.reason}', "blocked", **result)
+                message = f'"{label}" did not pass: {verdict.reason}'
+                return {**self._fail(step, message, "blocked", **result), "tokens": used}
             variable = {"pass": verdict.passed, "reason": verdict.reason}
             variables = {node.data.output_var: variable} if node.data.output_var else {}
-            return {"steps": [self._finish(step, **result)], "variables": variables}
+            return {"steps": [self._finish(step, **result)], "variables": variables, "tokens": used}
 
         return run
 
