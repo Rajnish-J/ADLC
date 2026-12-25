@@ -18,8 +18,9 @@ import {
   users,
 } from '../db/schema.js'
 import { createTestDatabase } from '../db/testDatabase.js'
+import { EventBus } from '../events/bus.js'
 import { GitHubClient } from './github.js'
-import { RepoSyncRunner } from './jobs.js'
+import { RepoSyncRunner, type RunnerDeps } from './jobs.js'
 import { NO_BLOB_SHA, type SyncDeps } from './sync.js'
 import { createTestRepository } from './testRepository.js'
 
@@ -71,13 +72,13 @@ afterEach(async () => {
   await rm(workDir, { recursive: true, force: true })
 })
 
-function runner(overrides: Partial<SyncDeps> = {}): RepoSyncRunner {
+function runner(overrides: Partial<RunnerDeps> = {}): RepoSyncRunner {
   const created = new RepoSyncRunner({ ...deps, ...overrides })
   runners.push(created)
   return created
 }
 
-async function sync(branch: string | null = null, overrides: Partial<SyncDeps> = {}) {
+async function sync(branch: string | null = null, overrides: Partial<RunnerDeps> = {}) {
   const jobs = runner(overrides)
   const { id } = await jobs.enqueue(ids.repository, 'manual', { branch, requestedById: ids.user, client: 'web' })
   await jobs.idle()
@@ -216,6 +217,17 @@ describe('a sync that fails', () => {
     expect(await sync('nope')).toMatchObject({ status: 'failed' })
     expect(await repository()).toMatchObject({ status: 'ready', lastError: null })
   })
+})
+
+it('keeps the result of a sync when its event cannot be published', async () => {
+  await remote.commit({ 'README.md': 'hello\n' })
+  const bus = new EventBus()
+  bus.publish = () => {
+    throw new Error('no listener')
+  }
+
+  expect(await sync(null, { bus })).toMatchObject({ status: 'succeeded', error: null })
+  expect(await repository()).toMatchObject({ status: 'ready', lastError: null })
 })
 
 describe('the queue', () => {

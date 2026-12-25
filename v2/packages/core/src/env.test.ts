@@ -63,6 +63,7 @@ describe('loadApiConfig', () => {
       google: { clientId: 'g', clientSecret: 's' },
       github: null,
       githubApp: null,
+      githubWebhookSecret: null,
       ai: {
         baseUrl: 'http://localhost:11434/v1',
         apiKey: 'k',

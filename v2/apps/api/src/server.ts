@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util'
 import { EnvError, loadApiConfig, loadPublicKeys, notConfigured, requireOauthSecrets } from '@adlc/core/env'
 import { buildApp } from './app.js'
 import { openDb } from './db/client.js'
+import { EventBus } from './events/bus.js'
 import { healthProbes } from './health.js'
 import { CredentialCipher } from './repos/cipher.js'
 import { GitHubClient } from './repos/github.js'
@@ -30,8 +31,10 @@ try {
   const missing = notConfigured(config)
   if (!publicKeys) missing.push('sign-in keys')
   const { db, close } = openDb(config.databaseUrl)
+  const bus = new EventBus()
   const repoSync = new RepoSyncRunner({
     db,
+    bus,
     github: new GitHubClient({ app: config.githubApp }),
     cipher: config.repoCredentialKey ? new CredentialCipher(config.repoCredentialKey) : null,
   })
@@ -43,6 +46,8 @@ try {
       orchestrator: { url: config.orchestratorUrl, token: config.orchestratorToken },
       ai: config.ai,
       repoSync,
+      githubWebhookSecret: config.githubWebhookSecret,
+      bus,
     },
   )
   app.addHook('onClose', close)

@@ -3,7 +3,15 @@
     "name": "only the required values",
     "env": { "DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db", "ORCHESTRATOR_TOKEN": "t" },
     "problems": [],
-    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "GitHub App", "AI", "repo vault"]
+    "notConfigured": [
+      "web sessions",
+      "Google sign-in",
+      "GitHub sign-in",
+      "GitHub App",
+      "GitHub webhooks",
+      "AI",
+      "repo vault"
+    ]
   },
   {
     "name": "everything set",
@@ -26,7 +34,8 @@
       "AI_CHAT_MODEL": "chat",
       "AI_EMBEDDING_MODEL": "embed",
       "AI_CONTEXT_WINDOW": "128000",
-      "REPO_CREDENTIAL_KEY": "r"
+      "REPO_CREDENTIAL_KEY": "r",
+      "GITHUB_WEBHOOK_SECRET": "w"
     },
     "problems": [],
     "notConfigured": []
@@ -61,7 +70,15 @@
     "name": "AI extras alone do not switch AI on",
     "env": { "DATABASE_URL": "postgres://u:p@db/db", "ORCHESTRATOR_TOKEN": "t", "AI_CONTEXT_WINDOW": "128000" },
     "problems": [],
-    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "GitHub App", "AI", "repo vault"]
+    "notConfigured": [
+      "web sessions",
+      "Google sign-in",
+      "GitHub sign-in",
+      "GitHub App",
+      "GitHub webhooks",
+      "AI",
+      "repo vault"
+    ]
   },
   {
     "name": "malformed values",
@@ -96,7 +113,15 @@
       "NODE_ENV": "development"
     },
     "problems": [],
-    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "GitHub App", "AI", "repo vault"]
+    "notConfigured": [
+      "web sessions",
+      "Google sign-in",
+      "GitHub sign-in",
+      "GitHub App",
+      "GitHub webhooks",
+      "AI",
+      "repo vault"
+    ]
   },
   {
     "name": "dev mode in tests on the loopback address",
@@ -108,7 +133,15 @@
       "WEB_URL": "http://127.0.0.1:3000"
     },
     "problems": [],
-    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "GitHub App", "AI", "repo vault"]
+    "notConfigured": [
+      "web sessions",
+      "Google sign-in",
+      "GitHub sign-in",
+      "GitHub App",
+      "GitHub webhooks",
+      "AI",
+      "repo vault"
+    ]
   },
   {
     "name": "dev mode is refused in production",

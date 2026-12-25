@@ -1,0 +1,77 @@
+// What GitHub tells the platform's GitHub App: a push, so the repository is synced, and an uninstall, so the connection
+// is marked revoked. Nobody is signed in; the signature made with GITHUB_WEBHOOK_SECRET proves the sender is GitHub.
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { and, eq, isNull, sql } from 'drizzle-orm'
+import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { gitConnections, projectRepositories } from '../db/schema.js'
+import { HttpError, parse } from '../errors.js'
+import { markRevoked } from './connections.js'
+import type { RepoSyncRunner } from './jobs.js'
+
+/** A push with many commits is large, but anyone can send a body before its signature is checked. */
+const BODY_LIMIT = 5 * 1024 * 1024
+
+const PushSchema = z.object({ repository: z.object({ name: z.string(), owner: z.object({ login: z.string() }) }) })
+const InstallationSchema = z.object({ action: z.string(), installation: z.object({ id: z.int().positive() }) })
+
+export interface WebhookOptions {
+  sync: RepoSyncRunner
+  secret: string
+}
+
+function isSigned(secret: string, body: Buffer, signature: unknown): boolean {
+  // A hash, not a database write: passing a copy keeps the write guards (auditCoverage, permissionChecks) from reading it
+  // as one.
+  const digest = createHmac('sha256', secret).update(Buffer.from(body)).digest('hex')
+  const expected = Buffer.from(`sha256=${digest}`)
+  const given = Buffer.from(typeof signature === 'string' ? signature : '')
+  return given.length === expected.length && timingSafeEqual(given, expected)
+}
+
+function readJson(body: Buffer): unknown {
+  try {
+    return JSON.parse(body.toString('utf8'))
+  } catch {
+    throw new HttpError(400, 'invalid_request', 'The request is not valid.')
+  }
+}
+
+export async function githubWebhookRoutes(app: FastifyInstance, { sync, secret }: WebhookOptions): Promise<void> {
+  const { db } = sync.deps
+  // The signature is over the bytes GitHub sent, so this route keeps them as they are.
+  app.removeAllContentTypeParsers()
+  app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_request, body, done) => done(null, body))
+
+  app.post('/webhooks/github', { bodyLimit: BODY_LIMIT }, async (request, reply) => {
+    const body = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0)
+    if (!isSigned(secret, body, request.headers['x-hub-signature-256'])) {
+      throw new HttpError(401, 'unauthorized', 'The signature is not valid.')
+    }
+    const event = request.headers['x-github-event']
+    if (event === 'push') {
+      const { repository } = parse(PushSchema, readJson(body))
+      // Every project that links it, each read with its own organization's connection.
+      const linked = await db
+        .select({ id: projectRepositories.id })
+        .from(projectRepositories)
+        .where(
+          and(
+            eq(sql`lower(${projectRepositories.owner})`, repository.owner.login.toLowerCase()),
+            eq(sql`lower(${projectRepositories.name})`, repository.name.toLowerCase()),
+          ),
+        )
+      for (const { id } of linked) await sync.enqueue(id, 'commit')
+    } else if (event === 'installation') {
+      const { action, installation } = parse(InstallationSchema, readJson(body))
+      if (action === 'deleted') {
+        const connections = await db
+          .select()
+          .from(gitConnections)
+          .where(and(eq(gitConnections.installationId, installation.id), isNull(gitConnections.revokedAt)))
+        for (const connection of connections) await markRevoked(db, connection)
+      }
+    }
+    return reply.code(204).send()
+  })
+}

@@ -311,6 +311,8 @@ async function indexBranch(
   }
 
   const changes = await db.transaction(async (tx) => {
+    // Saving a draft locks the branch too, so it cannot slip between the new files and the check of the drafts.
+    await tx.select({ id: repoBranches.id }).from(repoBranches).where(eq(repoBranches.id, branch.id)).for('update')
     const result = await replaceFiles(tx, branch.id, rows)
     await flagDrafts(tx, branch, rows)
     await tx

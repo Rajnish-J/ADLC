@@ -7,12 +7,12 @@ import {
   GitConnectionSchema,
   type GitConnection,
 } from '@adlc/contracts'
-import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { clientOf, recordAudit } from '../audit/record.js'
 import { assertCan } from '../auth/access.js'
 import type { Db } from '../db/client.js'
 import { gitConnections, projectRepositories, projects } from '../db/schema.js'
-import { HttpError, parse } from '../errors.js'
+import { HttpError, notFound, parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
 import type { CredentialCipher } from './cipher.js'
 import type { GitHubClient } from './github.js'
@@ -108,6 +108,54 @@ export async function createGitConnection(
 }
 
 /**
+ * What the connection route creates: a token connection only. An installation id cannot be accepted from a person yet,
+ * because nothing proves that the installation is theirs, and it would give them another owner's private code.
+ */
+export async function createTokenConnection(deps: ProviderDeps, caller: Caller, data: unknown): Promise<GitConnection> {
+  assertCan(actorFor(caller.me.user), 'org.manage')
+  const input = parse(CreateGitConnectionInputSchema, data)
+  if (input.kind !== 'pat') {
+    throw new HttpError(422, 'installation_not_supported', 'Connect with a fine-grained personal access token.')
+  }
+  return createGitConnection(deps, caller, input)
+}
+
+/** Every connection of the organization, without credentials. Org admins only. */
+export async function listGitConnections(db: Db, me: Caller['me']): Promise<GitConnection[]> {
+  assertCan(actorFor(me.user), 'org.manage')
+  const rows = await db
+    .select()
+    .from(gitConnections)
+    .where(eq(gitConnections.orgId, me.organization.id))
+    .orderBy(asc(gitConnections.owner), asc(gitConnections.createdAt))
+  return rows.map(present)
+}
+
+/** Removes a connection and its stored token. Repositories that used it fall back to another one. Org admins only. */
+export async function deleteGitConnection(db: Db, { me, ...origin }: Caller, id: string): Promise<void> {
+  assertCan(actorFor(me.user), 'org.manage')
+  await db.transaction(async (tx) => {
+    // Anything but a uuid would make the database fail.
+    const [row] = GitConnectionSchema.shape.id.safeParse(id).success
+      ? await tx
+          .delete(gitConnections)
+          .where(and(eq(gitConnections.id, id), eq(gitConnections.orgId, me.organization.id)))
+          .returning()
+      : []
+    if (!row) throw notFound('There is no such connection.')
+    await recordAudit(tx, {
+      orgId: me.organization.id,
+      actorId: me.user.id,
+      client: clientOf(origin),
+      action: 'git_connection.deleted',
+      targetType: 'git_connection',
+      targetId: row.id,
+      before: { kind: row.kind, owner: row.owner, name: row.name, authMethod: origin.authMethod },
+    })
+  })
+}
+
+/**
  * The connection a repository uses: the one it was linked with, otherwise a working one for its owner, an installation
  * before a token. Null when there is none, which is enough for a public repository.
  */
@@ -133,7 +181,7 @@ async function pickConnection(db: Db, repository: { projectId: string; owner: st
 }
 
 /** An installation GitHub no longer knows is marked, so that the next sync tries another connection. */
-async function markRevoked(db: Db, row: ConnectionRow): Promise<void> {
+export async function markRevoked(db: Db, row: ConnectionRow): Promise<void> {
   await db.transaction(async (tx) => {
     await tx
       .update(gitConnections)

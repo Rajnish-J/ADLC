@@ -337,3 +337,52 @@ export const RepoSyncSchema = z.object({
   finishedAt: z.iso.datetime().nullable(),
 })
 export type RepoSync = z.infer<typeof RepoSyncSchema>
+
+// The repository endpoints (#26)
+
+/** A linked repository in the list across projects. */
+export const LinkedRepositorySchema = ProjectRepositorySchema.extend({ projectKey: z.string() })
+export type LinkedRepository = z.infer<typeof LinkedRepositorySchema>
+
+/** Which branch a request is about. It travels in the query, because a branch name can hold slashes. */
+export const RepoBranchQuerySchema = z.strictObject({ branch: BranchNameSchema })
+
+/** One folder of a branch. The root when `path` is left out. */
+export const RepoFolderQuerySchema = z.strictObject({
+  branch: BranchNameSchema,
+  path: z.union([z.literal(''), RepoPathSchema]).default(''),
+})
+export type RepoFolderQuery = z.output<typeof RepoFolderQuerySchema>
+
+/** One file of a branch. */
+export const RepoFileQuerySchema = z.strictObject({ branch: BranchNameSchema, path: RepoPathSchema })
+export type RepoFileQuery = z.infer<typeof RepoFileQuerySchema>
+
+/** The drafts of one branch, or of every branch when left out. */
+export const RepoDraftListQuerySchema = z.strictObject({ branch: BranchNameSchema.optional() })
+
+/** A file or folder in the listing of a folder. */
+export const RepoTreeEntrySchema = RepoFileSchema.omit({ branchId: true })
+export type RepoTreeEntry = z.infer<typeof RepoTreeEntrySchema>
+
+/** A file of a branch with its text. */
+export const RepoFileContentSchema = RepoTreeEntrySchema.extend({
+  branch: z.string(),
+  /** Null when the platform does not store the text; `status` says why. */
+  content: z.string().nullable(),
+})
+export type RepoFileContent = z.infer<typeof RepoFileContentSchema>
+
+/** A draft in a list, without its text. */
+export const RepoDraftSummarySchema = RepoFileDraftSchema.omit({ content: true })
+export type RepoDraftSummary = z.infer<typeof RepoDraftSummarySchema>
+
+/** What a person reviews before committing: the texts to compare. The client shows the differences. */
+export const RepoDraftDiffSchema = z.object({
+  draft: RepoFileDraftSchema,
+  /** The text the edit started from. */
+  base: z.string(),
+  /** The text on the branch now, when it conflicts with the draft. Null without a conflict, or when the file is gone. */
+  current: z.string().nullable(),
+})
+export type RepoDraftDiff = z.infer<typeof RepoDraftDiffSchema>

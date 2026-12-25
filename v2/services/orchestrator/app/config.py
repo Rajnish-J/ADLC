@@ -129,6 +129,7 @@ def load_config(env: Mapping[str, str]) -> Config:
         "Google sign-in": reader.group("Google sign-in", ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET")),
         "GitHub sign-in": reader.group("GitHub sign-in", ("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET")),
         "GitHub App": reader.group("the GitHub App", ("GITHUB_APP_ID", "GITHUB_APP_PRIVATE_KEY")),
+        "GitHub webhooks": reader.optional("GITHUB_WEBHOOK_SECRET"),
         "AI": (ai := _read_ai(reader)),
         "repo vault": reader.optional("REPO_CREDENTIAL_KEY"),
     }

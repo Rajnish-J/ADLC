@@ -32,6 +32,7 @@ export interface SharedConfig {
   google: OAuthClient | null
   github: OAuthClient | null
   githubApp: GitHubApp | null
+  githubWebhookSecret: string | null
   ai: AiSettings | null
   repoCredentialKey: string | null
 }
@@ -172,6 +173,7 @@ function readShared(reader: Reader): SharedConfig {
     google: readOAuth(reader, 'Google sign-in', 'GOOGLE'),
     github: readOAuth(reader, 'GitHub sign-in', 'GITHUB'),
     githubApp: readGitHubApp(reader),
+    githubWebhookSecret: reader.optional('GITHUB_WEBHOOK_SECRET'),
     ai: readAi(reader),
     repoCredentialKey: reader.optional('REPO_CREDENTIAL_KEY'),
   }
@@ -284,6 +286,7 @@ export function notConfigured(config: SharedConfig): string[] {
     ['Google sign-in', config.google],
     ['GitHub sign-in', config.github],
     ['GitHub App', config.githubApp],
+    ['GitHub webhooks', config.githubWebhookSecret],
     ['AI', config.ai],
     ['repo vault', config.repoCredentialKey],
   ]
