@@ -53,6 +53,8 @@ async function inBareRepository<T>(sync: RepoSyncRunner, work: (directory: strin
   try {
     await runGit(['init', '--bare', '--quiet', directory])
     return await work(directory)
+  } catch (error) {
+    throw gitRefused(error)
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
@@ -70,12 +72,16 @@ async function fetchTip(url: string, remote: GitOptions, directory: string, bran
   return (await runGit(['rev-parse', 'refs/adlc/tip'], { cwd: directory })).toString('utf8').trim()
 }
 
-/** A refusal of GitHub, as the answer to a request. */
-function pushRefused(error: unknown): unknown {
+/** A failure of git while acting as the user, as the answer to a request. */
+function gitRefused(error: unknown): unknown {
   if (!(error instanceof GitError)) return error
   if (error.kind === 'protected') return new HttpError(403, 'branch_protected', error.message)
-  if (error.kind === 'forbidden' || error.kind === 'auth') {
+  // GitHub says "not found" for a private repository the account cannot see.
+  if (error.kind === 'forbidden' || error.kind === 'auth' || error.kind === 'not_found') {
     return new HttpError(403, 'github_write_denied', 'GitHub does not let your account write to this repository.')
+  }
+  if (error.kind === 'network' || error.kind === 'timeout') {
+    return new HttpError(502, 'github_unreachable', 'GitHub could not be reached. Try again.')
   }
   return error
 }
@@ -294,7 +300,7 @@ export async function commitDrafts(
       try {
         return await commitOnTip(remote, directory, branch, drafts, message, author)
       } catch (error) {
-        if (!(error instanceof GitError) || error.kind !== 'rejected') throw pushRefused(error)
+        if (!(error instanceof GitError) || error.kind !== 'rejected') throw error
         if (attempt === PUSH_ATTEMPTS) {
           throw new HttpError(409, 'branch_moving', 'The branch keeps changing. Try again in a moment.')
         }
@@ -348,7 +354,7 @@ export async function createBranch(
       await runGit(push, { ...remote, cwd: directory })
     } catch (error) {
       if (error instanceof GitError && error.kind === 'rejected') throw branchExists()
-      throw pushRefused(error)
+      throw error
     }
     return tip
   })

@@ -288,6 +288,28 @@ git update-ref refs/heads/main $(git commit-tree 'main^{tree}' -p main -m race)`
     expect(await drafts(people.developer)).toHaveLength(1)
   })
 
+  it('says so when the account cannot read the repository, or GitHub cannot be reached', async () => {
+    await connect(people.developer)
+    await draft(people.developer, 'export const a = 2\n')
+    const { remoteUrl } = runner.deps
+    const answers = async (url: string) => {
+      runner.deps.remoteUrl = () => url
+      const commitAnswer = await commit(people.developer)
+      const branchAnswer = await people.developer.call('POST', `${PROJECT}/branches`, { name: 'new', from: 'main' })
+      return [commitAnswer, branchAnswer].map((answer) => [answer.statusCode, answer.json().error])
+    }
+    try {
+      // A private repository looks missing to an account without access.
+      const missing = [403, 'github_write_denied']
+      expect(await answers(`${remote.url}/missing`)).toEqual([missing, missing])
+      const unreachable = [502, 'github_unreachable']
+      expect(await answers('https://127.0.0.1:1/hello.git')).toEqual([unreachable, unreachable])
+    } finally {
+      runner.deps.remoteUrl = remoteUrl
+    }
+    expect(await drafts(people.developer)).toHaveLength(1)
+  })
+
   it('needs a connected account, the permission, own drafts and a change', async () => {
     await draft(people.developer, 'export const a = 2\n')
     expect((await commit(people.developer)).json().error).toBe('github_authorization_required')
