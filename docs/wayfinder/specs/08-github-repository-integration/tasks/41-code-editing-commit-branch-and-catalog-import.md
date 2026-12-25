@@ -25,11 +25,11 @@ As a developer, I want to edit code and commit from the web so that small change
 
 ## Acceptance criteria
 
-- [ ] Save draft; detect when the branch moved and flag a conflict.
-- [ ] Review diff, commit with the user as author, push to the viewed branch.
-- [ ] Create a branch from the current one.
-- [ ] Import agents and skills from `.claude`, `.github/agents`, `AGENTS.md`, `agent.yaml` and Cursor rules.
-- [ ] Tests cover conflict, commit and import parsing.
+- [x] Save draft; detect when the branch moved and flag a conflict.
+- [x] Review diff, commit with the user as author, push to the viewed branch.
+- [x] Create a branch from the current one.
+- [x] Import agents and skills from `.claude`, `.github/agents`, `AGENTS.md`, `agent.yaml` and Cursor rules.
+- [x] Tests cover conflict, commit and import parsing.
 
 ## Notes
 
