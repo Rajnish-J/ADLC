@@ -2,7 +2,7 @@
 issue: 29
 title: "[Orchestrator] Run lifecycle with durable checkpoints"
 url: https://github.com/Rajnish-J/ADLC/issues/29
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#69 [Spec] Orchestrator and workflow engine"
