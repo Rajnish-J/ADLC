@@ -75,7 +75,7 @@ The gate builds a dataset from a step output and calls the AI client as judge. R
 - [x] #28 [Orchestrator] Workflow spec models, validation and LangGraph compiler
 - [x] #29 [Orchestrator] Run lifecycle with durable checkpoints
 - [x] #30 [Orchestrator] Harness assignment protocol
-- [ ] #31 [Orchestrator] Catalog ownership
+- [x] #31 [Orchestrator] Catalog ownership
 - [x] #32 [Orchestrator] Provider-agnostic gate evaluator
 
 ## Risks and open questions

@@ -37,7 +37,7 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `project_boards` | None | API | |
 | `story_external_links` | None | API | |
 | `story_activity` | `story_activity` | API and orchestrator | #29 |
-| `audit_log` | `audit_log` | API and orchestrator | #31 |
+| `audit_log` | None | API | |
 | `memory_items` | None | API | |
 | `chat_sessions` | None | API | |
 | `chat_messages` | None | API | |
@@ -53,7 +53,8 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 
 `db:seed` in the API also writes the built-in agents and the workflow templates.
 
-A trigger refuses every update, delete and truncate on `audit_log`, so both sides can only add entries.
+A trigger refuses every update, delete and truncate on `audit_log`, so an entry can only be added. The API writes them
+all, those of catalog changes included.
 
 ## Types
 

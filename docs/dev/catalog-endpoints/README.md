@@ -12,9 +12,8 @@ The catalog is the set of agents, skills and workflows a project can use. The we
 adds those routes. There is no new user interface and no database migration: the tables came with
 [#7](https://github.com/Rajnish-J/ADLC/issues/7).
 
-**Create, update, enable and disable do not work end to end yet.** The orchestrator writes the catalog, and it serves
-only `/health` until [#31](https://github.com/Rajnish-J/ADLC/issues/31). Until then those requests answer an error.
-Listing and detail work now.
+The orchestrator writes the catalog. Create, update, enable and disable work since
+[catalog ownership](../catalog-ownership/README.md) (#31).
 
 ## What was built
 

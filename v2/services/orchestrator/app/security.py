@@ -1,6 +1,6 @@
 """Who is calling. Only the gateway (apps/api) may call this service: it signs the user in, then forwards the request
-with the shared token and the user's id. Looking the user up and checking project access come with the first routes
-that need them (#31).
+with the shared token and the user's id. The catalog routes look the user up and check the permission again
+(app/catalog/access.py); for runs, the gateway's check is the only one.
 """
 
 import hmac
