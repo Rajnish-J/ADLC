@@ -10,6 +10,9 @@ import {
   MEMORY_SOURCES,
   MEMORY_STATUSES,
   MemoryItemSchema,
+  MemoryListQuerySchema,
+  MemorySearchQuerySchema,
+  PlatformEventSchema,
   MemorySearchInputSchema,
   MemorySearchResultSchema,
   UpdateMemoryInputSchema,
@@ -136,4 +139,31 @@ describe('search', () => {
     expect(shape.match.options).toEqual(['semantic', 'keyword', 'both'])
     expect(shape.score.safeParse(1.5).success).toBe(false)
   })
+})
+
+describe('queries of the routes', () => {
+  it('turns the limit of a query string into a number', () => {
+    expect(MemorySearchQuerySchema.parse({ q: 'money', limit: '5' })).toEqual({ q: 'money', limit: 5 })
+    expect(MemorySearchQuerySchema.parse({ q: 'money' }).limit).toBe(20)
+    expect(MemorySearchQuerySchema.safeParse({ q: 'money', limit: '51' }).success).toBe(false)
+  })
+
+  it('refuses an unknown filter of the list', () => {
+    expect(MemoryListQuerySchema.parse({ scope: 'story' })).toEqual({ scope: 'story' })
+    expect(MemoryListQuerySchema.safeParse({ q: 'money' }).success).toBe(false)
+  })
+})
+
+it('knows the memory event', () => {
+  const id = '00000000-0000-4000-8000-000000000000'
+  const event = {
+    type: 'memory.changed',
+    projectKey: 'DEMO',
+    memoryId: id,
+    storyNumber: null,
+    action: 'created',
+    actorId: null,
+  }
+  expect(PlatformEventSchema.parse(event)).toEqual(event)
+  expect(PlatformEventSchema.safeParse({ ...event, memoryId: 'x' }).success).toBe(false)
 })

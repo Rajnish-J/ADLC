@@ -26,10 +26,10 @@ As a team member, I want memory endpoints so that project and story knowledge ca
 
 ## Acceptance criteria
 
-- [ ] List, create, update, archive and search memory items.
-- [ ] Scope and kind filters; keyword and semantic search.
-- [ ] Permissions enforced; viewers can read, developers can write.
-- [ ] Tests cover filters, search and permissions.
+- [x] List, create, update, archive and search memory items.
+- [x] Scope and kind filters; keyword and semantic search.
+- [x] Permissions enforced; viewers can read, developers can write.
+- [x] Tests cover filters, search and permissions.
 
 ## Notes
 

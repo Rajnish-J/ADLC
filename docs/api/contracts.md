@@ -16217,6 +16217,83 @@ A story, one of its tasks or one of its issue links changed.
 
 </details>
 
+### MemoryChangedEventSchema
+
+A memory item was written, changed or archived.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `"memory.changed"` | yes |  |
+| `projectKey` | `string` | yes |  |
+| `memoryId` | `string (uuid)` | yes |  |
+| `storyNumber` | `integer \| null` | yes | The story of the item. Null when it belongs to none. |
+| `action` | `string` | yes | What happened, for example created. |
+| `actorId` | `string (uuid) \| null` | yes | Null when the platform did it. |
+
+<details>
+<summary>JSON Schema of MemoryChangedEventSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "memory.changed"
+    },
+    "projectKey": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+    },
+    "memoryId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "storyNumber": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actorId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "projectKey",
+    "memoryId",
+    "storyNumber",
+    "action",
+    "actorId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### RunChangedEventSchema
 
 A run changed: it started, was claimed, paused, ended and so on.
@@ -16353,7 +16430,7 @@ One step of a run changed.
 
 Everything the stream sends. The tasks that add endpoints add their events here.
 
-Type: `{ type: "ready" } | { type: "project.changed" } | { type: "story.changed" } | { type: "run.changed" } | { type: "step.changed" }`
+Type: `{ type: "ready" } | { type: "project.changed" } | { type: "story.changed" } | { type: "memory.changed" } | { type: "run.changed" } | { type: "step.changed" }`
 
 <details>
 <summary>JSON Schema of PlatformEventSchema</summary>
@@ -16447,6 +16524,61 @@ Type: `{ type: "ready" } | { type: "project.changed" } | { type: "story.changed"
       "required": [
         "type",
         "projectKey",
+        "storyNumber",
+        "action",
+        "actorId"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "memory.changed"
+        },
+        "projectKey": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "storyNumber": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actorId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "projectKey",
+        "memoryId",
         "storyNumber",
         "action",
         "actorId"
@@ -17492,6 +17624,63 @@ Fields that are left out do not change.
 
 </details>
 
+### MemoryListQuerySchema
+
+The query of GET /projects/:key/memory.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `scope` | `"story" \| "project"` | no |  |
+| `storyId` | `string (uuid)` | no |  |
+| `kind` | `"note" \| "decision" \| "convention" \| "learning" \| "summary"` | no |  |
+| `status` | `"proposed" \| "accepted" \| "rejected" \| "archived"` | no | Accepted and proposed items when left out. |
+
+<details>
+<summary>JSON Schema of MemoryListQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "scope": {
+      "type": "string",
+      "enum": [
+        "story",
+        "project"
+      ]
+    },
+    "storyId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "note",
+        "decision",
+        "convention",
+        "learning",
+        "summary"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "accepted",
+        "rejected",
+        "archived"
+      ]
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### MEMORY_MATCHES
 
 How a result was found: by meaning, by its words, or both.
@@ -17538,6 +17727,80 @@ Type: `"semantic" | "keyword" | "both"`
 
 <details>
 <summary>JSON Schema of MemorySearchInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "q": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "story",
+        "project"
+      ]
+    },
+    "storyId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "note",
+        "decision",
+        "convention",
+        "learning",
+        "summary"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "accepted",
+        "rejected",
+        "archived"
+      ]
+    },
+    "limit": {
+      "default": 20,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    }
+  },
+  "required": [
+    "q",
+    "limit"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MemorySearchQuerySchema
+
+The query of GET /projects/:key/memory/search. A query string holds text only, so `limit` is converted.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | `string` | yes |  |
+| `scope` | `"story" \| "project"` | no |  |
+| `storyId` | `string (uuid)` | no |  |
+| `kind` | `"note" \| "decision" \| "convention" \| "learning" \| "summary"` | no |  |
+| `status` | `"proposed" \| "accepted" \| "rejected" \| "archived"` | no |  |
+| `limit` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of MemorySearchQuerySchema</summary>
 
 ```json
 {

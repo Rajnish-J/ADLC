@@ -124,6 +124,16 @@ export const UpdateMemoryInputSchema = z.strictObject({
 })
 export type UpdateMemoryInput = z.input<typeof UpdateMemoryInputSchema>
 
+/** The query of GET /projects/:key/memory. */
+export const MemoryListQuerySchema = z.strictObject({
+  scope: MemoryScopeSchema.optional(),
+  storyId: z.uuid().optional(),
+  kind: MemoryKindSchema.optional(),
+  /** Accepted and proposed items when left out. */
+  status: MemoryStatusSchema.optional(),
+})
+export type MemoryListQuery = z.infer<typeof MemoryListQuerySchema>
+
 /** How a result was found: by meaning, by its words, or both. */
 export const MEMORY_MATCHES = ['semantic', 'keyword', 'both'] as const
 export const MemoryMatchSchema = z.enum(MEMORY_MATCHES)
@@ -141,6 +151,11 @@ export const MemorySearchInputSchema = z.strictObject({
   limit: z.int().min(1).max(MAX_MEMORY_SEARCH_RESULTS).default(20),
 })
 export type MemorySearchInput = z.input<typeof MemorySearchInputSchema>
+
+/** The query of GET /projects/:key/memory/search. A query string holds text only, so `limit` is converted. */
+export const MemorySearchQuerySchema = MemorySearchInputSchema.extend({
+  limit: z.coerce.number().int().min(1).max(MAX_MEMORY_SEARCH_RESULTS).default(20),
+})
 
 export const MemorySearchResultSchema = z.object({
   /** Its `source` says where the item came from. */

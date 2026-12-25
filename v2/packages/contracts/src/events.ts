@@ -33,6 +33,19 @@ export const StoryChangedEventSchema = z.object({
   actorId: z.uuid().nullable(),
 })
 
+/** A memory item was written, changed or archived. */
+export const MemoryChangedEventSchema = z.object({
+  type: z.literal('memory.changed'),
+  projectKey: z.string().regex(PROJECT_KEY_PATTERN),
+  memoryId: z.uuid(),
+  /** The story of the item. Null when it belongs to none. */
+  storyNumber: z.int().positive().nullable(),
+  /** What happened, for example created. */
+  action: z.string().min(1),
+  /** Null when the platform did it. */
+  actorId: z.uuid().nullable(),
+})
+
 /** A run changed: it started, was claimed, paused, ended and so on. */
 export const RunChangedEventSchema = z.object({
   type: z.literal('run.changed'),
@@ -61,6 +74,7 @@ export const PlatformEventSchema = z.discriminatedUnion('type', [
   ReadyEventSchema,
   ProjectChangedEventSchema,
   StoryChangedEventSchema,
+  MemoryChangedEventSchema,
   RunChangedEventSchema,
   StepChangedEventSchema,
 ])

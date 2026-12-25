@@ -62,9 +62,9 @@ Catalog and run routes call the orchestrator with the shared token and user id. 
 
 ## Acceptance criteria
 
-- [ ] Every endpoint validates with `packages/contracts`.
-- [ ] Permissions are enforced in services.
-- [ ] Errors use one envelope.
+- [x] Every endpoint validates with `packages/contracts`.
+- [x] Permissions are enforced in services.
+- [x] Errors use one envelope.
 - [x] SSE delivers to authorized subscribers only.
 
 ## Tasks
@@ -72,7 +72,7 @@ Catalog and run routes call the orchestrator with the shared token and user id. 
 - [x] #19 [API] Gateway skeleton, identity middleware and SSE bus
 - [x] #20 [API] Projects and members endpoints
 - [x] #21 [API] Stories, tasks and boards endpoints
-- [ ] #22 [API] Memory endpoints
+- [x] #22 [API] Memory endpoints
 - [x] #23 [API] Catalog endpoints
 - [x] #24 [API] Runs, approvals and SSE
 - [x] #25 [API] Profile, settings and org endpoints
