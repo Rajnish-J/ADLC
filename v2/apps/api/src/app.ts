@@ -22,6 +22,8 @@ import { orchestratorRoutes } from './orchestrator/internalRoutes.js'
 import { orgRoutes } from './org/routes.js'
 import { projectRoutes } from './projects/routes.js'
 import type { RepoSyncRunner } from './repos/jobs.js'
+import { repoRoutes } from './repos/routes.js'
+import { githubWebhookRoutes } from './repos/webhooks.js'
 import { runRoutes } from './runs/routes.js'
 import { storyRoutes } from './stories/routes.js'
 import { userRoutes } from './users/routes.js'
@@ -36,8 +38,10 @@ export interface AppOptions {
   orchestrator?: OrchestratorOptions
   /** The AI provider. Left out or null, AI is not configured. */
   ai?: AiSettings | null
-  /** Runs the repository syncs while the API is up. */
+  /** Runs the repository syncs while the API is up. Without it, linking and syncing answer 503. */
   repoSync?: RepoSyncRunner
+  /** GITHUB_WEBHOOK_SECRET. Without it, or without `repoSync`, there is no webhook route. */
+  githubWebhookSecret?: string | null
   /** How often an open event stream gets a sign of life. */
   heartbeatMs?: number
 }
@@ -66,6 +70,9 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
 
   app.get('/health', async () => ({ status: 'ok', service: 'adlc-api' }))
   if (options.health) app.register(healthRoutes, options.health)
+  if (repoSync && options.githubWebhookSecret) {
+    app.register(githubWebhookRoutes, { sync: repoSync, secret: options.githubWebhookSecret })
+  }
   if (auth) {
     app.register(internalAuthRoutes, auth)
     if (auth.devSignIn) app.register(devAuthRoutes, auth)
@@ -90,6 +97,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(memoryRoutes, { db: auth.db, bus, ai })
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
       v1.register(harnessRoutes, { orchestrator })
+      v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })
       v1.register(chatRoutes, { db: auth.db, bus, orchestrator, ai, approvalKey: cardKey, heartbeatMs })
       v1.register(auditRoutes, routeOptions)

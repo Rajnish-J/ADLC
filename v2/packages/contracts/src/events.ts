@@ -69,6 +69,16 @@ export const StepChangedEventSchema = z.object({
   actorId: z.uuid().nullable(),
 })
 
+/** The repository of a project was linked or unlinked, or a sync of it ended. */
+export const RepoChangedEventSchema = z.object({
+  type: z.literal('repo.changed'),
+  projectKey: z.string().regex(PROJECT_KEY_PATTERN),
+  /** What happened: linked, unlinked, synced or sync_failed. */
+  action: z.string().min(1),
+  /** Null when the platform did it. */
+  actorId: z.uuid().nullable(),
+})
+
 /** Everything the stream sends. The tasks that add endpoints add their events here. */
 export const PlatformEventSchema = z.discriminatedUnion('type', [
   ReadyEventSchema,
@@ -77,6 +87,7 @@ export const PlatformEventSchema = z.discriminatedUnion('type', [
   MemoryChangedEventSchema,
   RunChangedEventSchema,
   StepChangedEventSchema,
+  RepoChangedEventSchema,
 ])
 export type PlatformEvent = z.infer<typeof PlatformEventSchema>
 

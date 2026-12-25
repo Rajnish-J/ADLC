@@ -1,0 +1,124 @@
+// Git connections and repository routes. The services check permissions, not the routes.
+import {
+  RepoBranchQuerySchema,
+  RepoDraftListQuerySchema,
+  RepoFileQuerySchema,
+  RepoFolderQuerySchema,
+} from '@adlc/contracts'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { Db } from '../db/client.js'
+import { HttpError, parse } from '../errors.js'
+import type { EventBus } from '../events/bus.js'
+import type { Caller } from '../projects/service.js'
+import { discardDraft, listDrafts, listFolder, readFile, reviewDraft, saveDraft } from './code.js'
+import { createTokenConnection, deleteGitConnection, listGitConnections } from './connections.js'
+import type { RepoSyncRunner } from './jobs.js'
+import {
+  getLinkedRepository,
+  linkRepository,
+  listLinkedRepositories,
+  requestBranchIndex,
+  requestSync,
+  unlinkRepository,
+} from './link.js'
+import { listRepositoryBranches, listRepositorySyncs } from './service.js'
+
+/** A file of 1 MiB grows when it is written as JSON. */
+const DRAFT_BODY_LIMIT = 2 * 1024 * 1024
+
+export interface RepoRouteOptions {
+  db: Db
+  bus: EventBus
+  /** Null when the API runs no syncs: nothing can then be connected, linked or synced. */
+  sync: RepoSyncRunner | null
+}
+
+type ProjectRoute = { Params: { key: string } }
+
+const callerOf = ({ me, authMethod, auditClient }: FastifyRequest): Caller => ({
+  me: me!,
+  authMethod: authMethod!,
+  client: auditClient!,
+})
+
+const PROJECT = '/projects/:key/repository'
+
+export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRouteOptions): Promise<void> {
+  const syncs = () => {
+    if (sync) return sync
+    throw new HttpError(503, 'repo_sync_unavailable', 'Repository syncs are not running on the server.')
+  }
+
+  app.get('/git-connections', (request) => listGitConnections(db, request.me!))
+
+  app.post('/git-connections', async (request, reply) => {
+    const connection = await createTokenConnection(syncs().deps, callerOf(request), request.body)
+    return reply.code(201).send(connection)
+  })
+
+  app.delete<{ Params: { id: string } }>('/git-connections/:id', async (request, reply) => {
+    await deleteGitConnection(db, callerOf(request), request.params.id)
+    return reply.code(204).send()
+  })
+
+  app.get('/repositories', (request) => listLinkedRepositories(db, request.me!))
+
+  app.get<ProjectRoute>(PROJECT, (request) => getLinkedRepository(db, request.me!, request.params.key))
+
+  app.post<ProjectRoute>(PROJECT, async (request, reply) => {
+    const repository = await linkRepository(syncs(), callerOf(request), request.params.key, request.body)
+    return reply.code(201).send(repository)
+  })
+
+  app.delete<ProjectRoute>(PROJECT, async (request, reply) => {
+    await unlinkRepository(db, bus, callerOf(request), request.params.key)
+    return reply.code(204).send()
+  })
+
+  app.post<ProjectRoute>(`${PROJECT}/sync`, async (request, reply) => {
+    const queued = await requestSync(syncs(), callerOf(request), request.params.key)
+    return reply.code(202).send(queued)
+  })
+
+  app.get<ProjectRoute>(`${PROJECT}/syncs`, (request) => listRepositorySyncs(db, request.me!, request.params.key))
+
+  app.get<ProjectRoute>(`${PROJECT}/branches`, (request) => listRepositoryBranches(db, request.me!, request.params.key))
+
+  app.post<ProjectRoute>(`${PROJECT}/branches/index`, async (request, reply) => {
+    const { branch } = parse(RepoBranchQuerySchema, request.query)
+    const queued = await requestBranchIndex(syncs(), callerOf(request), request.params.key, branch)
+    // `null` means the files are already there.
+    if (queued) reply.code(202)
+    return queued
+  })
+
+  app.get<ProjectRoute>(`${PROJECT}/files`, (request) => {
+    const query = parse(RepoFolderQuerySchema, request.query)
+    return listFolder(db, request.me!, request.params.key, query)
+  })
+
+  app.get<ProjectRoute>(`${PROJECT}/file`, (request) => {
+    const query = parse(RepoFileQuerySchema, request.query)
+    return readFile(db, request.me!, request.params.key, query)
+  })
+
+  app.get<ProjectRoute>(`${PROJECT}/drafts`, (request) => {
+    const { branch } = parse(RepoDraftListQuerySchema, request.query)
+    return listDrafts(db, request.me!, request.params.key, branch)
+  })
+
+  app.get<ProjectRoute>(`${PROJECT}/draft`, (request) => {
+    const query = parse(RepoFileQuerySchema, request.query)
+    return reviewDraft(db, request.me!, request.params.key, query)
+  })
+
+  app.put<ProjectRoute>(`${PROJECT}/drafts`, { bodyLimit: DRAFT_BODY_LIMIT }, (request) =>
+    saveDraft(db, callerOf(request), request.params.key, request.body),
+  )
+
+  app.delete<ProjectRoute>(`${PROJECT}/drafts`, async (request, reply) => {
+    const query = parse(RepoFileQuerySchema, request.query)
+    await discardDraft(db, callerOf(request), request.params.key, query)
+    return reply.code(204).send()
+  })
+}

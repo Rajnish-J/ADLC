@@ -3,7 +3,7 @@ import { DEFAULT_BOARD_COLUMNS, type OrgRole, type ProjectRole } from '@adlc/con
 import { asc, eq } from 'drizzle-orm'
 import { buildApp, type AppOptions } from '../apps/api/src/app.js'
 import { createAccessToken } from '../apps/api/src/auth/tokens.js'
-import { openDb } from '../apps/api/src/db/client.js'
+import { openDb, type Db } from '../apps/api/src/db/client.js'
 import { runMigrations } from '../apps/api/src/db/migrate.js'
 import {
   auditLog,
@@ -18,9 +18,14 @@ import { createTestDatabase } from '../apps/api/src/db/testDatabase.js'
 import { EventBus, type BusItem } from '../apps/api/src/events/bus.js'
 import type { Caller } from '../apps/api/src/projects/service.js'
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export async function openTestApi({ ai }: Pick<AppOptions, 'ai'> = {}) {
+export interface TestApiOptions extends Pick<AppOptions, 'ai' | 'githubWebhookSecret'> {
+  /** The repository syncs, on the database and event bus of the test. */
+  repoSync?: (db: Db, bus: EventBus) => AppOptions['repoSync']
+}
+
+export async function openTestApi({ ai, githubWebhookSecret, repoSync }: TestApiOptions = {}) {
   const database = await createTestDatabase()
   const connection = openDb(database.url)
   const { db } = connection
@@ -30,7 +35,11 @@ export async function openTestApi({ ai }: Pick<AppOptions, 'ai'> = {}) {
   const bus = new EventBus()
   const events: BusItem[] = []
   bus.subscribe((item) => events.push(item))
-  const app = buildApp({ db, publicKeys: [], issuer: 'http://localhost:3000' }, { bus, ai: ai ?? null })
+  const sync = repoSync?.(db, bus)
+  const app = buildApp(
+    { db, publicKeys: [], issuer: 'http://localhost:3000' },
+    { bus, ai: ai ?? null, githubWebhookSecret: githubWebhookSecret ?? null, ...(sync ? { repoSync: sync } : {}) },
+  )
   let people = 0
 
   async function addProject(key: string) {
@@ -72,6 +81,7 @@ export async function openTestApi({ ai }: Pick<AppOptions, 'ai'> = {}) {
   }
 
   return {
+    app,
     db,
     events,
     addProject,

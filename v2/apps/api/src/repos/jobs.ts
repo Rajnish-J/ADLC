@@ -6,6 +6,7 @@ import type { FastifyBaseLogger } from 'fastify'
 import { recordAudit } from '../audit/record.js'
 import { projectRepositories, projects, repoSyncs } from '../db/schema.js'
 import { describeFailure, HttpError, notFound } from '../errors.js'
+import type { EventBus } from '../events/bus.js'
 import { GitError } from './git.js'
 import { redactSecrets } from './redact.js'
 import { runSync, type SyncDeps, type SyncJob } from './sync.js'
@@ -13,6 +14,11 @@ import { runSync, type SyncDeps, type SyncJob } from './sync.js'
 const CONCURRENCY = 2
 
 export type SyncRow = typeof repoSyncs.$inferSelect
+
+export interface RunnerDeps extends SyncDeps {
+  /** Tells open clients that a sync ended. */
+  bus?: EventBus | undefined
+}
 
 export interface EnqueueOptions {
   /** Index just this branch. Left out, a full sync. */
@@ -28,7 +34,8 @@ export class RepoSyncRunner {
   private readonly stopping = new AbortController()
   private log: Pick<FastifyBaseLogger, 'error'> | null = null
 
-  constructor(private readonly deps: SyncDeps) {}
+  /** The routes use the same database, GitHub client and vault. */
+  constructor(readonly deps: RunnerDeps) {}
 
   /** Picks up what was waiting or running when the API last stopped. */
   async start(log?: Pick<FastifyBaseLogger, 'error'>): Promise<void> {
@@ -150,6 +157,7 @@ export class RepoSyncRunner {
       const stats = await runSync(this.deps, job, this.stopping.signal)
       await db.update(repoSyncs).set({ status: 'succeeded', stats, finishedAt: new Date() }).where(thisSync)
       if (full) await db.update(projectRepositories).set({ status: 'ready', lastError: null }).where(thisRepository)
+      await this.announce(job, 'synced')
     } catch (error) {
       // The row stays `running`, so the next start runs it again.
       if (this.stopping.signal.aborted) return
@@ -160,6 +168,24 @@ export class RepoSyncRunner {
       if (full) {
         await db.update(projectRepositories).set({ status: 'failed', lastError: message }).where(thisRepository)
       }
+      await this.announce(job, 'sync_failed')
     }
+  }
+
+  private async announce({ repositoryId, requestedById }: SyncJob, action: string): Promise<void> {
+    const { db, bus } = this.deps
+    if (!bus) return
+    const [project] = await db
+      .select({ orgId: projects.orgId, projectId: projects.id, key: projects.key })
+      .from(projectRepositories)
+      .innerJoin(projects, eq(projects.id, projectRepositories.projectId))
+      .where(eq(projectRepositories.id, repositoryId))
+    // Unlinked while it ran.
+    if (!project) return
+    bus.publish({
+      orgId: project.orgId,
+      projectId: project.projectId,
+      event: { type: 'repo.changed', projectKey: project.key, action, actorId: requestedById },
+    })
   }
 }

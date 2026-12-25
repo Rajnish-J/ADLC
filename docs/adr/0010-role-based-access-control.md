@@ -67,7 +67,9 @@ could never refuse anyone.
   to their owner, and every query in the store is limited to that person. The reindex runs from the command line with no
   signed-in person and only writes vectors. Syncs run in the background, also when the API starts, with no signed-in
   person, and only mirror what GitHub holds. Whatever calls `RepoSyncRunner.enqueue()` has to check the caller first
-  ([#26](https://github.com/Rajnish-J/ADLC/issues/26)). The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
+  ([#26](https://github.com/Rajnish-J/ADLC/issues/26)). GitHub's webhooks (`repos/webhooks.ts`) have no signed-in
+  person either: a signature made with `GITHUB_WEBHOOK_SECRET` proves the sender, and all they can do is queue a sync
+  or mark an uninstalled connection revoked. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
   checked. The test looks at whole files, so a second unchecked function in a file that has a check still needs a
   reviewer.
 - Every service that changes something also calls `recordAudit()` in the same transaction
