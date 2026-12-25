@@ -2,7 +2,7 @@
 issue: 32
 title: "[Orchestrator] Provider-agnostic gate evaluator"
 url: https://github.com/Rajnish-J/ADLC/issues/32
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#69 [Spec] Orchestrator and workflow engine"
