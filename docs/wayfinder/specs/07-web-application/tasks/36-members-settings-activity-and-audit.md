@@ -2,7 +2,7 @@
 issue: 36
 title: "[Web] Members, settings, activity and audit"
 url: https://github.com/Rajnish-J/ADLC/issues/36
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#70 [Spec] Web application"
