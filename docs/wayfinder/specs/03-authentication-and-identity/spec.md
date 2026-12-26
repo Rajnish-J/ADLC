@@ -42,6 +42,8 @@ Let people sign in with Google or GitHub and act with exactly the permissions th
 
 ## Specification
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 ### Identity linking
 
 One platform user may link a Google identity and a GitHub identity. First sign-in matches on verified email; a conflicting or unverified email is rejected. Unlinking is allowed only when another identity remains.

@@ -32,4 +32,6 @@ As a security reviewer, I want the rebuild reviewed before launch so that OAuth,
 
 ## Notes
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 Reference: legacy security notes in ADRs and `REPO_CREDENTIAL_KEY` handling.

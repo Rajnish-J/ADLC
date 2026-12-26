@@ -10,7 +10,8 @@ function errorCode(error: unknown): string | undefined {
 export function explain(error: unknown): unknown {
   if (error instanceof EnvError) return error.message
   const code = errorCode(error)
-  if (code === 'ECONNREFUSED') return 'Cannot reach the database in DATABASE_URL. Start it with: npm run db:up'
+  if (code === 'ECONNREFUSED' || code === 'ENOTFOUND')
+    return 'Cannot reach the database in DATABASE_URL. Check the address in v2/.env and your network.'
   if (code === '42P01') return 'The database has no tables yet. Create them with: npm run db:migrate'
   return error
 }

@@ -32,4 +32,6 @@ As an owner, I want member, settings, activity and audit pages so that I can adm
 
 ## Notes
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 Reference: legacy `members/`, `settings/`, `activity/`.

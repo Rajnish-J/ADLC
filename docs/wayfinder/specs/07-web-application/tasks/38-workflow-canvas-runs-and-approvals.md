@@ -34,4 +34,6 @@ As a workflow author, I want a canvas and run view so that I can design workflow
 
 ## Notes
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 This is a prototype ticket. Reference: legacy `workflow/` pages and `packages/core/src/runtime/canvas`.
