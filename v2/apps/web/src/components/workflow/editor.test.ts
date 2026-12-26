@@ -186,6 +186,16 @@ describe('problems', () => {
     expect(messages(spec).join('\n')).toContain(message)
   })
 
+  it('finds a harness that the project does not allow', () => {
+    const pinned = setData(chain('agent'), 'agent', { agentSlug: 'planner', harness: 'copilot' })
+    const found = (allowed?: string[]) => problemsOf(pinned, AGENTS, allowed).map(({ message }) => message)
+    expect(found(['claude-code'])).toEqual(['"Agent" runs in "copilot", which this project does not allow.'])
+    for (const allowed of [undefined, [], ['copilot']]) expect(found(allowed)).toEqual([])
+    // A step without a harness runs in that of the run.
+    const unpinned = setData(pinned, 'agent', { harness: null })
+    expect(problemsOf(unpinned, AGENTS, ['claude-code'])).toEqual([])
+  })
+
   it('finds more than one ELSE', () => {
     let spec = chain('gate', 'condition')
     for (let i = 0; i < 2; i++) spec = addNode(spec, 'condition', 'gate').spec

@@ -1,17 +1,8 @@
-import type {
-  Actor,
-  AgentList,
-  AuditPage,
-  Member,
-  MemoryItem,
-  Project,
-  ProjectRepository,
-  WorkflowList,
-} from '@adlc/contracts'
+import type { Actor, AgentList, MemoryItem, Project, ProjectRepository, WorkflowList } from '@adlc/contracts'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { ActivityRows, AgentRows, MemberRows, MemoryRows, RepositoryRow, WorkflowRows } from './lists.tsx'
+import { AgentRows, MemoryRows, RepositoryRow, WorkflowRows } from './lists.tsx'
 import { ProjectFrame } from './ProjectFrame.tsx'
 import { ProjectTabs } from './ProjectTabs.tsx'
 
@@ -43,15 +34,11 @@ it.each<[Actor, boolean]>([
 })
 
 it('says so when a list is empty', () => {
-  const page = { entries: [], actors: [], nextCursor: null }
   for (const [element, text] of [
     [createElement(WorkflowRows, { projectKey: 'DEMO', workflows: [] }), 'No workflows yet'],
     [createElement(AgentRows, { agents: [] }), 'No agents yet'],
     [createElement(RepositoryRow, { repository: null }), 'No repository linked'],
-    [createElement(MemberRows, { members: [] }), 'No members yet'],
     [createElement(MemoryRows, { items: [] }), 'No memories yet'],
-    [createElement(ActivityRows, { page }), 'No activity yet'],
-    [createElement(ActivityRows, { page: null }), 'Only leads, owners and org admins'],
   ] as const) {
     expect(html(element)).toContain(text)
   }
@@ -62,7 +49,6 @@ const at = '2026-12-22T09:05:30.000Z'
 it('lists what the project has', () => {
   const workflow = { id: 'w', name: 'Delivery', description: '', version: 3, source: 'builtin', isDefault: true }
   const agent = { id: 'a', name: 'Planner', description: 'Plans', stage: 'plan', source: 'builtin', enabled: false }
-  const member = { user: { id: 'u', displayName: 'Ada', email: 'ada@example.com' }, role: 'owner', createdAt: at }
   const memory = { id: 'm', title: 'Use UTC', kind: 'decision', scope: 'project', status: 'accepted', updatedAt: at }
   for (const [element, texts] of [
     [
@@ -70,10 +56,6 @@ it('lists what the project has', () => {
       ['Delivery', 'href="/projects/DEMO/workflow/w"', 'Version 3', '>default<', '>builtin<'],
     ],
     [createElement(AgentRows, { agents: [agent] as AgentList['agents'] }), ['Planner', 'plan, Plans', '>disabled<']],
-    [
-      createElement(MemberRows, { members: [member] as Member[] }),
-      ['Ada', 'ada@example.com, joined 2026-12-22', '>owner<'],
-    ],
     [createElement(MemoryRows, { items: [memory] as MemoryItem[] }), ['Use UTC', 'decision, project', '>accepted<']],
   ] as const) {
     for (const text of texts) expect(html(element)).toContain(text)
@@ -91,25 +73,6 @@ it('shows the linked repository, and why its sync failed', () => {
   } as ProjectRepository
   const shown = html(createElement(RepositoryRow, { repository }))
   for (const text of ['octo/hello', 'not synced yet', '>failed<', 'No access.']) expect(shown).toContain(text)
-})
-
-it('names who made each change', () => {
-  const entry = (id: number, actorId: string | null) => ({
-    id,
-    action: 'story.status_changed',
-    actorId,
-    client: 'web',
-    createdAt: at,
-  })
-  const page = {
-    entries: [entry(3, 'u'), entry(2, 'gone'), entry(1, null)],
-    actors: [{ id: 'u', displayName: 'Ada' }],
-    nextCursor: 1,
-  } as AuditPage
-  const shown = html(createElement(ActivityRows, { page }))
-  for (const text of ['story status changed', 'Ada, 2026', 'A removed user', 'The platform', 'latest 3 changes']) {
-    expect(shown).toContain(text)
-  }
 })
 
 it('shows the header and tabs while the content of a tab loads', () => {

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { UserSchema } from './identity.js'
 import { ProjectRoleSchema } from './roles.js'
+import { HarnessIdSchema } from './workflowSpec.js'
 
 /** 2 to 10 uppercase letters or digits, starting with a letter, for example DEMO. */
 export const PROJECT_KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/
@@ -53,6 +54,13 @@ export function areStorableSettings(settings: Record<string, unknown>): boolean 
   return json.length <= PROJECT_SETTINGS_MAX_LENGTH && !/\\u(0000|d[89a-f][0-9a-f]{2})/.test(json)
 }
 
+/** The setting `allowedHarnesses`: the only harnesses that runs of the project may use. Without any, all are allowed. */
+export const AllowedHarnessesSchema = z.array(HarnessIdSchema).max(20)
+
+/** The allowed harnesses in the settings of a project. Empty when all are allowed. */
+export const allowedHarnessesOf = (settings: Record<string, unknown>): string[] =>
+  AllowedHarnessesSchema.safeParse(settings.allowedHarnesses).data ?? []
+
 /** The body of PATCH /projects/:key. Fields that are left out do not change. */
 export const UpdateProjectInputSchema = z
   .strictObject({
@@ -62,6 +70,11 @@ export const UpdateProjectInputSchema = z
     settings: z
       .record(z.string(), z.unknown())
       .refine(areStorableSettings, { message: 'These settings are too large to save.' })
+      .refine(
+        ({ allowedHarnesses = null }) =>
+          allowedHarnesses === null || AllowedHarnessesSchema.safeParse(allowedHarnesses).success,
+        { path: ['allowedHarnesses'], message: 'Give up to 20 harnesses, such as claude-code.' },
+      )
       .optional(),
   })
   .refine((input) => Object.values(input).some((value) => value !== undefined), { message: 'Change something.' })

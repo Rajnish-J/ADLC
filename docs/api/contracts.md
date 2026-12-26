@@ -19281,6 +19281,35 @@ Whether settings are small enough to save, and hold no character the database re
 
 A helper function. See the source for its signature.
 
+### AllowedHarnessesSchema
+
+The setting `allowedHarnesses`: the only harnesses that runs of the project may use. Without any, all are allowed.
+
+Type: `string[]`
+
+<details>
+<summary>JSON Schema of AllowedHarnessesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "maxItems": 20,
+  "type": "array",
+  "items": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+  }
+}
+```
+
+</details>
+
+### allowedHarnessesOf()
+
+The allowed harnesses in the settings of a project. Empty when all are allowed.
+
+A helper function. See the source for its signature.
+
 ### UpdateProjectInputSchema
 
 The body of PATCH /projects/:key. Fields that are left out do not change.

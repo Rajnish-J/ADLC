@@ -1,4 +1,4 @@
-import { can } from '@adlc/contracts'
+import { allowedHarnessesOf, can } from '@adlc/contracts'
 import { redirect } from 'next/navigation'
 import { getMe } from '../../../../../../server/auth/getMe.ts'
 import { openProject, projectMetadata, projectPath, type ProjectPageProps } from '../../openProject.ts'
@@ -14,7 +14,11 @@ export default async function NewWorkflowPage({ params }: ProjectPageProps) {
   if (!can(actor, 'workflow.edit')) redirect(`/projects/${project.key}/workflow`)
   return (
     <ProjectFrame project={project} actor={actor} tab="Workflow">
-      <WorkflowEditor projectKey={project.key} catalog={await loadCatalog(project.key, path)} />
+      <WorkflowEditor
+        projectKey={project.key}
+        catalog={await loadCatalog(project.key, path)}
+        allowedHarnesses={allowedHarnessesOf(project.settings)}
+      />
     </ProjectFrame>
   )
 }

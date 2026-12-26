@@ -1,4 +1,4 @@
-import { WorkflowDetailSchema } from '@adlc/contracts'
+import { allowedHarnessesOf, WorkflowDetailSchema } from '@adlc/contracts'
 import { redirect } from 'next/navigation'
 import { getFromApi } from '../../../../../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../../../../../server/auth/getMe.ts'
@@ -27,6 +27,7 @@ export default async function EditWorkflowPage({ params }: EditWorkflowPageProps
         projectKey={project.key}
         workflow={workflow}
         catalog={await loadCatalog(project.key, path)}
+        allowedHarnesses={allowedHarnessesOf(project.settings)}
       />
     </ProjectFrame>
   )

@@ -1,6 +1,8 @@
 import { getMe } from '../../../../../server/auth/getMe.ts'
 import { openProject, projectMetadata, projectPath, type ProjectPageProps } from '../openProject.ts'
 import { ProjectFrame } from '../ProjectFrame.tsx'
+import { ArchiveProject } from './ArchiveProject.tsx'
+import { HarnessSettings } from './HarnessSettings.tsx'
 import { ProjectView } from './ProjectView.tsx'
 
 export const generateMetadata = projectMetadata('settings')
@@ -11,6 +13,8 @@ export default async function SettingsPage({ params }: ProjectPageProps) {
   return (
     <ProjectFrame project={project} actor={actor} tab="Settings">
       <ProjectView project={project} actor={actor} />
+      <HarnessSettings project={project} actor={actor} />
+      <ArchiveProject project={project} actor={actor} />
     </ProjectFrame>
   )
 }

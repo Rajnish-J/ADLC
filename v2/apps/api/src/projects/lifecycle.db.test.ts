@@ -188,6 +188,22 @@ it('merges settings, removes what is set to null, and records only their names',
   expect(JSON.stringify(entries)).not.toContain('hunter2')
 })
 
+it('saves, empties and removes the allowed harnesses, and refuses anything else', async () => {
+  const { call } = await person('owner')
+  const allow = (allowedHarnesses: unknown) =>
+    call('PATCH', '/projects/DEMO', { settings: { theme: 'dark', allowedHarnesses } })
+  for (const allowed of [['claude-code', 'copilot'], []]) {
+    expect((await allow(allowed)).statusCode).toBe(200)
+    expect((await stored()).settings).toEqual({ theme: 'dark', allowedHarnesses: allowed })
+  }
+  for (const wrong of [['Claude Code'], 'copilot']) {
+    const response = await allow(wrong)
+    expect([response.statusCode, errorOf(response)]).toEqual([400, 'invalid_request'])
+  }
+  expect((await allow(null)).statusCode).toBe(200)
+  expect((await stored()).settings).toEqual({ theme: 'dark' })
+})
+
 it('refuses settings that would get too large, or that the database cannot hold', async () => {
   const { call } = await person('owner')
   const patch = (settings: object) => call('PATCH', '/projects/DEMO', { settings })

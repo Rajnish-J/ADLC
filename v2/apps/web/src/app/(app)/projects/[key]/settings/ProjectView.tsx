@@ -1,5 +1,5 @@
 'use client'
-// A project's name and description. Only someone who may change them gets the form.
+// A project's key, name and description. Only someone who may change the last two gets the form.
 import type { Actor, Project } from '@adlc/contracts'
 import { useRouter } from 'next/navigation.js'
 import { useState, type FormEvent } from 'react'
@@ -45,7 +45,14 @@ export function ProjectView({ project, actor }: { project: Project; actor: Actor
 
   return (
     <Card className="max-w-2xl">
-      <CardContent>
+      <CardContent className="space-y-4">
+        <dl className="space-y-1">
+          <dt className="text-sm font-medium">Key</dt>
+          <dd className="font-mono">{project.key}</dd>
+          <dd className="text-xs text-muted-foreground">
+            It cannot be changed, because the names of stories and the addresses of pages are made from it.
+          </dd>
+        </dl>
         <Can actor={actor} permission="project.update" fallback={<p>{project.description}</p>}>
           <form onSubmit={save}>
             <div className="space-y-4">

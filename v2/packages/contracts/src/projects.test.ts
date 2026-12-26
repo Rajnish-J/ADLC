@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   AddMemberInputSchema,
+  allowedHarnessesOf,
   CreateProjectInputSchema,
   MemberSchema,
   PROJECT_KEY_PATTERN,
@@ -54,6 +55,32 @@ describe('Project', () => {
     ['a Date object, which JSON cannot carry', { archivedAt: new Date() }],
   ])('refuses %s', (_name, change) => {
     expect(ProjectSchema.safeParse({ ...project, ...change }).success).toBe(false)
+  })
+})
+
+describe('allowed harnesses', () => {
+  const change = (allowedHarnesses: unknown) => UpdateProjectInputSchema.safeParse({ settings: { allowedHarnesses } })
+
+  it('can be set, emptied and removed', () => {
+    for (const value of [['claude-code', 'copilot'], [], null]) expect(change(value).success).toBe(true)
+  })
+
+  it.each([
+    { value: ['Claude Code'] },
+    { value: 'copilot' },
+    { value: [1] },
+    { value: Array(21).fill('a') },
+    { value: {} },
+  ])('cannot be $value', ({ value }) => {
+    const { error } = change(value)
+    expect(error?.issues[0]?.path).toEqual(['settings', 'allowedHarnesses'])
+  })
+
+  it('are read from the settings, where anything else is no limit', () => {
+    expect(allowedHarnessesOf({ allowedHarnesses: ['copilot'], theme: 'dark' })).toEqual(['copilot'])
+    for (const settings of [{}, { allowedHarnesses: [] }, { allowedHarnesses: 'copilot' }]) {
+      expect(allowedHarnessesOf(settings)).toEqual([])
+    }
   })
 })
 

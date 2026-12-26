@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.db.tables import agents, project_agents, runs, stories, story_tasks, workflows
 from app.errors import HttpError, conflict, not_found, unavailable
 from app.harness.assignments import HarnessHooks
-from app.harness.windows import require_harnesses, required_harnesses
+from app.harness.windows import require_allowed, require_harnesses, required_harnesses
 from app.runs.checkpoints import Locks
 from app.runs.notify import Notifier
 from app.runs.store import (
@@ -156,6 +156,7 @@ class Runner:
             )
             _check_workflow(workflow["spec"], set((await connection.execute(enabled)).scalars()))
             required = required_harnesses(parse_spec(workflow["spec"]), request.harness)
+            await require_allowed(connection, request.project_id, required)
             await require_harnesses(connection, user_id, request.client_id, required)
             values = {
                 "project_id": request.project_id,
@@ -227,6 +228,7 @@ class Runner:
                 if not stale:
                     harness = run["harness"] or DEFAULT_HARNESS
                     required = required_harnesses(parse_spec(run["spec_snapshot"]), harness)
+                    await require_allowed(connection, run["project_id"], required)
                     await require_harnesses(connection, run["user_id"], client_id, required)
                     graph = self._graph(run)
                     given = initial_state(await describe_task(connection, run_id), datetime.now(UTC))
