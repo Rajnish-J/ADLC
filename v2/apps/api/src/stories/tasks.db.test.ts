@@ -1,7 +1,7 @@
-import { ApiErrorSchema, StoryDetailsSchema, StoryTaskSchema, TaskListSchema } from '@adlc/contracts'
+import { ApiErrorSchema, MyTaskListSchema, StoryDetailsSchema, StoryTaskSchema, TaskListSchema } from '@adlc/contracts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
-import { stories } from '../db/schema.js'
+import { projectMembers, projects, stories } from '../db/schema.js'
 import { createTask, deleteTask } from './tasks.js'
 import { openTestApi } from '../../../../tests/apiProject.js'
 
@@ -123,4 +123,45 @@ it('links issues to a story once each, and unlinks them', async () => {
   expect((await lead.call('DELETE', LINKS + query)).statusCode).toBe(404)
   expect(await read()).toEqual([])
   expect((await api.activity(storyId)).map(({ kind }) => kind)).toEqual(['created', 'link_added', 'link_removed'])
+})
+
+it('lists my tasks across the projects I can still see', async () => {
+  const admin = await api.person(null, undefined, 'org_admin')
+  const others = await Promise.all(['LEFT', 'OLD', 'TWO'].map((key) => api.addProject(key)))
+  for (const project of others) await api.join(project.id, developer.id, 'developer')
+  // One after the other, so that nothing is in order by chance.
+  for (const [key, titles] of [
+    ['TWO', ['Two']],
+    ['DEMO', ['First', 'Second']],
+    ['LEFT', ['Left']],
+    ['OLD', ['Old']],
+  ] as const) {
+    if (key !== 'DEMO') await admin.call('POST', `/projects/${key}/stories`, { title: 'Story' })
+    for (const title of titles) {
+      const task = { title, assigneeId: developer.id }
+      expect((await admin.call('POST', `/projects/${key}/stories/1/tasks`, task)).statusCode).toBe(201)
+    }
+  }
+  await add({ title: 'Nobody' })
+  await add({ title: 'Of the lead', assigneeId: lead.id })
+  const mine = async () => MyTaskListSchema.parse((await developer.call('GET', '/me/tasks')).json()).tasks
+  const titles = async () => (await mine()).map(({ title }) => title)
+  expect(await titles()).toEqual(['First', 'Second', 'Left', 'Old', 'Two'])
+  expect((await mine())[0]).toMatchObject({
+    projectKey: 'DEMO',
+    storyKey: 'DEMO-1',
+    storyNumber: 1,
+    storyTitle: 'Login',
+    assignee: { id: developer.id },
+  })
+
+  const second = (await mine())[1]!
+  const moved = await lead.call('PATCH', `${TASKS}/1`, { version: 1, rank: second.rank + 1 })
+  expect(moved.statusCode).toBe(200)
+  expect((await titles()).slice(0, 2)).toEqual(['Second', 'First'])
+
+  await api.db.delete(projectMembers).where(eq(projectMembers.projectId, others[0]!.id))
+  await api.db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, others[1]!.id))
+  expect(await titles()).toEqual(['Second', 'First', 'Two'])
+  expect((await api.app.inject({ url: '/api/v1/me/tasks' })).statusCode).toBe(401)
 })

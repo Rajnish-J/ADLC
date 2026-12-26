@@ -1,8 +1,10 @@
-// The sections of the app. Those without an `href` are not built yet: #35 to #39 add them.
+// The sections of the app. Those without an `href` are not built yet: the API has no lists
+// across projects for them.
 import {
   Activity,
   Bot,
   BrainCircuit,
+  ClipboardList,
   Code,
   FolderKanban,
   KeyRound,
@@ -17,10 +19,11 @@ import {
 export const SECTIONS = [
   { label: 'Dashboard', icon: LayoutDashboard, href: '/' },
   { label: 'Projects', icon: FolderKanban, href: '/projects' },
+  { label: 'Work items', icon: ClipboardList, href: '/work-items' },
   { label: 'Stories', icon: SquareKanban },
   { label: 'Workflows', icon: Workflow },
-  { label: 'Code', icon: Code },
-  { label: 'Chat', icon: MessageSquare },
+  { label: 'Code', icon: Code, href: '/code' },
+  { label: 'Chat', icon: MessageSquare, href: '/chat' },
   { label: 'Agents and skills', icon: Bot },
   { label: 'Memory', icon: BrainCircuit },
   { label: 'Activity', icon: Activity },
@@ -32,6 +35,6 @@ export const PERSONAL = [
   { label: 'Account', icon: UserRound, href: '/account' },
 ] as const
 
-/** A project's page belongs to Projects. */
+/** A project's page belongs to Projects, and a conversation to Chat. */
 export const isCurrent = (href: string, pathname: string) =>
-  pathname === href || (href === '/projects' && pathname.startsWith('/projects/'))
+  pathname === href || ((href === '/projects' || href === '/chat') && pathname.startsWith(`${href}/`))

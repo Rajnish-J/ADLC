@@ -30,7 +30,7 @@ import {
   transitionStory,
   updateStory,
 } from './service.js'
-import { createTask, deleteTask, listTasks, updateTask } from './tasks.js'
+import { createTask, deleteTask, listMyTasks, listTasks, updateTask } from './tasks.js'
 
 type ProjectRoute = { Params: { key: string } }
 type StoryRoute = { Params: { key: string; number: string } }
@@ -47,6 +47,8 @@ const STORY = `${STORIES}/:number`
 
 export async function storyRoutes(app: FastifyInstance, { db, bus }: RouteOptions): Promise<void> {
   app.get('/me/stories', (request) => listMyStories(db, request.me!))
+
+  app.get('/me/tasks', (request) => listMyTasks(db, request.me!))
 
   app.get<ProjectRoute>(STORIES, (request) => listStories(db, request.me!, request.params.key))
 

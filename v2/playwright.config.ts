@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
+import { FAKE_AI_PORT, FAKE_MODEL } from './e2e/fakeAiSettings.ts'
 
 const CI = Boolean(process.env.CI)
+const FAKE_AI = `http://127.0.0.1:${FAKE_AI_PORT}/v1`
 
 // Browser tests against the orchestrator, the API and the web app: npm run test:e2e. The database must be migrated and
 // seeded. The servers run in dev mode, because signing in as a seeded user is refused in production (ADR 0006).
@@ -22,7 +24,14 @@ export default defineConfig({
       url: 'http://127.0.0.1:4100/health',
       reuseExistingServer: !CI,
     },
-    { command: 'npm run dev -w @adlc/api', url: 'http://127.0.0.1:4000/health', reuseExistingServer: !CI },
+    { command: 'node --experimental-strip-types e2e/fakeAi.ts', url: `${FAKE_AI}/models`, reuseExistingServer: !CI },
+    {
+      command: 'npm run dev -w @adlc/api',
+      url: 'http://127.0.0.1:4000/health',
+      reuseExistingServer: !CI,
+      // Never a real provider, whatever v2/.env says.
+      env: { AI_BASE_URL: FAKE_AI, AI_API_KEY: 'fake', AI_CHAT_MODEL: FAKE_MODEL, AI_EMBEDDING_MODEL: '' },
+    },
     { command: 'npm run dev -w @adlc/web', url: 'http://localhost:3000/login', reuseExistingServer: !CI },
   ].map((server) => ({ ...server, timeout: 120_000 })),
 })

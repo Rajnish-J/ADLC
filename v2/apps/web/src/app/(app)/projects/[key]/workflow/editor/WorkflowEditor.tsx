@@ -46,7 +46,7 @@ import { Part } from '../../stories/[number]/Part.tsx'
 import { EditorCanvas } from './EditorCanvas.tsx'
 import { edit, startEditing, type Selection } from './history.ts'
 import { Inspector, titleOf, type Catalog } from './Inspector.tsx'
-import { useLeaveGuard } from './useLeaveGuard.ts'
+import { useLeaveGuard } from '../../../../../../hooks/use-leave-guard.ts'
 
 /** From here on the settings fit beside the canvas. The same as `lg:`. */
 const WIDE = '(min-width: 64rem)'

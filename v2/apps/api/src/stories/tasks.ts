@@ -1,11 +1,22 @@
 // The tasks of a story. Whoever may edit the story may add, change and delete them.
 import { isDeepStrictEqual } from 'node:util'
-import type { CreateTaskInputSchema, Me, StoryTask, TaskList, UpdateTaskInputSchema, User } from '@adlc/contracts'
-import { and, asc, eq, max, sql } from 'drizzle-orm'
+import {
+  actorFor,
+  can,
+  storyKey,
+  type CreateTaskInputSchema,
+  type Me,
+  type MyTaskList,
+  type StoryTask,
+  type TaskList,
+  type UpdateTaskInputSchema,
+  type User,
+} from '@adlc/contracts'
+import { and, asc, eq, isNull, max, sql } from 'drizzle-orm'
 import { recordAudit } from '../audit/record.js'
 import { assertCan, loadProjectAccess } from '../auth/access.js'
 import type { Db } from '../db/client.js'
-import { stories, storyTasks } from '../db/schema.js'
+import { projectMembers, projects, stories, storyTasks } from '../db/schema.js'
 import { HttpError, notFound } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
 import { auditEntry, type Caller, type Transaction } from '../projects/service.js'
@@ -50,6 +61,37 @@ export async function listTasks(db: Db, me: Me, key: string, number: string): Pr
     .where(eq(storyTasks.storyId, story.id))
     .orderBy(asc(storyTasks.rank), asc(storyTasks.number))
   return { tasks: await toTasks(db, rows) }
+}
+
+/** The tasks assigned to the caller, in every active project they may see. */
+export async function listMyTasks(db: Db, me: Me): Promise<MyTaskList> {
+  const rows = await db
+    .select({
+      task: storyTasks,
+      number: stories.number,
+      title: stories.title,
+      projectKey: projects.key,
+      role: projectMembers.role,
+    })
+    .from(storyTasks)
+    .innerJoin(stories, eq(stories.id, storyTasks.storyId))
+    .innerJoin(projects, eq(projects.id, stories.projectId))
+    .leftJoin(projectMembers, and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, me.user.id)))
+    .where(
+      and(eq(storyTasks.assigneeId, me.user.id), eq(projects.orgId, me.organization.id), isNull(projects.archivedAt)),
+    )
+    .orderBy(asc(projects.key), asc(stories.number), asc(storyTasks.rank), asc(storyTasks.number))
+  const visible = rows.filter(({ role }) => can(actorFor(me.user, role), 'project.view'))
+  const tasks = await toTasks(
+    db,
+    visible.map(({ task }) => task),
+  )
+  return {
+    tasks: tasks.map((task, i) => {
+      const { number, title, projectKey } = visible[i]!
+      return { ...task, projectKey, storyKey: storyKey(projectKey, number), storyNumber: number, storyTitle: title }
+    }),
+  }
 }
 
 async function findTask(tx: Transaction, storyId: string, number: string): Promise<TaskRow> {

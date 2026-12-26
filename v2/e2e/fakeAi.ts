@@ -1,0 +1,76 @@
+// The AI provider of the browser tests: a small OpenAI-compatible server, so that they never reach a real one. What it
+// answers depends only on the last message. Started by playwright.config.ts.
+import { createServer } from 'node:http'
+import { setTimeout as wait } from 'node:timers/promises'
+import { FAKE_AI_PORT, FAKE_MODEL } from './fakeAiSettings.ts'
+
+interface Answer {
+  text?: string
+  call?: [name: string, args: object]
+}
+
+/** What the person writes, and how the model answers it. */
+const ANSWERS: [RegExp, (match: RegExpMatchArray) => Answer][] = [
+  [/^Add the task (.+)$/, ([, title]) => ({ text: 'One moment.', call: ['add_task', { number: 1, title }] })],
+  [
+    /^Draft the agent (.+)$/,
+    ([, name]) => ({
+      call: [
+        'update_draft',
+        {
+          data: {
+            slug: name!.toLowerCase().replaceAll(' ', '-'),
+            name,
+            stage: 'review',
+            instructions: 'Read the change and say what is wrong.',
+          },
+        },
+      ],
+    }),
+  ],
+  [/^Count slowly$/, () => ({ text: Array.from({ length: 300 }, (_, i) => `number ${i + 1}`).join(', ') })],
+  [/.*/s, ([text]) => ({ text: `You said: ${text}` })],
+]
+
+interface Message {
+  role: string
+  content: string
+}
+
+function answerTo({ role, content }: Message): Answer {
+  // The result of a tool. Saying it back shows that the model got it.
+  if (role === 'tool') return { text: content.startsWith('{"ok":true') ? 'It worked.' : 'It did not happen.' }
+  for (const [pattern, answer] of ANSWERS) {
+    const match = content.match(pattern)
+    if (match) return answer(match)
+  }
+  return {}
+}
+
+let calls = 0
+const server = createServer(async (request, response) => {
+  if (request.method === 'GET') {
+    // The list of models, which also tells Playwright that the server is up.
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ object: 'list', data: [{ id: FAKE_MODEL }, { id: 'fake-other' }] }))
+    return
+  }
+  let body = ''
+  for await (const chunk of request.setEncoding('utf8')) body += chunk
+  const { text = '', call } = answerTo((JSON.parse(body) as { messages: Message[] }).messages.at(-1)!)
+  const send = (delta: object, finish: string | null = null) =>
+    response.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`)
+  response.writeHead(200, { 'content-type': 'text/event-stream' })
+  for (const content of text.match(/.{1,12}/gs) ?? []) {
+    if (response.destroyed) return
+    send({ content })
+    await wait(30)
+  }
+  if (call) {
+    const [name, args] = call
+    send({ tool_calls: [{ index: 0, id: `call_${++calls}`, function: { name, arguments: JSON.stringify(args) } }] })
+  }
+  send({}, call ? 'tool_calls' : 'stop')
+  response.end('data: [DONE]\n\n')
+})
+server.listen(FAKE_AI_PORT, '127.0.0.1')

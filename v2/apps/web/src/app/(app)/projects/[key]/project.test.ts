@@ -1,8 +1,8 @@
-import type { Actor, Project, ProjectRepository, WorkflowList } from '@adlc/contracts'
+import type { Actor, Project, WorkflowList } from '@adlc/contracts'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { RepositoryRow, WorkflowRows } from './lists.tsx'
+import { WorkflowRows } from './lists.tsx'
 import { ProjectFrame } from './ProjectFrame.tsx'
 import { ProjectTabs } from './ProjectTabs.tsx'
 
@@ -34,12 +34,7 @@ it.each<[Actor, boolean]>([
 })
 
 it('says so when a list is empty', () => {
-  for (const [element, text] of [
-    [createElement(WorkflowRows, { projectKey: 'DEMO', workflows: [] }), 'No workflows yet'],
-    [createElement(RepositoryRow, { repository: null }), 'No repository linked'],
-  ] as const) {
-    expect(html(element)).toContain(text)
-  }
+  expect(html(createElement(WorkflowRows, { projectKey: 'DEMO', workflows: [] }))).toContain('No workflows yet')
 })
 
 it('lists what the project has', () => {
@@ -52,19 +47,6 @@ it('lists what the project has', () => {
   ] as const) {
     for (const text of texts) expect(html(element)).toContain(text)
   }
-})
-
-it('shows the linked repository, and why its sync failed', () => {
-  const repository = {
-    owner: 'octo',
-    name: 'hello',
-    defaultBranch: null,
-    lastSyncedAt: null,
-    status: 'failed',
-    lastError: 'No access.',
-  } as ProjectRepository
-  const shown = html(createElement(RepositoryRow, { repository }))
-  for (const text of ['octo/hello', 'not synced yet', '>failed<', 'No access.']) expect(shown).toContain(text)
 })
 
 it('shows the header and tabs while the content of a tab loads', () => {
