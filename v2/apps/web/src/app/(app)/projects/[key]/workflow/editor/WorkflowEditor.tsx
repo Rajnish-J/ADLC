@@ -65,11 +65,20 @@ function useWide(): boolean {
 interface WorkflowEditorProps {
   projectKey: string
   catalog: Catalog
+  /** The only harnesses the project allows. Empty when all are allowed. */
+  allowedHarnesses?: readonly string[]
   /** The workflow to change. Without it, the editor makes a new one. */
   workflow?: Pick<WorkflowDetail, 'id' | 'version' | 'spec'>
 }
 
-export function WorkflowEditor({ projectKey, catalog, workflow }: WorkflowEditorProps) {
+const EVERY_HARNESS: readonly string[] = []
+
+export function WorkflowEditor({
+  projectKey,
+  catalog,
+  allowedHarnesses = EVERY_HARNESS,
+  workflow,
+}: WorkflowEditorProps) {
   const router = useRouter()
   const pages = `/projects/${projectKey}/workflow` as const
   const api = `/projects/${projectKey}/workflows` as const
@@ -94,7 +103,10 @@ export function WorkflowEditor({ projectKey, catalog, workflow }: WorkflowEditor
 
   const dirty = !sameSpec(spec, base.spec)
   useLeaveGuard(dirty, setLeaving)
-  const problems = useMemo(() => problemsOf(spec, catalog.agents), [spec, catalog.agents])
+  const problems = useMemo(
+    () => problemsOf(spec, catalog.agents, allowedHarnesses),
+    [spec, catalog.agents, allowedHarnesses],
+  )
   const flagged = useMemo(() => new Set(problems.flatMap(({ nodeId }) => nodeId ?? [])), [problems])
   const allErrors = useMemo(() => fieldErrorsOf(spec), [spec])
   // An empty setting is not wrong yet while the person is still working.

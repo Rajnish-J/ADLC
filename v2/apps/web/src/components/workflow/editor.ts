@@ -187,7 +187,12 @@ const KEYWORDS = ['and', 'or', 'not', 'true', 'false']
 const isVariable = (name: string) => /^[A-Za-z_][\w-]*(\.[\w-]+)*$/.test(name) && !KEYWORDS.includes(name.toLowerCase())
 
 /** What stops the workflow from running. It can be saved with these. */
-export function problemsOf(spec: WorkflowSpec, agents: readonly AgentChoice[]): Problem[] {
+export function problemsOf(
+  spec: WorkflowSpec,
+  agents: readonly AgentChoice[],
+  /** The only harnesses the project allows. Empty when all are allowed. */
+  allowedHarnesses: readonly string[] = [],
+): Problem[] {
   const problems: Problem[] = []
   const add = (message: string, nodeId: string | null = null) => problems.push({ message, nodeId })
   const byId = new Map(spec.nodes.map((node) => [node.id, node]))
@@ -217,11 +222,14 @@ export function problemsOf(spec: WorkflowSpec, agents: readonly AgentChoice[]): 
       add(`${name} leads nowhere. Connect it to the next step or to an end.`, node.id)
     }
     if (node.kind === 'agent') {
-      const { agentSlug } = node.data
+      const { agentSlug, harness } = node.data
       const agent = agents.find(({ slug }) => slug === agentSlug)
       if (agentSlug === null) add(`${name} has no agent.`, node.id)
       else if (!agent) add(`${name} uses the agent "${agentSlug}", which this project does not have.`, node.id)
       else if (!agent.enabled) add(`${name} uses the agent "${agentSlug}", which is off in this project.`, node.id)
+      if (harness !== null && allowedHarnesses.length > 0 && !allowedHarnesses.includes(harness)) {
+        add(`${name} runs in "${harness}", which this project does not allow.`, node.id)
+      }
     }
     if (node.kind === 'condition') {
       const { branch, predicate } = node.data

@@ -5,12 +5,13 @@ A window says that it is there every 15 seconds. It is online for a while after 
 
 from collections.abc import Collection
 from datetime import timedelta
+from typing import Any
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.db.tables import harness_windows
+from app.db.tables import harness_windows, projects
 from app.errors import conflict
 from app.workflows.spec import AgentNode, WorkflowSpec
 
@@ -45,6 +46,28 @@ async def forget_windows(connection: AsyncConnection) -> None:
 def required_harnesses(spec: WorkflowSpec, default: str) -> frozenset[str]:
     """A step runs in the harness it names, and otherwise in that of the run."""
     return frozenset(node.data.harness or default for node in spec.nodes if isinstance(node, AgentNode))
+
+
+def allowed_harnesses(settings: dict[str, Any]) -> frozenset[str]:
+    """The only harnesses a project lets its runs use. Empty when all are allowed. The gateway checks the setting when
+    it is saved, so a value of another shape is not a limit that anybody set."""
+    allowed = settings.get("allowedHarnesses")
+    if not isinstance(allowed, list) or not all(isinstance(harness, str) for harness in allowed):
+        return frozenset()
+    return frozenset(allowed)
+
+
+async def require_allowed(connection: AsyncConnection, project_id: str, required: frozenset[str]) -> None:
+    """Answers 409 unless the project allows every one of them."""
+    query = select(projects.c.settings).where(projects.c.id == project_id)
+    allowed = allowed_harnesses((await connection.execute(query)).scalar_one())
+    refused = sorted(required - allowed) if allowed else []
+    if refused:
+        raise conflict(
+            "harness_not_allowed",
+            f"This project does not allow every harness this workflow needs. Not allowed: {', '.join(refused)}.",
+            {"notAllowed": refused},
+        )
 
 
 async def require_harnesses(

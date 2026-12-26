@@ -116,6 +116,38 @@ def test_two_windows_do_not_add_up_and_a_silent_one_does_not_count(database: str
     asyncio.run(scenario())
 
 
+def test_a_run_needs_harnesses_that_the_project_allows(database: str) -> None:
+    async def scenario() -> None:
+        async with project_in(database) as project, service(database) as runner:
+
+            async def allow(settings: str) -> None:
+                await project.execute("UPDATE projects SET settings = cast(:settings AS jsonb)", settings=settings)
+
+            await allow('{"allowedHarnesses": ["claude-code"]}')
+            with pytest.raises(HttpError) as caught:
+                await project.request(runner, PINNED)
+            assert (caught.value.status, caught.value.code) == (409, "harness_not_allowed")
+            assert caught.value.details == {"notAllowed": ["copilot"]}
+            assert await project.activity() == []
+            # An unpinned step runs in the harness of the run, which is allowed.
+            await project.request(runner, UNPINNED)
+
+            # Without a list, or with an empty one, every harness is allowed.
+            for settings in ("{}", '{"allowedHarnesses": []}'):
+                await allow(settings)
+                run_id = await project.request(runner, PINNED)
+
+            # The list as it is when the run is claimed counts too.
+            await allow('{"allowedHarnesses": ["copilot"]}')
+            assert await refusal(runner.claim(run_id, WINDOW)) == (409, "harness_not_allowed")
+            assert (await project.run(run_id))["status"] == "requested"
+            await allow('{"allowedHarnesses": ["claude-code", "copilot"]}')
+            await runner.claim(run_id, WINDOW)
+            await runner.idle()
+
+    asyncio.run(scenario())
+
+
 def test_the_window_that_claims_must_have_every_harness(database: str) -> None:
     async def scenario() -> None:
         async with project_in(database) as project, service(database) as runner:

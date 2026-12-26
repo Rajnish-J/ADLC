@@ -43,7 +43,7 @@ test('an org admin creates a project, finds it and opens it', async ({ page }) =
     ['Code', '/code', 'No repository linked'],
     ['Members', '/members', 'Asha Admin'],
     ['Memory', '/memory', 'No memories yet'],
-    ['Activity', '/activity', 'project created'],
+    ['Activity', '/activity', 'created the project'],
     ['Settings', '/settings', 'Description'],
     ['Stories', '', 'No stories yet'],
   ] as const) {
