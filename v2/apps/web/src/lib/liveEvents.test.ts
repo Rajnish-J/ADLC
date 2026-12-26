@@ -15,11 +15,20 @@ const run: PlatformEvent = { type: 'run.changed', projectKey: 'DEMO', runId, ...
 const step: PlatformEvent = { type: 'step.changed', projectKey: 'DEMO', runId, stepId: 'plan-1', ...by }
 const repo: PlatformEvent = { type: 'repo.changed', projectKey: 'DEMO', ...by }
 
+const memory: PlatformEvent = {
+  type: 'memory.changed',
+  projectKey: 'DEMO',
+  memoryId: crypto.randomUUID(),
+  storyNumber: null,
+  ...by,
+}
+
 const DASHBOARD = {}
 const BOARD = { projectKey: 'DEMO' }
 const STORY = { projectKey: 'DEMO', storyNumber: 4 }
 const RUNS = { projectKey: 'DEMO', runs: 'all' }
 const RUN = { projectKey: 'DEMO', runs: runId }
+const MEMORY = { projectKey: 'DEMO', memory: true }
 const OTHER_RUN = { projectKey: 'DEMO', runs: crypto.randomUUID() }
 
 it.each<[string, LiveScope, PlatformEvent, boolean]>([
@@ -45,6 +54,11 @@ it.each<[string, LiveScope, PlatformEvent, boolean]>([
   ['run, a story', RUN, story('DEMO', 1), false],
   ['run, another one', OTHER_RUN, run, false],
   ['run, a step of another one', OTHER_RUN, step, false],
+  ['memory, an item', MEMORY, memory, true],
+  ['memory, an item elsewhere', { ...MEMORY, projectKey: 'OPS' }, memory, false],
+  ['memory, a story', MEMORY, story('DEMO', 1), true],
+  ['memory, a run', MEMORY, run, false],
+  ['board, a memory item', BOARD, memory, false],
   ['run, a new connection', RUN, { type: 'ready' }, true],
   ['story, a new connection', STORY, { type: 'ready' }, true],
 ])('%s: %#', (_, scope, event, expected) => {

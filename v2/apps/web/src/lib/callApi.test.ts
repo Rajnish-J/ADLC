@@ -23,6 +23,12 @@ it('sends the body as JSON and reads the answer', async () => {
   })
 })
 
+it('puts', async () => {
+  const fetch = answer(new Response('{}'))
+  await callApi('PUT', '/things/1/enabled', { body: { enabled: false } })
+  expect(fetch).toHaveBeenCalledWith('/api/v1/things/1/enabled', expect.objectContaining({ method: 'PUT' }))
+})
+
 it('needs no body and no answer', async () => {
   const fetch = answer(new Response(null, { status: 204 }))
   expect(await callApi('DELETE', '/things/1')).toEqual({ data: undefined })

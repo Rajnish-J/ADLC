@@ -23,11 +23,11 @@ As a team member, I want agents, skills and memory pages so that I can inspect a
 
 ## Acceptance criteria
 
-- [ ] Catalog lists with source badges and filters.
-- [ ] Agent and skill detail with edit.
-- [ ] Enable or disable an agent for the project.
-- [ ] Memory list, create, search and status controls.
-- [ ] E2E covers enabling an agent and creating a memory item.
+- [x] Catalog lists with source badges and filters.
+- [x] Agent and skill detail with edit.
+- [x] Enable or disable an agent for the project.
+- [x] Memory list, create, search and status controls.
+- [x] E2E covers enabling an agent and creating a memory item.
 
 ## Notes
 

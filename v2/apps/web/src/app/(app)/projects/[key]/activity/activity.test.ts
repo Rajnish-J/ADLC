@@ -65,6 +65,8 @@ describe('a sentence for an entry', () => {
       { targetId: ADA, before: { role: 'lead' }, after: { role: 'owner' } },
       'changed the role of Ada from lead to owner',
     ],
+    ['memory.accepted', { after: { title: 'Use UTC' } }, 'accepted the memory "Use UTC"'],
+    ['memory.rejected', { after: { title: 'Use UTC' } }, 'rejected the memory "Use UTC"'],
     ['member.removed', { targetId: 'gone', before: { role: 'viewer' } }, 'removed a removed user, who was viewer'],
     [
       'story.status_changed',

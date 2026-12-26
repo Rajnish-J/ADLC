@@ -1,8 +1,8 @@
-import type { Actor, AgentList, MemoryItem, Project, ProjectRepository, WorkflowList } from '@adlc/contracts'
+import type { Actor, Project, ProjectRepository, WorkflowList } from '@adlc/contracts'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { AgentRows, MemoryRows, RepositoryRow, WorkflowRows } from './lists.tsx'
+import { RepositoryRow, WorkflowRows } from './lists.tsx'
 import { ProjectFrame } from './ProjectFrame.tsx'
 import { ProjectTabs } from './ProjectTabs.tsx'
 
@@ -36,27 +36,19 @@ it.each<[Actor, boolean]>([
 it('says so when a list is empty', () => {
   for (const [element, text] of [
     [createElement(WorkflowRows, { projectKey: 'DEMO', workflows: [] }), 'No workflows yet'],
-    [createElement(AgentRows, { agents: [] }), 'No agents yet'],
     [createElement(RepositoryRow, { repository: null }), 'No repository linked'],
-    [createElement(MemoryRows, { items: [] }), 'No memories yet'],
   ] as const) {
     expect(html(element)).toContain(text)
   }
 })
 
-const at = '2026-12-22T09:05:30.000Z'
-
 it('lists what the project has', () => {
   const workflow = { id: 'w', name: 'Delivery', description: '', version: 3, source: 'builtin', isDefault: true }
-  const agent = { id: 'a', name: 'Planner', description: 'Plans', stage: 'plan', source: 'builtin', enabled: false }
-  const memory = { id: 'm', title: 'Use UTC', kind: 'decision', scope: 'project', status: 'accepted', updatedAt: at }
   for (const [element, texts] of [
     [
       createElement(WorkflowRows, { projectKey: 'DEMO', workflows: [workflow] as WorkflowList['workflows'] }),
       ['Delivery', 'href="/projects/DEMO/workflow/w"', 'Version 3', '>default<', '>builtin<'],
     ],
-    [createElement(AgentRows, { agents: [agent] as AgentList['agents'] }), ['Planner', 'plan, Plans', '>disabled<']],
-    [createElement(MemoryRows, { items: [memory] as MemoryItem[] }), ['Use UTC', 'decision, project', '>accepted<']],
   ] as const) {
     for (const text of texts) expect(html(element)).toContain(text)
   }

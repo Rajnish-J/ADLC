@@ -17716,6 +17716,40 @@ Fields that are left out do not change.
 
 </details>
 
+### DecideMemoryInputSchema
+
+The body of POST /projects/:key/memory/:id/decision. Only a proposed item can be decided.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `accepted` | `boolean` | yes | False rejects it. |
+| `comment` | `string` | no | Why. It is kept on the item. |
+
+<details>
+<summary>JSON Schema of DecideMemoryInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "accepted": {
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  },
+  "required": [
+    "accepted"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### MemoryListQuerySchema
 
 The query of GET /projects/:key/memory.

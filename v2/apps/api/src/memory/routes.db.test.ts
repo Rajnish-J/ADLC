@@ -237,6 +237,68 @@ describe('update and archive', () => {
   })
 })
 
+describe('decision', () => {
+  /** Nothing proposes items over the API yet. */
+  const propose = async (values: Partial<typeof memoryItems.$inferInsert> = {}) => {
+    const [row] = await api.db
+      .insert(memoryItems)
+      .values({ projectId, scope: 'project', title: 'Proposal', content: 'Secret.', status: 'proposed', ...values })
+      .returning()
+    return row!.id
+  }
+  const decide = (id: string, input: object, who: Person = lead) => who.call('POST', `${MEMORY}/${id}/decision`, input)
+
+  it.each([
+    [true, 'accepted'],
+    [false, 'rejected'],
+  ])('accepted: %s makes it %s, records it and announces it', async (accepted, status) => {
+    const id = await propose()
+    const response = await decide(id, { accepted, comment: ' Because. ' })
+    expect(response.statusCode, response.body).toBe(200)
+    const item = MemoryItemSchema.parse(response.json())
+    expect(item).toMatchObject({ status, decidedById: lead.id, decisionComment: 'Because.' })
+    expect(item.decidedAt).not.toBeNull()
+    const entry = (await api.audit()).at(-1)!
+    expect(entry).toMatchObject({
+      action: `memory.${status}`,
+      targetType: 'memory_item',
+      targetId: id,
+      before: { status: 'proposed' },
+      after: { status },
+    })
+    expect(JSON.stringify(entry)).not.toMatch(/Because|Secret/)
+    expect(api.events.at(-1)?.event).toMatchObject({ type: 'memory.changed', memoryId: id, action: status })
+    expect(await titles()).toEqual(accepted ? ['Proposal'] : [])
+  })
+
+  it('needs no comment, and names the story of a story item', async () => {
+    const id = await propose({ scope: 'story', storyId: storyIds.own })
+    const response = await decide(id, { accepted: true })
+    expect(MemoryItemSchema.parse(response.json())).toMatchObject({ status: 'accepted', decisionComment: null })
+    expect(api.events.at(-1)?.event).toMatchObject({ storyNumber: 1 })
+  })
+
+  it('refuses an item that is not proposed, bad input and an item that is not there', async () => {
+    const id = await propose()
+    expect(refusal(await decide(id, {}))).toEqual([400, 'invalid_request'])
+    await decide(id, { accepted: false })
+    const entries = (await api.audit()).length
+    expect(refusal(await decide(id, { accepted: true }))).toEqual([409, 'memory_not_proposed'])
+    expect(refusal(await decide((await add()).id, { accepted: false }))).toEqual([409, 'memory_not_proposed'])
+    expect(await api.audit()).toHaveLength(entries + 1)
+    expect(refusal(await decide(MISSING, { accepted: true }))).toEqual([404, 'not_found'])
+  })
+
+  it('is only for those who curate, also on the own story of a developer', async () => {
+    const id = await propose({ scope: 'story', storyId: storyIds.own })
+    for (const who of [developer, viewer]) {
+      expect(refusal(await decide(id, { accepted: true }, who))).toEqual([403, 'forbidden'])
+    }
+    expect(refusal(await decide(id, { accepted: true }, outsider))).toEqual([404, 'not_found'])
+    expect(await titles('?status=proposed')).toEqual(['Proposal'])
+  })
+})
+
 describe('permissions', () => {
   it('lets a viewer read and search, but not write', async () => {
     const item = await add()
