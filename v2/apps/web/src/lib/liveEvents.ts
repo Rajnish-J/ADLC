@@ -1,10 +1,12 @@
 // Live events for a page. They say only what changed, so the page loads its data again.
 import { API_BASE_PATH, PLATFORM_EVENT, PlatformEventSchema, type PlatformEvent } from '@adlc/contracts'
 
-/** What a page shows: one story, one project, or with neither, the work of every project. */
+/** What a page shows: one story, the runs of a project, one project, or with none of them, the work of every project. */
 export interface LiveScope {
   projectKey?: string | undefined
   storyNumber?: number | undefined
+  /** `all` for the list of a project's runs, or the id of the one run the page shows. */
+  runs?: 'all' | (string & {}) | undefined
 }
 
 /** Several changes at once, such as those of an assistant, load the page only once. */
@@ -15,10 +17,15 @@ const RETRY_MAX_MS = 30_000
 const CLOSED = 2
 
 /** Whether the page has to load again. After every (re)connection it does: events missed until then are not repeated. */
-export function concerns({ projectKey, storyNumber }: LiveScope, event: PlatformEvent): boolean {
+export function concerns({ projectKey, storyNumber, runs }: LiveScope, event: PlatformEvent): boolean {
   if (event.type === 'ready') return true
   if (projectKey === undefined) return ['story.changed', 'project.changed', 'run.changed'].includes(event.type)
   if (event.projectKey !== projectKey) return false
+  if (runs !== undefined) {
+    if (event.type === 'run.changed') return runs === 'all' || runs === event.runId
+    // A list shows no steps.
+    return event.type === 'project.changed' || (event.type === 'step.changed' && runs === event.runId)
+  }
   if (event.type === 'story.changed') return storyNumber === undefined || event.storyNumber === storyNumber
   return event.type === 'project.changed'
 }

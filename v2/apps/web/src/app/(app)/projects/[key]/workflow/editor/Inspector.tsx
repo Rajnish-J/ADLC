@@ -1,0 +1,389 @@
+'use client'
+// The settings of what is selected: a step, a connection, or with neither, the workflow itself.
+import {
+  CONDITION_BRANCHES,
+  SDLC_STEPS,
+  type SdlcStep,
+  type SkillList,
+  type WorkflowNode,
+  type WorkflowSpec,
+} from '@adlc/contracts'
+import { Trash2, X } from 'lucide-react'
+import { Button } from '../../../../../../components/ui/button.tsx'
+import { Checkbox } from '../../../../../../components/ui/checkbox.tsx'
+import { Label } from '../../../../../../components/ui/label.tsx'
+import {
+  connect,
+  disconnect,
+  findNode,
+  nameOf,
+  refusalOf,
+  updateNode,
+  type AgentChoice,
+  type FieldError,
+} from '../../../../../../components/workflow/editor.ts'
+import { KINDS } from '../../../../../../components/workflow/kinds.ts'
+import { cn } from '../../../../../../lib/utils.ts'
+import { ChoiceField, NumberField, TextField, type Choice } from './fields.tsx'
+import type { Selection } from './history.ts'
+
+export interface Catalog {
+  agents: AgentChoice[]
+  skills: Pick<SkillList['skills'][number], 'slug' | 'name'>[]
+}
+
+interface InspectorProps {
+  spec: WorkflowSpec
+  selection: Selection
+  catalog: Catalog
+  errors: FieldError[]
+  /** `about` names the setting, so that typing a word is undone at once. */
+  onChange: (spec: WorkflowSpec, about?: string) => void
+  /** Removes what is selected. */
+  onRemove: () => void
+}
+
+/** What the panel is about, for its heading. */
+export function titleOf(spec: WorkflowSpec, selection: Selection): string {
+  if (!selection) return 'Workflow settings'
+  if (!('nodeId' in selection)) return 'Connection'
+  const node = findNode(spec, selection.nodeId)
+  return node ? KINDS[node.kind].name : 'Workflow settings'
+}
+
+/** A choice for null, which a select shows as nothing chosen. */
+const NONE = ''
+
+export function Inspector({ spec, selection, catalog, errors, onChange, onRemove }: InspectorProps) {
+  if (selection && !('nodeId' in selection)) {
+    const [from, to] = [selection.source, selection.target].map((id) => findNode(spec, id))
+    return (
+      <div className="space-y-4">
+        <p className="text-sm break-words">
+          From {from && nameOf(from)} to {to && nameOf(to)}
+        </p>
+        <Button variant="destructive" onClick={onRemove}>
+          <Trash2 aria-hidden /> Remove connection
+        </Button>
+      </div>
+    )
+  }
+  const node = selection && findNode(spec, selection.nodeId)
+  const errorOf = (field: string) =>
+    errors.find((error) => error.nodeId === (node?.id ?? null) && error.field === field)?.message
+  if (!node) return <WorkflowSettings spec={spec} errorOf={errorOf} onChange={onChange} />
+
+  const change = (next: (node: WorkflowNode) => WorkflowNode, field: string) =>
+    onChange(updateNode(spec, node.id, next), `${node.id} ${field}`)
+  return (
+    <div className="space-y-4">
+      <TextField
+        label="Label"
+        value={node.label}
+        error={errorOf('label')}
+        onChange={(label) => change((one) => ({ ...one, label }), 'label')}
+      />
+      <NodeSettings
+        node={node}
+        spec={spec}
+        catalog={catalog}
+        errorOf={errorOf}
+        // The kind of a node never changes, so its new data always fits.
+        onData={(data, field) =>
+          change((one) => ({ ...one, data: { ...one.data, ...data } }) as unknown as WorkflowNode, field)
+        }
+      />
+      {node.kind !== 'end' && node.kind !== 'goto' && <LeadsTo node={node} spec={spec} onChange={onChange} />}
+      <Button variant="destructive" onClick={onRemove}>
+        <Trash2 aria-hidden /> Delete step
+      </Button>
+    </div>
+  )
+}
+
+interface SettingsProps {
+  spec: WorkflowSpec
+  errorOf: (field: string) => string | undefined
+}
+
+const MINUTE = 60_000
+
+function WorkflowSettings({ spec, errorOf, onChange }: SettingsProps & Pick<InspectorProps, 'onChange'>) {
+  const { budget } = spec
+  const setBudget = (change: Partial<typeof budget>, about: string) =>
+    onChange({ ...spec, budget: { ...budget, ...change } }, about)
+  return (
+    <div className="space-y-4">
+      <TextField
+        label="Name"
+        value={spec.name}
+        error={errorOf('name')}
+        onChange={(name) => onChange({ ...spec, name }, 'name')}
+      />
+      <TextField
+        label="Description"
+        long
+        value={spec.description}
+        error={errorOf('description')}
+        onChange={(description) => onChange({ ...spec, description }, 'description')}
+      />
+      <NumberField
+        label="Most steps in a run"
+        value={budget.maxSteps}
+        error={errorOf('maxSteps')}
+        onChange={(value) => setBudget({ maxSteps: value ?? NaN }, 'maxSteps')}
+      />
+      <NumberField
+        label="Working time in minutes"
+        value={budget.timeoutMs / MINUTE}
+        error={errorOf('timeoutMs')}
+        hint="Waiting for a person does not count."
+        onChange={(value) => setBudget({ timeoutMs: value === null ? NaN : value * MINUTE }, 'timeoutMs')}
+      />
+      <NumberField
+        label="Most tokens"
+        value={budget.maxTokens}
+        placeholder="No limit"
+        error={errorOf('maxTokens')}
+        onChange={(maxTokens) => setBudget({ maxTokens }, 'maxTokens')}
+      />
+    </div>
+  )
+}
+
+interface NodeSettingsProps extends SettingsProps {
+  node: WorkflowNode
+  catalog: Catalog
+  onData: (data: Record<string, unknown>, field: string) => void
+}
+
+function NodeSettings({ node, spec, catalog, errorOf, onData }: NodeSettingsProps) {
+  const stage = (value: SdlcStep | null, none: string) => (
+    <ChoiceField
+      label="Stage"
+      value={value ?? NONE}
+      choices={[{ value: NONE, label: none }, ...SDLC_STEPS.map((step) => ({ value: step, label: step }))]}
+      onChange={(sdlcStep) => onData({ sdlcStep: sdlcStep || null }, 'sdlcStep')}
+    />
+  )
+  const output = (value: string | null) => (
+    <TextField
+      label="Save the result as"
+      value={value ?? ''}
+      placeholder="Local.Result"
+      error={errorOf('outputVar')}
+      onChange={(outputVar) => onData({ outputVar: outputVar || null }, 'outputVar')}
+    />
+  )
+  switch (node.kind) {
+    case 'trigger':
+      return <Note>A run starts here.</Note>
+    case 'end':
+      return <Note>The run is complete when it gets here.</Note>
+    case 'agent': {
+      const { agentSlug, harness, skills, requirePlanApproval, sdlcStep, outputVar } = node.data
+      return (
+        <>
+          <ChoiceField
+            label="Agent"
+            value={agentSlug}
+            placeholder="Choose an agent"
+            choices={agentChoices(catalog.agents, agentSlug)}
+            onChange={(slug) => onData({ agentSlug: slug }, 'agentSlug')}
+          />
+          <TextField
+            label="Harness"
+            value={harness ?? ''}
+            placeholder="The harness of the run"
+            error={errorOf('harness')}
+            hint="For example claude-code or copilot."
+            onChange={(value) => onData({ harness: value || null }, 'harness')}
+          />
+          <Skills
+            skills={skillChoices(catalog.skills, skills)}
+            chosen={skills}
+            onChange={(next) => onData({ skills: next }, 'skills')}
+          />
+          <Label className="leading-normal font-normal">
+            <Checkbox
+              checked={requirePlanApproval}
+              onCheckedChange={(checked) => onData({ requirePlanApproval: checked }, 'requirePlanApproval')}
+            />
+            A person approves the plan first
+          </Label>
+          {stage(sdlcStep, 'None')}
+          {output(outputVar)}
+        </>
+      )
+    }
+    case 'gate':
+      return (
+        <>
+          {stage(node.data.sdlcStep, 'Of the agent step before')}
+          {output(node.data.outputVar)}
+        </>
+      )
+    case 'approval':
+      return (
+        <>
+          <TextField
+            label="Question"
+            long
+            value={node.data.question}
+            error={errorOf('question')}
+            onChange={(question) => onData({ question }, 'question')}
+          />
+          {output(node.data.outputVar)}
+        </>
+      )
+    case 'condition': {
+      const { branch, predicate } = node.data
+      return (
+        <>
+          <ChoiceField
+            label="Branch"
+            value={branch}
+            choices={CONDITION_BRANCHES.map((value) => ({ value, label: value.replace('_', ' ') }))}
+            // An ELSE has no predicate.
+            onChange={(next) => onData({ branch: next, predicate: next === 'ELSE' ? null : predicate }, 'branch')}
+          />
+          {branch === 'ELSE' && predicate === null ? (
+            <Note>Taken when no other condition holds.</Note>
+          ) : (
+            <TextField
+              label="Holds when"
+              value={predicate ?? ''}
+              placeholder="=Not(Local.GateResult.pass)"
+              error={errorOf('predicate')}
+              onChange={(value) => onData({ predicate: value || null }, 'predicate')}
+            />
+          )}
+        </>
+      )
+    }
+    case 'set-variable':
+      return (
+        <>
+          <TextField
+            label="Variable"
+            value={node.data.variable}
+            error={errorOf('variable')}
+            onChange={(variable) => onData({ variable }, 'variable')}
+          />
+          <TextField label="Value" value={node.data.value} onChange={(value) => onData({ value }, 'value')} />
+        </>
+      )
+    case 'goto': {
+      const { targetId } = node.data
+      return (
+        <ChoiceField
+          label="Continue at"
+          // A step that was deleted is not chosen any more.
+          value={findNode(spec, targetId) ? targetId : null}
+          placeholder="Choose a step"
+          error={errorOf('targetId')}
+          choices={spec.nodes.filter(({ id, kind }) => id !== node.id && kind !== 'trigger').map(stepChoice)}
+          onChange={(value) => onData({ targetId: value }, 'targetId')}
+        />
+      )
+    }
+  }
+}
+
+const Note = ({ children }: { children: string }) => <p className="text-sm text-muted-foreground">{children}</p>
+
+const stepChoice = (node: WorkflowNode): Choice => ({ value: node.id, label: nameOf(node) })
+
+/** One choice per agent, and also the chosen one when the project does not have it. */
+export function agentChoices(agents: readonly AgentChoice[], chosen: string | null): Choice[] {
+  const choices = new Map(
+    agents.map(({ slug, name, enabled }) => [slug, { value: slug, label: enabled ? name : `${name} (off)` }]),
+  )
+  if (chosen !== null && !choices.has(chosen)) choices.set(chosen, { value: chosen, label: `${chosen} (missing)` })
+  return [...choices.values()]
+}
+
+/** Every skill once, and also the chosen ones that the project does not have. */
+export function skillChoices(skills: Catalog['skills'], chosen: readonly string[]): Choice[] {
+  const names = new Map([
+    ...chosen.map((slug) => [slug, slug] as const),
+    ...skills.map(({ slug, name }) => [slug, name] as const),
+  ])
+  return [...names].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'en'))
+}
+
+interface SkillsProps {
+  skills: Choice[]
+  chosen: string[]
+  onChange: (skills: string[]) => void
+}
+
+function Skills({ skills, chosen, onChange }: SkillsProps) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm leading-none font-medium">Skills</legend>
+      {skills.length === 0 && <Note>This project has no skills yet.</Note>}
+      <div className="flex flex-wrap gap-1.5">
+        {skills.map(({ value, label }) => {
+          const on = chosen.includes(value)
+          return (
+            <Button
+              key={value}
+              variant="outline"
+              size="xs"
+              aria-pressed={on}
+              className={cn(
+                'rounded-full',
+                on &&
+                  'border-indigo-500/40 bg-indigo-500/15 text-indigo-700 hover:bg-indigo-500/25 hover:text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300 dark:hover:bg-indigo-400/25 dark:hover:text-indigo-300',
+              )}
+              onClick={() => onChange(on ? chosen.filter((slug) => slug !== value) : [...chosen, value])}
+            >
+              {label}
+            </Button>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
+/** The connections of a step, to make and remove without a mouse. */
+function LeadsTo({ node, spec, onChange }: { node: WorkflowNode } & Pick<InspectorProps, 'spec' | 'onChange'>) {
+  const next = spec.edges.filter(({ source }) => source === node.id).map(({ target }) => findNode(spec, target)!)
+  const choices = spec.nodes.filter(({ id }) => refusalOf(spec, node.id, id) === null).map(stepChoice)
+  return (
+    <section aria-label="Leads to" className="space-y-2">
+      {next.length > 0 && (
+        <>
+          <p className="text-sm leading-none font-medium">Leads to</p>
+          <ul className="divide-y divide-border/60 rounded-md border">
+            {next.map((target) => (
+              <li key={target.id} className="flex items-center justify-between gap-2 py-1 pr-1 pl-3 text-sm">
+                <span className="min-w-0 truncate">{nameOf(target)}</span>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  title="Remove"
+                  aria-label={`Remove connection to ${nameOf(target)}`}
+                  onClick={() => onChange(disconnect(spec, node.id, target.id))}
+                >
+                  <X aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {choices.length > 0 && (
+        <ChoiceField
+          label={next.length > 0 ? 'Also leads to' : 'Leads to'}
+          value={null}
+          placeholder="Connect to a step"
+          choices={choices}
+          onChange={(target) => onChange(connect(spec, node.id, target))}
+        />
+      )}
+    </section>
+  )
+}

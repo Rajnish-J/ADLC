@@ -1,0 +1,46 @@
+import { MemberListSchema, RunDetailSchema, StoryListSchema, type Actor, type RunDetail } from '@adlc/contracts'
+import { LiveRefresh } from '../../../../../../../components/LiveRefresh.tsx'
+import { getFromApi } from '../../../../../../../server/auth/getFromApi.ts'
+import { getMe } from '../../../../../../../server/auth/getMe.ts'
+import { openProject, projectMetadata, projectPath } from '../../../openProject.ts'
+import { ProjectFrame } from '../../../ProjectFrame.tsx'
+import { RunView } from './RunView.tsx'
+
+interface RunPageProps {
+  params: Promise<{ key: string; runId: string }>
+}
+
+export const generateMetadata = projectMetadata('run')
+
+async function Run({ projectKey, actor, detail }: { projectKey: string; actor: Actor; detail: RunDetail }) {
+  const returnTo = `/projects/${projectKey}/workflow/runs/${detail.run.id}`
+  const { storyId } = detail.run
+  const [members, stories] = await Promise.all([
+    getFromApi(`/projects/${projectKey}/members`, returnTo),
+    // A run knows only the id of its story, and a story is found by its number.
+    storyId ? getFromApi(`/projects/${projectKey}/stories`, returnTo) : null,
+  ])
+  return (
+    <RunView
+      projectKey={projectKey}
+      actor={actor}
+      detail={detail}
+      story={stories ? (StoryListSchema.parse(stories).stories.find(({ id }) => id === storyId) ?? null) : null}
+      {...MemberListSchema.parse(members)}
+    />
+  )
+}
+
+export default async function RunPage({ params }: RunPageProps) {
+  const runId = encodeURIComponent((await params).runId)
+  const path = await projectPath(params, `/workflow/runs/${runId}`)
+  const { project, actor } = await openProject(await getMe(path), path)
+  // Awaited here, so that a run that does not exist answers with the 404 page.
+  const detail = RunDetailSchema.parse(await getFromApi(`/projects/${project.key}/runs/${runId}`, path))
+  return (
+    <ProjectFrame project={project} actor={actor} tab="Workflow">
+      <LiveRefresh projectKey={project.key} runs={detail.run.id} />
+      <Run projectKey={project.key} actor={actor} detail={detail} />
+    </ProjectFrame>
+  )
+}

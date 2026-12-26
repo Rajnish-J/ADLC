@@ -10,12 +10,17 @@ const story = (projectKey: string, storyNumber: number): PlatformEvent => ({
   ...by,
 })
 const project = (projectKey: string): PlatformEvent => ({ type: 'project.changed', projectKey, ...by })
-const run: PlatformEvent = { type: 'run.changed', projectKey: 'DEMO', runId: crypto.randomUUID(), ...by }
+const runId = crypto.randomUUID()
+const run: PlatformEvent = { type: 'run.changed', projectKey: 'DEMO', runId, ...by }
+const step: PlatformEvent = { type: 'step.changed', projectKey: 'DEMO', runId, stepId: 'plan-1', ...by }
 const repo: PlatformEvent = { type: 'repo.changed', projectKey: 'DEMO', ...by }
 
 const DASHBOARD = {}
 const BOARD = { projectKey: 'DEMO' }
 const STORY = { projectKey: 'DEMO', storyNumber: 4 }
+const RUNS = { projectKey: 'DEMO', runs: 'all' }
+const RUN = { projectKey: 'DEMO', runs: runId }
+const OTHER_RUN = { projectKey: 'DEMO', runs: crypto.randomUUID() }
 
 it.each<[string, LiveScope, PlatformEvent, boolean]>([
   ['dashboard, a story', DASHBOARD, story('OPS', 1), true],
@@ -29,6 +34,18 @@ it.each<[string, LiveScope, PlatformEvent, boolean]>([
   ['story, itself', STORY, story('DEMO', 4), true],
   ['story, another one', STORY, story('DEMO', 5), false],
   ['story, the same number elsewhere', STORY, story('OPS', 4), false],
+  ['board, a step', BOARD, step, false],
+  ['runs, a run', RUNS, run, true],
+  ['runs, a step', RUNS, step, false],
+  ['runs, a story', RUNS, story('DEMO', 1), false],
+  ['runs, the project', RUNS, project('DEMO'), true],
+  ['runs, a run elsewhere', { ...RUNS, projectKey: 'OPS' }, run, false],
+  ['run, itself', RUN, run, true],
+  ['run, its step', RUN, step, true],
+  ['run, a story', RUN, story('DEMO', 1), false],
+  ['run, another one', OTHER_RUN, run, false],
+  ['run, a step of another one', OTHER_RUN, step, false],
+  ['run, a new connection', RUN, { type: 'ready' }, true],
   ['story, a new connection', STORY, { type: 'ready' }, true],
 ])('%s: %#', (_, scope, event, expected) => {
   expect(concerns(scope, event)).toBe(expected)

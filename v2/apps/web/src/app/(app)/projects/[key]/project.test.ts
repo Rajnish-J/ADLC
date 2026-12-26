@@ -45,7 +45,7 @@ it.each<[Actor, boolean]>([
 it('says so when a list is empty', () => {
   const page = { entries: [], actors: [], nextCursor: null }
   for (const [element, text] of [
-    [createElement(WorkflowRows, { workflows: [] }), 'No workflows yet'],
+    [createElement(WorkflowRows, { projectKey: 'DEMO', workflows: [] }), 'No workflows yet'],
     [createElement(AgentRows, { agents: [] }), 'No agents yet'],
     [createElement(RepositoryRow, { repository: null }), 'No repository linked'],
     [createElement(MemberRows, { members: [] }), 'No members yet'],
@@ -66,8 +66,8 @@ it('lists what the project has', () => {
   const memory = { id: 'm', title: 'Use UTC', kind: 'decision', scope: 'project', status: 'accepted', updatedAt: at }
   for (const [element, texts] of [
     [
-      createElement(WorkflowRows, { workflows: [workflow] as WorkflowList['workflows'] }),
-      ['Delivery', 'Version 3', '>default<', '>builtin<'],
+      createElement(WorkflowRows, { projectKey: 'DEMO', workflows: [workflow] as WorkflowList['workflows'] }),
+      ['Delivery', 'href="/projects/DEMO/workflow/w"', 'Version 3', '>default<', '>builtin<'],
     ],
     [createElement(AgentRows, { agents: [agent] as AgentList['agents'] }), ['Planner', 'plan, Plans', '>disabled<']],
     [

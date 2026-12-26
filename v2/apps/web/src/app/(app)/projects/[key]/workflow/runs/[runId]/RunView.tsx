@@ -1,0 +1,306 @@
+import type { Actor, Member, RunChanges, RunDetail, RunStep, Story } from '@adlc/contracts'
+import Link from 'next/link.js'
+import type { ReactNode } from 'react'
+import { RunStatusBadge, StepStatusBadge } from '../../../../../../../components/RunChips.tsx'
+import { Badge } from '../../../../../../../components/ui/badge.tsx'
+import { ScrollArea } from '../../../../../../../components/ui/scroll-area.tsx'
+import { statusByNode, type NodeStatus } from '../../../../../../../components/workflow/flow.ts'
+import { KINDS } from '../../../../../../../components/workflow/kinds.ts'
+import { WorkflowCanvas } from '../../../../../../../components/workflow/WorkflowCanvas.tsx'
+import { duration, minute, words } from '../../../../../../../lib/format.ts'
+import { Part } from '../../../stories/[number]/Part.tsx'
+import { ApprovalCard } from './ApprovalCard.tsx'
+import { LongText } from './LongText.tsx'
+import { describeEvent, evaluationsByStep, timeline } from './run.ts'
+
+interface RunViewProps {
+  projectKey: string
+  actor: Actor
+  detail: RunDetail
+  /** The story the run works on. Null for a run without one. */
+  story: Pick<Story, 'key' | 'number' | 'title'> | null
+  members: Member[]
+}
+
+const nameOf = (step: RunStep) => step.label || step.nodeId
+
+export function RunView({ projectKey, actor, detail, story, members }: RunViewProps) {
+  const { run, steps, events, eventsTruncated, evaluations, changes } = detail
+  const names = new Map(members.map(({ user }) => [user.id, user.displayName]))
+  const personOf = (id: string | null) => (id && names.get(id)) || 'someone who is not a member now'
+  const pending = run.pendingApproval
+  const statusOf = (step: RunStep): NodeStatus => (step.stepId === pending?.stepId ? 'waiting' : step.status)
+  const verdicts = evaluationsByStep(steps, evaluations)
+  return (
+    <>
+      <div className="min-w-0 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold tracking-tight break-words">{run.workflowName}</h2>
+          <RunStatusBadge status={run.status} />
+        </div>
+        {story && (
+          <p className="text-sm break-words">
+            <Link href={`/projects/${projectKey}/stories/${story.number}`} className="hover:underline">
+              {story.key} {story.title}
+            </Link>
+          </p>
+        )}
+        {run.prompt && <p className="max-w-3xl text-sm break-words whitespace-pre-wrap">{run.prompt}</p>}
+        {run.status === 'requested' && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Waiting for a VS Code window to pick it up.
+          </p>
+        )}
+        {run.error && (
+          <p role="alert" className="text-sm break-words text-destructive">
+            {run.error}
+          </p>
+        )}
+      </div>
+      {pending && (
+        <ApprovalCard
+          key={pending.stepId}
+          path={`/projects/${projectKey}/runs/${run.id}`}
+          actor={actor}
+          pending={pending}
+        />
+      )}
+      <WorkflowCanvas spec={run.specSnapshot} statuses={statusByNode(steps, pending)} />
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
+          <Part title="Steps" count={steps.length > 0 ? `${steps.length} so far` : ''}>
+            {steps.length === 0 ? (
+              <Nothing>No step has started yet.</Nothing>
+            ) : (
+              <ol className="divide-y divide-border/60">
+                {steps.map((step) => (
+                  <li key={step.stepId} className="space-y-2 py-3 first:pt-0 last:pb-0">
+                    <Step step={step} status={statusOf(step)} personOf={personOf} />
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Part>
+          {verdicts.length > 0 && (
+            <Part title="Evaluations">
+              {verdicts.map(({ step, evaluations }) => (
+                <div key={step.stepId} className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <h4 className="font-medium">{nameOf(step)}</h4>
+                    {step.gatePass !== null && <Verdict pass={step.gatePass} />}
+                  </div>
+                  {step.gateReason && <p className="text-sm break-words">{step.gateReason}</p>}
+                  <ul className="divide-y divide-border/60 rounded-md border">
+                    {evaluations.map(({ evaluator, score, threshold, pass, required, reason }) => (
+                      <li key={evaluator} className="flex items-start justify-between gap-3 px-3 py-2 text-sm">
+                        <div className="min-w-0">
+                          <p>
+                            {words(evaluator)}
+                            {!required && <span className="text-muted-foreground"> (advisory)</span>}
+                          </p>
+                          {reason && <p className="text-xs break-words text-muted-foreground">{reason}</p>}
+                        </div>
+                        <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                          {score !== null && `${score}${threshold === null ? '' : `, needs ${threshold}`}`}
+                          <Verdict pass={pass} />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </Part>
+          )}
+          {changes && <Changes changes={changes} />}
+        </div>
+        <div className="min-w-0 space-y-4">
+          <Part title="Details">
+            <dl className="space-y-3 text-sm">
+              <Detail name="Started by">
+                {run.userId ? personOf(run.userId) : 'a removed user'}, {minute(run.createdAt)}
+              </Detail>
+              {run.startedAt && run.finishedAt && (
+                <Detail name="Took">{duration(run.startedAt, run.finishedAt)}</Detail>
+              )}
+              <Detail name="Harness">{run.harness ?? 'None'}</Detail>
+              {run.model && <Detail name="Model">{run.model}</Detail>}
+              <Detail name="Tokens">
+                {run.tokensIn} in, {run.tokensOut} out
+              </Detail>
+              {run.workflowId && (
+                <Detail name="Workflow">
+                  <Link href={`/projects/${projectKey}/workflow/${run.workflowId}`} className="hover:underline">
+                    {run.workflowName}
+                  </Link>
+                  {run.workflowVersion && `, version ${run.workflowVersion}`}
+                </Detail>
+              )}
+            </dl>
+          </Part>
+          <Timeline steps={steps} statusOf={statusOf} />
+          <Part title="Events">
+            {events.length === 0 ? (
+              <Nothing>Nothing has happened yet.</Nothing>
+            ) : (
+              <>
+                {eventsTruncated && (
+                  <p className="text-xs text-muted-foreground">Only the latest {events.length} events are shown.</p>
+                )}
+                <ScrollArea viewportClassName="max-h-96">
+                  <ol className="space-y-3 pr-3">
+                    {events.map((event) => (
+                      <li key={event.seq} className="text-sm">
+                        <p className="break-words">{describeEvent(event)}</p>
+                        <p className="text-xs text-muted-foreground tabular-nums">{minute(event.at)}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </ScrollArea>
+              </>
+            )}
+          </Part>
+        </div>
+      </div>
+    </>
+  )
+}
+
+interface StepProps {
+  step: RunStep
+  status: NodeStatus
+  personOf: (id: string | null) => string
+}
+
+function Step({ step, status, personOf }: StepProps) {
+  const { approval, skills, skillsUsed, changedFiles } = step
+  const used = new Set(skillsUsed.map(({ slug }) => slug))
+  const facts = [
+    KINDS[step.kind].name,
+    step.agentSlug,
+    step.harness,
+    step.model,
+    step.startedAt && step.finishedAt && duration(step.startedAt, step.finishedAt),
+    step.toolCalls !== null && `${step.toolCalls} tool calls`,
+    step.tokensIn !== null && `${step.tokensIn} tokens in`,
+    step.tokensOut !== null && `${step.tokensOut} tokens out`,
+  ]
+  return (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h4 className="text-sm font-medium break-words">{nameOf(step)}</h4>
+          <p className="text-xs break-words text-muted-foreground tabular-nums">{facts.filter(Boolean).join(', ')}</p>
+        </div>
+        <StepStatusBadge status={status} />
+      </div>
+      {approval && (
+        <p className="text-sm break-words">
+          {approval.approved ? 'Approved' : 'Rejected'} by {personOf(approval.decidedBy)}
+          {approval.comment && `: ${approval.comment}`}
+        </p>
+      )}
+      {step.error && <p className="text-sm break-words text-destructive">{step.error}</p>}
+      {(skills.length > 0 || used.size > 0) && (
+        <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+          Skills:
+          {[...new Set([...skills, ...used])].map((slug) => (
+            <Badge key={slug} variant={used.has(slug) ? 'secondary' : 'outline'}>
+              {slug}
+              {used.has(slug) ? ' used' : ''}
+            </Badge>
+          ))}
+        </p>
+      )}
+      {step.plan && <LongText label="Plan" text={step.plan} />}
+      {step.output && <LongText label="Output" text={step.output} />}
+      {changedFiles.length > 0 && (
+        <LongText label={`Changed files (${changedFiles.length})`} text={changedFiles.join('\n')} />
+      )}
+    </>
+  )
+}
+
+const BAR: Record<NodeStatus, string> = {
+  running: 'bg-sky-500 dark:bg-sky-400',
+  waiting: 'bg-amber-500 dark:bg-amber-400',
+  succeeded: 'bg-emerald-500 dark:bg-emerald-400',
+  failed: 'bg-rose-500 dark:bg-rose-400',
+  blocked: 'bg-rose-500 dark:bg-rose-400',
+  skipped: 'bg-slate-500 dark:bg-slate-400',
+}
+
+function Timeline({ steps, statusOf }: { steps: RunStep[]; statusOf: (step: RunStep) => NodeStatus }) {
+  const bars = timeline(steps)
+  return (
+    <Part title="Timeline">
+      {bars.length === 0 ? (
+        <Nothing>No step has started yet.</Nothing>
+      ) : (
+        <ol className="space-y-2">
+          {bars.map(({ step, left, width }) => (
+            <li key={step.stepId} className="space-y-1 text-xs">
+              <p className="flex justify-between gap-2">
+                <span className="truncate">{nameOf(step)}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">
+                  {step.finishedAt ? duration(step.startedAt!, step.finishedAt) : statusOf(step)}
+                </span>
+              </p>
+              <div aria-hidden className="h-1.5 rounded-full bg-muted">
+                <div
+                  className={`h-full min-w-1.5 rounded-full ${BAR[statusOf(step)]}`}
+                  // Kept inside the track, also when a step took no time at the very end.
+                  style={{ marginLeft: `min(${left}%, 100% - 0.375rem)`, width: `${width}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Part>
+  )
+}
+
+function Changes({ changes }: { changes: RunChanges }) {
+  const { branch, files, additions, deletions, commits } = changes
+  return (
+    <Part title="Changes" count={`${files.length} files, +${additions} −${deletions}`}>
+      {branch && <p className="text-sm break-words">On branch {branch}</p>}
+      {files.length > 0 && (
+        <ul className="divide-y divide-border/60 rounded-md border text-sm">
+          {files.map(({ path, oldPath, status, additions, deletions }) => (
+            <li key={path} className="flex items-center justify-between gap-3 px-3 py-2">
+              <span className="min-w-0 break-all">{oldPath ? `${oldPath} → ${path}` : path}</span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                {words(status)}, +{additions} −{deletions}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {commits.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {commits.map(({ sha, message }) => (
+            <li key={sha} className="truncate">
+              <span className="font-mono text-xs text-muted-foreground">{sha.slice(0, 7)}</span>{' '}
+              {message.split('\n')[0]}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Part>
+  )
+}
+
+const Verdict = ({ pass }: { pass: boolean }) =>
+  pass ? <Badge variant="secondary">passed</Badge> : <Badge variant="destructive">failed</Badge>
+
+const Nothing = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>
+
+function Detail({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <dt className="text-xs text-muted-foreground">{name}</dt>
+      <dd className="break-words tabular-nums">{children}</dd>
+    </div>
+  )
+}

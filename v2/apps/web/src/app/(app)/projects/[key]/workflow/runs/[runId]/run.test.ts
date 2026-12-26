@@ -1,0 +1,283 @@
+import {
+  ApproveRunInputSchema,
+  RUN_EVENT_TYPES,
+  type Actor,
+  type Member,
+  type PendingApproval,
+  type Run,
+  type RunDetail,
+  type RunEvaluation,
+  type RunEvent,
+  type RunStep,
+} from '@adlc/contracts'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { expect, it, vi } from 'vitest'
+import { duration } from '../../../../../../../lib/format.ts'
+import { decisionOn } from './ApprovalCard.tsx'
+import { describeEvent, evaluationsByStep, timeline } from './run.ts'
+import { RunView } from './RunView.tsx'
+
+vi.mock('next/navigation.js', () => ({ useRouter: () => ({ refresh: () => {} }) }))
+
+const at = (time: string) => `2026-12-22T${time}.000Z`
+const step = (values: Partial<RunStep> = {}) =>
+  ({
+    stepId: 'plan-1',
+    seq: 0,
+    nodeId: 'plan',
+    kind: 'agent',
+    label: 'Plan',
+    status: 'succeeded',
+    agentSlug: 'planner',
+    skills: [],
+    skillsUsed: [],
+    harness: 'claude-code',
+    model: null,
+    plan: null,
+    output: null,
+    error: null,
+    approval: null,
+    gatePass: null,
+    gateReason: null,
+    changedFiles: [],
+    toolCalls: null,
+    tokensIn: null,
+    tokensOut: null,
+    startedAt: at('09:00:00'),
+    finishedAt: at('09:01:05'),
+    ...values,
+  }) as RunStep
+const event = (values: Partial<RunEvent> = {}) =>
+  ({ seq: 0, at: at('09:00:00'), type: 'step.started', summary: 'Plan', ...values }) as RunEvent
+const verdict = (values: Partial<RunEvaluation> = {}) =>
+  ({
+    stepId: 'gate-2',
+    evaluator: 'code_security',
+    score: 3,
+    threshold: 4,
+    pass: false,
+    required: true,
+    reason: 'A token is in the log.',
+    ...values,
+  }) as RunEvaluation
+const pending: PendingApproval = {
+  stepId: 'ask-3',
+  kind: 'approval',
+  question: 'Ready to merge?',
+  context: '<b>Done</b>',
+}
+
+const run = (values: Partial<Run> = {}) =>
+  ({
+    id: 'r1',
+    workflowId: 'w1',
+    workflowVersion: 2,
+    workflowName: 'Delivery',
+    specSnapshot: { nodes: [{ id: 'plan', kind: 'trigger', label: 'Plan', data: {} }], edges: [] },
+    status: 'running',
+    userId: 'ada',
+    harness: 'claude-code',
+    model: null,
+    prompt: null,
+    pendingApproval: null,
+    error: null,
+    tokensIn: 10,
+    tokensOut: 20,
+    createdAt: at('09:00:00'),
+    startedAt: at('09:00:00'),
+    finishedAt: null,
+    ...values,
+  }) as unknown as Run
+
+const actor = (projectRole: Actor['projectRole']): Actor => ({ userId: 'me', orgRole: 'member', projectRole })
+const members = [{ user: { id: 'ada', displayName: 'Ada' }, role: 'owner' }] as Member[]
+const view = (detail: Partial<RunDetail> = {}, role: Actor['projectRole'] = 'lead') =>
+  renderToStaticMarkup(
+    createElement(RunView, {
+      projectKey: 'DEMO',
+      actor: actor(role),
+      story: null,
+      members,
+      detail: {
+        run: run(),
+        steps: [],
+        events: [],
+        eventsTruncated: false,
+        evaluations: [],
+        changes: null,
+        ...detail,
+      },
+    }),
+  )
+
+it('says so when nothing has happened yet', () => {
+  const html = view({ run: run({ status: 'requested', startedAt: null }) })
+  for (const text of ['Waiting for a VS Code window', 'No step has started yet.', 'Nothing has happened yet.']) {
+    expect(html).toContain(text)
+  }
+  for (const text of ['Evaluations', 'Changes', 'Approve']) expect(html).not.toContain(text)
+})
+
+it('shows every part of a run', () => {
+  const html = view({
+    run: run({ status: 'failed', error: 'The gate failed.', finishedAt: at('10:05:00'), prompt: 'Fix the login' }),
+    steps: [
+      step({
+        plan: 'First look',
+        output: '<script>alert(1)</script>',
+        skills: ['testing'],
+        skillsUsed: [{ slug: 'security', evidence: 'observed' }],
+        changedFiles: ['src/a.ts'],
+        approval: { approved: false, comment: 'Too big', decidedBy: 'ada' },
+        toolCalls: 4,
+      }),
+      step({
+        stepId: 'gate-2',
+        seq: 1,
+        kind: 'gate',
+        label: 'Quality',
+        status: 'blocked',
+        gatePass: false,
+        gateReason: 'Unsafe',
+      }),
+    ],
+    events: [event()],
+    eventsTruncated: true,
+    evaluations: [verdict(), verdict({ evaluator: 'coherence', pass: true, score: null, required: false })],
+    changes: {
+      runId: 'r1',
+      branch: 'fix/login',
+      baseSha: null,
+      headSha: null,
+      files: [
+        {
+          path: 'src/a.ts',
+          oldPath: null,
+          status: 'type_changed',
+          additions: 3,
+          deletions: 1,
+          binary: false,
+          excluded: false,
+        },
+      ],
+      additions: 3,
+      deletions: 1,
+      commits: [{ sha: 'abcdef1234', message: 'Fix login\n\nBody', committedAt: null }],
+      patch: 'SECRET PATCH',
+      patchTruncated: false,
+      updatedAt: at('10:05:00'),
+    },
+  })
+  for (const text of [
+    'Delivery</h2>',
+    '>failed<',
+    'The gate failed.',
+    'Fix the login',
+    'Rejected by Ada: Too big',
+    '&lt;script&gt;alert(1)&lt;/script&gt;',
+    'First look',
+    '>testing<',
+    '>security used<',
+    '4 tool calls',
+    '1 min 5 s',
+    '1 h 5 min',
+    'Unsafe',
+    'code security',
+    '3, needs 4',
+    '(advisory)',
+    'A token is in the log.',
+    'Only the latest 1 events are shown.',
+    'Step started, Plan',
+    'On branch fix/login',
+    'type changed, +3 −1',
+    'abcdef1</span> Fix login<',
+    'Ada, 2026-12-22 09:00 UTC',
+    '10 in, 20 out',
+    'href="/projects/DEMO/workflow/w1"',
+  ]) {
+    expect(html).toContain(text)
+  }
+  expect(html).not.toContain('<script>')
+  expect(html).not.toContain('SECRET PATCH')
+})
+
+it('links the story, and names people who left', () => {
+  const html = renderToStaticMarkup(
+    createElement(RunView, {
+      projectKey: 'DEMO',
+      actor: actor('viewer'),
+      story: { key: 'DEMO-4', number: 4, title: 'Login' },
+      members: [],
+      detail: { run: run(), steps: [], events: [], eventsTruncated: false, evaluations: [], changes: null },
+    }),
+  )
+  expect(html).toContain('href="/projects/DEMO/stories/4"')
+  expect(html).toContain('someone who is not a member now')
+  expect(view({ run: run({ userId: null, workflowId: null }) })).toContain('a removed user')
+})
+
+const waiting = {
+  run: run({ status: 'awaiting_approval', pendingApproval: pending }),
+  steps: [step({ stepId: 'ask-3', nodeId: 'plan', kind: 'approval', status: 'running', finishedAt: null })],
+}
+
+it.each<[Actor['projectRole'], boolean]>([
+  ['owner', true],
+  ['lead', true],
+  ['developer', false],
+  ['viewer', false],
+])('shows a %s the question, and the answers: %s', (role, may) => {
+  const html = view(waiting, role)
+  for (const text of ['Ready to merge?', '&lt;b&gt;Done&lt;/b&gt;', '>waiting<']) expect(html).toContain(text)
+  for (const text of ['>Approve<', '>Reject<', '<textarea']) expect(html.includes(text)).toBe(may)
+  expect(html.includes('Waiting for a lead')).toBe(!may)
+})
+
+it('sends the step that is on the screen, and a comment only when there is one', () => {
+  expect(decisionOn(pending, true, ' ')).toEqual({ stepId: 'ask-3', approved: true })
+  const rejected = decisionOn(pending, false, ' Too big ')
+  expect(rejected).toEqual({ stepId: 'ask-3', approved: false, comment: 'Too big' })
+  expect(ApproveRunInputSchema.safeParse(rejected).success).toBe(true)
+})
+
+it.each(RUN_EVENT_TYPES)('describes %s', (type) => {
+  const text = describeEvent(event({ type, summary: null, tool: 'Read', path: 'a.ts' }))
+  expect(text).toMatch(/^[A-Z][a-z ]+, Read, a\.ts$/)
+})
+
+it('groups verdicts by step, and keeps a gate that has none', () => {
+  const steps = [step(), step({ stepId: 'gate-2', gatePass: false }), step({ stepId: 'gate-3', gatePass: true })]
+  const groups = evaluationsByStep(steps, [verdict(), verdict({ evaluator: 'coherence' })])
+  expect(groups.map(({ step, evaluations }) => [step.stepId, evaluations.length])).toEqual([
+    ['gate-2', 2],
+    ['gate-3', 0],
+  ])
+})
+
+it('lays the steps out in time', () => {
+  const bars = timeline([
+    step({ startedAt: at('09:00:00'), finishedAt: at('09:01:00') }),
+    step({ stepId: 'b', startedAt: at('09:01:00'), finishedAt: at('09:04:00') }),
+    step({ stepId: 'c', startedAt: at('09:03:00'), finishedAt: null }),
+    step({ stepId: 'd', startedAt: null, finishedAt: null }),
+  ])
+  expect(bars.map(({ left, width }) => [left, width])).toEqual([
+    [0, 25],
+    [25, 75],
+    [75, 25],
+  ])
+  // One step without any time.
+  expect(timeline([step({ finishedAt: at('09:00:00') })])).toMatchObject([{ left: 0, width: 0 }])
+  expect(timeline([])).toEqual([])
+})
+
+it.each([
+  ['09:00:00', '0 s'],
+  ['09:00:59', '59 s'],
+  ['09:02:05', '2 min 5 s'],
+  ['11:30:59', '2 h 30 min'],
+  ['08:00:00', '0 s'],
+])('says how long it took until %s: %s', (to, expected) => {
+  expect(duration(at('09:00:00'), at(to))).toBe(expected)
+})

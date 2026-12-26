@@ -58,7 +58,12 @@ const runs = (list: Entry[]) => renderToStaticMarkup(createElement(RecentRuns, {
 
 it('names a run after its story, else its prompt, else its workflow', () => {
   const html = runs([run({ status: 'awaiting_approval' }, { key: 'OPS-4', title: 'Login' })])
-  for (const text of ['OPS-4 Login', '>awaiting approval<', '2026-12-22 09:05 UTC', 'href="/projects/OPS"']) {
+  for (const text of [
+    'OPS-4 Login',
+    '>awaiting approval<',
+    '2026-12-22 09:05 UTC',
+    'href="/projects/OPS/workflow/runs/r"',
+  ]) {
     expect(html).toContain(text)
   }
   expect(runs([run({ status: 'failed', prompt: 'Fix the typo' })])).toContain('>Fix the typo<')
