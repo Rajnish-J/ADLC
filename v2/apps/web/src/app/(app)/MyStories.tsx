@@ -7,7 +7,7 @@ import { words } from '../../lib/format.ts'
 
 const SHOWN = 8
 
-/** The open stories assigned to the signed-in person. Each links to its project until stories have a page (#35). */
+/** The open stories assigned to the signed-in person. */
 export function MyStories({ stories }: { stories: Story[] }) {
   const open = stories.filter(({ status }) => status !== 'done')
   if (open.length === 0) {
@@ -24,7 +24,7 @@ export function MyStories({ stories }: { stories: Story[] }) {
           <Row
             key={id}
             title={title}
-            href={`/projects/${key.slice(0, -`-${number}`.length)}`}
+            href={`/projects/${key.slice(0, -`-${number}`.length)}/stories/${number}`}
             meta={`${key}, ${priority} priority`}
           >
             {isBlocked && <Badge variant="destructive">blocked</Badge>}

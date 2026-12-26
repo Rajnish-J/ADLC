@@ -24,11 +24,11 @@ As a team member, I want a story board and story detail so that I can plan, move
 
 ## Acceptance criteria
 
-- [ ] Kanban board with drag between statuses and optimistic update.
-- [ ] Story detail with acceptance criteria, tasks, assignee, activity and transitions.
-- [ ] Create and edit story forms with validation.
-- [ ] Live refresh from SSE.
-- [ ] E2E covers create, move and complete a story.
+- [x] Kanban board with drag between statuses and optimistic update.
+- [x] Story detail with acceptance criteria, tasks, assignee, activity and transitions.
+- [x] Create and edit story forms with validation.
+- [x] Live refresh from SSE.
+- [x] E2E covers create, move and complete a story.
 
 ## Notes
 

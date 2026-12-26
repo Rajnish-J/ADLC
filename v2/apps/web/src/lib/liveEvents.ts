@@ -1,0 +1,70 @@
+// Live events for a page. They say only what changed, so the page loads its data again.
+import { API_BASE_PATH, PLATFORM_EVENT, PlatformEventSchema, type PlatformEvent } from '@adlc/contracts'
+
+/** What a page shows: one story, one project, or with neither, the work of every project. */
+export interface LiveScope {
+  projectKey?: string | undefined
+  storyNumber?: number | undefined
+}
+
+/** Several changes at once, such as those of an assistant, load the page only once. */
+const REFRESH_DELAY_MS = 250
+const RETRY_MS = 1_000
+const RETRY_MAX_MS = 30_000
+/** EventSource.CLOSED, which does not exist outside a browser. */
+const CLOSED = 2
+
+/** Whether the page has to load again. After every (re)connection it does: events missed until then are not repeated. */
+export function concerns({ projectKey, storyNumber }: LiveScope, event: PlatformEvent): boolean {
+  if (event.type === 'ready') return true
+  if (projectKey === undefined) return ['story.changed', 'project.changed', 'run.changed'].includes(event.type)
+  if (event.projectKey !== projectKey) return false
+  if (event.type === 'story.changed') return storyNumber === undefined || event.storyNumber === storyNumber
+  return event.type === 'project.changed'
+}
+
+/** The parts of EventSource used here. */
+export type LiveSource = Pick<EventSource, 'addEventListener' | 'close' | 'readyState'>
+
+const openEvents = (): LiveSource => new EventSource(`${API_BASE_PATH}/events`)
+
+function parseEvent(data: string): PlatformEvent | null {
+  try {
+    return PlatformEventSchema.safeParse(JSON.parse(data)).data ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Calls `refresh` after changes in the scope. Returns the function that stops it. */
+export function listen(scope: LiveScope, refresh: () => void, open: () => LiveSource = openEvents): () => void {
+  let source: LiveSource
+  let failures = 0
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+
+  const connect = () => {
+    source = open()
+    source.addEventListener(PLATFORM_EVENT, (message) => {
+      failures = 0
+      const event = parseEvent((message as MessageEvent<string>).data)
+      if (!event || !concerns(scope, event)) return
+      refreshTimer ??= setTimeout(() => {
+        refreshTimer = undefined
+        refresh()
+      }, REFRESH_DELAY_MS)
+    })
+    source.addEventListener('error', () => {
+      // The browser reconnects by itself after a lost connection, but gives up when the answer was an error.
+      if (source.readyState !== CLOSED) return
+      clearTimeout(retryTimer)
+      retryTimer = setTimeout(connect, Math.min(RETRY_MS * 2 ** failures++, RETRY_MAX_MS))
+    })
+  }
+  connect()
+  return () => {
+    source.close()
+    clearTimeout(refreshTimer)
+    clearTimeout(retryTimer)
+  }
+}

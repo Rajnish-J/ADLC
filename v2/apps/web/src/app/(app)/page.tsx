@@ -2,6 +2,7 @@
 import { MyRunListSchema, ProjectListSchema, StoryListSchema } from '@adlc/contracts'
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { LiveRefresh } from '../../components/LiveRefresh.tsx'
 import { Page } from '../../components/Page.tsx'
 import { RowListSkeleton } from '../../components/RowList.tsx'
 import { getFromApi } from '../../server/auth/getFromApi.ts'
@@ -20,6 +21,7 @@ export default async function DashboardPage() {
   await getMe('/')
   return (
     <Page crumbs={{ section: 'Dashboard' }} title="Dashboard" description="Your work, across your projects.">
+      <LiveRefresh />
       <div className="grid gap-6 lg:grid-cols-2">
         <Section
           title="My stories"

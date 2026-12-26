@@ -1,0 +1,25 @@
+import { useRouter } from 'next/navigation.js'
+import { useEffect, useRef } from 'react'
+import { listen, type LiveScope } from '../lib/liveEvents.ts'
+
+/** Loads the data of the page again when something in the scope changes. While paused, that waits. */
+export function useLiveRefresh({ projectKey, storyNumber }: LiveScope, paused = false): void {
+  const router = useRouter()
+  const state = useRef({ paused, due: false })
+
+  useEffect(() => {
+    state.current.paused = paused
+    if (paused || !state.current.due) return
+    state.current.due = false
+    router.refresh()
+  }, [paused, router])
+
+  useEffect(
+    () =>
+      listen({ projectKey, storyNumber }, () => {
+        if (state.current.paused) state.current.due = true
+        else router.refresh()
+      }),
+    [projectKey, storyNumber, router],
+  )
+}

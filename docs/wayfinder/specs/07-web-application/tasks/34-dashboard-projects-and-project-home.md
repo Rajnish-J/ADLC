@@ -2,7 +2,7 @@
 issue: 34
 title: "[Web] Dashboard, projects and project home"
 url: https://github.com/Rajnish-J/ADLC/issues/34
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#70 [Spec] Web application"

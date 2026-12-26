@@ -15,14 +15,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  PHONE_SHEET,
 } from '../../../components/ui/dialog.tsx'
 import { Input } from '../../../components/ui/input.tsx'
 import { Label } from '../../../components/ui/label.tsx'
 import { Textarea } from '../../../components/ui/textarea.tsx'
 
 const FAILED = 'That did not work. Try again.'
-const PHONE_SHEET =
-  'max-md:top-auto max-md:bottom-0 max-md:max-h-[92svh] max-md:max-w-full max-md:translate-y-0 max-md:overflow-y-auto max-md:rounded-b-none max-md:rounded-t-2xl'
 
 export function CreateProjectDialog() {
   const router = useRouter()

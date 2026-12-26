@@ -1,30 +1,10 @@
-// Read-only lists for the tabs of a project. #35 to #39 replace them with the full features.
-import type { AgentList, AuditPage, Member, MemoryItem, ProjectRepository, Story, WorkflowList } from '@adlc/contracts'
-import { Activity, Bot, BrainCircuit, GitBranch, SquareKanban, UsersRound, Workflow } from 'lucide-react'
+// Read-only lists for the tabs of a project. #36 to #39 replace them with the full features.
+import type { AgentList, AuditPage, Member, MemoryItem, ProjectRepository, WorkflowList } from '@adlc/contracts'
+import { Activity, Bot, BrainCircuit, GitBranch, UsersRound, Workflow } from 'lucide-react'
 import { EmptyState } from '../../../../components/EmptyState.tsx'
 import { Row, RowList } from '../../../../components/RowList.tsx'
 import { Badge } from '../../../../components/ui/badge.tsx'
 import { day, minute, words } from '../../../../lib/format.ts'
-
-export function StoryRows({ stories }: { stories: Story[] }) {
-  if (stories.length === 0) {
-    return (
-      <EmptyState icon={SquareKanban} title="No stories yet">
-        The stories of this project show up here.
-      </EmptyState>
-    )
-  }
-  return (
-    <RowList>
-      {stories.map(({ id, key, title, status, priority, assignee, isBlocked }) => (
-        <Row key={id} title={title} meta={`${key}, ${priority} priority, ${assignee?.displayName ?? 'unassigned'}`}>
-          {isBlocked && <Badge variant="destructive">blocked</Badge>}
-          <Badge variant="secondary">{words(status)}</Badge>
-        </Row>
-      ))}
-    </RowList>
-  )
-}
 
 export function WorkflowRows({ workflows }: WorkflowList) {
   if (workflows.length === 0) {

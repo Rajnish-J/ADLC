@@ -6,13 +6,12 @@ import type {
   MemoryItem,
   Project,
   ProjectRepository,
-  Story,
   WorkflowList,
 } from '@adlc/contracts'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { ActivityRows, AgentRows, MemberRows, MemoryRows, RepositoryRow, StoryRows, WorkflowRows } from './lists.tsx'
+import { ActivityRows, AgentRows, MemberRows, MemoryRows, RepositoryRow, WorkflowRows } from './lists.tsx'
 import { ProjectFrame } from './ProjectFrame.tsx'
 import { ProjectTabs } from './ProjectTabs.tsx'
 
@@ -46,7 +45,6 @@ it.each<[Actor, boolean]>([
 it('says so when a list is empty', () => {
   const page = { entries: [], actors: [], nextCursor: null }
   for (const [element, text] of [
-    [createElement(StoryRows, { stories: [] }), 'No stories yet'],
     [createElement(WorkflowRows, { workflows: [] }), 'No workflows yet'],
     [createElement(AgentRows, { agents: [] }), 'No agents yet'],
     [createElement(RepositoryRow, { repository: null }), 'No repository linked'],
@@ -62,20 +60,11 @@ it('says so when a list is empty', () => {
 const at = '2026-12-22T09:05:30.000Z'
 
 it('lists what the project has', () => {
-  const story = {
-    id: 's',
-    key: 'DEMO-1',
-    title: 'Login',
-    status: 'in_review',
-    priority: 'low',
-    assignee: null,
-  } as Story
   const workflow = { id: 'w', name: 'Delivery', description: '', version: 3, source: 'builtin', isDefault: true }
   const agent = { id: 'a', name: 'Planner', description: 'Plans', stage: 'plan', source: 'builtin', enabled: false }
   const member = { user: { id: 'u', displayName: 'Ada', email: 'ada@example.com' }, role: 'owner', createdAt: at }
   const memory = { id: 'm', title: 'Use UTC', kind: 'decision', scope: 'project', status: 'accepted', updatedAt: at }
   for (const [element, texts] of [
-    [createElement(StoryRows, { stories: [story] }), ['Login', 'DEMO-1, low priority, unassigned', '>in review<']],
     [
       createElement(WorkflowRows, { workflows: [workflow] as WorkflowList['workflows'] }),
       ['Delivery', 'Version 3', '>default<', '>builtin<'],
