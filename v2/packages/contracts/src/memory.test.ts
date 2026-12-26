@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CreateMemoryInputSchema,
+  DecideMemoryInputSchema,
   EMBEDDING_DIMENSIONS,
   FileRefSchema,
   MAX_MEMORY_FILE_REFS,
@@ -31,6 +32,22 @@ describe('value lists', () => {
   it('fix the embedding size the database column has', () => {
     expect(EMBEDDING_DIMENSIONS).toBe(1536)
   })
+})
+
+it('DecideMemoryInputSchema needs a yes or no, and takes a comment', () => {
+  expect(DecideMemoryInputSchema.parse({ accepted: false, comment: ' Outdated ' })).toEqual({
+    accepted: false,
+    comment: 'Outdated',
+  })
+  expect(DecideMemoryInputSchema.parse({ accepted: true })).toEqual({ accepted: true })
+  for (const input of [
+    {},
+    { accepted: 'yes' },
+    { accepted: true, comment: 'x'.repeat(2_001) },
+    { accepted: true, status: 'accepted' },
+  ]) {
+    expect(DecideMemoryInputSchema.safeParse(input).success).toBe(false)
+  }
 })
 
 describe('CreateMemoryInputSchema', () => {

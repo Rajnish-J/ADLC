@@ -124,6 +124,15 @@ export const UpdateMemoryInputSchema = z.strictObject({
 })
 export type UpdateMemoryInput = z.input<typeof UpdateMemoryInputSchema>
 
+/** The body of POST /projects/:key/memory/:id/decision. Only a proposed item can be decided. */
+export const DecideMemoryInputSchema = z.strictObject({
+  /** False rejects it. */
+  accepted: z.boolean(),
+  /** Why. It is kept on the item. */
+  comment: z.string().trim().max(2_000).optional(),
+})
+export type DecideMemoryInput = z.infer<typeof DecideMemoryInputSchema>
+
 /** The query of GET /projects/:key/memory. */
 export const MemoryListQuerySchema = z.strictObject({
   scope: MemoryScopeSchema.optional(),

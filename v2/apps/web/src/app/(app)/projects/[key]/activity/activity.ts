@@ -1,6 +1,8 @@
 // The audit log of a project, without React: its filters, how its pages become one list, and a sentence for each entry.
 import { AuditQuerySchema, type AuditEntry, type AuditPage } from '@adlc/contracts'
+import type { Choice } from '../../../../../components/ChoiceSelect.tsx'
 import { words } from '../../../../../lib/format.ts'
+import { queryOf } from '../../../../../lib/forms.ts'
 
 /** Names for the ids in entries. */
 export interface Names {
@@ -144,6 +146,8 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
     actions: {
       'memory.created': ({ values }) => `wrote the memory${quoted(values.title)}`,
       'memory.updated': ({ values }) => changed(values, `the memory${quoted(values.title)}`),
+      'memory.accepted': ({ values }) => `accepted the memory${quoted(values.title)}`,
+      'memory.rejected': ({ values }) => `rejected the memory${quoted(values.title)}`,
       'memory.archived': ({ values }) => `archived the memory${quoted(values.title)}`,
     },
   },
@@ -222,20 +226,12 @@ export function filterOf(params: SearchParams): ActivityFilter {
 export const viewOf = ({ view }: SearchParams): ActivityView => (view === 'audit' ? 'audit' : 'feed')
 export const isFiltered = (filter: ActivityFilter) => Object.values(filter).some((value) => value !== null)
 
-const queryOf = (values: Record<string, string | number | null>) => {
-  const given = Object.entries(values).flatMap(([name, value]) => (value === null ? [] : [[name, String(value)]]))
-  return given.length > 0 ? `?${new URLSearchParams(given)}` : ''
-}
 /** The query of the API. `before` is the cursor of older entries. */
 export const auditQuery = (filter: ActivityFilter, before: number | null = null) => queryOf({ ...filter, before })
 /** The query of the page. */
 export const pageQuery = (view: ActivityView, filter: ActivityFilter) =>
   queryOf({ view: view === 'feed' ? null : view, ...filter })
 
-interface Choice {
-  value: string | null
-  label: string
-}
 /** What a filter offers. A value from the address that is not on the list is added, so that it shows. */
 const choices = (all: string, known: Choice[], current: string | null, label: (value: string) => string): Choice[] => [
   { value: null, label: all },

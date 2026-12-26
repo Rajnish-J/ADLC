@@ -2,10 +2,10 @@
 // The filters of the activity. They live in the address, so Back works and a filtered list can be linked.
 import { useRouter } from 'next/navigation.js'
 import { useTransition } from 'react'
+import { ChoiceSelect } from '../../../../../components/ChoiceSelect.tsx'
 import { SearchSelect, type SearchItem } from '../../../../../components/SearchSelect.tsx'
 import { Button } from '../../../../../components/ui/button.tsx'
 import { Label } from '../../../../../components/ui/label.tsx'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../../components/ui/select.tsx'
 import {
   actionChoices,
   isFiltered,
@@ -48,14 +48,14 @@ export function ActivityFilters({ projectKey, view, filter, people }: ActivityFi
           empty="Nobody found."
         />
       </div>
-      <ChoiceFilter
+      <ChoiceSelect
         id="activity-kind"
         label="Changes to"
         choices={kindChoices(filter)}
         value={filter.targetType}
         onChange={(targetType) => apply(withKind(filter, targetType))}
       />
-      <ChoiceFilter
+      <ChoiceSelect
         id="activity-action"
         label="Action"
         choices={actionChoices(filter)}
@@ -67,34 +67,6 @@ export function ActivityFilters({ projectKey, view, filter, people }: ActivityFi
           Clear filters
         </Button>
       )}
-    </div>
-  )
-}
-
-interface ChoiceFilterProps {
-  id: string
-  label: string
-  choices: { value: string | null; label: string }[]
-  value: string | null
-  onChange: (value: string | null) => void
-}
-
-function ChoiceFilter({ id, label, choices, value, onChange }: ChoiceFilterProps) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Select items={choices} value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="w-44">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
-          {choices.map(({ value, label }) => (
-            <SelectItem key={label} value={value}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
     </div>
   )
 }

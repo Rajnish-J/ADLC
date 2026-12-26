@@ -5,7 +5,7 @@ import type { ZodType } from 'zod'
 import { callApi } from '../lib/callApi.ts'
 
 interface Action<T> {
-  method: 'POST' | 'PATCH' | 'DELETE'
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   path: `/${string}`
   body?: unknown
   schema?: ZodType<T>

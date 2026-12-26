@@ -3,6 +3,7 @@
 import {
   RunSchema,
   type CreateMemoryInput,
+  type DecideMemoryInput,
   type Me,
   type MemoryItem,
   type MemoryKind,
@@ -153,6 +154,34 @@ export async function updateMemory(
   return toMemoryItem(textChanged ? await embed(deps, saved.row, options) : saved.row)
 }
 
+/** Accepts or rejects a proposed item. That is up to those who curate, also when a developer may write the item. */
+export async function decideMemory(
+  deps: MemoryDeps,
+  caller: Caller,
+  key: string,
+  id: string,
+  { accepted, comment }: DecideMemoryInput,
+): Promise<MemoryItem> {
+  const status = accepted ? 'accepted' : 'rejected'
+  const saved = await deps.db.transaction(async (tx) => {
+    const { access, item, story } = await lockItem(tx, caller.me, key, id, ({ actor }) =>
+      assertCan(actor, 'memory.curate'),
+    )
+    if (item.status !== 'proposed') {
+      throw new HttpError(409, 'memory_not_proposed', 'Only a proposed item can be accepted or rejected.')
+    }
+    const [row] = await tx
+      .update(memoryItems)
+      .set({ status, decidedById: caller.me.user.id, decidedAt: new Date(), decisionComment: comment || null })
+      .where(eq(memoryItems.id, item.id))
+      .returning()
+    await record(tx, caller, access, row!, `memory.${status}`, summary(item), summary(row!))
+    return { access, row: row!, storyNumber: story?.number ?? null }
+  })
+  announce(deps.bus, caller, saved, status)
+  return toMemoryItem(saved.row)
+}
+
 /** Keeps the item, but leaves it out of lists and searches unless asked for. Archiving it again changes nothing. */
 export async function archiveMemory(deps: MemoryDeps, caller: Caller, key: string, id: string): Promise<MemoryItem> {
   const saved = await deps.db.transaction(async (tx) => {
@@ -201,7 +230,13 @@ async function assertRunOf(tx: Transaction, { project }: ProjectAccess, runId: s
 }
 
 /** For a change: the item, after its project is locked, once the caller is known to be allowed to change it. */
-async function lockItem(tx: Transaction, me: Me, key: string, id: string) {
+async function lockItem(
+  tx: Transaction,
+  me: Me,
+  key: string,
+  id: string,
+  assertMay: typeof assertMayWrite = assertMayWrite,
+) {
   const access = await lockProject(tx, me, key, 'project.view')
   const [item] = isId(id)
     ? await tx
@@ -212,7 +247,7 @@ async function lockItem(tx: Transaction, me: Me, key: string, id: string) {
     : []
   if (!item) throw notFound('There is no such memory item.')
   const story = item.storyId ? await findStoryById(tx, access, item.storyId) : null
-  assertMayWrite(access, item.scope, story)
+  assertMay(access, item.scope, story)
   return { access, item, story }
 }
 

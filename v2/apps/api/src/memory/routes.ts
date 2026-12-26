@@ -1,6 +1,7 @@
 // Memory routes. The service checks permissions, not the routes.
 import {
   CreateMemoryInputSchema,
+  DecideMemoryInputSchema,
   MemoryListQuerySchema,
   MemorySearchQuerySchema,
   UpdateMemoryInputSchema,
@@ -11,6 +12,7 @@ import type { Caller } from '../projects/service.js'
 import {
   archiveMemory,
   createMemory,
+  decideMemory,
   listProjectMemory,
   searchProjectMemory,
   updateMemory,
@@ -57,6 +59,11 @@ export async function memoryRoutes(app: FastifyInstance, deps: MemoryDeps): Prom
     const input = parse(UpdateMemoryInputSchema, request.body, 'Say what to change on the item.')
     const { key, id } = request.params
     return updateMemory(deps, callerOf(request), key, id, input, embedOptions(request))
+  })
+
+  app.post<ItemRoute>(`${MEMORY}/:id/decision`, (request) => {
+    const input = parse(DecideMemoryInputSchema, request.body, 'Say whether to accept the item.')
+    return decideMemory(deps, callerOf(request), request.params.key, request.params.id, input)
   })
 
   app.post<ItemRoute>(`${MEMORY}/:id/archive`, (request) =>

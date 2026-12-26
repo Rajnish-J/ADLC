@@ -14,7 +14,7 @@ interface CallOptions<T> {
 }
 
 export async function callApi<T = undefined>(
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: `/${string}`,
   { body, schema }: CallOptions<T> = {},
 ): Promise<ApiResult<T>> {
