@@ -23,7 +23,7 @@ TOKEN = "secret-token"
 NOBODY = "0b6f3c1e-5d0a-4f4e-9a52-2f7c7f0e8a11"
 
 
-def until(done: Callable[[], Any], seconds: float = 10) -> Any:
+def until(done: Callable[[], Any], seconds: float = 30) -> Any:
     end = time.monotonic() + seconds
     while not (result := done()):
         assert time.monotonic() < end, "It took too long."

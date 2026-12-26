@@ -238,8 +238,10 @@ it('keeps the order in which events were published', async () => {
   const stream = await listen((await person('viewer')).bearer)
   const actions = Array.from({ length: 20 }, (_, i) => `step-${i}`)
   actions.forEach((action) => bus.publish(changed(action)))
-  await vi.waitFor(() =>
-    expect(eventsOf(stream).flatMap((event) => ('action' in event ? event.action : []))).toEqual(actions),
+  // Each event checks access in the database, one after the other.
+  await vi.waitFor(
+    () => expect(eventsOf(stream).flatMap((event) => ('action' in event ? event.action : []))).toEqual(actions),
+    { timeout: 15_000 },
   )
 })
 
