@@ -10,6 +10,16 @@
       "Bash(npx tsx:*)",
       "Bash(npx drizzle-kit *)",
       "Bash(node docs/wayfinder/sync.mjs)"
+    ],
+    "ask": [
+      "Bash(docker *)",
+      "Bash(docker-compose *)",
+      "Bash(npm run db:up*)",
+      "Bash(npm run db:down*)",
+      "PowerShell(docker *)",
+      "PowerShell(docker-compose *)",
+      "PowerShell(npm run db:up*)",
+      "PowerShell(npm run db:down*)"
     ]
   }
 }

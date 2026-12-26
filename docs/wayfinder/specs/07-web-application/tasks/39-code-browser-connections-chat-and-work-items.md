@@ -32,4 +32,6 @@ As a developer, I want code browsing, connections, chat and work items so that I
 
 ## Notes
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 Reference: legacy `code/`, `connections/`, `chat/`, `work-items/`, `me/`, `settings/`.

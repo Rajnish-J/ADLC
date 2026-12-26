@@ -22,4 +22,5 @@ async def main(database: str, run_id: str) -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main(*sys.argv[1:]))
+    # psycopg cannot work with the default event loop of Windows.
+    asyncio.run(main(*sys.argv[1:]), loop_factory=asyncio.SelectorEventLoop)

@@ -356,7 +356,7 @@ def test_a_run_can_be_cancelled_while_it_is_driven(database: str, elsewhere: boo
             assert (await project.run(run_id))["status"] == "cancelled"
             if elsewhere:
                 hooks.open_gate.set()
-            async with asyncio.timeout(5):
+            async with asyncio.timeout(30):
                 await asyncio.gather(driver.idle(), other.idle())
             assert (await project.run(run_id))["status"] == "cancelled"
             assert ("after-1", "succeeded") not in await project.steps(run_id)
@@ -426,6 +426,12 @@ def test_the_status_follows_the_checkpoints_after_a_restart(database: str) -> No
     asyncio.run(scenario())
 
 
+def start_dying_run(database: str, run_id: str) -> subprocess.Popen[bytes]:
+    """Not a subprocess of asyncio: on Windows, the event loop that psycopg needs has none."""
+    script = Path(__file__).with_name("dying_run.py")
+    return subprocess.Popen([sys.executable, str(script), database, run_id], stdout=subprocess.PIPE)
+
+
 @pytest.mark.parametrize("spec", [GATED, BESIDE_GATE], ids=["alone", "beside a branch that waits"])
 def test_a_run_whose_process_was_killed_fails_once(database: str, spec: WorkflowSpec) -> None:
     async def scenario() -> None:
@@ -438,21 +444,18 @@ def test_a_run_whose_process_was_killed_fails_once(database: str, spec: Workflow
             run_id = await project.request(one, spec)
             waiting = await project.start(one, APPROVAL)
             reports.sent.clear()
-            script = Path(__file__).with_name("dying_run.py")
-            victim = await asyncio.create_subprocess_exec(
-                sys.executable, str(script), database, run_id, stdout=subprocess.PIPE
-            )
+            victim = start_dying_run(database, run_id)
             try:
                 assert victim.stdout is not None
-                async with asyncio.timeout(20):
-                    assert await victim.stdout.readline() == b"in the gate\n"
+                async with asyncio.timeout(60):
+                    assert (await asyncio.to_thread(victim.stdout.readline)).strip() == b"in the gate"
                 await sweep(one)  # Somebody is working on it, so it is left alone.
                 assert (await project.run(run_id))["status"] == "running"
             finally:
                 victim.kill()
-                await victim.wait()
+                victim.communicate()
 
-            async with asyncio.timeout(10):  # Postgres notices the closed connection a moment later.
+            async with asyncio.timeout(30):  # Postgres notices the closed connection a moment later.
                 while (await project.run(run_id))["status"] == "running":
                     await asyncio.gather(one.recover(run_id), two.recover(run_id))
             await asyncio.gather(sweep(one), sweep(two))

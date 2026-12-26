@@ -26,7 +26,7 @@ Define the reproducible v2 foundation: the workspace layout, local dependencies,
 
 - npm-workspaces monorepo under `v2/`
 - shared TypeScript, ESLint and Prettier configuration
-- Postgres 16 + pgvector local stack
+- hosted Postgres + pgvector for development, through `DATABASE_URL`
 - environment loading shared by API, web and orchestrator
 - Drizzle migrations and idempotent seed
 - GitHub Actions CI for JS and Python
@@ -53,7 +53,7 @@ One `.env.example` lists database, auth, AI, repo vault, orchestrator token and 
 
 ### Database
 
-Docker Compose runs Postgres 16 with pgvector on `127.0.0.1:5432`. Drizzle Kit owns migrations. Seed creates one organization, an org admin, two demo users and one demo project, and is safe to run twice.
+Development uses a hosted Postgres with pgvector, set in `DATABASE_URL` on its direct host, not a connection pooler. Docker Compose (Postgres 16 with pgvector on `127.0.0.1:5432`) is an optional fallback. Docker and Docker Desktop are not used without the owner's permission. Drizzle Kit owns migrations. Seed creates one organization, an org admin, two demo users and one demo project, and is safe to run twice.
 
 ### CI
 
@@ -75,5 +75,5 @@ GitHub Actions runs lint, typecheck, test and build for JS, and ruff, mypy and p
 
 ## Risks and open questions
 
-- pgvector image availability across developer machines.
+- The hosted database must offer pgvector, and needs a network connection.
 - Windows path and line-ending differences in the seed and migration runners.
