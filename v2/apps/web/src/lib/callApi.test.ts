@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { callApi } from './callApi.ts'
+import { callApi, requestApi } from './callApi.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 const answer = (response: Response | Error) => {
@@ -45,4 +45,12 @@ it('has a message of its own when the API cannot be reached or says nothing usef
     answer(response)
     expect(await callApi('GET', '/things')).toEqual({ problem: expect.stringMatching(/try again/), refused: false })
   }
+})
+
+it('also gives the name and the details of a refusal to who asks', async () => {
+  answer(Response.json({ error: 'commit_conflict', message: 'Changed.', details: [{ path: 'a' }] }, { status: 409 }))
+  const refusal = { problem: 'Changed.', refused: true, code: 'commit_conflict', details: [{ path: 'a' }] }
+  expect(await requestApi('POST', '/things')).toEqual(refusal)
+  answer(new Error('offline'))
+  expect(await requestApi('GET', '/things')).toMatchObject({ refused: false, code: null, details: null })
 })

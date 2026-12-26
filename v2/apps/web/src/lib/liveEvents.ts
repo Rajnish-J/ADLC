@@ -9,6 +9,8 @@ export interface LiveScope {
   runs?: 'all' | (string & {}) | undefined
   /** For the memory of a project, beside the project itself. */
   memory?: boolean | undefined
+  /** For the repository of a project, or with no project, for every repository. */
+  repo?: boolean | undefined
 }
 
 /** Several changes at once, such as those of an assistant, load the page only once. */
@@ -19,8 +21,13 @@ const RETRY_MAX_MS = 30_000
 const CLOSED = 2
 
 /** Whether the page has to load again. After every (re)connection it does: events missed until then are not repeated. */
-export function concerns({ projectKey, storyNumber, runs, memory }: LiveScope, event: PlatformEvent): boolean {
+export function concerns({ projectKey, storyNumber, runs, memory, repo }: LiveScope, event: PlatformEvent): boolean {
   if (event.type === 'ready') return true
+  if (repo) {
+    // Stories change often and say nothing about code.
+    if (projectKey !== undefined && event.projectKey !== projectKey) return false
+    return event.type === 'repo.changed' || event.type === 'project.changed'
+  }
   if (projectKey === undefined) return ['story.changed', 'project.changed', 'run.changed'].includes(event.type)
   if (event.projectKey !== projectKey) return false
   if (memory && event.type === 'memory.changed') return true

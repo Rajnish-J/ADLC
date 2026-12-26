@@ -41,6 +41,8 @@ it.each([
   ['/projects', '/', false],
   ['/', '/account', false],
   ['/account', '/account', true],
+  ['/chat', '/chat/1', true],
+  ['/code', '/chat', false],
 ])('is %s current on %s: %s', (href, pathname, current) => {
   expect(isCurrent(href, pathname)).toBe(current)
 })

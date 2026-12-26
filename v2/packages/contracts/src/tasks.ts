@@ -88,6 +88,23 @@ export const TaskListSchema = z.object({
 })
 export type TaskList = z.infer<typeof TaskListSchema>
 
+/** A task outside its story, with what is needed to name and open the story. */
+export const MyTaskSchema = StoryTaskSchema.extend({
+  projectKey: z.string(),
+  /** For example DEMO-42. */
+  storyKey: z.string(),
+  storyNumber: z.int().positive(),
+  storyTitle: z.string(),
+})
+export type MyTask = z.infer<typeof MyTaskSchema>
+
+/** The answer of GET /me/tasks. */
+export const MyTaskListSchema = z.object({
+  /** By project key, then story number, then as in the story. */
+  tasks: z.array(MyTaskSchema),
+})
+export type MyTaskList = z.infer<typeof MyTaskListSchema>
+
 /** The body of POST /projects/:key/stories/:number/links. */
 export const AddIssueLinkInputSchema = z.strictObject(IssueLinkSchema.shape)
 export type AddIssueLinkInput = z.infer<typeof AddIssueLinkInputSchema>

@@ -29,6 +29,7 @@ const STORY = { projectKey: 'DEMO', storyNumber: 4 }
 const RUNS = { projectKey: 'DEMO', runs: 'all' }
 const RUN = { projectKey: 'DEMO', runs: runId }
 const MEMORY = { projectKey: 'DEMO', memory: true }
+const CODE = { projectKey: 'DEMO', repo: true }
 const OTHER_RUN = { projectKey: 'DEMO', runs: crypto.randomUUID() }
 
 it.each<[string, LiveScope, PlatformEvent, boolean]>([
@@ -59,6 +60,12 @@ it.each<[string, LiveScope, PlatformEvent, boolean]>([
   ['memory, a story', MEMORY, story('DEMO', 1), true],
   ['memory, a run', MEMORY, run, false],
   ['board, a memory item', BOARD, memory, false],
+  ['code, the repository', CODE, repo, true],
+  ['code, the project', CODE, project('DEMO'), true],
+  ['code, a story', CODE, story('DEMO', 1), false],
+  ['code, a repository elsewhere', { ...CODE, projectKey: 'OPS' }, repo, false],
+  ['every repository, one of them', { repo: true }, repo, true],
+  ['every repository, a story', { repo: true }, story('DEMO', 1), false],
   ['run, a new connection', RUN, { type: 'ready' }, true],
   ['story, a new connection', STORY, { type: 'ready' }, true],
 ])('%s: %#', (_, scope, event, expected) => {
