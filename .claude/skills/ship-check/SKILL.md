@@ -59,7 +59,7 @@ If anything is Partial or Missing: list it, then ask the author — fix now (sma
 
 ## Step 3 — Run all the tests and checks
 
-Run every check the project has (root and per-package scripts and the CI workflow steps): lint, typecheck, unit and integration tests, build, and for Python ruff / mypy / pytest. Start the local services the tests need (e.g. Docker Compose for Postgres) if the repo provides them.
+Run every check the project has (root and per-package scripts and the CI workflow steps): lint, typecheck, unit and integration tests, build, and for Python ruff / mypy / pytest. Tests that need Postgres use the hosted `DATABASE_URL` in `v2/.env`. Never start Docker or Docker Desktop (`npm run db:up` included) without the user's explicit permission; if the database cannot be reached, ask.
 
 Record for each: command, pass/fail, test counts, duration. If anything fails, **stop**: report the failures with output, and do not continue to Step 4.
 

@@ -27,13 +27,13 @@ be pluggable.
 
 ## Quick start
 
-You need Node 24, Docker and [uv](https://docs.astral.sh/uv/). [INSTALL](docs/INSTALL.md) has the details.
+You need Node 24, [uv](https://docs.astral.sh/uv/) and the URL of a hosted Postgres with pgvector. [INSTALL](docs/INSTALL.md) has the details.
 
 ```bash
 cd v2
 npm install
-cp .env.example .env
-npm run db:up && npm run db:migrate && npm run db:seed
+cp .env.example .env   # then set DATABASE_URL in .env
+npm run db:migrate && npm run db:seed
 npm run dev:api        # then open http://127.0.0.1:4000/health
 ```
 

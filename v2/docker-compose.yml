@@ -1,4 +1,5 @@
-# Local development database. The port is bound to 127.0.0.1, so it is not reachable from the network.
+# Optional fallback. Development uses the hosted Postgres in DATABASE_URL; run this only when the owner has agreed to
+# Docker (see CLAUDE.md). The port is bound to 127.0.0.1, so it is not reachable from the network.
 # Docker Compose reads overrides from v2/.env (see .env.example).
 name: adlc
 

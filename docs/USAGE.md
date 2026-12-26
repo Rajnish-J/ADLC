@@ -9,11 +9,11 @@ the rest.
 
 ## Run the services
 
-Start each one in its own terminal:
+The database is the hosted Postgres in `DATABASE_URL` ([INSTALL](INSTALL.md)), so there is nothing to start for it. Start
+each service in its own terminal:
 
 | Command | Service | Address | What it does today |
 | --- | --- | --- | --- |
-| `npm run db:up` | Postgres 16 with pgvector | `127.0.0.1:5432` | Holds every table. Bound to localhost only. |
 | `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | Sign-in, tokens, projects, the audit log, the AI model list and live events under `/api/v1`. `GET /healthz` reports the database and the orchestrator |
 | `npm run dev:orchestrator` | Orchestrator (FastAPI) | `http://127.0.0.1:4100` | `GET /health` returns `{"status":"ok","service":"adlc-orchestrator"}` |
 | `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | Sign-in, a dashboard, your projects with search and create, a home for each project, your account and access tokens. Needs the API and, to sign in, the [auth settings](INSTALL.md) |
@@ -22,8 +22,6 @@ Start each one in its own terminal:
 uvicorn with `--reload`. Each service checks its environment before it starts and lists anything missing
 ([ADR 0005](adr/0005-environment-loading.md)). On startup each service also logs which optional features are not
 configured.
-
-`npm run db:down` stops the database and keeps the data.
 
 ### VS Code extension
 
@@ -88,7 +86,7 @@ Run these before you push. CI runs the same ones.
 npm run lint             # ESLint and Prettier; `npm run format` fixes formatting
 npm run typecheck
 npm test                 # unit tests, no database needed
-npm run test:db          # database tests; needs `npm run db:up`
+npm run test:db          # database tests; needs `DATABASE_URL`, with the right to create databases
 npm run test:e2e         # browser tests; needs a migrated and seeded database, and `npx playwright install chromium` once
 npm run build
 

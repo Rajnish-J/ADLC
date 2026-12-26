@@ -51,9 +51,10 @@ for development only. The rules are the same everywhere ([ADR 0005](adr/0005-env
 
 ## Database and migrations
 
-- Postgres 16, with the pgvector extension installed on the server. Migration `0005` runs `CREATE EXTENSION vector`
+- Postgres 16 or later, reached on its direct host and not through a transaction pooler (the orchestrator holds session
+  locks), with the pgvector extension installed on the server. Migration `0005` runs `CREATE EXTENSION vector`
   for the memory and embeddings tables, so the database user needs the right to create it, or an administrator creates
-  it beforehand. The local and CI images (`pgvector/pgvector:0.8.0-pg16`) include pgvector. The migrations create the
+  it beforehand. The CI image (`pgvector/pgvector:0.8.0-pg16`) includes pgvector. The migrations create the
   `orchestrator` schema themselves.
 - Apply migrations before a new API version starts: `npm run db:migrate -w @adlc/api` with `DATABASE_URL` set. It is
   safe to run again and applies only what is missing.
