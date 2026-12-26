@@ -84,7 +84,7 @@ Read-only canvas first, then edit mode for agent, harness, skills, condition and
 - [x] #35 [Web] Story board, story detail and tasks
 - [ ] #36 [Web] Members, settings, activity and audit
 - [ ] #37 [Web] Agents, skills and memory
-- [ ] #38 [Web] Workflow canvas, runs and approvals
+- [x] #38 [Web] Workflow canvas, runs and approvals
 - [ ] #39 [Web] Code browser, connections, chat and work items
 
 ## Risks and open questions

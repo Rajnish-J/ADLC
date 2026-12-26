@@ -96,6 +96,13 @@ jobs:
           node-version-file: v2/.nvmrc
           cache: npm
           cache-dependency-path: v2/package-lock.json
+      # The runs need the orchestrator.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: v2/services/orchestrator/uv.lock
+      - run: uv sync --locked
+        working-directory: v2/services/orchestrator
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Make sign-in keys for this run only

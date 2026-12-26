@@ -6,7 +6,7 @@ import { Row, RowList } from '../../../../components/RowList.tsx'
 import { Badge } from '../../../../components/ui/badge.tsx'
 import { day, minute, words } from '../../../../lib/format.ts'
 
-export function WorkflowRows({ workflows }: WorkflowList) {
+export function WorkflowRows({ projectKey, workflows }: WorkflowList & { projectKey: string }) {
   if (workflows.length === 0) {
     return (
       <EmptyState icon={Workflow} title="No workflows yet">
@@ -17,7 +17,12 @@ export function WorkflowRows({ workflows }: WorkflowList) {
   return (
     <RowList>
       {workflows.map(({ id, name, description, source, isDefault, version }) => (
-        <Row key={id} title={name} meta={description || `Version ${version}`}>
+        <Row
+          key={id}
+          title={name}
+          href={`/projects/${projectKey}/workflow/${id}`}
+          meta={description || `Version ${version}`}
+        >
           {isDefault && <Badge>default</Badge>}
           <Badge variant="secondary">{source}</Badge>
         </Row>

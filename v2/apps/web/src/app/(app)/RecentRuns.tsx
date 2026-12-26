@@ -2,12 +2,10 @@ import type { MyRunList } from '@adlc/contracts'
 import { Play } from 'lucide-react'
 import { EmptyState } from '../../components/EmptyState.tsx'
 import { Row, RowList } from '../../components/RowList.tsx'
-import { Badge } from '../../components/ui/badge.tsx'
-import { minute, words } from '../../lib/format.ts'
+import { RunStatusBadge } from '../../components/RunChips.tsx'
+import { minute } from '../../lib/format.ts'
 
-const FAILED: readonly string[] = ['failed', 'expired']
-
-/** The latest runs in the person's projects. Each links to its project until runs have a page (#38). */
+/** The latest runs in the person's projects. */
 export function RecentRuns({ runs }: { runs: MyRunList['runs'] }) {
   if (runs.length === 0) {
     return (
@@ -22,10 +20,10 @@ export function RecentRuns({ runs }: { runs: MyRunList['runs'] }) {
         <Row
           key={run.id}
           title={story ? `${story.key} ${story.title}` : (run.prompt ?? run.workflowName)}
-          href={`/projects/${projectKey}`}
+          href={`/projects/${projectKey}/workflow/runs/${run.id}`}
           meta={`${projectKey}, ${run.workflowName}, ${minute(run.createdAt)}`}
         >
-          <Badge variant={FAILED.includes(run.status) ? 'destructive' : 'secondary'}>{words(run.status)}</Badge>
+          <RunStatusBadge status={run.status} />
         </Row>
       ))}
     </RowList>
