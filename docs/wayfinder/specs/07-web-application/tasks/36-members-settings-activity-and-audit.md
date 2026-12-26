@@ -24,11 +24,11 @@ As an owner, I want member, settings, activity and audit pages so that I can adm
 
 ## Acceptance criteria
 
-- [ ] Members table with role changes and removal.
-- [ ] Settings for name, key, archive and allowed harnesses.
-- [ ] Activity feed and audit table with filters.
-- [ ] Controls are permission-gated.
-- [ ] E2E covers inviting a member and changing a role.
+- [x] Members table with role changes and removal.
+- [x] Settings for name, key, archive and allowed harnesses.
+- [x] Activity feed and audit table with filters.
+- [x] Controls are permission-gated.
+- [x] E2E covers inviting a member and changing a role.
 
 ## Notes
 

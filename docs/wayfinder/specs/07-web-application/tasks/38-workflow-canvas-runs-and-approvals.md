@@ -2,7 +2,7 @@
 issue: 38
 title: "[Web] Workflow canvas, runs and approvals"
 url: https://github.com/Rajnish-J/ADLC/issues/38
-state: open
+state: closed
 labels: [wayfinder:prototype]
 assignees: []
 parent: "#70 [Spec] Web application"
