@@ -140,7 +140,7 @@ New and changed tests:
 | `workflow/runs/[runId]/run.test.ts` | Every part of a run, the approval per role and what it sends, a sentence for each event |
 | `liveEvents.test.ts` (added cases) | Which events concern a run or the list of runs |
 | `dashboard.test.ts`, `project.test.ts` (changed, approved) | Links to the run and to the workflow |
-| `e2e/stories.spec.ts` (changed, approved) | As before. It now waits until the board has registered the new column before it drops the card, which made it flaky |
+| `e2e/stories.spec.ts` (changed, approved) | As before, and no longer flaky: it waits until the board has registered the new column, and only then drops the card |
 | `e2e/runs.spec.ts` | Build a workflow, keep unsaved work, save it, approve one run and reject another |
 
 Checked by hand in Chromium, not in a repository test: saving over someone else's version, connecting by press, moving
