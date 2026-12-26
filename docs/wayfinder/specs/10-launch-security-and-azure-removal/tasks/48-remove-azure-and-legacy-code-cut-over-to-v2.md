@@ -31,4 +31,6 @@ As a maintainer, I want to delete Azure and the legacy tree so that v2 is the on
 
 ## Notes
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 Destructive: do this only after #45 passes and the owner approves.

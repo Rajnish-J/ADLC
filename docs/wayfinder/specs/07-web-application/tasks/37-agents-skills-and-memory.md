@@ -31,4 +31,6 @@ As a team member, I want agents, skills and memory pages so that I can inspect a
 
 ## Notes
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 Reference: legacy `agents/`, `skills/`, `memory/`.

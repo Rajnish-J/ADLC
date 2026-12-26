@@ -2,7 +2,7 @@
 issue: 35
 title: "[Web] Story board, story detail and tasks"
 url: https://github.com/Rajnish-J/ADLC/issues/35
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#70 [Spec] Web application"

@@ -52,6 +52,8 @@ Give admins, owners, leads, developers and viewers one web app for projects, sto
 
 ## Specification
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 ### Shell
 
 Next.js App Router with sidebar, top bar, responsive layout and design tokens. Login offers Google and GitHub plus a dev picker in dev mode. Routes are protected by the session provider.

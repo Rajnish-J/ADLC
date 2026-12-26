@@ -44,6 +44,8 @@ Ship v2 as a secure, documented, Azure-free replacement for v1, with a proven en
 
 ## Specification
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 ### Smoke path
 
 Sign in, create a project, create a story, start a run, approve a step and complete. Playwright covers the web path; an API test covers the orchestrator path. Runs in CI with artifacts.

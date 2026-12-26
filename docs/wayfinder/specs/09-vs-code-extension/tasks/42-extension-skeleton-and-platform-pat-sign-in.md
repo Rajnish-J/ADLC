@@ -32,4 +32,6 @@ As a developer, I want to sign in to the platform from VS Code with a PAT so tha
 
 ## Notes
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 Reference: legacy `apps/extension/src/auth`, `src/platform`; remove `src/foundry` and Azure auth.

@@ -23,6 +23,7 @@ A greenfield v2 rebuild of the SDLC platform - API gateway, web app, Python orch
 - Domain: control plane for AI agents across the software development lifecycle - projects, stories, tasks, boards, agents, skills, workflows, governed runs, memory, repositories, chat and audit.
 - Rebuild from scratch. The legacy `apps/`, `packages/`, `services/` and `spike/` trees are gone from the working tree; read them at tag `legacy-v1` (`git show legacy-v1:<path>`). v2 never imports them.
 - Stack: npm workspaces; `apps/api` Fastify + Postgres + Drizzle; `apps/web` Next.js App Router; `services/orchestrator` Python 3.12 FastAPI + LangGraph; `apps/extension` TypeScript VS Code; `packages/core` and `packages/contracts` shared by all.
+- Database: development uses a hosted Postgres (with pgvector) through `DATABASE_URL` in `v2/.env`, on its direct host, not a connection pooler. Docker and Docker Desktop are not used without the owner's permission; `v2/docker-compose.yml` is only a fallback. CI keeps its own Postgres service container. This applies to every spec and task.
 - Sign-in: Google OAuth and GitHub OAuth first (more providers pending the multi-cloud decision below). An env-gated seeded dev bypass is allowed in development and refused in production.
 - AI: one OpenAI-compatible client configured by base URL, key and model. Cloud-specific providers (Azure OpenAI, Bedrock, Vertex) pending the multi-cloud decision below.
 - Repositories: GitHub first. Azure Repos / Boards and other providers pending the multi-cloud decision below.

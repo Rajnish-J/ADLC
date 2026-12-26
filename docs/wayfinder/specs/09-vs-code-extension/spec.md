@@ -45,6 +45,8 @@ Let a developer discover project agents and skills, run governed workflows insid
 
 ## Specification
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 ### Auth
 
 Sign in with the platform URL and a personal access token. The status bar shows connection state. All Microsoft, Entra and Foundry auth code is deleted.
