@@ -29,9 +29,9 @@ const story = (number: number, status: Story['status'], isBlocked = false) =>
   }) as Story
 const stories = (list: Story[]) => renderToStaticMarkup(createElement(MyStories, { stories: list }))
 
-it('shows my open stories, linked to their project', () => {
+it('shows my open stories, linked to their page', () => {
   const html = stories([story(1, 'in_progress', true), story(12, 'done')])
-  for (const text of ['Story 1<', 'DEMO-1,', '>in progress<', '>blocked<', 'href="/projects/DEMO"']) {
+  for (const text of ['Story 1<', 'DEMO-1,', '>in progress<', '>blocked<', 'href="/projects/DEMO/stories/1"']) {
     expect(html).toContain(text)
   }
   expect(html).not.toContain('Story 12')

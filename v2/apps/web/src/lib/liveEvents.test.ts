@@ -1,0 +1,121 @@
+import type { PlatformEvent } from '@adlc/contracts'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { concerns, listen, type LiveScope, type LiveSource } from './liveEvents.ts'
+
+const by = { action: 'updated', actorId: null }
+const story = (projectKey: string, storyNumber: number): PlatformEvent => ({
+  type: 'story.changed',
+  projectKey,
+  storyNumber,
+  ...by,
+})
+const project = (projectKey: string): PlatformEvent => ({ type: 'project.changed', projectKey, ...by })
+const run: PlatformEvent = { type: 'run.changed', projectKey: 'DEMO', runId: crypto.randomUUID(), ...by }
+const repo: PlatformEvent = { type: 'repo.changed', projectKey: 'DEMO', ...by }
+
+const DASHBOARD = {}
+const BOARD = { projectKey: 'DEMO' }
+const STORY = { projectKey: 'DEMO', storyNumber: 4 }
+
+it.each<[string, LiveScope, PlatformEvent, boolean]>([
+  ['dashboard, a story', DASHBOARD, story('OPS', 1), true],
+  ['dashboard, a project', DASHBOARD, project('OPS'), true],
+  ['dashboard, a run', DASHBOARD, run, true],
+  ['dashboard, a repository', DASHBOARD, repo, false],
+  ['board, a story of the project', BOARD, story('DEMO', 1), true],
+  ['board, the project', BOARD, project('DEMO'), true],
+  ['board, another project', BOARD, story('OPS', 1), false],
+  ['board, a run', BOARD, run, false],
+  ['story, itself', STORY, story('DEMO', 4), true],
+  ['story, another one', STORY, story('DEMO', 5), false],
+  ['story, the same number elsewhere', STORY, story('OPS', 4), false],
+  ['story, a new connection', STORY, { type: 'ready' }, true],
+])('%s: %#', (_, scope, event, expected) => {
+  expect(concerns(scope, event)).toBe(expected)
+})
+
+class FakeSource {
+  readyState = 1
+  close = vi.fn()
+  private readonly listeners = new Map<string, (event: unknown) => void>()
+  addEventListener(name: string, listener: (event: unknown) => void) {
+    this.listeners.set(name, listener)
+  }
+  send(data: string) {
+    this.listeners.get('platform')!({ data })
+  }
+  fail(readyState: number) {
+    this.readyState = readyState
+    this.listeners.get('error')!({})
+  }
+}
+
+function start() {
+  const sources: FakeSource[] = []
+  const refresh = vi.fn()
+  const stop = listen(BOARD, refresh, () => {
+    const source = new FakeSource()
+    sources.push(source)
+    return source as unknown as LiveSource
+  })
+  return { sources, refresh, stop }
+}
+
+beforeEach(() => void vi.useFakeTimers())
+afterEach(() => void vi.useRealTimers())
+
+it('refreshes once for several changes at the same time', () => {
+  const { sources, refresh } = start()
+  for (const number of [1, 2, 3]) sources[0]!.send(JSON.stringify(story('DEMO', number)))
+  expect(refresh).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(250)
+  expect(refresh).toHaveBeenCalledOnce()
+  sources[0]!.send(JSON.stringify(story('DEMO', 1)))
+  vi.advanceTimersByTime(250)
+  expect(refresh).toHaveBeenCalledTimes(2)
+})
+
+it('ignores what it does not know', () => {
+  const { sources, refresh } = start()
+  for (const data of ['', 'not json', '{"type":"new.thing"}']) sources[0]!.send(data)
+  vi.runAllTimers()
+  expect(refresh).not.toHaveBeenCalled()
+})
+
+it('leaves reconnecting to the browser, and refreshes when it is back', () => {
+  const { sources, refresh } = start()
+  sources[0]!.fail(0)
+  vi.advanceTimersByTime(60_000)
+  expect(sources).toHaveLength(1)
+  sources[0]!.send('{"type":"ready"}')
+  vi.advanceTimersByTime(250)
+  expect(refresh).toHaveBeenCalledOnce()
+})
+
+it('opens a new connection when the browser gave up, and waits longer each time', () => {
+  const { sources } = start()
+  sources[0]!.fail(2)
+  vi.advanceTimersByTime(1_000)
+  expect(sources).toHaveLength(2)
+  sources[1]!.fail(2)
+  vi.advanceTimersByTime(1_000)
+  expect(sources).toHaveLength(2)
+  vi.advanceTimersByTime(1_000)
+  expect(sources).toHaveLength(3)
+  // An event means the connection works, so the next wait is short again.
+  sources[2]!.send('{"type":"ready"}')
+  sources[2]!.fail(2)
+  vi.advanceTimersByTime(1_000)
+  expect(sources).toHaveLength(4)
+})
+
+it('stops everything when the page is left', () => {
+  const { sources, refresh, stop } = start()
+  sources[0]!.send('{"type":"ready"}')
+  sources[0]!.fail(2)
+  stop()
+  vi.runAllTimers()
+  expect(sources[0]!.close).toHaveBeenCalledOnce()
+  expect(sources).toHaveLength(1)
+  expect(refresh).not.toHaveBeenCalled()
+})

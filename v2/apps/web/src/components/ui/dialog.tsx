@@ -36,6 +36,10 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   )
 }
 
+/** Classes for a DialogContent that is a sheet at the bottom on phones. */
+const PHONE_SHEET =
+  'max-md:top-auto max-md:bottom-0 max-md:max-h-[92svh] max-md:max-w-full max-md:translate-y-0 max-md:overflow-y-auto max-md:rounded-b-none max-md:rounded-t-2xl'
+
 function DialogContent({
   className,
   children,
@@ -131,4 +135,5 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  PHONE_SHEET,
 }

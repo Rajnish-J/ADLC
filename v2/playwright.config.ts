@@ -9,6 +9,8 @@ export default defineConfig({
   // The first visit of a page also compiles it.
   timeout: 60_000,
   expect: { timeout: 20_000 },
+  // They share servers that compile pages on demand. In parallel, a click can come before its page is ready.
+  workers: 1,
   forbidOnly: CI,
   retries: CI ? 1 : 0,
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
