@@ -23,6 +23,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [identity](#identity)
 - [memory](#memory)
 - [org](#org)
+- [platform](#platform)
 - [profile](#profile)
 - [projects](#projects)
 - [rbac](#rbac)
@@ -18777,6 +18778,40 @@ The body of PATCH /org/members/:userId.
   },
   "required": [
     "orgRole"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## platform
+
+Source: [`platform.ts`](../../v2/packages/contracts/src/platform.ts)
+
+### PlatformSchema
+
+The answer of GET /platform.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `webUrl` | `string (uri)` | yes | The address of the web app, for links that open in a browser. |
+
+<details>
+<summary>JSON Schema of PlatformSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "webUrl": {
+      "type": "string",
+      "format": "uri"
+    }
+  },
+  "required": [
+    "webUrl"
   ],
   "additionalProperties": false
 }

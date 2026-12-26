@@ -6,6 +6,11 @@
   "publisher": "adlc",
   "private": true,
   "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rajnish-J/ADLC.git",
+    "directory": "v2/apps/extension"
+  },
   "type": "module",
   "engines": {
     "vscode": "^1.101.0"
@@ -17,9 +22,35 @@
   "activationEvents": [
     "onStartupFinished"
   ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "adlc.signIn",
+        "title": "Sign In",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.signOut",
+        "title": "Sign Out",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.openWeb",
+        "title": "Open Web App",
+        "category": "ADLC"
+      }
+    ]
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
   "scripts": {
     "build": "node esbuild.mjs",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "vscode:prepublish": "npm run build",
+    "package": "npx --yes @vscode/vsce@4.1.1 package --no-dependencies --skip-license"
   },
   "dependencies": {
     "@adlc/contracts": "*",

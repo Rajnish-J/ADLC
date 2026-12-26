@@ -20,6 +20,7 @@ import { memoryRoutes } from './memory/routes.js'
 import { OrchestratorClient, type OrchestratorOptions } from './orchestrator/client.js'
 import { orchestratorRoutes } from './orchestrator/internalRoutes.js'
 import { orgRoutes } from './org/routes.js'
+import { platformRoutes } from './platform/routes.js'
 import { projectRoutes } from './projects/routes.js'
 import type { RepoSyncRunner } from './repos/jobs.js'
 import { repoRoutes } from './repos/routes.js'
@@ -92,6 +93,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(userRoutes, routeOptions)
       v1.register(orgRoutes, routeOptions)
       v1.register(tokenRoutes, routeOptions)
+      v1.register(platformRoutes, routeOptions)
       v1.register(projectRoutes, routeOptions)
       v1.register(storyRoutes, routeOptions)
       v1.register(memoryRoutes, { db: auth.db, bus, ai })

@@ -23,6 +23,7 @@
     "test:db": "npm run build:packages && node scripts/with-env.mjs vitest run --config vitest.db.config.ts",
     "test:e2e": "npm run build:packages && node scripts/with-env.mjs playwright test",
     "build": "npm run build --workspaces --if-present",
+    "package:extension": "npm run build:packages && npm run package -w adlc-extension",
     "docs:api": "npm run build:packages && node scripts/api-reference.mjs",
     "docs:api:check": "npm run build:packages && node scripts/api-reference.mjs --check",
     "rbac:generate": "npm run build:packages && node scripts/rbac-json.mjs",

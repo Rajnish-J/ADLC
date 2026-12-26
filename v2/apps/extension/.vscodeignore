@@ -1,0 +1,5 @@
+# Only what is named here goes into the VSIX.
+**
+!dist/extension.cjs
+!package.json
+!README.md
