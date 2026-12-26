@@ -2,7 +2,7 @@
 issue: 37
 title: "[Web] Agents, skills and memory"
 url: https://github.com/Rajnish-J/ADLC/issues/37
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#70 [Spec] Web application"
