@@ -126,7 +126,7 @@ A run starts through the API or the VS Code extension: `POST /api/v1/projects/:k
 | `npm run docs:lint`, `docs:api:check`, `rbac:check` | pass |
 | `ruff check .`, `ruff format --check .`, `mypy` in `services/orchestrator` | pass |
 | `pytest` in `services/orchestrator`, without a database | 342 passed, 104 skipped. CI runs the skipped ones |
-| `npm run test:e2e` | Not run again after merging `develop`. Before that, `runs.spec.ts` and `projects.spec.ts` passed on the final code; `stories.spec.ts` passed in some runs and failed in others, see the limitations |
+| `npm run test:e2e` | Not run again after merging `develop`. Before that, `runs.spec.ts` and `projects.spec.ts` passed on the final code; `stories.spec.ts` was flaky and has been fixed since, which CI checks |
 | `npm run test:db`, migrate and seed | Not run again after merging `develop`, by decision of the author: CI runs them. 476 passed shortly before the last two editor fixes, which touch no database code |
 
 New and changed tests:
@@ -140,6 +140,7 @@ New and changed tests:
 | `workflow/runs/[runId]/run.test.ts` | Every part of a run, the approval per role and what it sends, a sentence for each event |
 | `liveEvents.test.ts` (added cases) | Which events concern a run or the list of runs |
 | `dashboard.test.ts`, `project.test.ts` (changed, approved) | Links to the run and to the workflow |
+| `e2e/stories.spec.ts` (changed, approved) | As before. It now waits until the board has registered the new column before it drops the card, which made it flaky |
 | `e2e/runs.spec.ts` | Build a workflow, keep unsaved work, save it, approve one run and reject another |
 
 Checked by hand in Chromium, not in a repository test: saving over someone else's version, connecting by press, moving
@@ -147,9 +148,6 @@ and deleting by keyboard, and the editor at 360, 768 and 1440px, on a phone with
 
 ## Known limitations and follow-ups
 
-- **`stories.spec.ts` is flaky.** Its keyboard part presses Space once the card looks moved, which can be before the
-  board has registered the new column. The card then drops where it was. The board and the test are unchanged here. Not
-  tried on `develop` alone.
 - Runs cannot be started or cancelled from the web.
 - Workflows cannot be deleted. The API has no endpoint for it.
 - The Back button of the browser leaves the editor without asking. Links and closing the tab do ask.

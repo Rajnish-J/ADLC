@@ -75,6 +75,10 @@ test('a story is created, moved over the board and completed', async ({ page, co
     ])
     expect(card!.x + card!.width / 2).toBeGreaterThan(target!.x)
   }).toPass()
+  // The card can be there before the board knows it, and then it would drop where it was. The board tells screen readers.
+  await expect(
+    page.getByRole('status').filter({ hasText: 'moved over droppable area column-in_progress' }),
+  ).toBeAttached()
   await page.keyboard.press('Space')
   await expect(cardIn('In progress').getByText('Asha Admin')).toBeVisible()
 
