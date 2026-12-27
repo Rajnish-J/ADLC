@@ -7,11 +7,11 @@ complete. Before this, each part had its own tests, but the API was tested again
 orchestrator against a fake API, and no test took one story all the way. This path is the release gate of v2: the legacy
 code goes only after it passes ([#48](https://github.com/Rajnish-J/ADLC/issues/48)).
 
-- Sub-issue: [#45 End-to-end smoke path](https://github.com/Rajnish-J/ADLC/issues/45). It stays open for one criterion,
-  see [Known limitations](#known-limitations-and-follow-ups).
+- Sub-issue: [#45 End-to-end smoke path](https://github.com/Rajnish-J/ADLC/issues/45), with all its criteria met.
 - Parent spec: [#73 Launch, security and Azure removal](https://github.com/Rajnish-J/ADLC/issues/73)
-- Branches: `feat/end-to-end-smoke-path`, pull request [#130](https://github.com/Rajnish-J/ADLC/pull/130), and
-  `fix/smoke-path-approval-card`, pull request [#131](https://github.com/Rajnish-J/ADLC/pull/131)
+- Branches: `feat/end-to-end-smoke-path`, pull request [#130](https://github.com/Rajnish-J/ADLC/pull/130);
+  `fix/smoke-path-approval-card`, pull request [#131](https://github.com/Rajnish-J/ADLC/pull/131); and
+  [`fix/smoke-path-local-run`](https://github.com/Rajnish-J/ADLC/tree/fix/smoke-path-local-run)
 - Guide for running it, with the manual script: [Smoke test](../../SMOKE_TEST.md)
 
 ## What was built
@@ -31,7 +31,12 @@ code goes only after it passes ([#48](https://github.com/Rajnish-J/ADLC/issues/4
 still running, and the `Browser` job then failed: the run page shows the approval question in the approval card and again
 in the events, and the test allowed one match. It now looks inside the card.
 
-No product code changed.
+The last part (`7228b44`) is the local run. Windows Smart App Control blocks `libpq`, the PostgreSQL client library that
+comes with the database driver of the orchestrator (`psycopg`), so the orchestrator did not start on the development
+machine. The driver also accepts the `libpq` of an installed PostgreSQL when its `bin` folder is on `PATH`. With that,
+both tests pass there, with the real orchestrator and the hosted database. The guides now say how.
+
+No product code changed in any of the three parts.
 
 ## Files changed
 
@@ -42,7 +47,7 @@ No product code changed.
 | Helpers (changed) | `v2/e2e/linkedRepository.ts` exports `databaseUrl()` |
 | Setup | `v2/playwright.config.ts`: screenshots and server logs. `v2/package.json`: `test:smoke` |
 | CI | `.github/workflows/ci.yml`: when the `Browser` job uploads its artifacts |
-| Docs | `docs/SMOKE_TEST.md` (new), `docs/USAGE.md` |
+| Docs | `docs/SMOKE_TEST.md` (new), `docs/USAGE.md`, `docs/INSTALL.md` (troubleshooting) |
 
 ## Architecture and decisions
 
@@ -71,8 +76,10 @@ Decisions made by the author:
 |---|---|
 | How the web test starts its run, as the web app has no button for it | The test plays the VS Code window. No new feature |
 | What the API test covers | The real API with the real orchestrator, not the orchestrator alone |
-| Where the whole path is verified | In CI, because the orchestrator does not start on the development machine |
-| The criterion about a local run | Stays open until the path has run locally with the real orchestrator |
+| Where the whole path is verified | In CI, and on the development machine since `7228b44` |
+| The criterion about a local run | Stayed open until the path had run locally with the real orchestrator |
+| How to get past the blocked library | Use the one of an installed PostgreSQL, and document it. The orchestrator does not look for it by itself, which would be product code outside the issue |
+| Two other browser tests that fail locally | Recorded below, not changed here |
 
 Choices made on the way:
 
@@ -91,6 +98,8 @@ npm run test:smoke   # the two smoke tests
 npm run test:e2e     # all browser tests, as in CI
 ```
 
+On Windows with Smart App Control, put the `bin` folder of an installed PostgreSQL on `PATH` first, as the guide says.
+
 There are no new environment variables. The [guide](../../SMOKE_TEST.md) says where a failure leaves its files, and has
 the manual script.
 
@@ -100,37 +109,33 @@ the manual script.
 |---|---|---|---|---|---|
 | 1 | #45 | Automated test: sign in, create project, create story, start run, approve step, complete | `smoke-web.spec.ts`, `smoke-api.spec.ts`, `vscodeWindow.ts` | Both pass in the `Browser` job of [run 52080084016](https://github.com/Rajnish-J/ADLC/actions/runs/52080084016) | Done |
 | 2 | #45 | Playwright covers the web path; API test covers the orchestrator path | As 1 | As 1, with the real orchestrator | Done |
-| 3 | #45 | Runs in CI against the GitHub Actions Postgres service, and locally against the hosted Postgres in `DATABASE_URL` | `ci.yml`, `test:smoke` | CI: as 1. Locally: only with a stand-in for the orchestrator | Partial, open |
+| 3 | #45 | Runs in CI against the GitHub Actions Postgres service, and locally against the hosted Postgres in `DATABASE_URL` | `ci.yml`, `test:smoke` | CI: as 1. Locally: both pass on Windows with the real orchestrator, see the [test report](#test-report) | Done |
 | 4 | #45 | A manual script is documented for the extension harness | `docs/SMOKE_TEST.md` | `npm run docs:lint` and the link check. Nobody has carried the script out yet | Done |
 | 5 | #45 | Failures produce artifacts (screenshots, logs) | `playwright.config.ts`, `withLog.ts`, `ci.yml` | The failed [run 52078548458](https://github.com/Rajnish-J/ADLC/actions/runs/52078548458) uploaded a screenshot, traces and four logs. No secrets were found in the logs | Done |
 | 6 | #73 | The smoke path passes in CI | As 1 | As 1 | Done |
 
-The other open criteria of #73 belong to [#46](https://github.com/Rajnish-J/ADLC/issues/46) and
-[#48](https://github.com/Rajnish-J/ADLC/issues/48).
+The one open criterion of #73, the grep gate for Azure, belongs to [#48](https://github.com/Rajnish-J/ADLC/issues/48).
 
 ## Test report
 
-In CI on 2026-12-27, for `330810c`:
-
-| Job | Result |
-|---|---|
-| Browser | pass: 10 tests, none retried (2.1 min) |
-| JavaScript: lint, typecheck, unit tests, build, migrate and seed twice, database tests, migration check | pass: 1,622 unit tests and 1 skipped, 494 database tests |
-| Python: ruff, mypy, pytest | pass: 447 tests |
-| Docs: markdownlint, API reference, links | pass |
-
-On Windows, against the hosted development database, for the code of #130:
+On Windows on 2026-12-27, for `7228b44`, against the hosted development database and with the `libpq` of PostgreSQL 17:
 
 | Command | Result |
 |---|---|
+| `npm run test:smoke` | pass: 2 tests (1.5 min), with the real orchestrator |
+| `npm run test:e2e` | 8 of 10. Both smoke tests pass. `projects.spec.ts` and `catalog-memory.spec.ts` failed, see below |
 | `npm run lint`, `npm run typecheck`, `npm run build` | pass |
-| `npm test` | pass: 1,623 tests |
+| `npm test` | pass: 1,629 tests in 110 files |
+| `npm run test:db`, in four shards | pass: 495 tests in 39 files |
+| `pytest`, in eight parts | pass: 453 tests |
+| `ruff check`, `ruff format --check`, `mypy` | pass |
 | `npm run db:migrate` and `db:seed`, each twice; `db:generate` | pass, no new migration |
 | `npm run docs:lint`, `docs:api:check`, `rbac:check` | pass |
-| `ruff check`, `ruff format --check`, `mypy` | pass |
-| `npm run test:db`, in three shards | 493 of 494. One test of `events.db.test.ts` failed, see below |
-| `npm run test:smoke`, with the fix of #131 | pass: 2 tests, with a throwaway stand-in for the orchestrator that is not in the repository |
-| `pytest` | not run: Windows Smart App Control blocks the database driver (`psycopg`) |
+| `npm audit --audit-level=high`, `uv audit --locked` | pass |
+
+The secret scan and the link check were left to CI.
+
+In CI on 2026-12-27, for `330810c`, the `Browser` job passed: 10 tests, none retried (2.1 min).
 
 New tests:
 
@@ -139,13 +144,12 @@ New tests:
 
 ## Known limitations and follow-ups
 
-- **Open in #45:** nobody has run the smoke path locally with the real orchestrator. It needs a computer where
-  `npm run dev:orchestrator` starts. Run `npm run test:smoke` there, then tick the last box.
 - The manual script has not been carried out with a real coding agent yet.
-- `events.db.test.ts` fails now and then against the hosted database, also before this work. Its waits end after one
-  second, which is probably too short for that database. CI is not affected.
+- `events.db.test.ts` failed now and then against the hosted database before this work, and passed in the last run. Its
+  waits end after one second, which is probably too short for that database. CI is not affected.
 - `code-chat.spec.ts:39` was flaky in CI before this work: a text it looks for can be on the page twice.
 - `projects.spec.ts` fails on a development database with many projects: the dashboard shows six, and "Demo Project" is
-  then not among them.
-- The README of the extension says that a run can be started in the web app. It cannot.
-- `docs/USAGE.md` still lists finished specs as planned ([#47](https://github.com/Rajnish-J/ADLC/issues/47)).
+  then not among them. It fails every time on the shared development database, and passes in CI on a fresh one.
+- `catalog-memory.spec.ts:66` is flaky: "No skills yet" can be on the page twice for a moment, as in `code-chat.spec.ts`.
+  It failed once in the full local run and then passed twice.
+- Vitest finds no tests when it is started from a path with a small drive letter (`c:\...`). Start it from `C:\...`.

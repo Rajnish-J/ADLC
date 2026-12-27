@@ -71,7 +71,7 @@ Delete legacy `apps/`, `packages/`, `services/`, `spike/`, `azure-pipelines.yml`
 
 ## Tasks
 
-- [ ] #45 [Launch] End-to-end smoke path
+- [x] #45 [Launch] End-to-end smoke path
 - [x] #46 [Launch] Security review
 - [x] #47 [Launch] Documentation and ADRs
 - [ ] #48 [Launch] Remove Azure and legacy code, cut over to v2
