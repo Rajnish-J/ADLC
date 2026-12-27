@@ -8,7 +8,7 @@ import { projectRepositories, projects, repoBlobs, repoBranches, repoFiles } fro
 const OWNER = 'adlc-e2e'
 const sha = (text: string) => createHash('sha1').update(text).digest('hex')
 
-function databaseUrl(): string {
+export function databaseUrl(): string {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error('DATABASE_URL is not set. Run the browser tests with npm run test:e2e.')
   return url
