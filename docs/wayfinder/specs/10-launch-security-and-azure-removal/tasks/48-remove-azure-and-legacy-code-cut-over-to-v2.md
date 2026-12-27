@@ -22,12 +22,12 @@ As a maintainer, I want to delete Azure and the legacy tree so that v2 is the on
 
 ## Acceptance criteria
 
-- [ ] Delete legacy `apps/`, `packages/`, `services/`, `spike/` and `azure-pipelines.yml`.
-- [ ] Delete ADO scripts and `.claude/agents/azure-agent`.
-- [ ] Root workspace points at `v2/`.
-- [ ] CI fails if `azure`, `entra`, `foundry` or `msal` appears outside the removal note.
+- [x] Delete legacy `apps/`, `packages/`, `services/`, `spike/` and `azure-pipelines.yml`.
+- [x] Delete ADO scripts and `.claude/agents/azure-agent`.
+- [x] Root workspace points at `v2/`.
+- [x] CI fails if `azure`, `entra`, `foundry` or `msal` appears outside the removal note.
 - [ ] Tag the legacy commit for reference and publish release notes.
-- [ ] Fresh clone runs the #45 smoke path.
+- [x] Fresh clone runs the #45 smoke path.
 
 ## Notes
 
