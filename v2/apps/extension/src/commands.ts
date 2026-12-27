@@ -13,6 +13,12 @@ export const COMMANDS = {
   // Registered in discovery/index.ts.
   refreshDefinitions: 'adlc.refreshDefinitions',
   syncCatalog: 'adlc.syncCatalog',
+  // Registered in runs/index.ts.
+  startRun: 'adlc.startRun',
+  openRun: 'adlc.openRun',
+  // Registered in views/stories.ts.
+  openStory: 'adlc.openStory',
+  refreshStories: 'adlc.refreshStories',
 } as const
 
 const DEFAULT_URL = 'http://127.0.0.1:4000'

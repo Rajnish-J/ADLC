@@ -1,4 +1,12 @@
-import type { Actor, Member, RunChanges, RunDetail, RunStep, Story } from '@adlc/contracts'
+import {
+  runLinkFor,
+  type Actor,
+  type Member,
+  type RunChanges,
+  type RunDetail,
+  type RunStep,
+  type Story,
+} from '@adlc/contracts'
 import Link from 'next/link.js'
 import type { ReactNode } from 'react'
 import { RunStatusBadge, StepStatusBadge } from '../../../../../../../components/RunChips.tsx'
@@ -49,6 +57,15 @@ export function RunView({ projectKey, actor, detail, story, members }: RunViewPr
         {run.status === 'requested' && (
           <p role="status" className="text-sm text-muted-foreground">
             Waiting for a VS Code window to pick it up.
+            {/* Only the person who started it can. */}
+            {run.userId === actor.userId && (
+              <>
+                {' '}
+                <a href={runLinkFor(projectKey, run.id)} className="text-foreground underline underline-offset-4">
+                  Open in VS Code
+                </a>
+              </>
+            )}
           </p>
         )}
         {run.error && (

@@ -1,22 +1,67 @@
 // Calls the platform API with a personal access token. Knows nothing about VS Code.
 import {
+  AgentDetailSchema,
+  AgentListSchema,
   API_BASE_PATH,
   ApiErrorSchema,
   AUDIT_CLIENT_HEADER,
+  BoardDetailsSchema,
   CatalogSyncResultSchema,
+  ChatSessionSchema,
+  ChatStreamEventSchema,
+  MemoryItemSchema,
+  MemorySearchSchema,
   MeSchema,
+  MyRunListSchema,
+  NextAssignmentSchema,
+  PlatformEventSchema,
   PlatformSchema,
   ProjectListSchema,
+  RunDetailSchema,
+  RunSchema,
+  SkillListSchema,
+  SkillSchema,
+  StoryDetailsSchema,
+  StoryListSchema,
+  WorkflowListSchema,
+  type AgentDetail,
+  type AgentList,
+  type AnswerApprovalInput,
+  type BoardDetails,
   type CatalogSyncResult,
+  type ChatSession,
+  type ChatStreamEvent,
+  type CreateChatSessionInput,
+  type CreateMemoryInput,
   type Me,
+  type MemoryItem,
+  type MemorySearch,
+  type MyRunList,
+  type NextAssignment,
+  type NextAssignmentInput,
   type Platform,
+  type PlatformEvent,
   type ProjectList,
+  type Run,
+  type RunDetail,
+  type Skill,
+  type SkillList,
+  type StartRunInput,
+  type StoryDetails,
+  type StoryList,
+  type SubmitAssignmentInput,
   type SyncCatalogInput,
+  type WorkflowList,
 } from '@adlc/contracts'
+import { readEvents } from './eventStream.js'
 
 const TIMEOUT_MS = 10_000
 /** A sync sends every file, and the API may itself wait 30 seconds for the orchestrator. */
 const SYNC_TIMEOUT_MS = 60_000
+/** An open stream says something at least every 15 seconds. One that is silent for longer is dead. */
+const SILENCE_MS = 45_000
+/** A run is asked for within minutes of its start, so it is among the newest. */
+const RECENT_RUNS = 50
 
 interface Schema<T> {
   safeParse(value: unknown): { success: true; data: T } | { success: false }
@@ -33,6 +78,8 @@ export class PlatformError extends Error {
   constructor(
     readonly failure: PlatformFailure,
     message: string,
+    /** The error code of the API, such as `run_ended`. */
+    readonly code?: string,
   ) {
     super(message)
     this.name = 'PlatformError'
@@ -62,9 +109,113 @@ export class PlatformClient {
 
   /** Replaces the repository agents and skills of a project with what these files define. */
   async syncCatalog(projectKey: string, input: SyncCatalogInput): Promise<CatalogSyncResult> {
-    const path = `/projects/${encodeURIComponent(projectKey)}/catalog/sync`
+    const path = `${projectPath(projectKey)}/catalog/sync`
     const timeoutMs = Math.max(this.timeoutMs, SYNC_TIMEOUT_MS)
     return this.understand(CatalogSyncResultSchema, await this.call('POST', path, { body: input, timeoutMs }))
+  }
+
+  /** The latest runs in every project the person may see, whoever started them. */
+  async myRuns(): Promise<MyRunList> {
+    return this.read(`/me/runs?limit=${RECENT_RUNS}`, MyRunListSchema)
+  }
+
+  async run(projectKey: string, runId: string): Promise<RunDetail> {
+    return this.read(runPath(projectKey, runId), RunDetailSchema)
+  }
+
+  /** Asks for a run. It waits until a window claims it. */
+  async startRun(projectKey: string, input: StartRunInput): Promise<Run> {
+    return this.send('POST', `${projectPath(projectKey)}/runs`, input, RunSchema)
+  }
+
+  async claimRun(projectKey: string, runId: string, clientId: string): Promise<Run> {
+    return this.send('POST', `${runPath(projectKey, runId)}/claim`, { clientId }, RunSchema)
+  }
+
+  async nextAssignment(projectKey: string, runId: string, input: NextAssignmentInput): Promise<NextAssignment> {
+    return this.send('POST', `${runPath(projectKey, runId)}/next`, input, NextAssignmentSchema)
+  }
+
+  async submitAssignment(
+    projectKey: string,
+    runId: string,
+    assignmentId: string,
+    input: SubmitAssignmentInput,
+  ): Promise<void> {
+    const path = `${runPath(projectKey, runId)}/assignments/${encodeURIComponent(assignmentId)}/submit`
+    await this.call('POST', path, { body: input })
+  }
+
+  /** Says that a window is open, and which harnesses it has. */
+  async windowOpen(clientId: string, harnesses: string[]): Promise<void> {
+    await this.call('PUT', `/harness-windows/${encodeURIComponent(clientId)}`, { body: { harnesses } })
+  }
+
+  async windowClosed(clientId: string): Promise<void> {
+    await this.call('DELETE', `/harness-windows/${encodeURIComponent(clientId)}`)
+  }
+
+  /** The stories assigned to the person. */
+  async myStories(): Promise<StoryList> {
+    return this.read('/me/stories', StoryListSchema)
+  }
+
+  async board(projectKey: string): Promise<BoardDetails> {
+    return this.read(`${projectPath(projectKey)}/board`, BoardDetailsSchema)
+  }
+
+  async story(projectKey: string, number: number): Promise<StoryDetails> {
+    return this.read(`${projectPath(projectKey)}/stories/${number}`, StoryDetailsSchema)
+  }
+
+  async workflows(projectKey: string): Promise<WorkflowList> {
+    return this.read(`${projectPath(projectKey)}/workflows`, WorkflowListSchema)
+  }
+
+  async agents(projectKey: string): Promise<AgentList> {
+    return this.read(`${projectPath(projectKey)}/agents`, AgentListSchema)
+  }
+
+  async agent(projectKey: string, id: string): Promise<AgentDetail> {
+    return this.read(`${projectPath(projectKey)}/agents/${encodeURIComponent(id)}`, AgentDetailSchema)
+  }
+
+  async skills(projectKey: string): Promise<SkillList> {
+    return this.read(`${projectPath(projectKey)}/skills`, SkillListSchema)
+  }
+
+  async skill(projectKey: string, id: string): Promise<Skill> {
+    return this.read(`${projectPath(projectKey)}/skills/${encodeURIComponent(id)}`, SkillSchema)
+  }
+
+  async searchMemory(projectKey: string, q: string, limit: number): Promise<MemorySearch> {
+    const query = new URLSearchParams({ q, limit: String(limit) })
+    return this.read(`${projectPath(projectKey)}/memory/search?${query}`, MemorySearchSchema)
+  }
+
+  async addMemory(projectKey: string, input: CreateMemoryInput): Promise<MemoryItem> {
+    return this.send('POST', `${projectPath(projectKey)}/memory`, input, MemoryItemSchema)
+  }
+
+  async startChat(input: CreateChatSessionInput): Promise<ChatSession> {
+    return this.send('POST', '/chat/sessions', input, ChatSessionSchema)
+  }
+
+  /** Says something to the assistant, and gives its answer as it is written. */
+  chatTurn(sessionId: string, content: string, signal: AbortSignal): AsyncGenerator<ChatStreamEvent> {
+    const path = `/chat/sessions/${encodeURIComponent(sessionId)}/turns`
+    return this.stream('POST', path, ChatStreamEventSchema, signal, { content })
+  }
+
+  /** Approves or rejects a change the assistant wants to make. The assistant then goes on. */
+  answerApproval(sessionId: string, answer: AnswerApprovalInput, signal: AbortSignal): AsyncGenerator<ChatStreamEvent> {
+    const path = `/chat/sessions/${encodeURIComponent(sessionId)}/approvals`
+    return this.stream('POST', path, ChatStreamEventSchema, signal, answer)
+  }
+
+  /** What changes on the platform, until the signal or the platform ends it. */
+  events(signal: AbortSignal): AsyncGenerator<PlatformEvent> {
+    return this.stream('GET', '/events', PlatformEventSchema, signal)
   }
 
   /** Revokes the token this client uses. */
@@ -76,6 +227,10 @@ export class PlatformClient {
     return this.understand(schema, await this.call('GET', path))
   }
 
+  private async send<T>(method: 'POST', path: string, body: object, schema: Schema<T>): Promise<T> {
+    return this.understand(schema, await this.call(method, path, { body }))
+  }
+
   private understand<T>(schema: Schema<T>, body: unknown): T {
     const answer = schema.safeParse(body)
     if (!answer.success) throw notThePlatform(this.url)
@@ -84,41 +239,89 @@ export class PlatformClient {
 
   /** The JSON of a successful answer. Undefined when there is none. */
   private async call(
-    method: 'GET' | 'POST' | 'DELETE',
+    method: Method,
     path: string,
-    { body: sent, timeoutMs = this.timeoutMs }: { body?: object; timeoutMs?: number } = {},
+    { body, timeoutMs = this.timeoutMs }: { body?: object; timeoutMs?: number } = {},
   ): Promise<unknown> {
     let response: Response
     let text: string
     try {
-      response = await fetch(`${this.url}${API_BASE_PATH}${path}`, {
-        method,
-        headers: {
-          authorization: `Bearer ${this.token}`,
-          [AUDIT_CLIENT_HEADER]: 'extension',
-          ...(sent ? { 'content-type': 'application/json' } : {}),
-        },
-        ...(sent ? { body: JSON.stringify(sent) } : {}),
-        // The token goes to the address the person gave, and nowhere else.
-        redirect: 'error',
-        signal: AbortSignal.timeout(timeoutMs),
-      })
+      response = await this.request(method, path, body, AbortSignal.timeout(timeoutMs))
       text = await response.text()
     } catch {
-      throw new PlatformError('unreachable', `${this.url} does not answer.`)
+      throw this.noAnswer()
     }
-    if (response.status === 401) {
-      throw new PlatformError('refused', 'The access token is not valid. It may have expired or been revoked.')
+    if (!response.ok) throw this.refusalOf(response, text)
+    return parseJson(text)
+  }
+
+  /** The events of a stream. One this version does not know is left out. */
+  private async *stream<T>(
+    method: Method,
+    path: string,
+    schema: Schema<T>,
+    signal: AbortSignal,
+    body?: object,
+  ): AsyncGenerator<T> {
+    const silence = new AbortController()
+    let timer = setTimeout(() => silence.abort(), this.timeoutMs)
+    const heard = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => silence.abort(), SILENCE_MS)
     }
-    const body = parseJson(text)
-    if (response.ok) return body
-    const error = ApiErrorSchema.safeParse(body)
-    if (response.status >= 500 || response.status === 429) {
-      throw new PlatformError('unreachable', error.data?.message ?? `${this.url} is not available right now.`)
+    try {
+      const response = await this.request(method, path, body, AbortSignal.any([signal, silence.signal]))
+      if (!response.ok) throw this.refusalOf(response, await response.text())
+      if (!response.body) throw notThePlatform(this.url)
+      heard()
+      for await (const data of readEvents(response.body, heard)) {
+        const event = schema.safeParse(parseJson(data))
+        if (event.success) yield event.data
+      }
+    } catch (error) {
+      if (signal.aborted) return
+      throw error instanceof PlatformError ? error : this.noAnswer()
+    } finally {
+      clearTimeout(timer)
     }
-    throw error.success ? new PlatformError('unexpected', error.data.message) : notThePlatform(this.url)
+  }
+
+  private request(method: Method, path: string, body: object | undefined, signal: AbortSignal): Promise<Response> {
+    return fetch(`${this.url}${API_BASE_PATH}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${this.token}`,
+        [AUDIT_CLIENT_HEADER]: 'extension',
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      // The token goes to the address the person gave, and nowhere else.
+      redirect: 'error',
+      signal,
+    })
+  }
+
+  private noAnswer(): PlatformError {
+    return new PlatformError('unreachable', `${this.url} does not answer.`)
+  }
+
+  private refusalOf({ status }: Response, text: string): PlatformError {
+    if (status === 401) {
+      return new PlatformError('refused', 'The access token is not valid. It may have expired or been revoked.')
+    }
+    const error = ApiErrorSchema.safeParse(parseJson(text)).data
+    if (status >= 500 || status === 429) {
+      const message = error?.message ?? `${this.url} is not available right now.`
+      return new PlatformError('unreachable', message, error?.error)
+    }
+    return error ? new PlatformError('unexpected', error.message, error.error) : notThePlatform(this.url)
   }
 }
+
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
+const projectPath = (key: string) => `/projects/${encodeURIComponent(key)}`
+const runPath = (key: string, runId: string) => `${projectPath(key)}/runs/${encodeURIComponent(runId)}`
 
 const notThePlatform = (url: string) =>
   new PlatformError('unexpected', `${url} did not answer as an ADLC API of this version. Check the platform URL.`)

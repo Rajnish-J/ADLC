@@ -1,7 +1,20 @@
 // A platform on this computer that knows some tokens.
-import { createServer, type IncomingHttpHeaders, type RequestListener } from 'node:http'
+import { createServer, type IncomingHttpHeaders, type RequestListener, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { ACCESS_TOKEN_PREFIX, type ProjectRole, type SyncCatalogInput } from '@adlc/contracts'
+import {
+  ACCESS_TOKEN_PREFIX,
+  DEFAULT_BOARD_COLUMNS,
+  type AnswerApprovalInput,
+  type ChatStreamEvent,
+  type PlatformEvent,
+  type ProjectRole,
+  type StartRunInput,
+  type Story,
+  type SubmitAssignmentInput,
+  type SyncCatalogInput,
+} from '@adlc/contracts'
+import { PlatformError } from '../platform/client.js'
+import type { FakeRun } from './runs.js'
 
 /** Made up. Built from the prefix, so that secret scanners do not take it for a real token. */
 export const TOKEN = `${ACCESS_TOKEN_PREFIX}for-tests`
@@ -30,6 +43,44 @@ export const projectWith = (key: string, name: string, role: ProjectRole) => ({
   role,
 })
 
+const TIME = '2026-12-01T08:00:00.000Z'
+const idOf = (number: number) => `3f0f3c58-6a3c-4e0b-9d5c-0a4d1a7${number.toString().padStart(5, '0')}`
+
+export const storyWith = (number: number, title: string, more: Partial<Story> = {}): Story => ({
+  id: idOf(number),
+  projectId: projectWith('DEMO', '', 'lead').project.id,
+  key: `DEMO-${number}`,
+  number,
+  title,
+  description: '',
+  status: 'in_progress',
+  priority: 'medium',
+  assignee: null,
+  labels: [],
+  acceptanceCriteria: [],
+  isBlocked: false,
+  blockedReason: null,
+  dueDate: null,
+  rank: number,
+  version: 1,
+  createdBy: null,
+  createdAt: TIME,
+  updatedAt: TIME,
+  ...more,
+})
+
+export const workflowWith = (number: number, name: string, isDefault = false) => ({
+  id: idOf(900 + number),
+  projectId: null,
+  name,
+  description: '',
+  isDefault,
+  version: 1,
+  createdAt: TIME,
+  source: 'builtin' as const,
+})
+export const CHAT_ID = idOf(800)
+
 export async function listen(handler: RequestListener) {
   const server = createServer(handler)
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -45,6 +96,7 @@ export async function listen(handler: RequestListener) {
 
 export async function startPlatform() {
   const tokens = new Set([TOKEN])
+  const listeners = new Set<ServerResponse>()
   const requests: { method: string; path: string; headers: IncomingHttpHeaders }[] = []
   const platform = {
     tokens,
@@ -54,6 +106,22 @@ export async function startPlatform() {
     synced: [] as { key: string; input: SyncCatalogInput }[],
     /** What a sync is refused with. */
     syncRefusal: null as { status: number; error: string; message: string } | null,
+    runs: [] as FakeRun[],
+    /** Makes the run that somebody starts. */
+    onStart: null as ((input: StartRunInput) => FakeRun) | null,
+    /** The harnesses of each open window. */
+    windows: new Map<string, string[]>(),
+    stories: [] as Story[],
+    workflows: [workflowWith(1, 'Fix', true)],
+    /** What the assistant says to a message, and to an answer on a card. */
+    onChat: (() => [{ type: 'done', reason: 'complete' }]) as (
+      said: { content: string } | AnswerApprovalInput,
+    ) => ChatStreamEvent[],
+    chats: [] as { projectId: string | null }[],
+    /** Tells everybody who listens. */
+    tell: (event: PlatformEvent) => {
+      for (const listener of listeners) listener.write(`event: platform\ndata: ${JSON.stringify(event)}\n\n`)
+    },
     /** Answers 503 to everything. */
     isDown: false,
     url: '',
@@ -85,7 +153,107 @@ export async function startPlatform() {
     } else if (method === 'DELETE' && path === '/api/v1/tokens/current') {
       tokens.delete(token)
       send(204)
-    } else send(404, { error: 'not_found', message: 'There is nothing here.' })
+    } else if (method === 'GET' && path === '/api/v1/events') {
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.write('data: {"type":"ready"}\n\n')
+      listeners.add(response)
+      response.on('close', () => listeners.delete(response))
+    } else {
+      try {
+        const answer = workspaceAnswer(platform, method, path, text ? (JSON.parse(text) as object) : {})
+        if (answer === undefined) send(404, { error: 'not_found', message: 'There is nothing here.' })
+        else if (Array.isArray(answer)) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' })
+          response.end(answer.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''))
+        } else if (answer === null) send(204)
+        else send(200, answer)
+      } catch (error) {
+        if (!(error instanceof PlatformError)) throw error
+        send(409, { error: error.code, message: error.message })
+      }
+    }
   })
   return Object.assign(platform, server)
+}
+
+type FakePlatform = Pick<
+  Awaited<ReturnType<typeof startPlatform>>,
+  'runs' | 'onStart' | 'windows' | 'stories' | 'workflows' | 'onChat' | 'chats'
+>
+
+/** What the endpoints for runs, stories and chats answer: JSON, a stream, null for no content, undefined for 404. */
+function workspaceAnswer(
+  platform: FakePlatform,
+  method: string,
+  path: string,
+  body: object,
+): object | object[] | null | undefined {
+  const { runs, windows, stories } = platform
+  const route = `${method} ${path.replace('/api/v1', '').split('?')[0]}`
+  const match = (pattern: RegExp) => pattern.exec(route)
+  const storyOf = (run: FakeRun) => stories.find(({ id }) => id === run.run.storyId)
+
+  const window = match(/^(PUT|DELETE) \/harness-windows\/([\w-]+)$/)
+  if (window) {
+    if (method === 'PUT') windows.set(window[2]!, (body as { harnesses: string[] }).harnesses)
+    else windows.delete(window[2]!)
+    return null
+  }
+  if (route === 'GET /me/runs') {
+    return {
+      runs: runs.map((run) => {
+        const story = storyOf(run)
+        return {
+          run: run.run,
+          projectKey: run.projectKey,
+          story: story ? { key: story.key, title: story.title } : null,
+        }
+      }),
+    }
+  }
+  if (route === 'GET /me/stories') return { stories: stories.filter(({ assignee }) => assignee?.id === ME.user.id) }
+  if (route === 'POST /chat/sessions') {
+    const { projectId } = body as { projectId: string | null }
+    platform.chats.push({ projectId })
+    const more = { archivedAt: null, createdAt: TIME, updatedAt: TIME }
+    return { id: CHAT_ID, title: 'New chat', assistant: 'default', projectId, model: null, ...more }
+  }
+  if (match(/^POST \/chat\/sessions\/[\w-]+\/(turns|approvals)$/)) {
+    return route.includes(CHAT_ID) ? platform.onChat(body as { content: string }) : undefined
+  }
+  const inProject = match(/^\w+ \/projects\/DEMO(\/.*)$/)?.[1]
+  if (inProject === undefined) return undefined
+  if (inProject === '/workflows') return { workflows: platform.workflows }
+  if (inProject === '/agents') return { agents: [] }
+  if (inProject === '/skills') return { skills: [] }
+  if (inProject === '/board') {
+    const board = { id: idOf(700), projectId: idOf(701), name: 'Board', isDefault: true }
+    return { board: { ...board, columns: DEFAULT_BOARD_COLUMNS, createdAt: TIME, updatedAt: TIME }, stories, links: [] }
+  }
+  const number = /^\/stories\/(\d+)$/.exec(inProject)?.[1]
+  if (number) {
+    const story = stories.find((one) => one.number === Number(number))
+    return story && { story, links: [] }
+  }
+  if (route.startsWith('POST') && inProject === '/runs') {
+    const input = body as StartRunInput
+    if (!windows.has(input.clientId ?? '')) {
+      throw new PlatformError('unexpected', 'No open VS Code window has these harnesses.', 'missing_harnesses')
+    }
+    const run = platform.onStart!(input)
+    runs.unshift(run)
+    return run.run
+  }
+  const [, runId, action = '', assignmentId = ''] =
+    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments)(?:\/([\w-]+)\/submit)?)?$/.exec(inProject) ?? []
+  const run = runs.find((one) => one.run.id === runId)
+  if (!run) return undefined
+  const { clientId = '', harness = '' } = body as { clientId?: string; harness?: string }
+  if (action === 'claim') return run.claim(clientId)
+  if (action === 'next') return run.next(clientId, harness)
+  if (action === 'assignments') {
+    run.submit(assignmentId, body as SubmitAssignmentInput)
+    return null
+  }
+  return run.detail()
 }

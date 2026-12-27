@@ -1,0 +1,354 @@
+import { runLinkFor } from '@adlc/contracts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TOOLS } from '../mcp/tools.js'
+import { callTool } from '../testing/mcpClient.js'
+import { ME, storyWith, workflowWith } from '../testing/platform.js'
+import { FakeRun, startedRun, uuid, type FakeStep } from '../testing/runs.js'
+import { openWindow } from '../testing/session.js'
+import * as vscode from '../testing/vscode.js'
+
+let here: Awaited<ReturnType<typeof openWindow>>
+beforeEach(async () => {
+  here = await openWindow()
+})
+afterEach(() => here.close())
+
+const STORY = storyWith(12, '').id
+/** A run somebody asked for on the web. */
+const requested = (
+  steps: FakeStep[] = [{ harness: 'claude-code' }],
+  more: ConstructorParameters<typeof FakeRun>[1] = {},
+) => {
+  const run = new FakeRun(steps, { storyId: STORY, ...more })
+  here.platform.runs.unshift(run)
+  return run
+}
+const tellChanged = (run: FakeRun) =>
+  here.platform.tell({ type: 'run.changed', projectKey: 'DEMO', runId: run.run.id, action: 'changed', actorId: null })
+const online = () => vi.waitFor(() => expect(here.platform.windows.size).toBe(1))
+const windowId = () => [...here.platform.windows.keys()][0]!
+const quiet = () => new Promise((resolve) => setTimeout(resolve, 60))
+const asks = () => here.shown.filter(([message]) => message.startsWith('Start '))
+const openPages = () => (vscode.env.openExternal.mock.calls as unknown[][]).map(([uri]) => String(uri))
+
+/** The address and the secret Claude Code reads in the folder. */
+async function claudeDoor() {
+  await vi.waitFor(() => expect(here.opened.some(({ harness }) => harness === 'claude-code')).toBe(true))
+  const { adlc } = (JSON.parse(await here.folder.read('.mcp.json')) as Settings).mcpServers
+  return { mcpUrl: adlc.url, token: adlc.headers.Authorization.replace('Bearer ', '') }
+}
+interface Settings {
+  mcpServers: { adlc: { url: string; headers: { Authorization: string } } }
+}
+const idIn = (text: string) => /Assignment id: (\S+)/.exec(text)![1]!
+
+describe('this window', () => {
+  it('says which harnesses it has, and signs off', async () => {
+    here.start()
+    await online()
+    const id = windowId()
+    expect(here.platform.windows.get(id)).toEqual(['claude-code', 'copilot'])
+    vscode.installExtension('saoudrizwan.claude-dev')
+    await vi.waitFor(() => expect(here.platform.windows.get(id)).toContain('cline'))
+    await here.restart()
+    await vi.waitFor(() => expect(here.platform.windows.has(id)).toBe(false))
+  })
+
+  it('is no place for runs without a trusted folder', async () => {
+    vscode.workspace.isTrusted = false
+    requested()
+    here.start()
+    await vi.waitFor(() =>
+      expect(here.platform.requests.some(({ path }) => path.endsWith('/me/stories') || path.endsWith('/events'))).toBe(
+        true,
+      ),
+    )
+    await quiet()
+    expect(here.platform.windows.size).toBe(0)
+    expect(asks()).toEqual([])
+    vscode.trustWorkspace()
+    await online()
+    await here.says('Start DEMO-12')
+  })
+})
+
+describe('a run from the web', () => {
+  it('starts after a yes, runs through both harnesses and leaves the folder as it was', async () => {
+    await here.folder.write('.mcp.json', '{ "mcpServers": {} }')
+    const run = requested([{ harness: 'claude-code', needsApproval: true }, { harness: 'copilot' }])
+    here.reply('Start DEMO-12 in Claude Code', 'Start')
+    here.start()
+    const claude = await claudeDoor()
+    expect(asks()[0]![0]).toContain('in the folder shop')
+    expect(run.run.clientId).toBe(windowId())
+    expect(here.opened[0]!.prompt).toContain('DEMO-12')
+    // The secret goes to the harness in its settings, and never through the chat.
+    expect(JSON.stringify([here.opened, here.shown, [...here.context.savedState]])).not.toContain(claude.token)
+
+    const plan = await callTool(claude, TOOLS.nextStep)
+    await callTool(claude, TOOLS.submitPlan, { assignmentId: idIn(plan.text), plan: 'My plan' })
+    here.reply('waits for approval', 'Review in browser')
+    tellChanged(run)
+    await vi.waitFor(() =>
+      expect(openPages()).toEqual([`https://adlc.example.com/projects/DEMO/workflow/runs/${uuid(1)}`]),
+    )
+
+    const waiting = callTool(claude, TOOLS.nextStep)
+    run.approve()
+    tellChanged(run)
+    const work = await waiting
+    expect(work.text).toContain('My plan')
+    await callTool(claude, TOOLS.completeStep, { assignmentId: idIn(work.text), summary: 'Fixed' })
+    expect((await callTool(claude, TOOLS.nextStep)).text).toContain('GitHub Copilot, which takes over')
+
+    expect(here.opened.map(({ harness }) => harness)).toEqual(['claude-code', 'copilot'])
+    const [server] = vscode.mcpProviders.get('adlc.run')!.provideMcpServerDefinitions()
+    const copilot = { mcpUrl: String(server!.uri), token: server!.headers.Authorization!.replace('Bearer ', '') }
+    expect(copilot.token).not.toBe(claude.token)
+    const second = await callTool(copilot, TOOLS.nextStep)
+    expect(second.text).toContain('Fixed')
+    await callTool(copilot, TOOLS.submitPlan, { assignmentId: idIn(second.text), plan: 'Plan 2' })
+    const last = await callTool(copilot, TOOLS.nextStep)
+    await callTool(copilot, TOOLS.completeStep, { assignmentId: idIn(last.text), summary: 'Reviewed' })
+    expect((await callTool(copilot, TOOLS.nextStep)).text).toContain('The run is complete')
+
+    await here.says('DEMO-12 is complete')
+    // Its harness can still hear the end for a moment. Then everything is taken back.
+    await vi.waitFor(() => expect(here.context.savedState.has('adlc.activeRun')).toBe(false), 5_000)
+    expect(await here.folder.read('.mcp.json')).toBe('{ "mcpServers": {} }')
+    expect(here.folder.exists('.claude')).toBe(false)
+    expect(vscode.mcpProviders.get('adlc.run')!.provideMcpServerDefinitions()).toEqual([])
+    await expect(callTool(copilot, TOOLS.nextStep)).rejects.toThrow()
+  }, 15_000)
+
+  it('is left alone after a no, and not asked about again', async () => {
+    const run = requested()
+    here.start()
+    await here.says('Start DEMO-12')
+    tellChanged(run)
+    await quiet()
+    expect(asks()).toHaveLength(1)
+    expect(run.run.status).toBe('requested')
+    expect(here.opened).toEqual([])
+  })
+
+  it.each<[string, ConstructorParameters<typeof FakeRun>[1]]>([
+    ['of someone else', { userId: uuid(77) }],
+    ['for another window', { clientId: 'another-window' }],
+    ['that is over', { status: 'expired' }],
+    ['that somebody has', { status: 'running' }],
+    ['that the extension of old drives', { driver: 'extension' }],
+  ])('%s is none of its business', async (_name, more) => {
+    requested(undefined, more)
+    here.start()
+    await online()
+    await quiet()
+    expect(asks()).toEqual([])
+  })
+
+  it('for no window in particular is asked about where the person is', async () => {
+    vscode.setFocused(false)
+    requested()
+    here.start()
+    await online()
+    await quiet()
+    expect(asks()).toEqual([])
+    vscode.setFocused(true)
+    await here.says('Start DEMO-12')
+  })
+
+  it('without a story is named after its workflow, which cannot put a link in the question', async () => {
+    requested(undefined, { storyId: null, workflowName: '[Click](command:adlc.signOut)' })
+    here.start()
+    await here.says('Start Click(command:adlc.signOut) in Claude Code?')
+  })
+
+  it('that expired while the question was open says so', async () => {
+    const run = requested()
+    here.reply('Start DEMO-12', 'Start')
+    const { claim } = FakeRun.prototype
+    run.claim = (clientId) => {
+      run.run.status = 'expired'
+      return claim.call(run, clientId)
+    }
+    here.start()
+    await here.says('Nobody picked this run up in time.')
+    expect(here.opened).toEqual([])
+  })
+})
+
+describe('a link', () => {
+  const link = (run: FakeRun) => runLinkFor('DEMO', run.run.id)
+
+  it('starts the run after a yes in a dialog, also when a question about it is still open', async () => {
+    const run = requested()
+    here.start()
+    await here.says('Start DEMO-12')
+    here.reply('Start DEMO-12 in Claude Code?', 'Start')
+    await vscode.openLink(link(run))
+    expect(asks()[1]![1]).toMatchObject({ modal: true, detail: expect.stringContaining('Fix the *login*') as string })
+    expect(run.run.status).toBe('running')
+    expect(here.opened).toHaveLength(1)
+    await vscode.openLink(link(run))
+    await here.says('DEMO-12 runs here already.')
+  })
+
+  it.each([
+    ['someone else started', { userId: uuid(77) }, 'started by someone else'],
+    ['is over', { status: 'completed' as const }, 'does not wait for VS Code any more'],
+  ])('to a run that %s does nothing', async (_name, more, message) => {
+    const run = requested(undefined, { clientId: 'another-window', ...more })
+    here.start()
+    await online()
+    await vscode.openLink(link(run))
+    await here.says(message)
+    expect(asks()).toEqual([])
+  })
+
+  it.each([
+    `vscode://adlc.adlc-extension/run?project=DEMO&run=../../me`,
+    `vscode://adlc.adlc-extension/run?project=demo/..&run=${uuid(1)}`,
+    'vscode://adlc.adlc-extension/run',
+  ])('that makes no sense is refused: %s', async (bad) => {
+    here.start()
+    await online()
+    const before = here.platform.requests.length
+    await vscode.openLink(bad)
+    await here.says('does not lead to a run')
+    expect(here.platform.requests.slice(before).filter(({ path }) => path.includes('/runs/'))).toEqual([])
+  })
+
+  it('is not followed for anything else', async () => {
+    here.start()
+    await vscode.openLink('vscode://adlc.adlc-extension/other?run=1')
+    expect(here.shown).toEqual([])
+  })
+})
+
+describe('Start Run', () => {
+  beforeEach(() => {
+    here.platform.onStart = (input) => startedRun(input, input.storyNumber ? STORY : null)
+  })
+  const choose = (...labels: string[]) => {
+    for (const label of labels) {
+      vscode.window.showQuickPick.mockImplementationOnce(async (items) => items.find((item) => item.label === label))
+    }
+  }
+
+  it('starts a story in this window, without asking whether to', async () => {
+    here.start()
+    await online()
+    choose('Claude Code')
+    await vscode.commands.executeCommand('adlc.startRun', { story: storyWith(12, 'Fix') })
+    const [run] = here.platform.runs
+    expect(run!.run).toMatchObject({ status: 'running', clientId: windowId(), storyId: STORY })
+    expect(asks()).toEqual([])
+    expect(here.opened).toHaveLength(1)
+    // One at a time.
+    choose('Claude Code')
+    await vscode.commands.executeCommand('adlc.startRun', { story: storyWith(12, 'Fix') })
+    await here.says('One run at a time')
+    expect(here.platform.runs).toHaveLength(1)
+  })
+
+  it('starts a quick fix, with the workflow and the harness the person picks', async () => {
+    here.platform.workflows.push(workflowWith(2, 'Quick'))
+    here.start()
+    await online()
+    choose('Quick fix', 'Quick', 'GitHub Copilot')
+    vscode.window.showInputBox.mockResolvedValueOnce(' Rename it ')
+    await vscode.commands.executeCommand('adlc.startRun')
+    expect(here.platform.runs[0]!.run).toMatchObject({ prompt: 'Rename it', harness: 'copilot', storyId: null })
+    expect(here.opened[0]!.harness).toBe('copilot')
+  })
+
+  it('offers only the harnesses the project allows', async () => {
+    here.platform.projects[0]!.project.settings = { allowedHarnesses: ['codex'] }
+    here.start()
+    await online()
+    await vscode.commands.executeCommand('adlc.startRun', { story: storyWith(12, 'Fix') })
+    await here.says('no coding agent that the project may use')
+    expect(here.platform.runs).toEqual([])
+  })
+
+  it('offers to sign in when nobody is', async () => {
+    here.platform.tokens.clear()
+    here.start()
+    await vi.waitFor(() => expect(vscode.statusBarItem.text).toContain('Sign in'))
+    await vscode.commands.executeCommand('adlc.startRun')
+    await here.says('Sign in to ADLC to start a run')
+  })
+})
+
+describe('when something is in the way', () => {
+  it('a harness works with step files when its settings are in the repository', async () => {
+    here.folder.git('init', '--quiet')
+    await here.folder.write('.mcp.json', '{}')
+    here.folder.git('add', '.mcp.json')
+    requested()
+    here.reply('Start DEMO-12', 'Start')
+    here.start()
+    await here.says('.mcp.json is in the repository')
+    await vi.waitFor(() => expect(here.opened[0]?.prompt).toContain(`.adlc/runs/${uuid(1)}/next-claude-code.md`))
+    expect(await here.folder.read('.mcp.json')).toBe('{}')
+    await vi.waitFor(async () =>
+      expect(await here.folder.read(`.adlc/runs/${uuid(1)}/next-claude-code.md`)).toContain('Plan this step'),
+    )
+  })
+
+  it('the run goes on after a restart, and asks before it opens a harness', async () => {
+    const run = requested()
+    here.reply('Start DEMO-12', 'Start')
+    here.start()
+    const before = await claudeDoor()
+    await here.restart()
+    // Closing the window put the settings back.
+    await here.says('The next step of DEMO-12 is ready for Claude Code')
+    expect(here.folder.exists('.mcp.json')).toBe(false)
+    expect(here.opened).toHaveLength(1)
+    here.reply('The next step of DEMO-12', 'Continue')
+    await here.restart()
+    await vi.waitFor(() => expect(here.opened).toHaveLength(2))
+    const after = await claudeDoor()
+    expect(after.token).not.toBe(before.token)
+    expect((await callTool(after, TOOLS.nextStep)).text).toContain('Plan this step')
+    expect(run.run.clientId).toBe(windowId())
+  })
+
+  it('signing out takes everything back, and signing in goes on', async () => {
+    requested()
+    here.reply('Start DEMO-12', 'Start')
+    here.start()
+    const door = await claudeDoor()
+    await vscode.commands.executeCommand('adlc.signOut')
+    await vi.waitFor(() => expect(here.folder.exists('.mcp.json')).toBe(false))
+    await expect(callTool(door, TOOLS.nextStep)).rejects.toThrow()
+  })
+
+  it('a run that was cancelled on the web ends here', async () => {
+    const run = requested()
+    here.reply('Start DEMO-12', 'Start')
+    here.start()
+    const door = await claudeDoor()
+    const waiting = callTool(door, TOOLS.nextStep)
+    await waiting
+    run.end('cancelled')
+    tellChanged(run)
+    await here.says('DEMO-12 was cancelled')
+    expect((await callTool(door, TOOLS.nextStep)).text).toContain('The run was cancelled')
+  })
+
+  it('opens the run in the browser, or says that there is none', async () => {
+    here.start()
+    await online()
+    await vscode.commands.executeCommand('adlc.openRun')
+    await here.says('No run is going on')
+    const run = requested()
+    here.reply('Start DEMO-12', 'Start')
+    tellChanged(run)
+    await claudeDoor()
+    await vscode.commands.executeCommand('adlc.openRun')
+    expect(openPages()).toEqual([`https://adlc.example.com/projects/DEMO/workflow/runs/${uuid(1)}`])
+    expect(ME.user.id).toBe(run.run.userId)
+  })
+})

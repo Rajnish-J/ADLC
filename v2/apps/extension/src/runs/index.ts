@@ -1,0 +1,131 @@
+// Runs in VS Code: this window as a place where they can happen, the links to them, and the commands.
+import { randomUUID } from 'node:crypto'
+import { RunClientIdSchema } from '@adlc/contracts'
+import * as vscode from 'vscode'
+import manifest from '../../package.json' with { type: 'json' }
+import { COMMANDS } from '../commands.js'
+import { gitPath } from '../discovery/branch.js'
+import { runPage } from '../links.js'
+import { LoopbackServer } from '../mcp/server.js'
+import { openPage, withPlatform, type PlatformAccess } from '../signIn.js'
+import type { ActiveRunDeps } from './activeRun.js'
+import { WorkFolder } from './folder.js'
+import { GitFiles } from './git.js'
+import { HARNESSES } from './harnesses.js'
+import { RunManager, WINDOW_KEY } from './manager.js'
+import { isInstalled } from './openHarness.js'
+import { startRun, type StoryRef } from './startRun.js'
+import { ChatServer, runUi } from './ui.js'
+import { HarnessWindow } from './window.js'
+import { Wiring, type ChangedConfig } from './wiring.js'
+
+/** As in the manifest. */
+export const MCP_PROVIDER_ID = 'adlc.run'
+const CONFIGS_KEY = 'adlc.changedConfigs'
+/** How long a link waits for the sign-in that is being checked. */
+const CONNECT_WAIT_MS = 10_000
+
+export interface RunsDeps extends PlatformAccess {
+  /** Of this workspace. */
+  memento: vscode.Memento
+}
+
+export interface Runs {
+  manager: RunManager
+  startRun: (story?: StoryRef, instructions?: string) => Promise<boolean>
+  disposables: vscode.Disposable[]
+}
+
+export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
+  const folder = () => vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file')
+  const chatServer = new ChatServer(manifest.version)
+  const place = placeFinder(folder, memento)
+  const call = connection.call.bind(connection) as ActiveRunDeps['call']
+  const harnesses = () => (place() ? HARNESSES.filter(isInstalled).map(({ id }) => id) : [])
+  const window = new HarnessWindow(windowId(memento), call, harnesses)
+  const manager = new RunManager({
+    call,
+    window,
+    server: new LoopbackServer(),
+    ui: runUi(
+      chatServer,
+      () => folder()?.name ?? '',
+      () => connection.webUrl,
+    ),
+    version: manifest.version,
+    place,
+    isFocused: () => vscode.window.state.focused,
+    state: () => connection.state,
+    memento,
+  })
+  const start: Runs['startRun'] = (story, instructions) =>
+    startRun({ connection, ready, runs: manager }, story, instructions)
+
+  const openRun = async () => {
+    const run = manager.activeRun
+    if (!run) return void vscode.window.showInformationMessage('No run is going on in this window.')
+    await withPlatform(
+      { connection, ready },
+      'open the run',
+      async (webUrl) => void (await openPage(runPage(webUrl, run))),
+    )
+  }
+  const connected = async () => {
+    await ready
+    for (let waited = 0; connection.state.status === 'connecting' && waited < CONNECT_WAIT_MS; waited += 100) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+  }
+  const beat = () => void window.beat().catch(() => {})
+  const lookHere = () => {
+    beat()
+    void manager.look()
+  }
+  return {
+    manager,
+    startRun: start,
+    disposables: [
+      chatServer,
+      vscode.lm.registerMcpServerDefinitionProvider(MCP_PROVIDER_ID, chatServer),
+      vscode.commands.registerCommand(COMMANDS.startRun, (node?: { story?: StoryRef }) => start(node?.story)),
+      vscode.commands.registerCommand(COMMANDS.openRun, openRun),
+      vscode.window.registerUriHandler({
+        handleUri: async ({ path, query }) => {
+          if (path !== '/run') return
+          const parameters = new URLSearchParams(query)
+          await connected()
+          await manager.openLink(parameters.get('project'), parameters.get('run'))
+        },
+      }),
+      vscode.extensions.onDidChange(beat),
+      vscode.workspace.onDidGrantWorkspaceTrust(lookHere),
+      vscode.workspace.onDidChangeWorkspaceFolders(lookHere),
+      vscode.window.onDidChangeWindowState(({ focused }) => {
+        if (focused) void manager.look()
+      }),
+    ],
+  }
+}
+
+/** After a restart the same as before it, when the workspace had a run then. The run is for that window only. */
+const windowId = (memento: vscode.Memento) => RunClientIdSchema.safeParse(memento.get(WINDOW_KEY)).data ?? randomUUID()
+
+/** Where a run works: the first open folder. It stays the same object, because it knows what was changed. */
+function placeFinder(folder: () => vscode.WorkspaceFolder | undefined, memento: vscode.Memento) {
+  let found: { root: string; place: Pick<ActiveRunDeps, 'folder' | 'wiring'> } | null = null
+  return () => {
+    const root = folder()?.uri.fsPath
+    if (!root || !vscode.workspace.isTrusted) return null
+    if (found?.root !== root) {
+      const work = new WorkFolder(root)
+      // Each folder of a workspace has its own list, so that none is cleaned up in the wrong one.
+      const key = `${CONFIGS_KEY}:${root}`
+      const store = {
+        get: () => memento.get<ChangedConfig[]>(key, []),
+        set: async (files: ChangedConfig[]) => memento.update(key, files.length > 0 ? files : undefined),
+      }
+      found = { root, place: { folder: work, wiring: new Wiring(work, new GitFiles(root, gitPath), store) } }
+    }
+    return found.place
+  }
+}

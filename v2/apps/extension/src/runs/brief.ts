@@ -1,0 +1,137 @@
+// The texts a harness gets: how to start, what a step asks for, and what to do when there is none.
+import type { HarnessAssignment, RunStatus } from '@adlc/contracts'
+import { PLATFORM_NAME } from '@adlc/core'
+import { TOOLS } from '../mcp/tools.js'
+import { labelOf } from './harnesses.js'
+import { runFolder, type Material } from './material.js'
+
+/** What a harness is told when it asks for its next step. */
+export type Turn =
+  | { kind: 'step'; assignment: HarnessAssignment; material: Material }
+  | { kind: 'handoff'; to: string }
+  /** `isLong`: it asked many times already, and should stop. */
+  | { kind: 'wait'; runStatus: RunStatus; isLong: boolean }
+  | { kind: 'done'; runStatus: RunStatus }
+
+export const stepFile = (runId: string, harness: string) => `${runFolder(runId)}/next-${harness}.md`
+export const resultFile = (runId: string, { id, phase }: Pick<HarnessAssignment, 'id' | 'phase'>) =>
+  `${runFolder(runId)}/${id}/${phase === 'plan' ? 'plan' : 'done'}.md`
+
+/** The first message to a harness. Short, because the person sees it, and the steps say the rest. */
+export function openingPrompt(name: string, runId: string, by: 'tools' | { file: string }): string {
+  const start = `Work on the ${PLATFORM_NAME} run "${name}" (${runId}).`
+  return by === 'tools'
+    ? `${start} Call the ${TOOLS.nextStep} tool to get your step, do what it says, and call it again after every step ` +
+        'you hand in, until it tells you to stop.'
+    : `${start} Read ${by.file}, do what it says, and read it again after every step you hand in, until it tells you ` +
+        'to stop.'
+}
+
+const ENDINGS: Partial<Record<RunStatus, string>> = {
+  completed: 'The run is complete.',
+  failed: 'The run failed.',
+  cancelled: 'The run was cancelled.',
+  expired: 'The run expired.',
+}
+
+/** The step of a turn, or why there is none, without how to go on. */
+export function stepText({ assignment, material }: Extract<Turn, { kind: 'step' }>): string {
+  const { phase, task, approvedPlan, agentSlug, id } = assignment
+  const isPlan = phase === 'plan'
+  const { agentFile, skills } = material
+  const found = skills.filter(({ file }) => file !== null)
+  const missing = skills.filter(({ file }) => file === null).map(({ slug }) => slug)
+  const section = (title: string, body: string) => `## ${title}\n\n${body}`
+  return [
+    `# ${isPlan ? 'Plan this step' : 'Do this step'}`,
+    isPlan
+      ? 'Only make a plan. Read what you need, but change nothing yet: a person may have to approve the plan first.'
+      : approvedPlan === null
+        ? 'Do the task below.'
+        : 'Do the task below by following the approved plan.',
+    `Assignment id: ${id}`,
+    section(
+      'Your role',
+      agentFile === null
+        ? `Work as the agent "${agentSlug}". Its instructions are not available, so use your own judgement.`
+        : `Read ${agentFile} first and work as it says.`,
+    ),
+    ...(skills.length === 0
+      ? []
+      : [
+          section(
+            'Skills',
+            [
+              ...found.map(({ slug, file }) => `- ${slug}: ${file}`),
+              ...(found.length > 0 ? ['', 'Read the ones that fit the task and follow them.'] : []),
+              ...(missing.length > 0 ? [`Not available: ${missing.join(', ')}.`] : []),
+            ].join('\n'),
+          ),
+        ]),
+    section('Task', task),
+    ...(approvedPlan === null ? [] : [section('Approved plan', approvedPlan)]),
+  ].join('\n\n')
+}
+
+/** For a harness that has the tools. */
+export function toolText(turn: Turn): string {
+  if (turn.kind === 'step') {
+    const how =
+      turn.assignment.phase === 'plan'
+        ? `Call ${TOOLS.submitPlan} with the assignment id and your whole plan.`
+        : `Call ${TOOLS.completeStep} with the assignment id and a summary: what you did, and what the next step needs ` +
+          'to know. Name the skills you followed and the files you changed. If the step cannot be done, call it with ' +
+          '`error` instead.'
+    return (
+      `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.\n\n` +
+      `${TOOLS.searchMemory} finds what the team knows about this project, and ${TOOLS.addMemory} writes down what ` +
+      'later work should know.'
+    )
+  }
+  if (turn.kind === 'wait' && !turn.isLong) {
+    return `${waitingFor(turn.runStatus)} Call ${TOOLS.nextStep} again now. It waits for you.`
+  }
+  return endText(turn)
+}
+
+/** For a harness that works with files. */
+export function fileText(turn: Turn, runId: string, harness: string): string {
+  if (turn.kind === 'step') {
+    const { assignment } = turn
+    const file = resultFile(runId, assignment)
+    const how =
+      assignment.phase === 'plan'
+        ? `Write your whole plan to ${file}.`
+        : `Write a summary to ${file}: what you did, and what the next step needs to know. End it with these lines, ` +
+          'as far as they apply:\n\n```text\nSkills used: slug, slug\nChanged files: path, path\n```\n\n' +
+          'If the step cannot be done, write only one line, `Failed: ` and the reason.'
+    return (
+      `${stepText(turn)}\n\n## When you are ready\n\n${how}\n\nWrite the file once, when it is complete. ` +
+      `Then wait a few seconds and read ${stepFile(runId, harness)} again.\n`
+    )
+  }
+  if (turn.kind === 'wait') {
+    return (
+      `${waitingFor(turn.runStatus)} Wait ten seconds and read this file again. If it still says this after a few ` +
+      'times, end your turn. The person will ask you to go on.\n'
+    )
+  }
+  return `${endText(turn)}\n`
+}
+
+const waitingFor = (status: RunStatus) =>
+  status === 'awaiting_approval'
+    ? 'There is no step yet: a person has to approve the plan or the result.'
+    : 'There is no step yet: the run is working on something else.'
+
+function endText(turn: Exclude<Turn, { kind: 'step' }>): string {
+  if (turn.kind === 'done')
+    return `${ENDINGS[turn.runStatus] ?? 'The run is over.'} There is nothing left to do. Stop here.`
+  if (turn.kind === 'handoff') {
+    return (
+      `The next step belongs to ${labelOf(turn.to)}, which takes over now. End your turn here, and do not work on it ` +
+      'yourself.'
+    )
+  }
+  return `${waitingFor(turn.runStatus)} That can take long, so end your turn here. The person will ask you to go on.`
+}
