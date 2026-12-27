@@ -23,7 +23,7 @@ As a new contributor, I want complete v2 docs so that I can run, deploy and exte
 ## Acceptance criteria
 
 - [x] README, INSTALL, USAGE and DEPLOYMENT rewritten for v2.
-- [ ] ADRs: identity/session, AI provider, orchestrator, GitHub integration.
+- [x] ADRs: identity/session, AI provider, orchestrator, GitHub integration.
 - [x] Azure removal note listing what was removed and why.
 - [x] API reference generated from contracts.
 - [x] Docs build/lint passes in CI.

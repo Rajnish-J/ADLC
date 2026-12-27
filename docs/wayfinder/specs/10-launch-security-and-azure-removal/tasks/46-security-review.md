@@ -2,7 +2,7 @@
 issue: 46
 title: "[Launch] Security review"
 url: https://github.com/Rajnish-J/ADLC/issues/46
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#73 [Spec] Launch, security and Azure removal"

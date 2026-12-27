@@ -17,6 +17,8 @@ contracts contain. This work adds that documentation and keeps the parts that ca
 #47 is **not complete** on this branch alone. Its identity and session ADR (0006) is written by #9 in
 [PR #86](https://github.com/Rajnish-J/ADLC/pull/86). #47 closes once both pull requests merge.
 
+**Update, 2026-12-27:** #47 was finished in [Documentation and ADRs for launch](../documentation-adrs-launch/README.md).
+
 ## What was built
 
 ### #47 Documentation and ADRs (`b56581f`)
