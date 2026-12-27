@@ -65,14 +65,14 @@ Delete legacy `apps/`, `packages/`, `services/`, `spike/`, `azure-pipelines.yml`
 ## Acceptance criteria
 
 - [x] The smoke path passes in CI.
-- [ ] Security findings are fixed or ticketed.
+- [x] Security findings are fixed or ticketed.
 - [x] Docs cover run, install, usage and deployment.
 - [ ] A grep gate proves no Azure reference remains.
 
 ## Tasks
 
 - [ ] #45 [Launch] End-to-end smoke path
-- [ ] #46 [Launch] Security review
+- [x] #46 [Launch] Security review
 - [ ] #47 [Launch] Documentation and ADRs
 - [ ] #48 [Launch] Remove Azure and legacy code, cut over to v2
 
