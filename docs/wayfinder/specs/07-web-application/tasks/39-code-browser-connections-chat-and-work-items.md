@@ -2,7 +2,7 @@
 issue: 39
 title: "[Web] Code browser, connections, chat and work items"
 url: https://github.com/Rajnish-J/ADLC/issues/39
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#70 [Spec] Web application"

@@ -15,7 +15,7 @@ What works today:
 - a local Postgres 16 with pgvector, the database schema, migrations and a demo seed;
 - the shared `contracts` package (zod schemas) and its [generated API reference](docs/api/contracts.md);
 - an API with sign-in, tokens, permissions, an audit log and live events, and a web app to sign in and see a project;
-- an orchestrator that answers a health check, and an extension that builds.
+- an orchestrator that answers a health check, and an extension that signs in with an access token.
 
 The rest of the API routes, AI chat, the workflow engine, repository integration and the full web app are planned. Each
 one has its own spec in [`docs/wayfinder/`](docs/wayfinder/README.md).

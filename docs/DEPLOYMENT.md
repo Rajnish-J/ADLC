@@ -14,7 +14,7 @@ process, plus Postgres.
 | API gateway (`apps/api`) | `npm run build -w @adlc/api` → `apps/api/dist/` | `npm run start -w @adlc/api` (`node dist/server.js`) | `127.0.0.1:4000` |
 | Web app (`apps/web`) | `npm run build -w @adlc/web` → `apps/web/.next/` | `npm run start -w @adlc/web` (`next start`) | port 3000 |
 | Orchestrator (`services/orchestrator`) | `uv sync --locked --no-dev` | `uv run python -m app` | `127.0.0.1:4100` |
-| VS Code extension (`apps/extension`) | `npm run build -w adlc-extension` → `dist/extension.cjs` | Installed in VS Code; packaging and publishing are planned | n/a |
+| VS Code extension (`apps/extension`) | `npm run package:extension` → `adlc-extension-<version>.vsix` | Installed in VS Code from the file | n/a |
 | Database | n/a | Postgres 16 with pgvector 0.8 available | your choice |
 
 `npm run build` from `v2/` builds every TypeScript workspace, including the shared `core` and `contracts` packages that
@@ -92,4 +92,5 @@ and it cannot be merged. Either allow administrators to bypass the ruleset for t
   ([#73](https://github.com/Rajnish-J/ADLC/issues/73)).
 - **Security review and threat model** for the web app, API, orchestrator and extension:
   [#46](https://github.com/Rajnish-J/ADLC/issues/46).
-- **Extension packaging and publishing:** [#72](https://github.com/Rajnish-J/ADLC/issues/72).
+- **Extension distribution:** CI does not build the VSIX yet, and marketplace publishing is out of scope of
+  [#72](https://github.com/Rajnish-J/ADLC/issues/72).

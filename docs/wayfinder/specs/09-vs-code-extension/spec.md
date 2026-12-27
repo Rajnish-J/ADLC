@@ -65,14 +65,14 @@ Platform stories view and chat participant use the same API as the web.
 
 ## Acceptance criteria
 
-- [ ] Sign in with a platform PAT, not Microsoft or Azure.
+- [x] Sign in with a platform PAT, not Microsoft or Azure.
 - [ ] Discovery reads the documented project files.
 - [ ] A governed run hands steps to the right harness.
 - [ ] MCP server binds loopback only.
 
 ## Tasks
 
-- [ ] #42 [Extension] Extension skeleton and platform PAT sign-in
+- [x] #42 [Extension] Extension skeleton and platform PAT sign-in
 - [ ] #43 [Extension] Agent and skill discovery plus catalog sync
 - [ ] #44 [Extension] Governed runs, MCP server and platform views
 

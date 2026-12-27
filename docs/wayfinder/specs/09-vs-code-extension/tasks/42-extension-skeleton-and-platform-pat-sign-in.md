@@ -24,11 +24,11 @@ As a developer, I want to sign in to the platform from VS Code with a PAT so tha
 
 ## Acceptance criteria
 
-- [ ] TypeScript extension with esbuild and VSIX packaging.
-- [ ] Sign in with platform URL + PAT; show connection state in the status bar.
-- [ ] Commands: sign in, sign out, open web.
-- [ ] All Microsoft/Entra/Foundry auth code is deleted, not disabled.
-- [ ] Tests cover token storage and connection state.
+- [x] TypeScript extension with esbuild and VSIX packaging.
+- [x] Sign in with platform URL + PAT; show connection state in the status bar.
+- [x] Commands: sign in, sign out, open web.
+- [x] All Microsoft/Entra/Foundry auth code is deleted, not disabled.
+- [x] Tests cover token storage and connection state.
 
 ## Notes
 

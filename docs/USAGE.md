@@ -25,8 +25,17 @@ configured.
 
 ### VS Code extension
 
-`npm run build -w adlc-extension` bundles the extension into `apps/extension/dist/extension.cjs`. It needs VS Code
-1.101 or later. Today it only activates. It has no commands or views yet.
+`npm run package:extension` builds `apps/extension/adlc-extension-<version>.vsix`. The first run downloads the packaging
+tool. Install the file with `code --install-extension <file>`, or with **Extensions: Install from VSIX** in VS Code 1.101
+or later.
+
+1. Create a token in the web app under **Settings → Access tokens**.
+2. Run **ADLC: Sign In** in VS Code. Enter the address of the API (`http://127.0.0.1:4000` in development), then the
+   token. An address that is not on your own computer needs `https`.
+3. The status bar shows the connection. **ADLC: Open Web App** opens the web app, and **ADLC: Sign Out** revokes the
+   token.
+
+There are no views yet. More in the [feature docs](dev/extension-pat-sign-in/README.md).
 
 ### Planned
 
@@ -36,7 +45,7 @@ configured.
 - The workflow engine with durable runs and approvals: [#69](https://github.com/Rajnish-J/ADLC/issues/69).
 - The web app pages: [#70](https://github.com/Rajnish-J/ADLC/issues/70).
 - GitHub repository integration: [#71](https://github.com/Rajnish-J/ADLC/issues/71).
-- Extension views, governed runs and the MCP server: [#72](https://github.com/Rajnish-J/ADLC/issues/72).
+- Extension discovery, views, governed runs and the MCP server: [#72](https://github.com/Rajnish-J/ADLC/issues/72).
 
 ## Demo data
 
