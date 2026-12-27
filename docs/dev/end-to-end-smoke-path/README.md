@@ -11,7 +11,7 @@ code goes only after it passes ([#48](https://github.com/Rajnish-J/ADLC/issues/4
 - Parent spec: [#73 Launch, security and Azure removal](https://github.com/Rajnish-J/ADLC/issues/73)
 - Branches: `feat/end-to-end-smoke-path`, pull request [#130](https://github.com/Rajnish-J/ADLC/pull/130);
   `fix/smoke-path-approval-card`, pull request [#131](https://github.com/Rajnish-J/ADLC/pull/131); and
-  [`fix/smoke-path-local-run`](https://github.com/Rajnish-J/ADLC/tree/fix/smoke-path-local-run)
+  `fix/smoke-path-local-run`, pull request [#141](https://github.com/Rajnish-J/ADLC/pull/141)
 - Guide for running it, with the manual script: [Smoke test](../../SMOKE_TEST.md)
 
 ## What was built
