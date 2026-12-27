@@ -8,7 +8,7 @@ address can fail to prove who it is. Sign-in is limited by the reverse proxy, wh
 
 - Issue: [#132 Limit how often the API, sign-in and chat can be called](https://github.com/Rajnish-J/ADLC/issues/132). It
   stands alone, without a parent spec. The [security review](../../SECURITY_REVIEW.md) (#46) found the gap
-- Branch: `feat/rate-limits`, pull request to follow
+- Branch: `feat/rate-limits`, pull request [#144](https://github.com/Rajnish-J/ADLC/pull/144)
 - How to work with it: [Request limits](../../DEPLOYMENT.md#request-limits) and
   [Reverse proxy](../../DEPLOYMENT.md#reverse-proxy) in DEPLOYMENT
 
