@@ -35,6 +35,7 @@ Commit `1670c29`.
 | Limited routes | `routes.ts` in `apps/api/src/catalog`, `chat`, `memory`, `repos` and `runs` |
 | Settings | `packages/core/src/env.ts`, `.env.example` |
 | Tests | `rateLimit.test.ts`, `rateLimit.db.test.ts` (new), `webhooks.db.test.ts`, `env.test.ts`, `session.test.ts`, `tests/apiProject.ts` |
+| CI | `.gitleaks.toml` (repository root): allows the made-up token of the example below |
 | Docs | `docs/DEPLOYMENT.md`, `INSTALL.md`, `SECURITY_REVIEW.md`, `THREAT_MODEL.md` |
 
 ## Architecture and decisions
