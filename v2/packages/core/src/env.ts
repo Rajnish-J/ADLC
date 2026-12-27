@@ -181,11 +181,24 @@ function readShared(reader: Reader): SharedConfig {
   return config
 }
 
+const ORCHESTRATOR_TOKEN_LENGTH = 32
+
+/** The token is all that protects the orchestrator, so production does not start with one that can be guessed. */
+function checkTokenStrength(reader: Reader, token: string): void {
+  if (reader.optional('NODE_ENV') !== 'production') return
+  if (token && token.length < ORCHESTRATOR_TOKEN_LENGTH) {
+    reader.problems.push(
+      `ORCHESTRATOR_TOKEN must be at least ${ORCHESTRATOR_TOKEN_LENGTH} characters in production (openssl rand -base64 32).`,
+    )
+  }
+}
+
 /** Settings of the API. Throws an EnvError when they are not usable. */
 export function loadApiConfig(env: Env): ApiConfig {
   const reader = new Reader(env)
   const databaseUrl = reader.databaseUrl()
   const orchestratorToken = reader.required('ORCHESTRATOR_TOKEN')
+  checkTokenStrength(reader, orchestratorToken)
   return reader.finish({ databaseUrl, orchestratorToken, ...readShared(reader) })
 }
 

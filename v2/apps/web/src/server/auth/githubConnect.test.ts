@@ -36,7 +36,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const signedIn = async () => (await sessionCookie(WEB, SECRET, SESSION)).split(';')[0]!
+const signedIn = async (session = SESSION) => (await sessionCookie(WEB, SECRET, session)).split(';')[0]!
 
 async function start(query = '') {
   const response = await startGitHubConnect(
@@ -46,9 +46,9 @@ async function start(query = '') {
   return { url, cookie: response.headers.get('set-cookie')!.split(';')[0]!, state: url.searchParams.get('state')! }
 }
 
-async function callback(query: string, cookie: string) {
+async function callback(query: string, cookie: string, session = SESSION) {
   const response = await finishGitHubConnect(
-    new Request(`${CONNECT}/callback?${query}`, { headers: { cookie: `${await signedIn()}; ${cookie}` } }),
+    new Request(`${CONNECT}/callback?${query}`, { headers: { cookie: `${await signedIn(session)}; ${cookie}` } }),
   )
   return new URL(response.headers.get('location')!)
 }
@@ -91,6 +91,20 @@ it('says what went wrong, without calling the API for a bad callback', async () 
   apiResponse = () => Response.json({ error: 'github_account_mismatch', message: 'No.' }, { status: 409 })
   const landed = await callback(`code=abc&state=${state}`, cookie)
   expect(landed.href).toBe(`${WEB}/account?github=github_account_mismatch`)
+})
+
+it('is finished only by the session that started it', async () => {
+  const { cookie, state } = await start()
+  const others = [
+    { sessionId: 'o'.repeat(43), userId: '0b6f3c1e-5d0a-4f4e-9a52-2f7c7f0e8a11' },
+    // The same person, signed in again.
+    { ...SESSION, sessionId: 'n'.repeat(43) },
+  ]
+  for (const other of others) {
+    const landed = await callback(`code=abc&state=${state}`, cookie, other)
+    expect(landed.searchParams.get('github')).toBe('state_invalid')
+  }
+  expect(apiCalls).toEqual([])
 })
 
 it('never returns to another site', async () => {

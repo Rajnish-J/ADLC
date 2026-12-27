@@ -8,6 +8,7 @@ import { mintBearer } from './apiClient.ts'
 import { clearedFlowCookie, CONNECT_COOKIE, FLOW_SECONDS, flowCookie, readFlow } from './flowCookie.ts'
 import { gitHubAuthorizationUrl } from './github.ts'
 import { safeReturnPath } from './returnPath.ts'
+import { sessionHash } from './sessionCookie.ts'
 import { readWebAuth, requestSession } from './webAuth.ts'
 
 const CALLBACK_PATH = '/api/auth/github/connect/callback'
@@ -46,10 +47,12 @@ export async function startGitHubConnect(request: Request): Promise<Response> {
   const { auth, client, webUrl, redirectUri } = settings
   const asked = new URL(request.url).searchParams.get('returnTo')
   const returnTo = asked ? safeReturnPath(asked) : DEFAULT_RETURN
-  if (!(await requestSession(auth, request.headers.get('cookie')))) return signInFirst(webUrl, returnTo)
+  const session = await requestSession(auth, request.headers.get('cookie'))
+  if (!session) return signInFirst(webUrl, returnTo)
   const state = generateState()
   const codeVerifier = generateCodeVerifier()
-  const flow = { provider: 'github' as const, state, codeVerifier, returnTo, startedAt: Date.now() }
+  const sid = sessionHash(session.sessionId)
+  const flow = { provider: 'github' as const, state, codeVerifier, returnTo, startedAt: Date.now(), sid }
   const url = gitHubAuthorizationUrl(client, redirectUri, state, codeVerifier)
   return redirect(url, flowCookie(webUrl, flow, CONNECT_COOKIE))
 }
@@ -79,6 +82,8 @@ export async function finishGitHubConnect(request: Request): Promise<Response> {
   if (params.get('error') || !code) return back('provider_error')
   const session = await requestSession(auth, request.headers.get('cookie'))
   if (!session) return signInFirst(webUrl, flow.returnTo)
+  // Someone else may have signed in to this browser meanwhile. They must not get this GitHub account.
+  if (flow.sid !== sessionHash(session.sessionId)) return back('state_invalid')
 
   try {
     const response = await fetch(new URL(`${API_BASE_PATH}/me/github-authorization`, auth.apiUrl), {

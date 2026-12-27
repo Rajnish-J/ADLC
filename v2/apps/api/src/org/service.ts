@@ -12,6 +12,7 @@ import {
 import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm'
 import { clientOf, recordAudit, type NewAuditEntry } from '../audit/record.js'
 import { assertCan } from '../auth/access.js'
+import { revokeUserSessions } from '../auth/sessions.js'
 import type { Db } from '../db/client.js'
 import { organizationEmailDomains, organizations, users } from '../db/schema.js'
 import { HttpError, notFound } from '../errors.js'
@@ -140,7 +141,10 @@ export async function updateOrgSettings(db: Db, caller: Caller, input: UpdateOrg
   })
 }
 
-/** Makes someone an org admin, or a member again. The organization always keeps at least one admin. */
+/**
+ * Makes someone an org admin, or a member again, and signs them out everywhere. The organization always keeps at least
+ * one admin.
+ */
 export async function setOrgRole(db: Db, caller: Caller, userId: string, orgRole: OrgRole): Promise<User> {
   const { me } = caller
   assertCan(actorFor(me.user), 'org.manage')
@@ -163,6 +167,8 @@ export async function setOrgRole(db: Db, caller: Caller, userId: string, orgRole
       }
     }
     await tx.update(users).set({ orgRole }).where(eq(users.id, userId))
+    // The new role starts with a new sign-in (ADR 0006, Role changes).
+    await revokeUserSessions(tx, userId)
     await record(tx, caller, {
       action: 'user.org_role_changed',
       targetType: 'user',

@@ -147,11 +147,43 @@
     "name": "dev mode is refused in production",
     "env": {
       "DATABASE_URL": "postgres://u:p@db/db",
-      "ORCHESTRATOR_TOKEN": "t",
+      "ORCHESTRATOR_TOKEN": "a-token-of-32-characters-or-more",
       "AUTH_MODE": "dev",
       "NODE_ENV": "production"
     },
     "problems": ["AUTH_MODE=dev needs NODE_ENV to be development or test."]
+  },
+  {
+    "name": "production refuses a token of 31 characters",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "a-token-of-32-characters-or-mor",
+      "NODE_ENV": "production"
+    },
+    "problems": ["ORCHESTRATOR_TOKEN must be at least 32 characters in production (openssl rand -base64 32)."]
+  },
+  {
+    "name": "production takes a token of 32 characters",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "a-token-of-32-characters-or-more",
+      "NODE_ENV": "production"
+    },
+    "problems": [],
+    "notConfigured": [
+      "web sessions",
+      "Google sign-in",
+      "GitHub sign-in",
+      "GitHub App",
+      "GitHub webhooks",
+      "AI",
+      "repo vault"
+    ]
+  },
+  {
+    "name": "production without a token names only what is missing",
+    "env": { "DATABASE_URL": "postgres://u:p@db/db", "NODE_ENV": "production" },
+    "problems": ["ORCHESTRATOR_TOKEN is required."]
   },
   {
     "name": "dev mode is refused when NODE_ENV is not set",

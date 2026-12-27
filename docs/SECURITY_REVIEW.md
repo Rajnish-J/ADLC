@@ -1,0 +1,74 @@
+# Security review
+
+The review of v2 before launch ([#46](https://github.com/Rajnish-J/ADLC/issues/46)), done on 2026-12-27 on `develop` at
+`bbde508`. It is a review of the code against [ADR 0006](adr/0006-identity-linking-and-session-model.md) and
+[ADR 0009](adr/0009-github-integration.md), with the tests as evidence. It is not a penetration test, and sign-in was
+not tried against the real Google and GitHub. The [threat model](THREAT_MODEL.md) explains what the controls are for.
+
+**Result.** Nothing was found that lets someone in without an account, or gives a member the rights of another. Eight
+gaps were fixed. Seven are open as issues, none of them a known way in.
+
+## What was checked
+
+Paths are below `v2/`.
+
+| Area | What holds | Code | Tests |
+| --- | --- | --- | --- |
+| OAuth state and PKCE | Random `state` and PKCE `S256` for both providers. The callback works once, within 10 minutes, for the provider that started it. The redirect address comes from `WEB_URL`, never from the request | `apps/web/src/server/auth/oauthFlow.ts` | `google.test.ts`, `github.test.ts` |
+| Google ID token | Signature, issuer, audience and expiry are checked, and `email_verified` must be true | `google.ts` | `google.test.ts` |
+| Cookie flags | `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, no `Domain`. The session cookie is encrypted (A256GCM). Only local http outside production drops `Secure` | `cookies.ts`, `sessionCookie.ts` | `session.test.ts`, `google.test.ts` |
+| CSRF | One check covers every request that is not GET, HEAD or OPTIONS, compared with `WEB_URL` and never with `Host`. Sign-out is a POST. The API reads no cookies | `apps/web/src/proxy.ts` | `proxy.test.ts`, `session.test.ts` |
+| Session rotation | A sign-in makes a new session and ends the one the browser had. Only the SHA-256 is stored. Expiry is 7 days idle and 30 at most. **Gap:** finding 1 | `apps/api/src/auth/sessions.ts` | `sessions.db.test.ts` |
+| Access token hashing | 32 random bytes, only the SHA-256 is stored, shown once. A fast hash is right here, because the token cannot be guessed. Creating one needs a sign-in from the last 10 minutes | `apps/api/src/auth/tokens.ts` | `tokens.db.test.ts` |
+| Repository token encryption | AES-256-GCM, a random IV for each value, a fixed tag length and a version prefix. `REPO_CREDENTIAL_KEY` must be exactly 32 bytes, so a passphrase is refused. The API never returns a token, not even encrypted | `apps/api/src/repos/cipher.ts`, `connections.ts` | `cipher.test.ts`, `connections.db.test.ts` |
+| MCP binding | `127.0.0.1` only, a random port, a secret for each agent, `Origin` refused and `Host` checked. It stops with the last agent | `apps/extension/src/mcp/server.ts` | `server.test.ts` |
+| Service to service | Ed25519 tokens with one audience for each purpose, and a shared token compared in constant time | `internalToken.ts`, `internalRoutes.ts`, `services/orchestrator/app/security.py` | `internalToken.test.ts`, `test_security.py` |
+| Secrets in the repository | gitleaks over all 237 commits: eight matches, all made-up tokens in tests | `.gitleaks.toml` | CI, `Secret scan` |
+| Dependencies | One high advisory in npm (finding 7), none in Python | `package-lock.json`, `uv.lock` | CI, `Dependency audit` |
+
+v1 kept its repository tokens under the same name, `REPO_CREDENTIAL_KEY`. v2 takes over no data from v1, so use a new
+key.
+
+## Fixed findings
+
+| # | Severity | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | Medium | Changing someone's organization role left their sessions open, against ADR 0006. The new role did apply at once | All of their sessions end in the same transaction. Access tokens stay, with the new role |
+| 2 | Medium | "Connect GitHub" could be finished in another session than the one that started it. On a shared browser, the next person could have got the first one's GitHub account | The flow is tied to the session |
+| 3 | Medium | `ORCHESTRATOR_TOKEN` could be a single character | With `NODE_ENV=production`, both services need at least 32 |
+| 4 | Low | The orchestrator described all its routes at `/docs`, `/redoc` and `/openapi.json` without a token | Switched off |
+| 5 | Low | The web app sent no `X-Content-Type-Options`, `Referrer-Policy` or `Strict-Transport-Security`, and named its framework | Added, and the name removed |
+| 6 | Low | git, and the programs it starts, inherited every secret of the API | The secrets are taken out. A test reads their names from `.env.example`, so a new one cannot be forgotten |
+| 7 | Low here (the advisory says high) | `dompurify` 3.4.17, which `monaco-editor` needs, has two ways around `SAFE_FOR_TEMPLATES` | Overridden with 3.5.2, see below |
+| 8 | Low | CI looked for neither vulnerable packages nor secrets | `security.yml` |
+
+## Open findings
+
+| Severity | Finding | Issue |
+| --- | --- | --- |
+| Medium | No limit on how often the API, sign-in and chat can be called | [#132](https://github.com/Rajnish-J/ADLC/issues/132) |
+| Medium | Nothing enforces the checks on `develop` and `main`, and Dependabot security updates are off | [#138](https://github.com/Rajnish-J/ADLC/issues/138) |
+| Low | No policy for scripts in the web app | [#133](https://github.com/Rajnish-J/ADLC/issues/133) |
+| Low | The runs of a person who loses access stop, but are not cancelled | [#134](https://github.com/Rajnish-J/ADLC/issues/134) |
+| Low | Nobody is told when an access token is created or an account is linked | [#135](https://github.com/Rajnish-J/ADLC/issues/135) |
+| Low | Encrypted GitHub tokens are not bound to their row | [#136](https://github.com/Rajnish-J/ADLC/issues/136) |
+| Low | `ci.yml` names its actions by tag | [#137](https://github.com/Rajnish-J/ADLC/issues/137) |
+
+Look at #132 and #138 before the first production deployment.
+
+## Accepted risks
+
+- **Monaco brings its own DOMPurify.** The editor runs a copy of 3.4.17 inside its package, which the override in finding
+  7 does not replace. The advisories need the option `SAFE_FOR_TEMPLATES`, which Monaco does not set. Take the next
+  Monaco release that updates the copy, and then remove the override.
+- **Development tools with low and moderate advisories.** `esbuild` 0.18 through `drizzle-kit`, and `katex` through
+  `markdownlint-cli2`. Neither is part of what runs in production, and the affected uses (the development server of
+  esbuild, showing untrusted formulas) do not occur here. The CI gate starts at high.
+- **A program of the same user can read the secret of a run** in the settings of the coding agent. Such a program can
+  already do everything that the person can.
+- **When the API cannot be reached at sign-out,** the browser forgets the session, but the row stays until it expires.
+
+## Built later, so not reviewed
+
+ADR 0006 also covers linking and unlinking accounts from Settings, and deleting an account. Neither exists yet. When they
+are built, they must rotate or revoke sessions (`rotateSession`, `revokeUserSessions`) and refuse access tokens.

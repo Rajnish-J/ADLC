@@ -42,7 +42,10 @@ for development only. The rules are the same everywhere ([ADR 0005](adr/0005-env
 
 `v2/.env.example` lists every variable with a comment. For production:
 
-- Use a long random `ORCHESTRATOR_TOKEN`, shared by the API and the orchestrator only.
+- Set `NODE_ENV=production` for the API and the orchestrator. They then refuse to start with an `ORCHESTRATOR_TOKEN`
+  shorter than 32 characters.
+- Generate `ORCHESTRATOR_TOKEN` with `openssl rand -base64 32`. Only the API and the orchestrator get it. Keep the
+  orchestrator's port off the public network: the token is all that protects it.
 - Generate `AUTH_SESSION_SECRET` and `REPO_CREDENTIAL_KEY` with `openssl rand -base64 32`. Keep them in your platform's
   secret store, not in files.
 - Keep `GITHUB_APP_PRIVATE_KEY` in the secret store too. The API host needs `git`, to copy repositories.
@@ -64,23 +67,36 @@ for development only. The rules are the same everywhere ([ADR 0005](adr/0005-env
 ## Continuous integration
 
 [`ci.yml`](../.github/workflows/ci.yml) runs on every pull request, and on pushes to `main`, that change `v2/`, the docs
-or the workflow itself. It has three jobs:
+or the workflow itself. It has four jobs:
 
 | Job | Steps |
 | --- | --- |
 | **JavaScript** | `npm ci`, lint, type-check, test, build; migrate and seed twice against Postgres 16 + pgvector; database tests; a check that every schema change has a migration |
+| **Browser** | Playwright against the web app, the API and the orchestrator, with a fake AI provider |
 | **Python** | `uv sync --locked`, ruff, ruff format, mypy and pytest for the orchestrator |
 | **Docs** | markdownlint over the v2 docs, a check that [`docs/api/contracts.md`](api/contracts.md) matches the contracts, and an offline link check |
 
+[`security.yml`](../.github/workflows/security.yml) runs on every pull request whatever it changes, on pushes to `main`,
+and every week, because new advisories appear for packages that did not change. GitHub starts the weekly run only from
+the default branch. It has two jobs:
+
+| Job | Steps |
+| --- | --- |
+| **Dependency audit** | `npm audit` fails on high and critical advisories; `uv audit` fails on any known vulnerability |
+| **Secret scan** | gitleaks over the whole history, with the exact values it may ignore in [`.gitleaks.toml`](../.gitleaks.toml) |
+
+A new advisory can fail a pull request that has nothing to do with it. Update the package, or override it in
+`v2/package.json`. If there is no fix, record the risk in the [security review](SECURITY_REVIEW.md).
+
 ### Branch protection
 
-This is not set up yet. In **Settings → Rules → Rulesets**, add a ruleset for `develop` and `main` that:
+This is not set up yet ([#138](https://github.com/Rajnish-J/ADLC/issues/138)). In **Settings → Rules → Rulesets**, add a ruleset for `develop` and `main` that:
 
 - requires a pull request before merging;
-- requires the status checks `JavaScript`, `Python` and `Docs`;
+- requires the status checks `JavaScript`, `Browser`, `Python`, `Docs`, `Dependency audit` and `Secret scan`;
 - blocks force pushes and deletions.
 
-A pull request that changes nothing in the paths above does not start the workflow, so its required checks stay pending
+A pull request that changes nothing in the paths above does not start `ci.yml`, so its required checks stay pending
 and it cannot be merged. Either allow administrators to bypass the ruleset for those pull requests, or remove the
 `paths` filter from `pull_request` before you require the checks.
 
@@ -90,7 +106,6 @@ and it cannot be merged. Either allow administrators to bypass the ruleset for t
   vendor-neutral either way.
 - **Container images and a release pipeline:** part of the launch spec
   ([#73](https://github.com/Rajnish-J/ADLC/issues/73)).
-- **Security review and threat model** for the web app, API, orchestrator and extension:
-  [#46](https://github.com/Rajnish-J/ADLC/issues/46).
+- **Security hardening** that is still open: see the [security review](SECURITY_REVIEW.md#open-findings).
 - **Extension distribution:** CI does not build the VSIX yet, and marketplace publishing is out of scope of
   [#72](https://github.com/Rajnish-J/ADLC/issues/72).

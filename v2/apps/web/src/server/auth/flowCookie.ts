@@ -13,6 +13,8 @@ const FlowSchema = z.object({
   returnTo: z.string(),
   /** In milliseconds. The browser also drops the cookie, but only the server's own check counts. */
   startedAt: z.number(),
+  /** The hash of the session that started it, for a flow that only that session may finish. */
+  sid: z.string().optional(),
 })
 export type Flow = z.infer<typeof FlowSchema>
 

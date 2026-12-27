@@ -44,6 +44,8 @@ npm run dev:api        # then open http://127.0.0.1:4000/health
 | [INSTALL](docs/INSTALL.md) | Prerequisites, first setup, environment variables, troubleshooting |
 | [USAGE](docs/USAGE.md) | Running the services, the demo data, schema changes, tests and checks |
 | [DEPLOYMENT](docs/DEPLOYMENT.md) | Building, configuring and running v2 outside a laptop, CI and branch protection |
+| [Threat model](docs/THREAT_MODEL.md) | What v2 protects, from whom, and what is left to risk |
+| [Security review](docs/SECURITY_REVIEW.md) | What was checked before launch, what was fixed and what is open |
 | [Architecture decisions](docs/adr/README.md) | Why v2 is built the way it is |
 | [API reference](docs/api/contracts.md) | The shared contracts, generated from `v2/packages/contracts` |
 | [Removed in v2](docs/removed-in-v2.md) | What v1 code tied to one cloud vendor was removed, and why |
