@@ -114,4 +114,5 @@ Then start the API with `npm run dev:api` and open `http://127.0.0.1:4000/health
 | A service exits with `Invalid environment:` | A required variable is missing, or an optional feature is only partly set. The message lists every problem. Fix `.env` or your shell variables. |
 | `db:migrate` cannot connect | `DATABASE_URL` in `.env` is wrong, or the host cannot be reached. Check the URL, including `sslmode=require`, and your network. |
 | `dev:orchestrator` says `uv: command not found` | Install [uv](https://docs.astral.sh/uv/) and run `uv sync` in `v2/services/orchestrator`. |
+| On Windows, `dev:orchestrator` says `no pq wrapper available` and `An Application Control policy has blocked this file` | Smart App Control blocks the PostgreSQL client library of the database driver. Use the one of an installed PostgreSQL, see [Smoke test](SMOKE_TEST.md#when-it-fails). |
 | Type errors about `@adlc/contracts` or `@adlc/core` | The shared packages are not built. Root scripts build them first; on their own, run `npm run build:packages`. |

@@ -2,7 +2,7 @@
 issue: 47
 title: "[Launch] Documentation and ADRs"
 url: https://github.com/Rajnish-J/ADLC/issues/47
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#73 [Spec] Launch, security and Azure removal"

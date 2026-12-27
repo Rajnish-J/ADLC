@@ -39,8 +39,17 @@ A server that ran before the tests started has no log there. The next run emptie
 `playwright-report` artifact of the run, for 7 days, also when a test passed only on its second try.
 
 If the orchestrator does not start on Windows, read `test-results/logs/orchestrator.log`. "An Application Control policy
-has blocked this file" means that Smart App Control blocks its database driver. The tests cannot run on that computer
-then; use CI.
+has blocked this file" means that Smart App Control blocks the PostgreSQL client library that comes with its database
+driver. The driver also works with the library of an installed [PostgreSQL](https://www.postgresql.org/download/windows/).
+Put its `bin` folder on `PATH`, in the same PowerShell window:
+
+```powershell
+$env:PATH = "C:\Program Files\PostgreSQL\17\bin;$env:PATH"
+npm run test:smoke
+```
+
+Only the library is used, not the server that is installed with it: the tests still use the database in `DATABASE_URL`.
+Smart App Control stays on. If it blocks this library too, use CI.
 
 ## Manual: a coding agent in VS Code
 
