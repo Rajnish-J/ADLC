@@ -2,7 +2,7 @@
 issue: 44
 title: "[Extension] Governed runs, MCP server and platform views"
 url: https://github.com/Rajnish-J/ADLC/issues/44
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#72 [Spec] VS Code extension"

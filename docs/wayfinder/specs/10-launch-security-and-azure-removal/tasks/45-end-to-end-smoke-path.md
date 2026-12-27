@@ -26,11 +26,11 @@ As a maintainer, I want an end-to-end smoke path so that I know the rebuild actu
 
 ## Acceptance criteria
 
-- [ ] Automated test: sign in, create project, create story, start run, approve step, complete.
-- [ ] Playwright covers the web path; API test covers the orchestrator path.
+- [x] Automated test: sign in, create project, create story, start run, approve step, complete.
+- [x] Playwright covers the web path; API test covers the orchestrator path.
 - [ ] Runs in CI against the GitHub Actions Postgres service, and locally against the hosted Postgres in `DATABASE_URL` (no Docker without the owner's permission).
-- [ ] A manual script is documented for the extension harness.
-- [ ] Failures produce artifacts (screenshots, logs).
+- [x] A manual script is documented for the extension harness.
+- [x] Failures produce artifacts (screenshots, logs).
 
 ## Notes
 
