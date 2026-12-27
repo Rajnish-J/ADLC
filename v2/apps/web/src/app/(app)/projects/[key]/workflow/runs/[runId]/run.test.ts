@@ -281,3 +281,11 @@ it.each([
 ])('says how long it took until %s: %s', (to, expected) => {
   expect(duration(at('09:00:00'), at(to))).toBe(expected)
 })
+
+it('offers to open a waiting run in VS Code, to the person who started it', () => {
+  const link = 'href="vscode://adlc.adlc-extension/run?project=DEMO&amp;run=r1"'
+  const mine = { status: 'requested', userId: 'me', startedAt: null } as const
+  expect(view({ run: run(mine) })).toContain(link)
+  expect(view({ run: run({ ...mine, userId: 'ada' }) })).not.toContain('vscode://')
+  expect(view({ run: run({ ...mine, status: 'running' }) })).not.toContain('vscode://')
+})

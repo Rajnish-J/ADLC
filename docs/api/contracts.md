@@ -25315,6 +25315,20 @@ One person's opinion of a run.
 
 </details>
 
+### EXTENSION_ID
+
+The VS Code extension of the platform: its publisher and its name.
+
+```json
+"adlc.adlc-extension"
+```
+
+### runLinkFor()
+
+Opens a run that waits for VS Code there. The extension asks the person before it starts anything.
+
+A helper function. See the source for its signature.
+
 ### RunClientIdSchema
 
 The VS Code window a run is for.

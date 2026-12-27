@@ -27,26 +27,43 @@ export class ThemeColor {
 }
 export interface FakeUri {
   path: string
+  scheme: string
+  fsPath: string
   toString(): string
 }
-const fileUri = (path: string): FakeUri => ({ path, toString: () => `file://${path}` })
+const fileUri = (path: string): FakeUri => ({
+  path,
+  scheme: 'file',
+  fsPath: path.replace(/^\/(?=[A-Za-z]:)/, ''),
+  toString: () => `file://${path}`,
+})
 export const Uri = {
-  parse: (value: string) => ({ toString: () => value }),
+  parse: (value: string) => {
+    const { protocol, pathname, search } = new URL(value)
+    return { scheme: protocol.slice(0, -1), path: pathname, query: search.slice(1), toString: () => value }
+  },
   file: fileUri,
   joinPath: (base: FakeUri, ...parts: string[]) => fileUri([base.path, ...parts].join('/')),
 }
-export const env = { openExternal: vi.fn(async () => true) }
+export const env = {
+  openExternal: vi.fn(async () => true),
+  uriScheme: 'vscode',
+  clipboard: { writeText: vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined) },
+}
 
-const registered = new Map<string, () => unknown>()
+type Run = (...args: never[]) => unknown
+const registered = new Map<string, Run>()
+/** What VS Code itself and other extensions bring. */
+export const otherCommands = new Map<string, Run>([['setContext', () => {}]])
 export const commands = {
-  registerCommand: (id: string, run: () => unknown) => {
+  registerCommand: (id: string, run: Run) => {
     registered.set(id, run)
     return { dispose: () => void registered.delete(id) }
   },
-  executeCommand: async (id: string) => {
-    const run = registered.get(id)
+  executeCommand: async (id: string, ...args: unknown[]) => {
+    const run = registered.get(id) ?? otherCommands.get(id)
     if (!run) throw new Error(`command '${id}' not found`)
-    return run()
+    return run(...(args as never[]))
   },
 }
 
@@ -65,7 +82,10 @@ export const treeProviders = new Map<string, unknown>()
 
 const windowState = new Emitter<{ focused: boolean }>()
 /** Tells the extension that the window got or lost the focus. */
-export const setFocused = (focused: boolean) => windowState.fire({ focused })
+export const setFocused = (focused: boolean) => {
+  window.state.focused = focused
+  windowState.fire({ focused })
+}
 
 export interface InputBox {
   title?: string
@@ -76,21 +96,32 @@ export interface InputBox {
 
 // Undefined is what VS Code gives when the person closes the box or the message.
 type Ask<Args extends unknown[]> = (...args: Args) => Promise<string | undefined>
-const message = () => vi.fn<Ask<[message: string, ...items: string[]]>>().mockResolvedValue(undefined)
+type MessageOptions = { modal: boolean; detail: string }
+const message = () => vi.fn<Ask<[message: string, ...rest: (string | MessageOptions)[]]>>().mockResolvedValue(undefined)
 export interface PickItem {
   label: string
   description?: string
 }
 
+interface UriHandler {
+  handleUri(uri: ReturnType<typeof Uri.parse>): unknown
+}
+let uriHandler: UriHandler | undefined
+/** Opens a `vscode://` link to this extension. */
+export const openLink = async (link: string) => uriHandler?.handleUri(Uri.parse(link))
+
 export const window = {
+  state: { focused: true },
+  registerUriHandler: (handler: UriHandler) => {
+    uriHandler = handler
+    return { dispose: () => void (uriHandler = undefined) }
+  },
   createStatusBarItem: () => statusBarItem,
   onDidChangeWindowState: windowState.event,
   withProgress: <T>(...[, task]: [options: unknown, task: () => Promise<T>]) => task(),
   showInputBox: vi.fn<Ask<[options: InputBox]>>().mockResolvedValue(undefined),
   showInformationMessage: message(),
-  showWarningMessage: vi
-    .fn<Ask<[message: string, ...rest: (string | { modal: boolean; detail: string })[]]>>()
-    .mockResolvedValue(undefined),
+  showWarningMessage: message(),
   showQuickPick: vi
     .fn<(items: PickItem[], options: { placeHolder: string }) => Promise<PickItem | undefined>>()
     .mockResolvedValue(undefined),
@@ -133,7 +164,10 @@ const existing = ({ path }: FakeUri): Uint8Array => {
   return bytes
 }
 
+const trusted = new Emitter<void>()
 export const workspace = {
+  isTrusted: true,
+  onDidGrantWorkspaceTrust: trusted.event,
   workspaceFolders: undefined as FakeFolder[] | undefined,
   onDidChangeWorkspaceFolders: foldersChanged.event,
   findFiles: vi.fn(async (include: RelativePattern, exclude: string) => {
@@ -174,6 +208,15 @@ export function openFolders(folders: Record<string, Record<string, string | Uint
   workspace.workspaceFolders = opened.length > 0 ? opened : undefined
   foldersChanged.fire()
   return opened
+}
+/** Opens a folder that is really on this computer. The extension's own files are read and written there. */
+export function openRealFolder(name: string, fsPath: string): void {
+  workspace.workspaceFolders = [{ name, uri: fileUri(fsPath.replaceAll('\\', '/').replace(/^(?!\/)/, '/')) }]
+  foldersChanged.fire()
+}
+export function trustWorkspace(): void {
+  workspace.isTrusted = true
+  trusted.fire()
 }
 const toBytes = (content: string | Uint8Array) =>
   typeof content === 'string' ? new TextEncoder().encode(content) : content
@@ -228,6 +271,8 @@ export class ThemeIcon {
   ) {}
 }
 export class TreeItem {
+  id?: string
+  contextValue?: string
   description?: string
   tooltip?: string
   iconPath?: ThemeIcon
@@ -240,15 +285,60 @@ export class TreeItem {
 
 /** The branch the Git extension reports. Null: there is no Git extension. */
 export const git = { branch: 'main' as string | undefined | null }
+/** The ids of the other extensions that are there. */
+export const installed = new Set<string>()
+const extensionsChanged = new Emitter<void>()
+export function installExtension(id: string): void {
+  installed.add(id)
+  extensionsChanged.fire()
+}
 export const extensions = {
-  getExtension: () =>
-    git.branch === null
-      ? undefined
-      : {
-          activate: async () => ({
-            getAPI: () => ({ getRepository: () => ({ state: { HEAD: { name: git.branch } } }) }),
-          }),
-        },
+  onDidChange: extensionsChanged.event,
+  getExtension: (id: string) => {
+    if (id !== 'vscode.git') return installed.has(id) ? { id } : undefined
+    if (git.branch === null) return undefined
+    return {
+      activate: async () => ({
+        getAPI: () => ({
+          git: { path: 'git' },
+          getRepository: () => ({ state: { HEAD: { name: git.branch } } }),
+        }),
+      }),
+    }
+  },
+}
+
+// Agents and chat
+
+export class McpHttpServerDefinition {
+  constructor(
+    readonly label: string,
+    readonly uri: { toString(): string },
+    readonly headers: Record<string, string> = {},
+    readonly version?: string,
+  ) {}
+}
+export interface McpProvider {
+  onDidChangeMcpServerDefinitions: (listener: () => void) => { dispose(): void }
+  provideMcpServerDefinitions(): McpHttpServerDefinition[]
+}
+/** By their id. */
+export const mcpProviders = new Map<string, McpProvider>()
+export const lm = {
+  registerMcpServerDefinitionProvider: (id: string, provider: McpProvider) => {
+    mcpProviders.set(id, provider)
+    return { dispose: () => void mcpProviders.delete(id) }
+  },
+}
+
+type ChatHandler = (request: unknown, context: unknown, stream: unknown, token: unknown) => Promise<unknown>
+/** By their id. */
+export const chatParticipants = new Map<string, ChatHandler>()
+export const chat = {
+  createChatParticipant: (id: string, handler: ChatHandler) => {
+    chatParticipants.set(id, handler)
+    return { iconPath: undefined as unknown, dispose: () => void chatParticipants.delete(id) }
+  },
 }
 
 export const registeredCommands = () => [...registered.keys()]
@@ -276,7 +366,9 @@ export function fakeContext(secrets = new FakeSecrets()) {
   const state = new Map<string, unknown>()
   const memento = {
     get: (key: string, fallback?: unknown) => (state.has(key) ? state.get(key) : fallback),
-    update: async (key: string, value: unknown) => void state.set(key, value),
+    // As VS Code does: undefined removes the key.
+    update: async (key: string, value: unknown) =>
+      void (value === undefined ? state.delete(key) : state.set(key, value)),
   }
   return {
     secrets,

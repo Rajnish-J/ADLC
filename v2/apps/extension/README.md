@@ -1,6 +1,7 @@
 # ADLC for VS Code
 
-Connects VS Code to your ADLC platform, and shows and syncs the agents and skills your project defines.
+Connects VS Code to your ADLC platform: work on governed runs with your coding agent, follow your stories, talk to the
+platform's assistants, and sync the agents and skills your project defines.
 
 ## Sign in
 
@@ -10,6 +11,60 @@ Connects VS Code to your ADLC platform, and shows and syncs the agents and skill
 
 The URL must use `https`, except for an address on your own computer. The status bar shows the connection. VS Code keeps
 the URL and the token in its secret storage, not in your settings.
+
+## Runs
+
+A run takes a story, or a quick fix, through a workflow. The platform decides what comes next. Your coding agent does the
+steps in your folder: it plans, waits for the approval when the workflow wants one, and does the work.
+
+Start a run in one of these ways:
+
+- In the **Stories** view, select the play button of a story, or run **ADLC: Start Run**.
+- In the web app, start a run. VS Code asks whether to start it here. If it does not, select **Open in VS Code** on the
+  page of the run. A run waits two minutes for VS Code.
+- In the chat, write `@adlc /run DEMO-12`.
+
+You need an open folder that you trust, and a coding agent in VS Code. A window works on one run at a time. Runs that were
+started elsewhere never begin without your yes. When a plan waits for approval, **Review in browser** opens the run.
+
+ADLC opens the coding agent with its first message. In Claude Code you send it yourself. For most others the message is
+copied, and you paste it.
+
+### Coding agents
+
+| Coding agent                                 | Gets its steps by | Tool calls and skills seen | Changed files           |
+| -------------------------------------------- | ----------------- | -------------------------- | ----------------------- |
+| Claude Code                                  | MCP tools         | yes, by hooks              | seen by hooks           |
+| GitHub Copilot, Codex                        | MCP tools         | no                         | what the agent declares |
+| Cline, Roo Code, Kilo Code, Continue, Gemini | step files        | no                         | what the agent declares |
+
+The MCP tools are `adlc_next_step`, `adlc_submit_plan`, `adlc_complete_step`, `adlc_search_memory` and
+`adlc_add_memory`. Agents with step files have no memory tools. No agent reports its model or its tokens.
+
+### What a run changes on your computer
+
+- The MCP server listens on `127.0.0.1` only, on a random port, and only during a run. Each agent needs its own secret.
+- For Claude Code, ADLC adds entries to `.mcp.json` and `.claude/settings.local.json`; for Codex, to
+  `.codex/config.toml`. They are taken out after the run, and when you close the window. During the run, git ignores
+  these files through `.git/info/exclude`.
+- A settings file that is in your repository is never touched. The agent then works with step files. So it does when it
+  does not find the tools and you select **Use step files**.
+- Step files, and the instructions of agents and skills, are in `.adlc/runs`, which git ignores. The next run deletes
+  them.
+- Codex reads its settings only in a folder that it trusts.
+
+## Stories
+
+The Stories view shows the open stories assigned to you, then the board of each project. It follows what others change.
+Select a story to open it in the web app.
+
+## Chat
+
+`@adlc` answers questions about your projects, stories, runs and memory, and prepares drafts. A change it wants to make is
+shown first, and happens only when you approve it. The conversation is in the web app too.
+
+- `@adlc /stories` lists your open stories.
+- `@adlc /run DEMO-12` starts a run. Text after the key goes to the agent as instructions.
 
 ## Agents and skills
 
@@ -39,6 +94,9 @@ Problems panel. When two files define an agent or a skill of the same name, the 
 
 | Command                             | What it does                                                |
 | ----------------------------------- | ----------------------------------------------------------- |
+| **ADLC: Start Run**                 | Starts a run on a story or a quick fix, in this window      |
+| **ADLC: Open Run in Browser**       | Opens the run of this window in the web app                 |
+| **ADLC: Refresh Stories**           | Reads the stories again                                     |
 | **ADLC: Sync Agents and Skills**    | Sends the agents and skills of the open folder to a project |
 | **ADLC: Refresh Agents and Skills** | Reads the files again                                       |
 | **ADLC: Sign In**                   | Signs in with a platform URL and a personal access token    |

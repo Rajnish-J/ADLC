@@ -1,3 +1,4 @@
+import { EXTENSION_ID } from '@adlc/contracts'
 import type { ExtensionContext } from 'vscode'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import manifest from '../package.json' with { type: 'json' }
@@ -44,6 +45,15 @@ it('registers every command of the manifest, and no other', () => {
   start()
   const contributed = manifest.contributes.commands.map(({ command }) => command)
   expect(vscode.registeredCommands().sort()).toEqual([...contributed].sort())
+})
+
+it('registers the view, the chat and the server of the manifest, and has the id that links use', () => {
+  start()
+  const { views, chatParticipants, mcpServerDefinitionProviders } = manifest.contributes
+  expect([...vscode.treeProviders.keys()].sort()).toEqual(views.adlc.map(({ id }) => id).sort())
+  expect([...vscode.chatParticipants.keys()]).toEqual(chatParticipants.map(({ id }) => id))
+  expect([...vscode.mcpProviders.keys()]).toEqual(mcpServerDefinitionProviders.map(({ id }) => id))
+  expect(`${manifest.publisher}.${manifest.name}`).toBe(EXTENSION_ID)
 })
 
 describe('sign in', () => {

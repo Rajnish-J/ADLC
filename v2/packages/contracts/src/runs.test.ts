@@ -3,11 +3,13 @@ import {
   CATALOG_SOURCES,
   CatalogSourceSchema,
   ChangedFileSchema,
+  EXTENSION_ID,
   HarnessWindowInputSchema,
   NextAssignmentSchema,
   SubmitAssignmentInputSchema,
   RUN_STATUSES,
   RunCommitSchema,
+  runLinkFor,
   RunDriverSchema,
   RunEventSchema,
   RunOriginSchema,
@@ -144,4 +146,11 @@ describe('the harness protocol', () => {
     }
     expect(NextAssignmentSchema.safeParse({ status: 'assignment' }).success).toBe(false)
   })
+})
+
+it('makes a link that opens a run in the extension', () => {
+  const link = new URL(runLinkFor('DEMO', event.runId))
+  expect([link.protocol, link.host, link.pathname]).toEqual(['vscode:', EXTENSION_ID, '/run'])
+  expect(Object.fromEntries(link.searchParams)).toEqual({ project: 'DEMO', run: event.runId })
+  expect(runLinkFor('A&run=x', '1#2')).toBe('vscode://adlc.adlc-extension/run?project=A%26run%3Dx&run=1%232')
 })

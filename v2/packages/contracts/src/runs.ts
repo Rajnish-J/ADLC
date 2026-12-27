@@ -242,6 +242,14 @@ export type RunFeedback = z.infer<typeof RunFeedbackSchema>
 
 // The gateway's run endpoints (/api/v1/projects/:key/runs).
 
+/** The VS Code extension of the platform: its publisher and its name. */
+export const EXTENSION_ID = 'adlc.adlc-extension'
+
+/** Opens a run that waits for VS Code there. The extension asks the person before it starts anything. */
+export function runLinkFor(projectKey: string, runId: string): string {
+  return `vscode://${EXTENSION_ID}/run?project=${encodeURIComponent(projectKey)}&run=${encodeURIComponent(runId)}`
+}
+
 /** The VS Code window a run is for. */
 export const RunClientIdSchema = z.string().regex(/^[\w-]{8,64}$/)
 

@@ -2,7 +2,7 @@
 issue: 43
 title: "[Extension] Agent and skill discovery plus catalog sync"
 url: https://github.com/Rajnish-J/ADLC/issues/43
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#72 [Spec] VS Code extension"
