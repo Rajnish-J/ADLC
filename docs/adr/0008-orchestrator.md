@@ -28,8 +28,9 @@ Paths are below `v2/services/orchestrator/app/`.
 - **Only the API gateway calls it.** Every call carries the shared `ORCHESTRATOR_TOKEN` (required by both services,
   [ADR 0005](0005-environment-loading.md)) and the id of the user it is for. Clients never reach the orchestrator
   directly.
-- **It is the only writer of runs and of the catalog** (agents, skills and workflows). The gateway reads those tables and
-  forwards changes. The seed is the one exception: it writes the built-in agents and workflows.
+- **It writes the runs, and every change to the catalog** (agents, skills and workflows). The gateway reads those tables
+  and forwards changes. What the platform ships with is the exception: the seed writes the built-in agents and workflow
+  templates, and the API gives a new project its starting workflows and switches on the built-in agents.
 - **Permissions are checked in the gateway, and for the catalog again here** (`catalog/access.py`), with rules generated
   from the matrix of [ADR 0010](0010-role-based-access-control.md). For runs, the gateway's check is the only one. Only
   the gateway writes the audit log.

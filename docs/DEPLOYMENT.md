@@ -68,7 +68,7 @@ for development only. The rules are the same everywhere ([ADR 0005](adr/0005-env
 - Apply migrations before a new API version starts: `npm run db:migrate -w @adlc/api` with `DATABASE_URL` set. It is
   safe to run again and applies only what is missing.
 - Do not run `db:seed` in production. It creates demo users and a demo project. It is also the only thing that creates an
-  organization and the built-in agents and workflows: see [below](#open-before-production).
+  organization and the built-in agents: see [below](#open-before-production).
 - Back up the database before each migration. Migrations go forward only.
 
 ## Continuous integration
@@ -109,9 +109,9 @@ and it cannot be merged. Either allow administrators to bypass the ruleset for t
 
 ## Open before production
 
-- **First organization:** nothing but the demo seed creates an organization, its first admin, or the built-in agents and
-  workflows. Sign-up needs an organization with an allowed domain or an invitation, so a new database has to be prepared
-  by hand until there is a command for it.
+- **First organization:** nothing but the demo seed creates an organization, its first admin, or the built-in agents. A new
+  project does get its starting workflows, but they need those agents. Sign-up needs an organization with an allowed
+  domain or an invitation, so a new database has to be prepared by hand until there is a command for it.
 - **Hosting target:** open until the multi-cloud decision on the [map](wayfinder/map.md) is made. The services stay
   vendor-neutral either way.
 - **Container images** for the API and the web app, and a release pipeline.
