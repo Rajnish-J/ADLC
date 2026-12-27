@@ -12,21 +12,44 @@ export interface SourceFile {
   content: string
 }
 
+/** A definition, and the files that define the same agent or skill again. */
+export interface Found {
+  definition: Definition
+  /** They are not used. In the order of preference. */
+  duplicates: Definition[]
+}
+
+export interface Inspection {
+  /** Sorted by path. */
+  found: Found[]
+  /** The files that could not be parsed, sorted by path. */
+  skipped: Definition[]
+}
+
+const byPath = (a: Definition, b: Definition) => (a.sourcePath < b.sourcePath ? -1 : 1)
+
 /**
- * The definitions in these files, sorted by path. Files no adapter reads and files that cannot be parsed are left
- * out. An agent and a skill may share a name; two of one kind may not, and the preferred convention wins.
+ * Everything these files define. Files no adapter reads are left out. An agent and a skill may share a name; two of
+ * one kind may not, and the preferred convention wins.
  */
-export function discover(files: readonly SourceFile[]): Definition[] {
+export function inspect(files: readonly SourceFile[]): Inspection {
   const rank = (definition: Definition) => ADAPTERS.findIndex(({ kind }) => kind === definition.sourceKind)
-  const found = files
-    .flatMap(({ path, content }) => adapterFor(path)?.parse(path, content) ?? [])
-    .filter((definition) => definition.status !== 'skipped')
-    .sort((a, b) => rank(a) - rank(b) || (a.sourcePath < b.sourcePath ? -1 : 1))
-  const byName = new Map<string, Definition>()
-  for (const definition of found) {
+  const all = files.flatMap(({ path, content }) => adapterFor(path)?.parse(path, content) ?? [])
+  const usable = all.filter(({ status }) => status !== 'skipped').sort((a, b) => rank(a) - rank(b) || byPath(a, b))
+  const byName = new Map<string, Found>()
+  for (const definition of usable) {
     const name = slug(definition.name)
     const key = `${kindOf(definition.sourceKind)}:${name || definition.sourcePath}`
-    if (!byName.has(key)) byName.set(key, definition)
+    const first = byName.get(key)
+    if (first) first.duplicates.push(definition)
+    else byName.set(key, { definition, duplicates: [] })
   }
-  return [...byName.values()].sort((a, b) => (a.sourcePath < b.sourcePath ? -1 : 1))
+  return {
+    found: [...byName.values()].sort((a, b) => byPath(a.definition, b.definition)),
+    skipped: all.filter(({ status }) => status === 'skipped').sort(byPath),
+  }
 }
+
+/** The definitions in these files, sorted by path, without the files that cannot be parsed and the duplicates. */
+export const discover = (files: readonly SourceFile[]): Definition[] =>
+  inspect(files).found.map(({ definition }) => definition)

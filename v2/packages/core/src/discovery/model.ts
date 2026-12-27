@@ -10,6 +10,15 @@ export const SOURCE_KINDS = [
 ] as const
 export type SourceKind = (typeof SOURCE_KINDS)[number]
 
+export const SOURCE_LABELS: Record<SourceKind, string> = {
+  'claude-agent': 'Claude agents',
+  'claude-skill': 'Claude skills',
+  'agents-md': 'AGENTS.md',
+  'agent-yaml': 'agent.yaml',
+  'copilot-agent': 'GitHub agents',
+  'cursor-rules': 'Cursor rules',
+}
+
 /** `skipped`: the file could not be read. `needs-attention`: read, but something is missing. */
 export type DiscoveryStatus = 'valid' | 'skipped' | 'needs-attention'
 

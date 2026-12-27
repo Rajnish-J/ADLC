@@ -1,5 +1,5 @@
 import type { Me } from '@adlc/contracts'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ME, TOKEN, WEB_URL } from '../testing/platform.js'
 import { FakeSecrets } from '../testing/vscode.js'
 import { PlatformError } from './client.js'
@@ -189,4 +189,36 @@ it('is silent once disposed', async () => {
   await vi.advanceTimersByTimeAsync(10 * RECHECK_MS)
   expect(seen).toEqual([])
   expect(secrets.values.has(CREDENTIALS_KEY)).toBe(true)
+})
+
+describe('calling the platform', () => {
+  it('uses the stored sign-in and passes the answer on', async () => {
+    const { connection } = await openSignedIn()
+    expect(await connection.call((client) => client.platform())).toEqual({ webUrl: WEB_URL })
+  })
+
+  it('asks for a new sign-in when the token no longer works, and only then', async () => {
+    const { connection } = await openSignedIn()
+    await expect(connection.call(() => Promise.reject(unreachable()))).rejects.toMatchObject({ failure: 'unreachable' })
+    expect(connection.state.status).toBe('connected')
+    await expect(connection.call(() => Promise.reject(refused()))).rejects.toMatchObject({ failure: 'refused' })
+    expect(connection.state).toEqual({ status: 'refused', url: URL })
+  })
+
+  it('is refused when nobody is signed in', async () => {
+    const { connection } = openWindow()
+    await connection.reload()
+    await expect(connection.call((client) => client.me())).rejects.toMatchObject({ failure: 'refused' })
+    expect(connection.state.status).toBe('signedOut')
+  })
+
+  it('ignores a refusal of a sign-in that was replaced meanwhile', async () => {
+    const { connection } = await openSignedIn()
+    const call = connection.call(async () => {
+      await connection.signIn(URL, 'sdlc_pat_new')
+      throw refused()
+    })
+    await expect(call).rejects.toMatchObject({ failure: 'refused' })
+    expect(connection.state.status).toBe('connected')
+  })
 })

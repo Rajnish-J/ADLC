@@ -16,13 +16,13 @@ export type ConnectionState =
 /** How long to wait before an unreachable platform is tried again, and how long a good check counts. */
 export const RECHECK_MS = 60_000
 
-type ClientFor = (
-  credentials: Pick<Credentials, 'url' | 'token'>,
-) => Pick<PlatformClient, 'me' | 'platform' | 'revokeToken'>
+/** What the connection itself needs of a client. */
+type SignInClient = Pick<PlatformClient, 'me' | 'platform' | 'revokeToken'>
+type ClientFor<Client> = (credentials: Pick<Credentials, 'url' | 'token'>) => Client
 
 const isSame = (a: Credentials | null, b: Credentials | null) => a?.url === b?.url && a?.token === b?.token
 
-export class Connection {
+export class Connection<Client extends SignInClient = SignInClient> {
   private current: ConnectionState = { status: 'connecting' }
   private credentials: Credentials | null = null
   /** Goes up whenever the sign-in changes, so that an answer about the one before is ignored. */
@@ -34,7 +34,7 @@ export class Connection {
 
   constructor(
     private readonly store: CredentialStore,
-    private readonly clientFor: ClientFor,
+    private readonly clientFor: ClientFor<Client>,
     private readonly onChange: (state: ConnectionState) => void,
   ) {}
 
@@ -102,6 +102,22 @@ export class Connection {
     this.use(null)
     this.set({ status: 'signedOut' })
     return revoked
+  }
+
+  /** Calls the platform as the person who is signed in. Asks for a new sign-in when the token no longer works. */
+  async call<T>(work: (client: Client) => Promise<T>): Promise<T> {
+    const { credentials, generation } = this
+    if (!credentials) throw new PlatformError('refused', 'Nobody is signed in.')
+    try {
+      return await work(this.clientFor(credentials))
+    } catch (error) {
+      const isRefused = error instanceof PlatformError && error.failure === 'refused'
+      if (isRefused && generation === this.generation) {
+        clearTimeout(this.timer)
+        this.set({ status: 'refused', url: credentials.url })
+      }
+      throw error
+    }
   }
 
   dispose(): void {

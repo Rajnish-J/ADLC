@@ -1,5 +1,6 @@
 # Only what is named here goes into the VSIX.
 **
 !dist/extension.cjs
+!media/adlc.svg
 !package.json
 !README.md

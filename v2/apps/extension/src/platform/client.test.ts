@@ -31,6 +31,16 @@ it('reads who the token belongs to and where the web app is', async () => {
   }
 })
 
+it('lists the projects, and sends the files of a sync as JSON', async () => {
+  const { url, projects, requests, synced } = await platform()
+  const client = new PlatformClient(url, TOKEN)
+  expect(await client.projects()).toEqual({ projects })
+  const input = { branch: 'main', files: [{ path: 'AGENTS.md', content: '# Rules' }] }
+  expect(await client.syncCatalog('DEMO', input)).toEqual({ agents: 1, skills: 0, added: 1, updated: 0, removed: 0 })
+  expect(synced).toEqual([{ key: 'DEMO', input }])
+  expect(requests.at(-1)!.headers).toMatchObject({ 'content-type': 'application/json' })
+})
+
 it('revokes its own token, which then no longer works', async () => {
   const { url, tokens } = await platform()
   const client = new PlatformClient(url, TOKEN)

@@ -22,7 +22,7 @@ export type CatalogKind = 'agents' | 'skills' | 'workflows'
 export const orchestratorUnavailable = (service: Service = 'run') =>
   new HttpError(503, 'orchestrator_unavailable', `The ${service} service is not reachable. Try again.`)
 
-const badAnswer = (service: Service = 'run') =>
+export const badAnswer = (service: Service = 'run') =>
   new HttpError(502, 'bad_gateway', `The ${service} service did not give a usable answer.`)
 
 export class OrchestratorClient {
@@ -84,7 +84,10 @@ export class OrchestratorClient {
     await this.send('catalog', 'PUT', userId, `/catalog/agents/${encodeURIComponent(agentId)}/enabled`, body)
   }
 
-  /** POST /catalog/import: what a repository's default branch defines. No person is behind it. */
+  /**
+   * POST /catalog/import: what a repository defines. It gets no user, because a push to GitHub starts it too: whoever
+   * calls this for a person checks their permission first.
+   */
   importCatalog(body: object): Promise<unknown> {
     return this.send('catalog', 'POST', null, '/catalog/import', body)
   }

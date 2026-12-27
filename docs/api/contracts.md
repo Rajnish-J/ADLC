@@ -16,6 +16,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [auth](#auth)
 - [boards](#boards)
 - [catalog](#catalog)
+- [catalogSync](#catalogsync)
 - [chat](#chat)
 - [errors](#errors)
 - [events](#events)
@@ -6656,6 +6657,168 @@ The answer of GET /projects/:key/workflows.
   },
   "required": [
     "workflows"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## catalogSync
+
+Source: [`catalogSync.ts`](../../v2/packages/contracts/src/catalogSync.ts)
+
+### MAX_CATALOG_FILES
+
+```json
+1000
+```
+
+### CatalogFileSchema
+
+A file that defines an agent or a skill, such as .claude/agents/reviewer.md.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | yes |  |
+| `content` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of CatalogFileSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "content": {
+      "type": "string",
+      "maxLength": 1048576
+    }
+  },
+  "required": [
+    "path",
+    "content"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SyncCatalogInputSchema
+
+The body of POST /projects/:key/catalog/sync: every definition file of the folder. Repository entries of the project that are not in these files are removed, except those a workflow uses.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branch` | `string` | yes | The branch the files are on. |
+| `files` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of SyncCatalogInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "files": {
+      "maxItems": 1000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1048576
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "branch",
+    "files"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CatalogSyncResultSchema
+
+The answer: what the files define, and what that changed.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agents` | `integer` | yes |  |
+| `skills` | `integer` | yes |  |
+| `added` | `integer` | yes |  |
+| `updated` | `integer` | yes |  |
+| `removed` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of CatalogSyncResultSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "agents": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "skills": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "added": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "updated": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "removed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "agents",
+    "skills",
+    "added",
+    "updated",
+    "removed"
   ],
   "additionalProperties": false
 }

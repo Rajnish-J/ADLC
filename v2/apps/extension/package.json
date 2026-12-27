@@ -38,8 +38,65 @@
         "command": "adlc.openWeb",
         "title": "Open Web App",
         "category": "ADLC"
+      },
+      {
+        "command": "adlc.refreshDefinitions",
+        "title": "Refresh Agents and Skills",
+        "category": "ADLC",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "adlc.syncCatalog",
+        "title": "Sync Agents and Skills",
+        "category": "ADLC",
+        "icon": "$(cloud-upload)"
       }
-    ]
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "adlc",
+          "title": "ADLC",
+          "icon": "media/adlc.svg"
+        }
+      ]
+    },
+    "views": {
+      "adlc": [
+        {
+          "id": "adlc.definitions",
+          "name": "Agents and Skills",
+          "contextualTitle": "ADLC",
+          "icon": "media/adlc.svg"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "adlc.definitions",
+        "when": "workspaceFolderCount == 0",
+        "contents": "Open a folder to see the agents and skills it defines.\n[Open Folder](command:vscode.openFolder)"
+      },
+      {
+        "view": "adlc.definitions",
+        "when": "workspaceFolderCount != 0",
+        "contents": "This folder defines no agents or skills.\n\nADLC reads .claude/agents, .claude/skills, .github/agents, AGENTS.md, agent.yaml and .cursor/rules."
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "adlc.syncCatalog",
+          "when": "view == adlc.definitions",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adlc.refreshDefinitions",
+          "when": "view == adlc.definitions",
+          "group": "navigation@2"
+        }
+      ]
+    }
   },
   "capabilities": {
     "untrustedWorkspaces": {

@@ -6,7 +6,14 @@ import { PlatformError } from './platform/client.js'
 import type { Connection } from './platform/connection.js'
 import { parsePlatformUrl, tokenProblem } from './platform/credentials.js'
 
-export const COMMANDS = { signIn: 'adlc.signIn', signOut: 'adlc.signOut', openWeb: 'adlc.openWeb' } as const
+export const COMMANDS = {
+  signIn: 'adlc.signIn',
+  signOut: 'adlc.signOut',
+  openWeb: 'adlc.openWeb',
+  // Registered in discovery/index.ts.
+  refreshDefinitions: 'adlc.refreshDefinitions',
+  syncCatalog: 'adlc.syncCatalog',
+} as const
 
 const DEFAULT_URL = 'http://127.0.0.1:4000'
 /** The last address that worked. It stays after signing out, to fill in the next sign-in. */
