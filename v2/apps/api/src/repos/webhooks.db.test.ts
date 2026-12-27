@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { openTestApi } from '../../../../tests/apiProject.js'
 import { buildApp } from '../app.js'
 import { gitConnections, organizations, projectRepositories, repoSyncs } from '../db/schema.js'
+import { FAILURE_LIMIT } from '../rateLimit.js'
 import { GitHubClient } from './github.js'
 import { RepoSyncRunner } from './jobs.js'
 import { createTestRepository } from './testRepository.js'
@@ -18,10 +19,13 @@ let repositoryId: string
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
 
 beforeAll(async () => {
+  // Stops the clock of the limits, and no other: a slow computer must not give calls back during a test.
+  vi.useFakeTimers({ toFake: ['performance'] })
   remote = await createTestRepository()
   await remote.commit({ 'README.md': 'hello\n' })
   api = await openTestApi({
     githubWebhookSecret: SECRET,
+    trustedProxies: ['10.0.0.1'],
     repoSync: (db, bus) =>
       (runner = new RepoSyncRunner({
         db,
@@ -33,6 +37,7 @@ beforeAll(async () => {
   })
 })
 afterAll(async () => {
+  vi.useRealTimers()
   await api?.close()
   await remote?.remove()
 })
@@ -49,13 +54,20 @@ beforeEach(async () => {
   repositoryId = repository!.id
 })
 
-function send(event: string, body: object, signature?: string | null) {
+function send(
+  event: string,
+  body: object,
+  signature?: string | null,
+  from: { remoteAddress?: string; forwardedFor?: string } = {},
+) {
   const payload = JSON.stringify(body)
   const signed = `sha256=${createHmac('sha256', SECRET).update(payload).digest('hex')}`
   return api.app.inject({
     method: 'POST',
     url: '/webhooks/github',
+    ...(from.remoteAddress ? { remoteAddress: from.remoteAddress } : {}),
     headers: {
+      ...(from.forwardedFor ? { 'x-forwarded-for': from.forwardedFor } : {}),
       'content-type': 'application/json',
       'x-github-event': event,
       ...(signature === null ? {} : { 'x-hub-signature-256': signature ?? signed }),
@@ -109,6 +121,37 @@ it('marks the connection revoked when the app is uninstalled', async () => {
   expect((await send('installation', { action: 'deleted', installation: { id: 42 } })).statusCode).toBe(204)
   expect(await revokedAt()).not.toBeNull()
   expect((await api.audit()).at(-1)!.action).toBe('git_connection.revoked')
+})
+
+it('refuses an address that keeps sending wrong signatures, and never counts the right ones', async () => {
+  const ping = (signature: string | undefined, remoteAddress: string, forwardedFor?: string) =>
+    send('ping', {}, signature, { remoteAddress, ...(forwardedFor ? { forwardedFor } : {}) })
+  const statuses = async (count: number, call: () => ReturnType<typeof ping>) =>
+    new Set((await Promise.all(Array.from({ length: count }, call))).map(({ statusCode }) => statusCode))
+
+  expect(await statuses(FAILURE_LIMIT.max * 2, () => ping(undefined, '192.0.2.1'))).toEqual(new Set([204]))
+  expect(await statuses(FAILURE_LIMIT.max, () => ping('wrong', '192.0.2.1'))).toEqual(new Set([401]))
+  const refused = await ping(undefined, '192.0.2.1')
+  expect([refused.statusCode, refused.json().error]).toEqual([429, 'rate_limited'])
+  expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0)
+
+  // Only a trusted proxy can say that a request comes from somewhere else.
+  expect((await ping(undefined, '192.0.2.1', '198.51.100.7')).statusCode).toBe(429)
+  expect((await ping(undefined, '10.0.0.1', '192.0.2.1')).statusCode).toBe(429)
+  expect((await ping(undefined, '10.0.0.1', '198.51.100.7')).statusCode).toBe(204)
+})
+
+it('counts a body that is refused before its signature is read', async () => {
+  const post = (type: string) =>
+    api.app.inject({
+      method: 'POST',
+      url: '/webhooks/github',
+      remoteAddress: '192.0.2.2',
+      headers: { 'content-type': type },
+      payload: 'x',
+    })
+  for (let i = 0; i < FAILURE_LIMIT.max; i++) expect((await post('text/plain')).statusCode).toBe(415)
+  expect((await post('text/plain')).statusCode).toBe(429)
 })
 
 it('has no route without a secret', async () => {

@@ -88,7 +88,7 @@ flowchart LR
 | A repository address or its content attacks the server | Only `https://github.com`; git runs without a shell, over https only, without the platform's secrets | git itself must be kept up to date |
 | Credentials in logs | GitHub tokens are passed to git in its environment, never as an argument, and are redacted from messages and logs | Matching is by shape |
 | Forged webhooks | HMAC signature over the exact body, compared in constant time | A replayed webhook only syncs again, or marks an uninstalled connection as revoked again |
-| Flooding, and cost through the AI provider | Size limits on requests, time limits on calls | No limit on how often: [#132](https://github.com/Rajnish-J/ADLC/issues/132) |
+| Flooding, and cost through the AI provider | Size limits on requests, time limits on calls, and [limits on how often](DEPLOYMENT.md#request-limits) per person and, for bad tokens and webhooks, per address | Sign-in is limited only by the [reverse proxy](DEPLOYMENT.md#reverse-proxy), which each deployment has to set up. There is no budget for the AI provider: set one there |
 | Covering one's tracks | A database trigger refuses to change or delete audit entries | The owner of the database can remove the trigger |
 
 ## Orchestrator

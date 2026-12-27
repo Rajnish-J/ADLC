@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { isIP } from 'node:net'
 import { parseEnv } from 'node:util'
 import {
   EnvError,
@@ -7,6 +8,7 @@ import {
   loadDatabaseUrl,
   loadPublicKeys,
   loadSigningKey,
+  loadTrustedProxies,
   loadWebConfig,
   notConfigured,
   requireOauthSecrets,
@@ -110,6 +112,7 @@ describe('.env.example', () => {
     loadApiConfig(recording)
     loadSigningKey(recording)
     loadPublicKeys(recording)
+    loadTrustedProxies(recording)
     expect(Object.keys(example).sort()).toEqual([...used].sort())
   })
 })
@@ -126,6 +129,54 @@ it('requires the session secrets of each service in oauth mode only', () => {
   expect(() => requireOauthSecrets({ AUTH_JWKS: '{}' }, 'api')).not.toThrow()
   expect(() => requireOauthSecrets({ AUTH_MODE: 'dev' }, 'web')).not.toThrow()
   expect(() => requireOauthSecrets({ AUTH_MODE: 'dev' }, 'api')).not.toThrow()
+})
+
+describe('loadTrustedProxies', () => {
+  const load = (value: string) => loadTrustedProxies({ TRUSTED_PROXIES: value })
+
+  it('reads addresses and ranges, and gives null without them', () => {
+    expect(loadTrustedProxies({})).toBeNull()
+    expect(load(' ')).toBeNull()
+    expect(load('10.0.0.5, 10.1.0.0/16,::1,fd00::/8')).toEqual(['10.0.0.5', '10.1.0.0/16', '::1', 'fd00::/8'])
+  })
+
+  it('knows an address from anything else as Node does', () => {
+    const addresses = [
+      '0.0.0.0',
+      '255.255.255.255',
+      '256.1.1.1',
+      '1.2.3',
+      '1.2.3.4.5',
+      '01.2.3.4',
+      '1.2.3.4.',
+      '::',
+      '1::',
+    ]
+    addresses.push(
+      '::1',
+      '1:2:3:4:5:6:7:8',
+      '1:2:3:4:5:6:7',
+      '1:2:3:4:5:6:7:8:9',
+      '1::2::3',
+      ':::',
+      ':1::',
+      '1:',
+      'g::1',
+    )
+    addresses.push('2001:DB8::ffff', '12345::', '1:2:3:4:5:6:7::', '1:2:3:4:5:6:7:8::', '[::1]', 'fe80::1:')
+    for (const address of addresses) {
+      expect([address, problemsOf(() => load(address)).length === 0]).toEqual([address, isIP(address) !== 0])
+    }
+  })
+
+  it.each(['true', 'proxy.internal', '10.0.0.5,', '10.0.0.0/33', '10.0.0.0/8/8', '0.0.0.0/0', '::/0', '10.0.0.0/'])(
+    'refuses %s',
+    (value) => {
+      expect(problemsOf(() => load(value))).toEqual([
+        'TRUSTED_PROXIES must be IP addresses or ranges such as 10.0.0.0/8, separated by commas.',
+      ])
+    },
+  )
 })
 
 describe('loadAiSettings', () => {

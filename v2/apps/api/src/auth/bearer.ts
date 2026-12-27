@@ -12,8 +12,10 @@ import {
   type Me,
 } from '@adlc/contracts'
 import type { FastifyRequest, onRequestAsyncHookHandler } from 'fastify'
+import type { JWTPayload } from 'jose'
 import { clientOf, type AuthMethod } from '../audit/record.js'
 import type { Db } from '../db/client.js'
+import type { FailureLimiter } from '../rateLimit.js'
 import { tokenVerifier } from './internalToken.js'
 import type { InternalAuthOptions } from './routes.js'
 import { findSession, useSession } from './sessions.js'
@@ -35,13 +37,18 @@ declare module 'fastify' {
   }
 }
 
-/** An `onRequest` hook that answers 401 unless the request carries a bearer for a live session, or a usable token. */
-export function requireUser({ db, publicKeys, issuer }: InternalAuthOptions): onRequestAsyncHookHandler {
+/**
+ * An `onRequest` hook that answers 401 unless the request carries a bearer for a live session, or a usable token. With
+ * `failures`, an address that sent too many bad ones gets 429, before the database is asked.
+ */
+export function requireUser(
+  { db, publicKeys, issuer }: InternalAuthOptions,
+  failures?: FailureLimiter,
+): onRequestAsyncHookHandler {
   const verify = tokenVerifier(publicKeys, issuer, API_AUDIENCE, API_TOKEN_SECONDS)
-  const fromSession = async (authorization: string | undefined) => {
-    const claims = await verify(authorization)
-    const sid = SessionHashSchema.safeParse(claims?.sid)
-    const userId = UserSchema.shape.id.safeParse(claims?.sub)
+  const fromSession = async (claims: JWTPayload) => {
+    const sid = SessionHashSchema.safeParse(claims.sid)
+    const userId = UserSchema.shape.id.safeParse(claims.sub)
     if (!sid.success || !userId.success) return null
     const found = await useSession(db, sid.data, userId.data)
     return found && { ...found, sessionHash: sid.data }
@@ -50,8 +57,14 @@ export function requireUser({ db, publicKeys, issuer }: InternalAuthOptions): on
     const { authorization } = request.headers
     const bearer = /^Bearer ([^\s]+)$/i.exec(authorization ?? '')?.[1]
     const isAccessToken = bearer?.startsWith(ACCESS_TOKEN_PREFIX)
-    const found = isAccessToken ? await useAccessToken(db, bearer!) : await fromSession(authorization)
-    if (!found) return reply.code(401).send({ error: 'unauthorized', message: 'Sign in again.' })
+    const claims = isAccessToken ? null : await verify(authorization)
+    // What the web app signed is never held against the address: everyone in a browser comes from the web app's.
+    const countFailure = claims ? undefined : failures?.check(request)
+    const found = isAccessToken ? await useAccessToken(db, bearer!) : claims && (await fromSession(claims))
+    if (!found) {
+      countFailure?.()
+      return reply.code(401).send({ error: 'unauthorized', message: 'Sign in again.' })
+    }
     // The schema keeps only the public fields.
     request.me = MeSchema.parse(found)
     request.authMethod = 'tokenId' in found ? 'token' : 'session'

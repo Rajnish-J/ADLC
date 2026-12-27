@@ -1,6 +1,13 @@
 // Starts the API: `node dist/server.js [--host HOST]`. Settings are checked first, so a bad one stops it with a message.
 import { parseArgs } from 'node:util'
-import { EnvError, loadApiConfig, loadPublicKeys, notConfigured, requireOauthSecrets } from '@adlc/core/env'
+import {
+  EnvError,
+  loadApiConfig,
+  loadPublicKeys,
+  loadTrustedProxies,
+  notConfigured,
+  requireOauthSecrets,
+} from '@adlc/core/env'
 import { buildApp } from './app.js'
 import { openDb } from './db/client.js'
 import { EventBus } from './events/bus.js'
@@ -29,6 +36,7 @@ try {
   const config = loadApiConfig(process.env)
   requireOauthSecrets(process.env, 'api')
   const publicKeys = loadPublicKeys(process.env)
+  const trustedProxies = loadTrustedProxies(process.env)
   const missing = notConfigured(config)
   if (!publicKeys) missing.push('sign-in keys')
   const { db, close } = openDb(config.databaseUrl)
@@ -55,6 +63,7 @@ try {
       repoSync,
       githubWebhookSecret: config.githubWebhookSecret,
       bus,
+      trustedProxies,
     },
   )
   app.addHook('onClose', close)

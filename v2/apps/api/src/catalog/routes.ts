@@ -101,9 +101,13 @@ export async function catalogRoutes(app: FastifyInstance, deps: CatalogDeps): Pr
     return updateWorkflow(deps, callerOf(request), request.params.key, request.params.id, input)
   })
 
-  app.post<ProjectRoute>('/projects/:key/catalog/sync', { bodyLimit: SYNC_BODY_LIMIT }, (request) => {
-    const message = `Give the branch, and at most ${MAX_CATALOG_FILES} text files of up to 1 MiB.`
-    const input = parse(SyncCatalogInputSchema, request.body, message)
-    return syncCatalog(deps, callerOf(request), request.params.key, input)
-  })
+  app.post<ProjectRoute>(
+    '/projects/:key/catalog/sync',
+    { bodyLimit: SYNC_BODY_LIMIT, config: { limit: 'git' } },
+    (request) => {
+      const message = `Give the branch, and at most ${MAX_CATALOG_FILES} text files of up to 1 MiB.`
+      const input = parse(SyncCatalogInputSchema, request.body, message)
+      return syncCatalog(deps, callerOf(request), request.params.key, input)
+    },
+  )
 }

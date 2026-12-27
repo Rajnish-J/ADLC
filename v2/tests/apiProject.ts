@@ -20,12 +20,12 @@ import type { Caller } from '../apps/api/src/projects/service.js'
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export interface TestApiOptions extends Pick<AppOptions, 'ai' | 'githubWebhookSecret'> {
+export interface TestApiOptions extends Pick<AppOptions, 'ai' | 'githubWebhookSecret' | 'trustedProxies'> {
   /** The repository syncs, on the database and event bus of the test. */
   repoSync?: (db: Db, bus: EventBus) => AppOptions['repoSync']
 }
 
-export async function openTestApi({ ai, githubWebhookSecret, repoSync }: TestApiOptions = {}) {
+export async function openTestApi({ ai, githubWebhookSecret, repoSync, trustedProxies }: TestApiOptions = {}) {
   const database = await createTestDatabase()
   const connection = openDb(database.url)
   const { db } = connection
@@ -38,7 +38,13 @@ export async function openTestApi({ ai, githubWebhookSecret, repoSync }: TestApi
   const sync = repoSync?.(db, bus)
   const app = buildApp(
     { db, publicKeys: [], issuer: 'http://localhost:3000' },
-    { bus, ai: ai ?? null, githubWebhookSecret: githubWebhookSecret ?? null, ...(sync ? { repoSync: sync } : {}) },
+    {
+      bus,
+      ai: ai ?? null,
+      githubWebhookSecret: githubWebhookSecret ?? null,
+      trustedProxies: trustedProxies ?? null,
+      ...(sync ? { repoSync: sync } : {}),
+    },
   )
   let people = 0
 

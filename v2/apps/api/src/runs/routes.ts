@@ -45,7 +45,7 @@ export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<vo
     return listRuns(deps.db, request.me!, request.params.key, query)
   })
 
-  app.post<ProjectRoute>(RUNS, async (request, reply) => {
+  app.post<ProjectRoute>(RUNS, { config: { limit: 'runs' } }, async (request, reply) => {
     const input = parse(StartRunInputSchema, request.body, 'Pick a workflow, a harness, and a story or a prompt.')
     return reply.code(201).send(await startRun(deps, callerOf(request), request.params.key, input))
   })

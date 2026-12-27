@@ -15,6 +15,15 @@ export class HttpError extends Error {
   }
 }
 
+/** A 429 that says when to try again, in the message and in `Retry-After`. */
+export class TooManyRequests extends HttpError {
+  constructor(readonly retryAfterSeconds: number) {
+    const wait = retryAfterSeconds === 1 ? '1 second' : `${retryAfterSeconds} seconds`
+    super(429, 'rate_limited', `Too many requests. Try again in ${wait}.`)
+    this.name = 'TooManyRequests'
+  }
+}
+
 export const forbidden = (message = 'You do not have permission to do that.') =>
   new HttpError(403, 'forbidden', message)
 
@@ -50,6 +59,7 @@ export function describeFailure(error: unknown): string {
 /** For `setErrorHandler`. */
 export function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply): FastifyReply {
   const send = (status: number, body: ApiError) => reply.code(status).send(body)
+  if (error instanceof TooManyRequests) reply.header('retry-after', String(error.retryAfterSeconds))
   if (error instanceof HttpError) {
     const { statusCode, code, message, details } = error
     return send(statusCode, { error: code, message, ...(details === undefined ? {} : { details }) })

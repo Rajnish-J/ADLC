@@ -28,7 +28,111 @@ The API and the orchestrator listen on `127.0.0.1` by default, on fixed ports. I
 the orchestrator is down it answers 200 with the status `degraded`, because the rest of the API still works.
 
 `GET /api/v1/events` stays open for as long as a client listens. A reverse proxy in front of it must not buffer it, and
-needs an idle timeout above 15 seconds. Run one API instance: live events do not cross to another one yet.
+needs an idle timeout above 15 seconds. Run one API instance: live events do not cross to another one yet, and each
+instance would count the [request limits](#request-limits) on its own.
+
+## Request limits
+
+The API limits how often it can be called. A refused request gets `429` with the code `rate_limited`, and `Retry-After`
+says how many seconds to wait. The web app passes both on.
+
+| Limit | Counted per | Calls | For |
+| --- | --- | --- | --- |
+| `chat` | Person | 30 in 10 minutes | Messages to an assistant, and answers to its approval cards |
+| `sync` | Person | 10 in 10 minutes | Linking and syncing a repository |
+| `git` | Person | 60 in 10 minutes | Branches, commits, connecting GitHub, and the catalog sync of the extension |
+| `runs` | Person | 30 in 10 minutes | Starting a run |
+| `memory` | Person | 60 in a minute | Searching, adding and changing memory |
+| All routes | Person | 600 in a minute | Everything under `/api/v1`, on top of the limits above |
+| Failures | Address | 30 in a minute | Requests to `/api/v1` with a missing or wrong token, and webhooks with a wrong signature |
+
+- All calls of a limit can come at once. They are then given back one by one: after 30 chat messages, one every 20 seconds.
+- Several tokens or sessions of one person count together.
+- An address over its limit is refused even with a good access token, until it gets a call back. Requests that come
+  through the web app are not affected, and correctly signed webhooks are never counted.
+- An IPv6 address counts together with the rest of its /64 network.
+- The counts are in memory, so a restart sets them back. The numbers are in
+  [`rateLimit.ts`](../v2/apps/api/src/rateLimit.ts).
+
+They are not a budget. Set a spending limit at the AI provider too.
+
+## Reverse proxy
+
+A production deployment needs a reverse proxy in front of the web app and the API, for TLS and for what the API cannot do
+itself. It has to:
+
+- **Limit how often an address can call the web app**, sign-in (`/api/auth/`) most of all. Nothing else limits it: the
+  web app asks Google or GitHub before it asks the API. Answer `429` with `Retry-After`.
+- **Pass on the address of the client.** Set `X-Forwarded-For` to the address that opened the connection to the proxy.
+  Replace what the client sent, and do not add to it.
+- **Pass only `/api/v1/` and `/webhooks/github` to the API.** `/internal/`, `/health` and `/healthz` stay private. The web
+  app calls the API directly at `API_URL`, not through the proxy.
+- **Accept bodies of 8 MiB**, for the catalog sync of the extension.
+- **Not buffer answers**, because live events and chat are streams, and wait more than 15 seconds for the next part.
+
+Then set `TRUSTED_PROXIES` for the API to the address of the proxy, or to a range such as `10.0.0.0/16`. List only proxies:
+whoever is on the list can claim any address. Without the setting, the API ignores `X-Forwarded-For` and every client seems
+to have the address of the proxy. One client with bad tokens could then block the VS Code extension and the webhooks for
+everyone.
+
+An example for nginx, with `adlc.example.com` for the web app and `api.adlc.example.com` for the API. It has not been run in
+production, so check it with `nginx -t` and adapt the numbers:
+
+```nginx
+# Inside http { }. Add listen 443 ssl and the certificates to both servers.
+limit_req_status 429;
+limit_req_zone $binary_remote_addr zone=sign_in:10m rate=30r/m;
+limit_req_zone $binary_remote_addr zone=web:10m rate=20r/s;
+
+client_max_body_size 8m;
+proxy_http_version 1.1;
+proxy_buffering off;
+proxy_read_timeout 60s;
+proxy_set_header Host $host;
+# Replaces what the client sent. $proxy_add_x_forwarded_for would keep it.
+proxy_set_header X-Forwarded-For $remote_addr;
+
+server {
+  server_name adlc.example.com;
+  # nginx does not add Retry-After by itself.
+  error_page 429 = @too_many;
+
+  location / {
+    limit_req zone=web burst=200 nodelay;
+    proxy_pass http://127.0.0.1:3000;
+  }
+  location /_next/static/ {
+    proxy_pass http://127.0.0.1:3000;
+  }
+  location /api/auth/ {
+    limit_req zone=sign_in burst=20 nodelay;
+    proxy_pass http://127.0.0.1:3000;
+  }
+  location @too_many {
+    default_type application/json;
+    add_header Retry-After 2 always;
+    return 429 '{"error":"rate_limited","message":"Too many requests. Try again in 2 seconds."}';
+  }
+}
+
+server {
+  server_name api.adlc.example.com;
+
+  location /api/v1/ {
+    proxy_pass http://127.0.0.1:4000;
+  }
+  location = /webhooks/github {
+    proxy_pass http://127.0.0.1:4000;
+  }
+  location / {
+    return 404;
+  }
+}
+```
+
+Here the proxy runs on the same computer as the API, so `TRUSTED_PROXIES=127.0.0.1`. The web app then also counts as a
+proxy, which does no harm: it does not send `X-Forwarded-For`. With a load balancer in front of nginx, `$remote_addr` is
+the load balancer. Set up `set_real_ip_from` and `real_ip_header` first, or everyone shares one limit.
 
 ## Configuration
 
@@ -55,6 +159,7 @@ for development only. The rules are the same everywhere ([ADR 0005](adr/0005-env
   to the API only. [ADR 0006](adr/0006-identity-linking-and-session-model.md) has the steps to replace them.
 - Set at least one pair of `GOOGLE_CLIENT_*` or `GITHUB_CLIENT_*`, or nobody can sign in.
 - Keep `GITHUB_APP_PRIVATE_KEY` in the secret store too. The API host needs `git`, to copy repositories.
+- Set `TRUSTED_PROXIES` for the API when it is behind a [reverse proxy](#reverse-proxy).
 - Never set `AUTH_MODE=dev`. It is for local development only, and the services refuse to start with it unless `NODE_ENV` is
   `development` or `test` and `WEB_URL` is on the same computer.
 
