@@ -16,22 +16,39 @@ export default defineConfig({
   forbidOnly: CI,
   retries: CI ? 1 : 0,
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure' },
+  use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
+      name: 'orchestrator',
       command: 'uv run --directory services/orchestrator python -m app',
       url: 'http://127.0.0.1:4100/health',
       reuseExistingServer: !CI,
     },
-    { command: 'node --experimental-strip-types e2e/fakeAi.ts', url: `${FAKE_AI}/models`, reuseExistingServer: !CI },
     {
+      name: 'fake-ai',
+      command: 'node --experimental-strip-types e2e/fakeAi.ts',
+      url: `${FAKE_AI}/models`,
+      reuseExistingServer: !CI,
+    },
+    {
+      name: 'api',
       command: 'npm run dev -w @adlc/api',
       url: 'http://127.0.0.1:4000/health',
       reuseExistingServer: !CI,
       // Never a real provider, whatever v2/.env says.
       env: { AI_BASE_URL: FAKE_AI, AI_API_KEY: 'fake', AI_CHAT_MODEL: FAKE_MODEL, AI_EMBEDDING_MODEL: '' },
     },
-    { command: 'npm run dev -w @adlc/web', url: 'http://localhost:3000/login', reuseExistingServer: !CI },
-  ].map((server) => ({ ...server, timeout: 120_000 })),
+    {
+      name: 'web',
+      command: 'npm run dev -w @adlc/web',
+      url: 'http://localhost:3000/login',
+      reuseExistingServer: !CI,
+    },
+  ].map((server) => ({
+    ...server,
+    // Keeps its output in test-results/logs. A server that was running already is used as it is, without a log.
+    command: `node --experimental-strip-types e2e/withLog.ts ${server.name} ${server.command}`,
+    timeout: 120_000,
+  })),
 })

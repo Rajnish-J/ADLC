@@ -97,6 +97,7 @@ npm run typecheck
 npm test                 # unit tests, no database needed
 npm run test:db          # database tests; needs `DATABASE_URL`, with the right to create databases
 npm run test:e2e         # browser tests; needs uv, a migrated and seeded database, and `npx playwright install chromium` once
+npm run test:smoke       # only the two browser tests that take a story from sign-in through a run to done
 npm run build
 
 # Docs, from v2/
@@ -109,3 +110,5 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 
 Each database test file creates its own database and drops it afterwards, so `test:db` never touches your development
 data. `test:e2e` does: it signs in as a seeded user and creates projects on every run.
+[Smoke test](SMOKE_TEST.md) says where a failure leaves its screenshots and logs, and has the manual script for a coding
+agent in VS Code.

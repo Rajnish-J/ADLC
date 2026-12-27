@@ -112,8 +112,9 @@ jobs:
       - run: npm run db:migrate
       - run: npm run db:seed
       - run: npm run test:e2e
+      # Traces, screenshots and the logs of the servers. Also when a retry passed, to see why the first try did not.
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
           name: playwright-report
           path: |
