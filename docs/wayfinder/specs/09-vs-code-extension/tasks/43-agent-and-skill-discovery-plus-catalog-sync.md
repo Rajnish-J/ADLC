@@ -23,11 +23,11 @@ As a developer, I want agent and skill discovery in VS Code so that project defi
 
 ## Acceptance criteria
 
-- [ ] Discover `.claude/agents`, `.claude/skills/*/SKILL.md`, `.github/agents`, `AGENTS.md`, `agent.yaml` and Cursor rules.
-- [ ] Tree view groups by source; invalid files show a diagnostic.
-- [ ] Sync pushes the catalog to the platform.
-- [ ] Deduplicate identical definitions.
-- [ ] Tests cover each adapter and a malformed file.
+- [x] Discover `.claude/agents`, `.claude/skills/*/SKILL.md`, `.github/agents`, `AGENTS.md`, `agent.yaml` and Cursor rules.
+- [x] Tree view groups by source; invalid files show a diagnostic.
+- [x] Sync pushes the catalog to the platform.
+- [x] Deduplicate identical definitions.
+- [x] Tests cover each adapter and a malformed file.
 
 ## Notes
 
