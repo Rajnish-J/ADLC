@@ -1,8 +1,9 @@
 name: CI
 
+# On every pull request, whatever it changes: its jobs are required checks (.github/rulesets/), and a required check that
+# never starts blocks the merge for good.
 on:
   pull_request:
-    paths: ['v2/**', 'docs/**', 'README.md', '.markdownlint-cli2.jsonc', '.github/workflows/ci.yml']
   push:
     branches: [main]
     paths: ['v2/**', 'docs/**', 'README.md', '.markdownlint-cli2.jsonc', '.github/workflows/ci.yml']

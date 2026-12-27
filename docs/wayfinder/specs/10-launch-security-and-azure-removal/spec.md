@@ -2,7 +2,7 @@
 issue: 73
 title: "[Spec] Launch, security and Azure removal"
 url: https://github.com/Rajnish-J/ADLC/issues/73
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"
@@ -74,7 +74,7 @@ Delete legacy `apps/`, `packages/`, `services/`, `spike/`, `azure-pipelines.yml`
 - [x] #45 [Launch] End-to-end smoke path
 - [x] #46 [Launch] Security review
 - [x] #47 [Launch] Documentation and ADRs
-- [ ] #48 [Launch] Remove Azure and legacy code, cut over to v2
+- [x] #48 [Launch] Remove Azure and legacy code, cut over to v2
 
 ## Risks and open questions
 

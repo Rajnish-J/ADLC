@@ -73,8 +73,8 @@ for development only. The rules are the same everywhere ([ADR 0005](adr/0005-env
 
 ## Continuous integration
 
-[`ci.yml`](../.github/workflows/ci.yml) runs on every pull request, and on pushes to `main`, that change `v2/`, the docs
-or the workflow itself. It has four jobs:
+[`ci.yml`](../.github/workflows/ci.yml) runs on every pull request whatever it changes, and on pushes to `main` that
+change `v2/`, the docs or the workflow itself. It has four jobs:
 
 | Job | Steps |
 | --- | --- |
@@ -101,15 +101,35 @@ vendor of v1.
 
 ### Branch protection
 
-This is not set up yet ([#138](https://github.com/Rajnish-J/ADLC/issues/138)). In **Settings → Rules → Rulesets**, add a ruleset for `develop` and `main` that:
+A ruleset protects `develop` and `main`. It is under **Settings → Rules → Rulesets**, and its content is kept in
+[`.github/rulesets/develop-and-main.json`](../.github/rulesets/develop-and-main.json). It:
 
-- requires a pull request before merging;
-- requires the status checks `JavaScript`, `Browser`, `Python`, `Docs`, `Dependency audit`, `Secret scan` and `Vendor names`;
+- requires a pull request before merging, without an approval, because nobody can approve their own pull request;
+- requires the status checks `JavaScript`, `Browser`, `Python`, `Docs`, `Dependency audit`, `Secret scan` and
+  `Vendor names`, and accepts them only from GitHub Actions;
 - blocks force pushes and deletions.
 
-A pull request that changes nothing in the paths above does not start `ci.yml`, so its required checks stay pending
-and it cannot be merged. Either allow administrators to bypass the ruleset for those pull requests, or remove the
-`paths` filter from `pull_request` before you require the checks.
+Nobody can bypass it, administrators included. A branch does not have to be up to date with its base to be merged.
+
+GitHub does not read the file: a change to it has to be applied by an owner of the repository. Find the id with the first
+command and use it in the second:
+
+```bash
+gh api repos/Rajnish-J/ADLC/rulesets --jq '.[] | "\(.id) \(.name)"'
+gh api -X PUT repos/Rajnish-J/ADLC/rulesets/<id> --input .github/rulesets/develop-and-main.json
+```
+
+A required check has to start on every pull request, or it stays pending and blocks the merge. So a workflow with a
+required job must not filter `pull_request` by path or branch. `v2/tests/branch-ruleset.test.ts` checks this. To rename a
+required job, change its name in the workflow, the file and the test, and apply the file just before the merge.
+
+If a check blocks an urgent merge and cannot be fixed, set the ruleset to **Disabled**, merge, and set it back to
+**Active** at once.
+
+### Dependabot
+
+Dependabot alerts and security updates are on, under **Settings → Advanced Security**. For a known vulnerability that has
+a fix, Dependabot opens a pull request to `develop`, the default branch. It needs the same checks as any other.
 
 ## Open before production
 
