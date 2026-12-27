@@ -41,7 +41,8 @@ def create_app(config: Config | None = None) -> FastAPI:
             await runtime.stop()
             await dispose_engine()
 
-    app = FastAPI(title=SERVICE_NAME, lifespan=lifespan)
+    # FastAPI's own pages would describe every route to anyone who reaches the port, without the token.
+    app = FastAPI(title=SERVICE_NAME, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.config = config
 
     @app.exception_handler(HttpError)

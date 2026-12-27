@@ -99,6 +99,7 @@ npm run test:db          # database tests; needs `DATABASE_URL`, with the right 
 npm run test:e2e         # browser tests; needs uv, a migrated and seeded database, and `npx playwright install chromium` once
 npm run test:smoke       # only the two browser tests that take a story from sign-in through a run to done
 npm run build
+npm audit --audit-level=high   # known vulnerabilities in the packages
 
 # Docs, from v2/
 npm run docs:lint        # markdownlint over README.md, docs/*.md, docs/adr and docs/api
@@ -106,6 +107,7 @@ npm run docs:api:check   # fails if docs/api/contracts.md is out of date
 
 # Orchestrator, from v2/services/orchestrator
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+uv audit --locked        # known vulnerabilities in the packages
 ```
 
 Each database test file creates its own database and drops it afterwards, so `test:db` never touches your development

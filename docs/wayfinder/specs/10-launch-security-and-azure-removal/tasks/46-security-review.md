@@ -24,11 +24,11 @@ As a security reviewer, I want the rebuild reviewed before launch so that OAuth,
 
 ## Acceptance criteria
 
-- [ ] Review OAuth state/PKCE, cookie flags, CSRF and session rotation.
-- [ ] Review PAT hashing, repo token encryption and MCP loopback binding.
-- [ ] Dependency audit and secret scanning in CI.
-- [ ] Threat model documented for web, API, orchestrator and extension.
-- [ ] Findings fixed or ticketed before cutover.
+- [x] Review OAuth state/PKCE, cookie flags, CSRF and session rotation.
+- [x] Review PAT hashing, repo token encryption and MCP loopback binding.
+- [x] Dependency audit and secret scanning in CI.
+- [x] Threat model documented for web, API, orchestrator and extension.
+- [x] Findings fixed or ticketed before cutover.
 
 ## Notes
 

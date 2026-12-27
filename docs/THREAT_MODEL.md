@@ -1,0 +1,122 @@
+# Threat model
+
+What v2 protects, who might attack it, and what stops them. It covers the web app, the API, the orchestrator and the VS
+Code extension. The [security review](SECURITY_REVIEW.md) has the evidence for each control and the open findings.
+
+Update this page in the pull request that changes a trust boundary: sign-in, permissions, stored credentials, the
+orchestrator, or what the extension listens on.
+
+**Scope.** One organization, one API instance, no production deployment yet. The hosting platform, the database server,
+GitHub, Google and the AI provider are trusted to do their part. Someone with full control of a developer's computer or
+of the server is out of scope.
+
+## What is worth protecting
+
+| Asset | Where it is | If it leaks or changes |
+| --- | --- | --- |
+| GitHub tokens (fine-grained, refresh) | Database, encrypted | Read or write access to customers' code |
+| GitHub App private key, `REPO_CREDENTIAL_KEY` | Environment of the API | Access to every connected repository |
+| `AUTH_SIGNING_KEY`, `AUTH_SESSION_SECRET` | Environment of the web app | The signing key can speak for the web app, and so for any user |
+| `ORCHESTRATOR_TOKEN` | Environment of the API and the orchestrator | Full control of runs |
+| Sessions and personal access tokens | Browser cookie, VS Code secret storage; hashes in the database | Acting as that person |
+| Source code, stories, memory, chat | Database | Loss of confidential work |
+| Audit log | Database, append-only | Nobody can tell what happened |
+
+## Who might attack
+
+- **Someone on the internet** without an account.
+- **Another website** open in the browser of a signed-in person.
+- **A member** who wants more than their role allows, or something of a project they are not in.
+- **Text an AI model reads**: a story, a file or a memory entry that holds instructions (prompt injection).
+- **Another program or web page** on a developer's computer, while a run is open.
+- **A package or a CI action** that turns malicious or has a known hole.
+
+## Trust boundaries
+
+```mermaid
+flowchart LR
+  subgraph dev[Developer's computer]
+    B[Browser]
+    X[VS Code extension]
+    H[Coding agent]
+  end
+  subgraph server[Server]
+    W[Web app]
+    A[API]
+    O[Orchestrator]
+    D[(Postgres)]
+  end
+  G[GitHub, Google]
+  M[AI provider]
+
+  B -- "1 session cookie" --> W
+  W -- "2 signed token, 5 minutes" --> A
+  X -- "3 personal access token" --> A
+  A -- "4 shared token" --> O
+  O -- "4 shared token" --> A
+  H -- "5 loopback, secret per agent" --> X
+  A --> D
+  O --> D
+  G -- "6 signed webhook" --> A
+  A -- "7 GitHub tokens" --> G
+  A -- "8 prompts" --> M
+  O -- "8 prompts" --> M
+```
+
+## Web app
+
+| Threat | What stops it | What is left |
+| --- | --- | --- |
+| Someone injects their own sign-in into another browser | `state` and PKCE in a `__Host-` cookie that lasts 10 minutes and works once; the provider is checked too | None known |
+| "Connect GitHub" is finished by another person in the same browser | The flow is tied to the session that started it | None known |
+| Another site sends a request as the signed-in person | `SameSite=Lax`, and one same-origin check for every request that is not GET, HEAD or OPTIONS | A GET route must never change anything; reviewers have to watch this |
+| A stolen or forged cookie | `HttpOnly`, `Secure`, encrypted; the API checks the session on every request, so sign-out works at once | A cookie stolen from the computer works until sign-out or expiry (7 days idle, 30 at most) |
+| Script injection | React escapes text, and what agents and models write is shown as plain text | No policy for scripts yet: [#133](https://github.com/Rajnish-J/ADLC/issues/133) |
+| Our pages inside another site | `frame-ancestors 'none'` | None known |
+| A return address that leads to another site | Only a path of this app is accepted | None known |
+
+## API
+
+| Threat | What stops it | What is left |
+| --- | --- | --- |
+| Forged tokens | Ed25519 signatures. The API holds only public keys, and checks algorithm, type, issuer, audience and lifetime | A leaked signing key needs the emergency steps in [ADR 0006](adr/0006-identity-linking-and-session-model.md) |
+| A database leak gives access | Sessions and access tokens are stored as SHA-256 of 32 random bytes; GitHub tokens with AES-256-GCM | Code, stories and chat are readable in the database |
+| Taking over an account with a matching email | Only verified emails; automatic linking only when Google runs the mailbox | A stale GitHub address on an allowed domain can still sign up as a new user |
+| Doing more than the role allows | Services check permissions themselves, whoever calls them; a project one may not see is "not found" | None known |
+| A leaked access token is used to get more | It cannot create or list tokens, or change roles and organization settings; it expires | Nobody is told when a token is created: [#135](https://github.com/Rajnish-J/ADLC/issues/135) |
+| An encrypted token is moved to another row | Needs write access to the database | [#136](https://github.com/Rajnish-J/ADLC/issues/136) |
+| A repository address or its content attacks the server | Only `https://github.com`; git runs without a shell, over https only, without the platform's secrets | git itself must be kept up to date |
+| Credentials in logs | GitHub tokens are passed to git in its environment, never as an argument, and are redacted from messages and logs | Matching is by shape |
+| Forged webhooks | HMAC signature over the exact body, compared in constant time | A replayed webhook only syncs again, or marks an uninstalled connection as revoked again |
+| Flooding, and cost through the AI provider | Size limits on requests, time limits on calls | No limit on how often: [#132](https://github.com/Rajnish-J/ADLC/issues/132) |
+| Covering one's tracks | A database trigger refuses to change or delete audit entries | The owner of the database can remove the trigger |
+
+## Orchestrator
+
+| Threat | What stops it | What is left |
+| --- | --- | --- |
+| Someone calls it directly | It listens on `127.0.0.1` by default; every route but `/health` needs the shared token; production refuses a short one | In a container it listens on every address, so the network has to keep others out |
+| A confused API asks for something the person may not do | Catalog changes made for a person check the permission again | For runs, the check of the API is the only one |
+| A person who lost access goes on with a run | The API checks access again for every step and result | The run is not cancelled: [#134](https://github.com/Rajnish-J/ADLC/issues/134) |
+| Bad work passes a gate because the judge was not there | Gates fail closed by default | `"failClosed": false` in the gate policy switches this off |
+| Text in the work talks the judge into a high score | A person approves the steps that the workflow marks for approval | A judge that is a model can be misled. Do not use a gate as the only control for risky work |
+
+## VS Code extension
+
+| Threat | What stops it | What is left |
+| --- | --- | --- |
+| A web page or another computer reaches the MCP server | It listens on `127.0.0.1` only, on a random port, only during a run. It refuses any request with an `Origin`, or with another `Host` | None known |
+| Another program on the computer uses it | A random secret for each agent, which ends with the run | A program of the same user can read the secret in the agent's settings file during a run |
+| The access token goes to another server | Kept in VS Code's secret storage together with the address, never in a setting; https only, except on this computer | None known |
+| Opening a hostile repository | Runs need a trusted folder; settings files that git tracks are never touched, and links out of the folder are not followed | The coding agent has the rights that the person gave it |
+| The secret of a run is committed | git ignores the settings files during a run, and they are cleaned up after it | None known |
+| Text in a story or a file tells the agent what to do | Plans can need approval, and each step and changed file is on the run page | The agent acts on the developer's computer with their rights. **This is the largest risk that is left** |
+
+## Supply chain
+
+| Threat | What stops it | What is left |
+| --- | --- | --- |
+| A package with a known hole | Lockfiles, and an audit on every pull request and every week | A new malicious version is not a known hole yet |
+| A secret in a commit | gitleaks over the whole history in CI, and GitHub's push protection | Secrets without a known shape |
+| A CI action is replaced | Workflows have read-only access and no secrets; `security.yml` pins actions to a commit | `ci.yml` does not yet: [#137](https://github.com/Rajnish-J/ADLC/issues/137) |
+| A change is merged without checks | Pull requests by agreement | Nothing enforces it: [#138](https://github.com/Rajnish-J/ADLC/issues/138) |

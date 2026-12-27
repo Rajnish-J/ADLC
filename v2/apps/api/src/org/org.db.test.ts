@@ -15,7 +15,7 @@ import { createSession, hashSessionId } from '../auth/sessions.js'
 import { createAccessToken } from '../auth/tokens.js'
 import { openDb } from '../db/client.js'
 import { runMigrations } from '../db/migrate.js'
-import { auditLog, organizationEmailDomains, organizations, users } from '../db/schema.js'
+import { auditLog, organizationEmailDomains, organizations, sessions, users } from '../db/schema.js'
 import { createTestDatabase } from '../db/testDatabase.js'
 import { getOrgSettings, setOrgRole, updateOrgSettings } from './service.js'
 
@@ -214,10 +214,29 @@ it('changes org roles and keeps at least one admin', async () => {
   const promoted = await ada.call('PATCH', `/members/${bob.id}`, { orgRole: 'org_admin' })
   expect(UserSchema.parse(promoted.json())).toMatchObject({ id: bob.id, orgRole: 'org_admin' })
   expect((await ada.call('PATCH', `/members/${ada.id}`, { orgRole: 'member' })).statusCode).toBe(200)
-  // The new role counts at once.
-  expect((await ada.call('GET', '/settings')).statusCode).toBe(403)
+  // The session with the old role has ended. A token stays, and the new role counts for it at once.
+  expect((await ada.call('GET', '/settings')).statusCode).toBe(401)
+  expect((await ada.withToken('GET', '/settings')).statusCode).toBe(403)
 
   expect((await changes(ada.id, 'user.org_role_changed')).map((entry) => entry.targetId)).toEqual([bob.id, ada.id])
+})
+
+it('ends every session of a person whose role changes, and only theirs', async () => {
+  const ada = await person('ada', 'org_admin')
+  const bob = await person('bob')
+  await createSession(db, bob.id)
+  const live = async (userId: string) =>
+    (await db.select().from(sessions).where(eq(sessions.userId, userId))).filter((row) => !row.revokedAt).length
+  expect(await live(bob.id)).toBe(2)
+
+  // The role they already have is not a change.
+  expect((await ada.call('PATCH', `/members/${bob.id}`, { orgRole: 'member' })).statusCode).toBe(200)
+  expect(await live(bob.id)).toBe(2)
+
+  expect((await ada.call('PATCH', `/members/${bob.id}`, { orgRole: 'org_admin' })).statusCode).toBe(200)
+  expect(await live(bob.id)).toBe(0)
+  expect((await bob.call('GET', '/members')).statusCode).toBe(401)
+  expect((await ada.call('GET', '/members')).statusCode).toBe(200)
 })
 
 it('never leaves the organization without an admin when two demote each other', async () => {

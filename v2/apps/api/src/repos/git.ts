@@ -51,6 +51,21 @@ const BASE_CONFIG = [
   'maintenance.auto=false',
 ].flatMap((setting) => ['-c', setting])
 
+/** The secrets of the platform (v2/.env.example). git needs none of them, and starts programs of its own. */
+const PLATFORM_SECRETS = [
+  'DATABASE_URL',
+  'POSTGRES_PASSWORD',
+  'ORCHESTRATOR_TOKEN',
+  'AUTH_SESSION_SECRET',
+  'AUTH_SIGNING_KEY',
+  'GOOGLE_CLIENT_SECRET',
+  'GITHUB_CLIENT_SECRET',
+  'GITHUB_APP_PRIVATE_KEY',
+  'GITHUB_WEBHOOK_SECRET',
+  'AI_API_KEY',
+  'REPO_CREDENTIAL_KEY',
+]
+
 function gitEnv({ token, allowFile, env: extra }: GitOptions): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -64,6 +79,7 @@ function gitEnv({ token, allowFile, env: extra }: GitOptions): NodeJS.ProcessEnv
   }
   // Never inherit what a caller of the API set for its own repository.
   for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_CONFIG_COUNT']) delete env[name]
+  for (const name of PLATFORM_SECRETS) delete env[name]
   Object.assign(env, extra)
   if (token) {
     env.GIT_CONFIG_COUNT = '1'

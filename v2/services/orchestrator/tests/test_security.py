@@ -51,6 +51,11 @@ def test_health_needs_no_token() -> None:
     assert client().get("/health").status_code == 200
 
 
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_the_routes_are_not_described_to_anyone(path: str) -> None:
+    assert client().get(path).status_code == 404
+
+
 def test_the_app_reads_the_environment_when_it_starts(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgres://u:p@127.0.0.1:1/db")
     monkeypatch.setenv("ORCHESTRATOR_TOKEN", "from-env")
