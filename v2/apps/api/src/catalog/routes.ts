@@ -3,7 +3,9 @@ import {
   CreateAgentInputSchema,
   CreateSkillInputSchema,
   CreateWorkflowInputSchema,
+  MAX_CATALOG_FILES,
   SetAgentEnabledInputSchema,
+  SyncCatalogInputSchema,
   UpdateAgentInputSchema,
   UpdateSkillInputSchema,
   UpdateWorkflowInputSchema,
@@ -27,6 +29,7 @@ import {
   updateWorkflow,
   type CatalogDeps,
 } from './service.js'
+import { syncCatalog } from './sync.js'
 
 type ProjectRoute = { Params: { key: string } }
 type EntryRoute = { Params: { key: string; id: string } }
@@ -40,6 +43,9 @@ const callerOf = ({ me, authMethod, auditClient }: FastifyRequest): Caller => ({
 const AGENTS = '/projects/:key/agents'
 const SKILLS = '/projects/:key/skills'
 const WORKFLOWS = '/projects/:key/workflows'
+
+/** Room for a folder full of definitions. */
+const SYNC_BODY_LIMIT = 8 * 1024 * 1024
 
 export async function catalogRoutes(app: FastifyInstance, deps: CatalogDeps): Promise<void> {
   app.get<ProjectRoute>(AGENTS, (request) => listAgents(deps.db, request.me!, request.params.key))
@@ -93,5 +99,11 @@ export async function catalogRoutes(app: FastifyInstance, deps: CatalogDeps): Pr
   app.patch<EntryRoute>(`${WORKFLOWS}/:id`, (request) => {
     const input = parse(UpdateWorkflowInputSchema, request.body, 'Give the version you edited, and what to change.')
     return updateWorkflow(deps, callerOf(request), request.params.key, request.params.id, input)
+  })
+
+  app.post<ProjectRoute>('/projects/:key/catalog/sync', { bodyLimit: SYNC_BODY_LIMIT }, (request) => {
+    const message = `Give the branch, and at most ${MAX_CATALOG_FILES} text files of up to 1 MiB.`
+    const input = parse(SyncCatalogInputSchema, request.body, message)
+    return syncCatalog(deps, callerOf(request), request.params.key, input)
   })
 }

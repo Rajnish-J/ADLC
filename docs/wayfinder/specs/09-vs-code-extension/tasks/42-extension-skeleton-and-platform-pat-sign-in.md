@@ -2,7 +2,7 @@
 issue: 42
 title: "[Extension] Extension skeleton and platform PAT sign-in"
 url: https://github.com/Rajnish-J/ADLC/issues/42
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#72 [Spec] VS Code extension"

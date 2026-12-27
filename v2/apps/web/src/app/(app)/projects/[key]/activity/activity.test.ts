@@ -77,6 +77,7 @@ describe('a sentence for an entry', () => {
     ['story.deleted', { targetId: 'gone', before: { title: 'Login' } }, 'deleted a story "Login"'],
     ['run.approved', { after: { stepId: 'plan' } }, 'approved step "plan" of a run'],
     ['agent.disabled', { after: { slug: 'planner', enabled: false } }, 'turned off the agent "planner"'],
+    ['project.catalog_synced', { after: { branch: 'main' } }, 'synced agents and skills on main'],
     ['robot.self_repaired', {}, 'did this: robot self repaired'],
   ])('%s with %o', (action, change, sentence) => {
     expect(describeEntry(entry(action, change), NAMES)).toBe(sentence)

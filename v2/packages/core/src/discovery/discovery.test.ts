@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adapterFor, discover, kindOf } from './index.js'
+import { adapterFor, discover, inspect, kindOf, SOURCE_KINDS } from './index.js'
 
 const frontmatter = (fields: string, body = 'Do the work.') => `---\n${fields}\n---\n\n${body}\n`
 
@@ -89,5 +89,47 @@ describe('discover', () => {
       ['.claude/agents/reviewer.md', 'agent'],
       ['.claude/skills/reviewer/SKILL.md', 'skill'],
     ])
+  })
+})
+
+describe('inspect', () => {
+  it('finds what each convention defines', () => {
+    const { found, skipped } = inspect([
+      { path: '.claude/agents/planner.md', content: 'Plan.' },
+      { path: '.claude/skills/deploy/SKILL.md', content: 'Ship.' },
+      { path: 'AGENTS.md', content: '# House rules' },
+      { path: 'bot/agent.yaml', content: 'name: Bot' },
+      { path: '.github/agents/triage.agent.md', content: 'Sort.' },
+      { path: '.cursor/rules/style.mdc', content: 'Tabs.' },
+    ])
+    expect(found.map(({ definition }) => definition.sourceKind).sort()).toEqual([...SOURCE_KINDS].sort())
+    expect(skipped).toEqual([])
+  })
+
+  it('names the files that define the same thing again, in the order of preference', () => {
+    const { found } = inspect([
+      { path: '.cursor/rules/reviewer.mdc', content: 'Cursor.' },
+      { path: '.github/agents/reviewer.agent.md', content: 'Copilot.' },
+      { path: '.claude/agents/reviewer.md', content: 'Claude.' },
+      { path: '.claude/skills/reviewer/SKILL.md', content: 'Skill.' },
+    ])
+    const paths = found.map(({ definition, duplicates }) => [
+      definition.sourcePath,
+      duplicates.map(({ sourcePath }) => sourcePath),
+    ])
+    expect(paths).toEqual([
+      ['.claude/agents/reviewer.md', ['.github/agents/reviewer.agent.md', '.cursor/rules/reviewer.mdc']],
+      ['.claude/skills/reviewer/SKILL.md', []],
+    ])
+  })
+
+  it('keeps the files that cannot be parsed apart, and never merges them', () => {
+    const { found, skipped } = inspect([
+      { path: 'b/agent.yaml', content: 'name: [' },
+      { path: 'a/agent.yaml', content: 'name: [' },
+      { path: '.claude/agents/ok.md', content: 'Fine.' },
+    ])
+    expect(found).toHaveLength(1)
+    expect(skipped.map(({ sourcePath }) => sourcePath)).toEqual(['a/agent.yaml', 'b/agent.yaml'])
   })
 })

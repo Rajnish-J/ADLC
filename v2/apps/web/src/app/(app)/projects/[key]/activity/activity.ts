@@ -70,6 +70,7 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
         return changed({ fields }, 'the project')
       },
       'project.archived': () => 'archived the project',
+      'project.catalog_synced': (context) => `synced agents and skills${branch(context)}`,
     },
   },
   user: {
