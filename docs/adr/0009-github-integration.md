@@ -3,9 +3,8 @@
 **Status:** accepted, 2026-12-25. Proposed 2026-12-22 ([#47](https://github.com/Rajnish-J/ADLC/issues/47)), from the research in
 [#49](https://github.com/Rajnish-J/ADLC/issues/49), and accepted as GitHub sign-in
 ([#11](https://github.com/Rajnish-J/ADLC/issues/11)) and the GitHub provider core
-([#40](https://github.com/Rajnish-J/ADLC/issues/40)) shipped. `GITHUB_APP_SLUG` and `GITHUB_WEBHOOK_SECRET` arrive with
-the repository endpoints ([#26](https://github.com/Rajnish-J/ADLC/issues/26)). Specs
-[#66](https://github.com/Rajnish-J/ADLC/issues/66) and [#71](https://github.com/Rajnish-J/ADLC/issues/71).
+([#40](https://github.com/Rajnish-J/ADLC/issues/40)) shipped. Connecting an installation is [not built yet](#not-built-yet).
+Specs [#66](https://github.com/Rajnish-J/ADLC/issues/66) and [#71](https://github.com/Rajnish-J/ADLC/issues/71).
 
 ## Context
 
@@ -51,17 +50,27 @@ The deciding facts:
 ## Consequences
 
 - No long-lived GitHub secret sits in the database on the main path. Only the user's rotating refresh token is stored.
-- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` become the GitHub App's credentials. The provider core adds
-  `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_SLUG` and `GITHUB_WEBHOOK_SECRET`.
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` become the GitHub App's credentials. `GITHUB_APP_ID` and
+  `GITHUB_APP_PRIVATE_KEY` came with the provider core, and `GITHUB_WEBHOOK_SECRET` with the repository endpoints.
 - The schema already follows this design ([#8](https://github.com/Rajnish-J/ADLC/issues/8), migration `0007`).
   `git_connections` rows have a `kind` (`app_installation` or `pat`), with `installation_id`, `account_type` and
   `repository_selection` for installations, and an encrypted credential only for PATs. Refresh tokens live encrypted in
   `github_user_tokens`, one row per user.
-- Linking a repository means "install the app on the owner and pick the repository". Disconnecting revokes the grant.
+- Linking a repository is meant to be "install the app on the owner and pick the repository".
+- Disconnecting deletes the stored refresh token. It does not revoke the grant at GitHub, which the user can do there.
 - Key rotation is a background re-encrypt under a new prefix (`v2:`). A KMS adapter can wrap the key later without a
   schema change, which keeps the design cloud-agnostic.
-- GitHub changes these rules often. Re-check lifetimes, install URLs and webhook events when #11 and #40 start.
-  GitHub Enterprise Server is not covered.
+- GitHub changes these rules often. Check lifetimes, install URLs and webhook events again before changing this
+  integration. GitHub Enterprise Server is not covered.
+
+## Not built yet
+
+As of 2026-12-27:
+
+- **Connecting an installation of the app.** The API can already read with installation tokens, but it does not accept an
+  installation id from a person: nothing proves yet that the installation is theirs, and it would open another owner's
+  private code. Until then, private repositories are connected with a fine-grained PAT, the fallback in the table above.
+- **`GITHUB_APP_SLUG`,** which the link to the install page needs. It was planned but not added.
 
 ## Alternatives considered
 

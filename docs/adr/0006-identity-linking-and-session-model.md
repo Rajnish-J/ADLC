@@ -2,7 +2,7 @@
 
 **Status:** accepted, 2026-12-22 ([#9](https://github.com/Rajnish-J/ADLC/issues/9), spec
 [#66](https://github.com/Rajnish-J/ADLC/issues/66)). Decided with and signed off by the repo owner; the security
-review's changes are folded in.
+review's changes are folded in. Some parts are decided but [not built yet](#not-built-yet).
 
 ## Context
 
@@ -247,6 +247,20 @@ decision settled first.
 - **Residual risk:** a GitHub account with a stale but verified address on an allowed domain can still sign up as a
   new user when no user has that address. Removing ex-employees from the allowed domain's mail system doesn't close
   this; invitations-only sign-up would.
+
+## Not built yet
+
+As of 2026-12-27. The decisions above still hold, and whoever builds these follows them.
+
+- **Linking and unlinking from Settings.** Only the automatic link at sign-in exists. The API has `rotateSession()` ready
+  for both.
+- **Account deletion.** `users.deleted_at` exists, and sign-in, sessions and access tokens respect it, but nothing sets it.
+- **Notifications** about an automatic link or a new personal access token ([#135](https://github.com/Rajnish-J/ADLC/issues/135)). Both are in the
+  audit log.
+- **Cancelling the runs of someone who loses access** ([#134](https://github.com/Rajnish-J/ADLC/issues/134)). The API checks access again for
+  every step and result, so such a run stops, but it is not cancelled.
+- **Managing sign-up.** Sign-in accepts invitations, but nothing creates them. An org admin can change the allowed domains
+  with `PATCH /api/v1/org/settings`; the web app has no page for it.
 
 ## Alternatives considered
 

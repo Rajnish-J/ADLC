@@ -24,7 +24,7 @@ v1 is kept whole at the git tag `legacy-v1`. Read any file with `git show legacy
 
 | Area | v1 (removed) | v2 replacement |
 | --- | --- | --- |
-| Sign-in | Microsoft Entra ID through MSAL (`@azure/msal-node`, `apps/web/src/server/msal.ts`, `entraSession.ts`, `apps/api/src/entra.ts`); `ENTRA_*` variables | Google and GitHub sign-in with a BFF session ([#66](https://github.com/Rajnish-J/ADLC/issues/66)); the identity ADR from [#9](https://github.com/Rajnish-J/ADLC/issues/9) |
+| Sign-in | Microsoft Entra ID through MSAL (`@azure/msal-node`, `apps/web/src/server/msal.ts`, `entraSession.ts`, `apps/api/src/entra.ts`); `ENTRA_*` variables | Google and GitHub sign-in with a BFF session ([#66](https://github.com/Rajnish-J/ADLC/issues/66), [ADR 0006](adr/0006-identity-linking-and-session-model.md)) |
 | AI | Azure OpenAI through `@ai-sdk/azure`; `AZURE_OPENAI_*` and `AZURE_DEPLOYMENT_NAME` | One OpenAI-compatible client configured by `AI_*` variables ([ADR 0007](adr/0007-ai-provider.md)) |
 | Workflow gates and agents | Azure AI Foundry projects, agents and evaluators (`@azure/ai-projects`, `apps/extension/src/foundry/`) | LangGraph orchestrator with a provider-agnostic gate evaluator ([ADR 0008](adr/0008-orchestrator.md)) |
 | Data classification | Microsoft Purview DSPM for AI (preview) | Not in v2, and no replacement is planned yet |

@@ -1,9 +1,9 @@
 # 0008: Python orchestrator on LangGraph with Postgres checkpoints
 
-**Status:** proposed, 2026-12-22 ([#47](https://github.com/Rajnish-J/ADLC/issues/47)). Accepted when the service
-skeleton ([#27](https://github.com/Rajnish-J/ADLC/issues/27)) and the run lifecycle
-([#29](https://github.com/Rajnish-J/ADLC/issues/29)) ship, using the checkpoint findings of
-[#50](https://github.com/Rajnish-J/ADLC/issues/50). Spec [#69](https://github.com/Rajnish-J/ADLC/issues/69).
+**Status:** accepted, 2026-12-27. Proposed 2026-12-22 ([#47](https://github.com/Rajnish-J/ADLC/issues/47)) with the
+checkpoint findings of [#50](https://github.com/Rajnish-J/ADLC/issues/50), and corrected to match what shipped in
+[#27](https://github.com/Rajnish-J/ADLC/issues/27) to [#32](https://github.com/Rajnish-J/ADLC/issues/32). Spec
+[#69](https://github.com/Rajnish-J/ADLC/issues/69).
 
 ## Context
 
@@ -19,32 +19,78 @@ each step handed to a harness. v2 keeps that direction and rebuilds it without t
 
 ## Decision
 
-- **A separate Python 3.12 service** (`v2/services/orchestrator`): FastAPI, SQLAlchemy Core and psycopg, managed with
-  uv. Workflow logic runs only on the server, never in the editor.
+Paths are below `v2/services/orchestrator/app/`.
+
+### The service and its place
+
+- **A separate Python 3.12 service:** FastAPI, SQLAlchemy Core and psycopg, managed with uv. Workflow logic runs only on
+  the server, never in the editor.
 - **Only the API gateway calls it.** Every call carries the shared `ORCHESTRATOR_TOKEN` (required by both services,
-  [ADR 0005](0005-environment-loading.md)). Clients never reach the orchestrator directly, so RBAC and audit stay in
-  the gateway.
+  [ADR 0005](0005-environment-loading.md)) and the id of the user it is for. Clients never reach the orchestrator
+  directly.
+- **It writes the runs, and every change to the catalog** (agents, skills and workflows). The gateway reads those tables
+  and forwards changes. What the platform ships with is the exception: the seed writes the built-in agents and workflow
+  templates, and the API gives a new project its starting workflows and switches on the built-in agents.
+- **Permissions are checked in the gateway, and for the catalog again here** (`catalog/access.py`), with rules generated
+  from the matrix of [ADR 0010](0010-role-based-access-control.md). For runs, the gateway's check is the only one. Only
+  the gateway writes the audit log.
+- **It reports changes back.** After each committed change of a run it calls `POST /internal/runs/:id/changed` at the
+  gateway, which feeds the live events (`runs/notify.py`). A report is only a hint to look again: one that cannot be
+  delivered is dropped and never holds up a run.
+- **Drizzle owns the schema.** The Python table mirrors (`db/tables.py`) are tested against the latest Drizzle snapshot, so
+  the two languages cannot drift.
+
+### Workflows
+
 - **Workflows compile to LangGraph graphs.** A workflow spec (the zod schema in `@adlc/contracts`, mirrored by Pydantic
-  models) is validated, then compiled to a `StateGraph` with conditional edges and native cycles. Agent nodes expand to
-  request, approve and execute steps, with side-effect-free replay.
-- **Durable runs.** `AsyncPostgresSaver` checkpoints into the `orchestrator` schema in the same Postgres, on its own
-  connection pool, with `durability="sync"` and `thread_id` set to the run ID. The orchestrator creates its checkpoint
-  tables at startup under an advisory lock. Drizzle owns every other table, including the empty `orchestrator` schema.
-  A restart resumes paused runs, and a sweeper recovers runs whose process died mid-step. A terminal state deletes the
-  checkpoints. The history stays in `runs`, `run_steps` and `run_events`.
-- **Schema parity.** The Python table mirror is tested against the Drizzle schema, so the two languages cannot drift.
-- **Harness protocol.** Steps may pin a VS Code harness. A run starts only if one online window has every required
-  harness; otherwise the API returns 409.
-- **Gates use the AI client** from [ADR 0007](0007-ai-provider.md) as judge, and store verdicts in `run_evaluations`.
+  models) is validated when a run starts, then compiled to a `StateGraph` with conditional edges and native cycles. A run
+  keeps its own copy of the spec, so editing a workflow does not change runs that have started.
+- **An agent step becomes five graph nodes:** plan, plan-wait, approve, execute and execute-wait. Without plan approval
+  only the last two remain. LangGraph runs a waiting node again from its first line on resume, so a node that waits does
+  nothing else. Work for the outside world is in the nodes before it, with a step id that stays the same.
+
+### Durable runs
+
+- **Checkpoints in the same Postgres.** `AsyncPostgresSaver` writes to the `orchestrator` schema through its own connection
+  pool, with `durability="sync"` and `thread_id` set to the run id. The migrations create the schema and leave it empty.
+  LangGraph creates its tables at startup, under an advisory lock.
+- **One driver for each run.** Whoever drives a run holds a Postgres advisory lock named after it (`runs/checkpoints.py`).
+  Postgres frees the lock when the connection is gone, so an active run that waits for nothing and whose lock is free
+  belongs to a process that died.
+- **After a restart, waiting runs go on.** Nothing about them is only in memory. A run that was cut off in the middle of a
+  step is marked **failed** and is not run again, because the step may already have changed something.
+- **A sweeper** (`runs/sweeper.py`) runs at startup and every 30 seconds, in one process at a time. It puts right the runs
+  whose process died, expires requests that no window picked up within 2 minutes, sends saved results that did not reach
+  their run, fails steps whose window has been offline for 10 minutes, and deletes leftover checkpoints.
+- **The history stays.** When a run ends, its status is written first and its checkpoints are deleted after. `runs`,
+  `run_steps` and `run_events` keep the record.
+
+### Harnesses and gates
+
+- **Harness protocol.** Steps may name a harness; the others use the harness of the run. A run starts only if one online
+  window of the person has every harness the workflow needs, and this is checked again when a window claims the run.
+  Otherwise the answer is 409 `missing_harnesses`. A window is online for 45 seconds after its last heartbeat. A project
+  can limit which harnesses its runs may use.
+- **Gates use the AI client** from [ADR 0007](0007-ai-provider.md) as judge, and store verdicts in `run_evaluations`. The
+  evaluators and thresholds of each stage have defaults in code (`gates/policy.py`), which the JSON file named in
+  `GATE_POLICY_FILE` can replace. By default a gate **fails closed**: it does not pass when a required evaluator could not
+  be checked, for example because AI is not configured.
 
 ## Consequences
 
-- Runs survive orchestrator restarts and deploys. No vendor runtime is needed: only Postgres and the service.
-- Two languages in one product. Shared fixtures, such as `v2/tests/env-cases.json` today and spec fixtures later, plus
-  the parity test, keep TypeScript and Python aligned.
+- Runs survive orchestrator restarts and deploys while they wait. No vendor runtime is needed: only Postgres and the
+  service.
+- A deploy can fail a run that is in the middle of a step on the server, such as a gate. On shutdown, runs get 5 seconds to
+  reach their next wait. Work that a harness is doing is not affected, because the run waits meanwhile.
+- **The database must be reached on its direct host.** Session locks do not work through a transaction pooler.
+- One process drives at most 20 runs at the same moment. Runs that wait do not count.
+- Two replicas can overlap, for example during a deploy, without driving a run twice. No column or migration was needed
+  for that.
+- Two languages in one product. Shared fixtures (`v2/tests/env-cases.json`, `workflow-cases.json` and
+  `ai-stream-cases.json`), the generated `rbac.json` and the parity test keep TypeScript and Python aligned.
 - LangGraph owns the shape of its checkpoint tables. Upgrading LangGraph means checking its migration notes, not ours.
-- Running more than one orchestrator replica needs lease columns on `runs`. #50 describes them; they are added only
-  when scaling needs them.
+- Because the orchestrator trusts the gateway for runs, anyone who holds `ORCHESTRATOR_TOKEN` controls them. The
+  [threat model](../THREAT_MODEL.md) covers this.
 
 ## Alternatives considered
 
@@ -55,3 +101,7 @@ each step handed to a harness. v2 keeps that direction and rebuilds it without t
 - **Keep running workflows in the extension.** This is what v1 did first. A run cannot outlive the editor window, and
   people cannot approve from the web.
 - **A vendor's hosted agent runtime.** v1 explored it for gates. Ruled out by the cloud-agnostic rule.
+- **Lease columns on `runs`** (an owner and a heartbeat) to tell which runs are alive, as #50 suggested for more than one
+  replica. They need a migration and regular writes, and a dead process is noticed only when its lease runs out. The
+  advisory lock is freed as soon as Postgres sees that the connection is gone.
+- **Run a cut-off step again.** It would save some failed runs, but could repeat work that already took effect.

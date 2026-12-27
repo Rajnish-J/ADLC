@@ -79,8 +79,9 @@ could never refuse anyone.
   by the service that makes the change.
 - #20 must also keep the last owner of a project from being removed. The matrix does not cover that.
 - `loadProjectAccess()` does not find archived projects. Restoring one needs its own query.
-- The Python orchestrator needs the same rules ([#31](https://github.com/Rajnish-J/ADLC/issues/31)). It should get them
-  generated from this matrix, not a copy written by hand.
+- The Python orchestrator checks catalog changes with the same rules ([#31](https://github.com/Rajnish-J/ADLC/issues/31)). They are
+  generated from this matrix into `app/rbac.json`. After a change, run `npm run rbac:generate`; a test fails when the file
+  is out of date.
 - Changing what a role may do is a code change with a review, not a setting.
 
 ## Alternatives considered
