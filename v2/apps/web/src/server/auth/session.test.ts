@@ -135,6 +135,12 @@ it('answers 401 without a session, and passes on a 401 from the API', async () =
   expect(response.headers.get('location')).toBeNull()
 })
 
+it('passes on when to try again after too many requests', async () => {
+  apiResponse = () => Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'retry-after': '20' } })
+  const response = await forwardToApi(request('/api/v1/me', { headers: { cookie: await signedIn() } }))
+  expect([response.status, response.headers.get('retry-after')]).toEqual([429, '20'])
+})
+
 it('sends a page without a live session to /login, and returns data otherwise', async () => {
   await expect(getFromApi('/me', '/projects')).rejects.toThrow('redirect:/login?returnTo=%2Fprojects')
   expect(calls).toEqual([])

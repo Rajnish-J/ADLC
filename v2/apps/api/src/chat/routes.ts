@@ -153,12 +153,12 @@ export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions
     }
   }
 
-  app.post<IdRoute>(`${SESSIONS}/:id/turns`, async (request, reply) => {
+  app.post<IdRoute>(`${SESSIONS}/:id/turns`, { config: { limit: 'chat' } }, async (request, reply) => {
     const { content } = parse(ChatTurnInputSchema, request.body, 'Write a message.')
     await stream(request, reply, (context) => startTurn(context, content))
   })
 
-  app.post<IdRoute>(`${SESSIONS}/:id/approvals`, async (request, reply) => {
+  app.post<IdRoute>(`${SESSIONS}/:id/approvals`, { config: { limit: 'chat' } }, async (request, reply) => {
     const input = parse(AnswerApprovalInputSchema, request.body, 'Send the card back with its signature.')
     await stream(request, reply, (context) => startAnswer(context, input))
   })

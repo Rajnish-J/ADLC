@@ -22,6 +22,7 @@ import { orchestratorRoutes } from './orchestrator/internalRoutes.js'
 import { orgRoutes } from './org/routes.js'
 import { platformRoutes } from './platform/routes.js'
 import { projectRoutes } from './projects/routes.js'
+import { FailureLimiter, limitUser } from './rateLimit.js'
 import type { RepoSyncRunner } from './repos/jobs.js'
 import { repoRoutes } from './repos/routes.js'
 import { githubWebhookRoutes } from './repos/webhooks.js'
@@ -45,6 +46,8 @@ export interface AppOptions {
   githubWebhookSecret?: string | null
   /** How often an open event stream gets a sign of life. */
   heartbeatMs?: number
+  /** Who may say, in X-Forwarded-For, which address a request came from. Without it, that is who opened the connection. */
+  trustedProxies?: string[] | null
 }
 
 /** What the routes for signed-in people need. */
@@ -56,12 +59,16 @@ export interface RouteOptions extends InternalAuthOptions {
  * Builds the API without starting it. Without `auth` there are no sign-in routes and no routes for signed-in people.
  */
 export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): FastifyInstance {
-  const app: FastifyInstance = Fastify({ logger: options.logger ?? false })
+  const app: FastifyInstance = Fastify({
+    logger: options.logger ?? false,
+    trustProxy: options.trustedProxies ?? false,
+  })
   app.setErrorHandler(sendError)
   app.setNotFoundHandler(sendNotFound)
   acceptEmptyJson(app)
 
   const { repoSync } = options
+  const failures = new FailureLimiter()
   if (repoSync) {
     // Not awaited: the API answers while the syncs run.
     app.addHook('onReady', async () => void repoSync.start(app.log))
@@ -72,7 +79,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
   app.get('/health', async () => ({ status: 'ok', service: 'adlc-api' }))
   if (options.health) app.register(healthRoutes, options.health)
   if (repoSync && options.githubWebhookSecret) {
-    app.register(githubWebhookRoutes, { sync: repoSync, secret: options.githubWebhookSecret })
+    app.register(githubWebhookRoutes, { sync: repoSync, secret: options.githubWebhookSecret, failures })
   }
   if (auth) {
     app.register(internalAuthRoutes, auth)
@@ -87,7 +94,8 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
     const cardKey = approvalKey(options.orchestrator?.token ?? null)
     const signedIn = async (v1: FastifyInstance) => {
       // Every route below needs a signed-in caller.
-      v1.addHook('onRequest', requireUser(auth))
+      v1.addHook('onRequest', requireUser(auth, failures))
+      v1.addHook('onRequest', limitUser())
       const routeOptions: RouteOptions = { ...auth, bus }
       v1.register(aiRoutes, { ai })
       v1.register(userRoutes, routeOptions)

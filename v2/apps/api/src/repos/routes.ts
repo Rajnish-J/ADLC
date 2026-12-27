@@ -54,7 +54,9 @@ export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRo
 
   app.get('/me/github-authorization', (request) => getGitHubAuthorization(db, request.me!))
 
-  app.post('/me/github-authorization', (request) => authorizeGitHub(syncs().deps, callerOf(request), request.body))
+  app.post('/me/github-authorization', { config: { limit: 'git' } }, (request) =>
+    authorizeGitHub(syncs().deps, callerOf(request), request.body),
+  )
 
   app.delete('/me/github-authorization', async (request, reply) => {
     await removeGitHubAuthorization(syncs().deps, callerOf(request))
@@ -63,7 +65,7 @@ export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRo
 
   app.get('/git-connections', (request) => listGitConnections(db, request.me!))
 
-  app.post('/git-connections', async (request, reply) => {
+  app.post('/git-connections', { config: { limit: 'git' } }, async (request, reply) => {
     const connection = await createTokenConnection(syncs().deps, callerOf(request), request.body)
     return reply.code(201).send(connection)
   })
@@ -77,7 +79,7 @@ export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRo
 
   app.get<ProjectRoute>(PROJECT, (request) => getLinkedRepository(db, request.me!, request.params.key))
 
-  app.post<ProjectRoute>(PROJECT, async (request, reply) => {
+  app.post<ProjectRoute>(PROJECT, { config: { limit: 'sync' } }, async (request, reply) => {
     const repository = await linkRepository(syncs(), callerOf(request), request.params.key, request.body)
     return reply.code(201).send(repository)
   })
@@ -95,7 +97,7 @@ export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRo
     return reply.code(204).send()
   })
 
-  app.post<ProjectRoute>(`${PROJECT}/sync`, async (request, reply) => {
+  app.post<ProjectRoute>(`${PROJECT}/sync`, { config: { limit: 'sync' } }, async (request, reply) => {
     const queued = await requestSync(syncs(), callerOf(request), request.params.key)
     return reply.code(202).send(queued)
   })
@@ -104,7 +106,7 @@ export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRo
 
   app.get<ProjectRoute>(`${PROJECT}/branches`, (request) => listRepositoryBranches(db, request.me!, request.params.key))
 
-  app.post<ProjectRoute>(`${PROJECT}/branches/index`, async (request, reply) => {
+  app.post<ProjectRoute>(`${PROJECT}/branches/index`, { config: { limit: 'git' } }, async (request, reply) => {
     const { branch } = parse(RepoBranchQuerySchema, request.query)
     const queued = await requestBranchIndex(syncs(), callerOf(request), request.params.key, branch)
     // `null` means the files are already there.
@@ -112,12 +114,12 @@ export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRo
     return queued
   })
 
-  app.post<ProjectRoute>(`${PROJECT}/branches`, async (request, reply) => {
+  app.post<ProjectRoute>(`${PROJECT}/branches`, { config: { limit: 'git' } }, async (request, reply) => {
     const branch = await createBranch(syncs(), callerOf(request), request.params.key, request.body)
     return reply.code(201).send(branch)
   })
 
-  app.post<ProjectRoute>(`${PROJECT}/commits`, async (request, reply) => {
+  app.post<ProjectRoute>(`${PROJECT}/commits`, { config: { limit: 'git' } }, async (request, reply) => {
     const commit = await commitDrafts(syncs(), callerOf(request), request.params.key, request.body)
     return reply.code(201).send(commit)
   })

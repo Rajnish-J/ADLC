@@ -41,7 +41,7 @@ export async function memoryRoutes(app: FastifyInstance, deps: MemoryDeps): Prom
     return listProjectMemory(deps.db, request.me!, request.params.key, filter)
   })
 
-  app.get<ProjectRoute>(`${MEMORY}/search`, (request) => {
+  app.get<ProjectRoute>(`${MEMORY}/search`, { config: { limit: 'memory' } }, (request) => {
     const query = parse(MemorySearchQuerySchema, request.query, 'Say what to search for.')
     return searchProjectMemory(deps.db, deps.ai, request.me!, request.params.key, query, {
       onFallback: (error) =>
@@ -49,13 +49,13 @@ export async function memoryRoutes(app: FastifyInstance, deps: MemoryDeps): Prom
     })
   })
 
-  app.post<ProjectRoute>(MEMORY, async (request, reply) => {
+  app.post<ProjectRoute>(MEMORY, { config: { limit: 'memory' } }, async (request, reply) => {
     const input = parse(CreateMemoryInputSchema, request.body, 'Give the item a title, and valid details.')
     const item = await createMemory(deps, callerOf(request), request.params.key, input, embedOptions(request))
     return reply.code(201).send(item)
   })
 
-  app.patch<ItemRoute>(`${MEMORY}/:id`, (request) => {
+  app.patch<ItemRoute>(`${MEMORY}/:id`, { config: { limit: 'memory' } }, (request) => {
     const input = parse(UpdateMemoryInputSchema, request.body, 'Say what to change on the item.')
     const { key, id } = request.params
     return updateMemory(deps, callerOf(request), key, id, input, embedOptions(request))

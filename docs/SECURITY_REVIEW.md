@@ -5,8 +5,8 @@ The review of v2 before launch ([#46](https://github.com/Rajnish-J/ADLC/issues/4
 [ADR 0009](adr/0009-github-integration.md), with the tests as evidence. It is not a penetration test, and sign-in was
 not tried against the real Google and GitHub. The [threat model](THREAT_MODEL.md) explains what the controls are for.
 
-**Result.** Nothing was found that lets someone in without an account, or gives a member the rights of another. Eight
-gaps were fixed. Seven are open as issues, none of them a known way in.
+**Result.** Nothing was found that lets someone in without an account, or gives a member the rights of another. Ten
+gaps are fixed by now. Five are open as issues, none of them a known way in.
 
 ## What was checked
 
@@ -42,19 +42,20 @@ key.
 | 7 | Low here (the advisory says high) | `dompurify` 3.4.17, which `monaco-editor` needs, has two ways around `SAFE_FOR_TEMPLATES` | Overridden with 3.5.2, see below |
 | 8 | Low | CI looked for neither vulnerable packages nor secrets | `security.yml` |
 | 9 | Medium | Nothing enforced the checks on `develop` and `main`, and Dependabot security updates were off ([#138](https://github.com/Rajnish-J/ADLC/issues/138)) | A [ruleset](DEPLOYMENT.md#branch-protection) that nobody can bypass, and Dependabot switched on |
+| 10 | Medium | Nothing limited how often the API, sign-in and chat can be called ([#132](https://github.com/Rajnish-J/ADLC/issues/132)) | [Limits](DEPLOYMENT.md#request-limits) per person in the API, and per address for bad tokens and webhooks. The [reverse proxy](DEPLOYMENT.md#reverse-proxy) limits sign-in |
 
 ## Open findings
 
 | Severity | Finding | Issue |
 | --- | --- | --- |
-| Medium | No limit on how often the API, sign-in and chat can be called | [#132](https://github.com/Rajnish-J/ADLC/issues/132) |
 | Low | No policy for scripts in the web app | [#133](https://github.com/Rajnish-J/ADLC/issues/133) |
 | Low | The runs of a person who loses access stop, but are not cancelled | [#134](https://github.com/Rajnish-J/ADLC/issues/134) |
 | Low | Nobody is told when an access token is created or an account is linked | [#135](https://github.com/Rajnish-J/ADLC/issues/135) |
 | Low | Encrypted GitHub tokens are not bound to their row | [#136](https://github.com/Rajnish-J/ADLC/issues/136) |
 | Low | `ci.yml` names its actions by tag | [#137](https://github.com/Rajnish-J/ADLC/issues/137) |
 
-Look at #132 before the first production deployment.
+Before the first production deployment, set up the [reverse proxy](DEPLOYMENT.md#reverse-proxy) of finding 10. Only the
+proxy limits sign-in.
 
 ## Accepted risks
 

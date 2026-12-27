@@ -270,6 +270,42 @@ export function loadPublicKeys(env: Env): PublicSigningKey[] | null {
   return reader.finish(keys)
 }
 
+const IPV4 = /^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(?!$)|$)){4}$/
+const IPV6_GROUPS = /^([0-9a-f]{1,4}(:(?!$)|$))*$/i
+
+/** 4, 6, or 0 for anything else. This package also runs in the browser, so it cannot use isIP of node:net. */
+function ipVersion(address: string): 0 | 4 | 6 {
+  if (IPV4.test(address)) return 4
+  // A :: stands for one or more groups of zeros, once.
+  const parts = address.split('::')
+  if (parts.length > 2 || !parts.every((part) => IPV6_GROUPS.test(part))) return 0
+  const groups = parts.flatMap((part) => part.split(':').filter(Boolean)).length
+  return (parts.length === 2 ? groups < 8 : groups === 8) ? 6 : 0
+}
+
+/** An address such as 10.0.0.5, or a range such as 10.0.0.0/8. A range of every address would trust everyone. */
+function isAddressRange(value: string): boolean {
+  const [address = '', prefix, ...rest] = value.split('/')
+  const version = ipVersion(address)
+  if (version === 0 || rest.length > 0) return false
+  return prefix === undefined || (/^[1-9]\d{0,2}$/.test(prefix) && Number(prefix) <= (version === 4 ? 32 : 128))
+}
+
+/**
+ * The proxies in front of the API (TRUSTED_PROXIES), whose X-Forwarded-For says who is calling. Null when it is not set:
+ * then the header is ignored.
+ */
+export function loadTrustedProxies(env: Env): string[] | null {
+  const reader = new Reader(env)
+  const text = reader.optional('TRUSTED_PROXIES')
+  if (text === null) return null
+  const proxies = text.split(',').map((proxy) => proxy.trim())
+  if (!proxies.every(isAddressRange)) {
+    reader.problems.push('TRUSTED_PROXIES must be IP addresses or ranges such as 10.0.0.0/8, separated by commas.')
+  }
+  return reader.finish(proxies)
+}
+
 // A character is at least one byte, so this many characters are at least this many bytes.
 const SESSION_SECRET_LENGTH = 32
 

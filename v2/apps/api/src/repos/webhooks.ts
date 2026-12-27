@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { gitConnections, projectRepositories } from '../db/schema.js'
 import { HttpError, parse } from '../errors.js'
+import type { FailureLimiter } from '../rateLimit.js'
 import { markRevoked } from './connections.js'
 import type { RepoSyncRunner } from './jobs.js'
 
@@ -18,6 +19,15 @@ const InstallationSchema = z.object({ action: z.string(), installation: z.object
 export interface WebhookOptions {
   sync: RepoSyncRunner
   secret: string
+  /** Counts the calls that are not signed. GitHub's own are not, because it does not send a refused one again. */
+  failures: FailureLimiter
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Set on the webhook route until the signature is checked: counts this request as one that is not signed. */
+    countFailure?: (() => void) | undefined
+  }
 }
 
 function isSigned(secret: string, body: Buffer, signature: unknown): boolean {
@@ -37,17 +47,28 @@ function readJson(body: Buffer): unknown {
   }
 }
 
-export async function githubWebhookRoutes(app: FastifyInstance, { sync, secret }: WebhookOptions): Promise<void> {
+export async function githubWebhookRoutes(
+  app: FastifyInstance,
+  { sync, secret, failures }: WebhookOptions,
+): Promise<void> {
   const { db } = sync.deps
   // The signature is over the bytes GitHub sent, so this route keeps them as they are.
   app.removeAllContentTypeParsers()
   app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_request, body, done) => done(null, body))
+
+  // Before the body is read, because it can be large.
+  app.addHook('onRequest', async (request) => {
+    request.countFailure = failures.check(request)
+  })
+  // Also for a body that is refused before its signature is checked, such as one that is too large.
+  app.addHook('onError', async (request) => request.countFailure?.())
 
   app.post('/webhooks/github', { bodyLimit: BODY_LIMIT }, async (request, reply) => {
     const body = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0)
     if (!isSigned(secret, body, request.headers['x-hub-signature-256'])) {
       throw new HttpError(401, 'unauthorized', 'The signature is not valid.')
     }
+    request.countFailure = undefined
     const event = request.headers['x-github-event']
     if (event === 'push') {
       const { repository } = parse(PushSchema, readJson(body))
