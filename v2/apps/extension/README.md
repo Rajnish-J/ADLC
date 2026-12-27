@@ -20,7 +20,7 @@ steps in your folder: it plans, waits for the approval when the workflow wants o
 Start a run in one of these ways:
 
 - In the **Stories** view, select the play button of a story, or run **ADLC: Start Run**.
-- In the web app, start a run. VS Code asks whether to start it here. If it does not, select **Open in VS Code** on the
+- In the chat of the web app, ask the **Runs** assistant to start one. VS Code asks whether to start it here. If it does not, select **Open in VS Code** on the
   page of the run. A run waits two minutes for VS Code.
 - In the chat, write `@adlc /run DEMO-12`.
 

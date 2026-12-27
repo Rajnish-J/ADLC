@@ -6,19 +6,21 @@ clients: a web app and a VS Code extension.
 
 ## Status
 
-**v2 is being rebuilt from scratch under `v2/`.** v1 is no longer in the working tree. It is kept at the git tag
+**v2 is a rebuild from scratch under `v2/`.** v1 is no longer in the working tree. It is kept at the git tag
 `legacy-v1` for reference only (`git show legacy-v1:<path>`).
 
 What works today:
 
-- the npm workspace, the toolchain and CI;
-- a local Postgres 16 with pgvector, the database schema, migrations and a demo seed;
-- the shared `contracts` package (zod schemas) and its [generated API reference](docs/api/contracts.md);
-- an API with sign-in, tokens, permissions, an audit log and live events, and a web app to sign in and see a project;
-- an orchestrator that answers a health check, and an extension that signs in with an access token.
+- **Planning:** projects, members and roles, stories, tasks and boards, with live updates and an audit log.
+- **Governed runs:** workflows of agent steps, approvals and quality gates. Runs survive restarts while they wait.
+- **Agents, skills and memory** for each project, written on the platform or read from a repository.
+- **Code:** browse, edit and commit to a linked GitHub repository.
+- **Chat** with assistants that look things up and prepare changes, with any OpenAI-compatible model.
+- **VS Code extension:** hands the steps of a run to your coding agent, and shows your stories.
+- **Sign-in** with Google or GitHub, and personal access tokens for the extension.
 
-The rest of the API routes, AI chat, the workflow engine, repository integration and the full web app are planned. Each
-one has its own spec in [`docs/wayfinder/`](docs/wayfinder/README.md).
+What is left before v2 replaces v1 is in the launch spec, [#73](https://github.com/Rajnish-J/ADLC/issues/73). There is no
+production deployment yet: see [DEPLOYMENT](docs/DEPLOYMENT.md#open-before-production) for what that still needs.
 
 The stack: npm workspaces, a Fastify + Postgres + Drizzle API, a Next.js web app, a Python 3.12 FastAPI + LangGraph
 orchestrator, a TypeScript VS Code extension, and shared `core` and `contracts` packages. The product is
@@ -44,6 +46,8 @@ npm run dev:api        # then open http://127.0.0.1:4000/health
 | [INSTALL](docs/INSTALL.md) | Prerequisites, first setup, environment variables, troubleshooting |
 | [USAGE](docs/USAGE.md) | Running the services, the demo data, schema changes, tests and checks |
 | [DEPLOYMENT](docs/DEPLOYMENT.md) | Building, configuring and running v2 outside a laptop, CI and branch protection |
+| [Smoke test](docs/SMOKE_TEST.md) | The path that proves v2 works as a whole, automated and by hand |
+| [VS Code extension](v2/apps/extension/README.md) | Runs, stories, chat and catalog sync in the editor |
 | [Threat model](docs/THREAT_MODEL.md) | What v2 protects, from whom, and what is left to risk |
 | [Security review](docs/SECURITY_REVIEW.md) | What was checked before launch, what was fixed and what is open |
 | [Architecture decisions](docs/adr/README.md) | Why v2 is built the way it is |
@@ -69,7 +73,8 @@ A change that touches a boundary (auth, RBAC, repository tokens, the orchestrato
 | `v2/apps/` | `api` (gateway), `web` (Next.js) and `extension` (VS Code). |
 | `v2/packages/` | `core` and `contracts`, shared by every app. |
 | `v2/services/orchestrator/` | The Python orchestrator. |
-| `v2/scripts/` | The env loader and the API reference generator. |
+| `v2/scripts/` | The env loader, the sign-in key generator, and the generators of the API reference and the permission file. |
+| `v2/e2e/` | The browser tests, the smoke path among them. |
 | [`.github/workflows/`](.github/workflows/ci.yml) | GitHub Actions CI. |
 | [`docs/`](docs/) | Install, usage and deployment guides, ADRs, the API reference and the development log. |
 | [`docs/wayfinder/`](docs/wayfinder/README.md) | Local copy of the v2 plan from GitHub Issues, plus its sync script. |

@@ -25,7 +25,9 @@ the `.env` file in its own way and validated it separately.
 - Adding a variable means changing `.env.example`, both validators and the shared cases. Tests fail if `.env.example`
   or the shared cases disagree with the code.
 - Starting a service without the root scripts, for example in production, needs its variables in the real environment.
-- The sign-in and repo vault variable names may change when #9 and #49 are decided.
+- Features added later tightened the rules. With `AUTH_MODE=oauth` the web app also needs its session secret and signing
+  key, and the API its key set ([0006](0006-identity-linking-and-session-model.md)). In production `ORCHESTRATOR_TOKEN`
+  must have at least 32 characters.
 
 ## Alternatives considered
 

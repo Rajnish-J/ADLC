@@ -11,7 +11,7 @@ covers what they cannot: a real coding agent in VS Code. Commands run from `v2/`
 | [`e2e/smoke-web.spec.ts`](../v2/e2e/smoke-web.spec.ts) | A person in the browser, from sign-in to a story that is done |
 | [`e2e/smoke-api.spec.ts`](../v2/e2e/smoke-api.spec.ts) | A client with an access token, against the real API and orchestrator |
 
-The web app cannot start a run, so both tests play a VS Code window for that part: they start and claim the run and hand
+The web app has no button that starts a run, so both tests play a VS Code window for that part: they start and claim the run and hand
 in its steps with the API client of the extension. No coding agent and no AI provider is involved. They use the built-in
 workflow **Quick fix**, which has no quality gate.
 

@@ -1,27 +1,44 @@
 # Use ADLC v2
 
-This covers the day-to-day work on a development copy: running the services, the demo data, changing the schema and
-the contracts, and running the checks. Set up the copy with [INSTALL](INSTALL.md) first. Every command runs from `v2/`
-unless the text says otherwise.
-
-v2 is at an early stage. This page describes what works today, and each **Planned** note links the spec that adds
-the rest.
+This covers the day-to-day work on a development copy: running the services, taking a story through a run, the demo data,
+changing the schema and the contracts, and running the checks. Set up the copy with [INSTALL](INSTALL.md) first. Every
+command runs from `v2/` unless the text says otherwise.
 
 ## Run the services
 
 The database is the hosted Postgres in `DATABASE_URL` ([INSTALL](INSTALL.md)), so there is nothing to start for it. Start
 each service in its own terminal:
 
-| Command | Service | Address | What it does today |
+| Command | Service | Address | What it does |
 | --- | --- | --- | --- |
-| `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | Sign-in, tokens, projects, the audit log, the AI model list and live events under `/api/v1`. `GET /healthz` reports the database and the orchestrator |
-| `npm run dev:orchestrator` | Orchestrator (FastAPI) | `http://127.0.0.1:4100` | `GET /health` returns `{"status":"ok","service":"adlc-orchestrator"}` |
-| `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | Sign-in, a dashboard, your projects with search and create, a home for each project, your account and access tokens. Needs the API and, to sign in, the [auth settings](INSTALL.md) |
+| `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | Everything the web app and the extension use, under `/api/v1`, with live events at `/api/v1/events`. `GET /healthz` reports the database and the orchestrator |
+| `npm run dev:orchestrator` | Orchestrator (FastAPI) | `http://127.0.0.1:4100` | Drives workflow runs and writes the catalog. Only the API calls it. `GET /health` says that it is up |
+| `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | The user interface. Needs the API and, to sign in, the [sign-in settings](INSTALL.md#sign-in) |
 
 `dev:api` and `dev:web` build the shared packages first and reload when the code changes. `dev:orchestrator` runs
 uvicorn with `--reload`. Each service checks its environment before it starts and lists anything missing
 ([ADR 0005](adr/0005-environment-loading.md)). On startup each service also logs which optional features are not
 configured.
+
+What stays off without its settings:
+
+| Without | You cannot |
+| --- | --- |
+| The orchestrator | Start or continue runs, or change agents, skills and workflows. Those answer 503 or 502 |
+| The `AI_*` variables | Chat, or pass a quality gate. Memory search uses keywords only |
+| `REPO_CREDENTIAL_KEY` | Save a GitHub token or authorization, so only public repositories can be read, and nobody can commit |
+| `GITHUB_CLIENT_*` | Commit or create branches as yourself |
+
+### Web app
+
+| Page | What it is for |
+| --- | --- |
+| Dashboard, Work items | Your stories, tasks and recent runs, across projects |
+| Projects | A home for each project, with its board, workflows, agents, skills, memory, code, members, activity and settings |
+| Workflows, in a project | Edit a workflow on a canvas, follow its runs, and approve or reject what a run asks |
+| Code | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches |
+| Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it |
+| Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens |
 
 ### VS Code extension
 
@@ -35,17 +52,27 @@ or later.
 3. The status bar shows the connection. **ADLC: Open Web App** opens the web app, and **ADLC: Sign Out** revokes the
    token.
 
-There are no views yet. More in the [feature docs](dev/extension-pat-sign-in/README.md).
+The ADLC view in the activity bar then shows your **Stories**, and the **Agents and Skills** that the open folder defines.
+`@adlc` in the chat of VS Code talks to the platform's assistants. The [guide of the
+extension](../v2/apps/extension/README.md) has all commands, the supported coding agents, and what a run changes on your
+computer.
 
-### Planned
+## Take a story through a run
 
-- AI assistants, chat and memory search with any OpenAI-compatible model:
-  [#67](https://github.com/Rajnish-J/ADLC/issues/67).
-- The API routes for projects, stories, catalog, workflows and runs: [#68](https://github.com/Rajnish-J/ADLC/issues/68).
-- The workflow engine with durable runs and approvals: [#69](https://github.com/Rajnish-J/ADLC/issues/69).
-- The web app pages: [#70](https://github.com/Rajnish-J/ADLC/issues/70).
-- GitHub repository integration: [#71](https://github.com/Rajnish-J/ADLC/issues/71).
-- Extension discovery, views, governed runs and the MCP server: [#72](https://github.com/Rajnish-J/ADLC/issues/72).
+A run needs all three services, and VS Code with the extension and a coding agent in a folder that you trust. The coding
+agent does the work in that folder. The platform decides what comes next.
+
+1. In the web app, create a story in a project, select **Mark ready**, then **Pick up**.
+2. In the Stories view of VS Code, select the play button of the story, then a workflow. **Quick fix** has no quality gate,
+   so it needs no AI provider.
+3. The coding agent opens with a first message. Send or paste it.
+4. When the plan waits for approval, select **Review in browser** and approve it there. That takes a project lead, a
+   project owner or an organization admin.
+5. The coding agent does the steps. The page of the run shows each one until the run is complete.
+
+The web app has no button that starts a run, but the **Runs** assistant in its chat can start one. VS Code then asks
+whether to take it, and has two minutes to do so. The [smoke test](SMOKE_TEST.md) has this path in detail, with what to
+expect at each step.
 
 ## Demo data
 
@@ -58,8 +85,7 @@ There are no views yet. More in the [feature docs](dev/extension-pat-sign-in/REA
   **Story delivery**.
 
 Running the seed again changes nothing, except that it updates the built-in agents and workflows to match the code. No
-one can edit those in the platform. `AUTH_MODE=dev` in `.env` is for picking one of these seeded users once sign-in
-exists.
+one can edit those in the platform. With `AUTH_MODE=dev` in `.env`, the sign-in page lets you pick one of the three users.
 
 ## Change the database schema
 
@@ -85,6 +111,12 @@ npm run docs:api          # rewrites ../docs/api/contracts.md
 The reference lists every exported schema with its fields, types and doc comments, plus the JSON Schema that zod
 derives from it. A `/** doc comment */` above an export or a property becomes its description. `npm test` and the
 CI `Docs` job fail when the committed reference is out of date.
+
+## Change the permissions
+
+`packages/contracts/src/rbac.ts` holds what each role may do ([ADR 0010](adr/0010-role-based-access-control.md)). The
+orchestrator reads a copy generated from it. After a change, run `npm run rbac:generate` and commit
+`services/orchestrator/app/rbac.json`. `npm test` fails when it is out of date.
 
 ## Checks
 

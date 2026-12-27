@@ -21,7 +21,8 @@ process, plus Postgres.
 the apps import.
 
 The API and the orchestrator listen on `127.0.0.1` by default, on fixed ports. In a container, start them with
-`--host 0.0.0.0`: `node dist/server.js --host 0.0.0.0` and `python -m app --host 0.0.0.0`.
+`--host 0.0.0.0`: `node dist/server.js --host 0.0.0.0` and `python -m app --host 0.0.0.0`. The orchestrator has a
+[`Dockerfile`](../v2/services/orchestrator/Dockerfile) that does this. The API and the web app have none yet.
 
 `GET /healthz` at the API is for load balancers and monitors. It answers 503 when the database cannot be reached. When only
 the orchestrator is down it answers 200 with the status `degraded`, because the rest of the API still works.
@@ -36,8 +37,10 @@ for development only. The rules are the same everywhere ([ADR 0005](adr/0005-env
 
 - `DATABASE_URL` and `ORCHESTRATOR_TOKEN` are required by the API and the orchestrator. The service refuses to start
   without them.
-- Optional features (sign-in, AI, repo vault) are off when none of their variables are set. A partly configured feature
-  stops the service.
+- Sign-in with `AUTH_MODE=oauth`, the default, is required too: `AUTH_SESSION_SECRET` and `AUTH_SIGNING_KEY` for the web
+  app, and `AUTH_JWKS` for the API. Without them the service refuses to start.
+- Optional features (Google and GitHub sign-in, AI, repo vault) are off when none of their variables are set. A partly
+  configured feature stops the service.
 - Errors name the variable, never its value.
 
 `v2/.env.example` lists every variable with a comment. For production:
@@ -48,9 +51,12 @@ for development only. The rules are the same everywhere ([ADR 0005](adr/0005-env
   orchestrator's port off the public network: the token is all that protects it.
 - Generate `AUTH_SESSION_SECRET` and `REPO_CREDENTIAL_KEY` with `openssl rand -base64 32`. Keep them in your platform's
   secret store, not in files.
+- Print the signing keys with `node scripts/auth-keys.mjs`. `AUTH_SIGNING_KEY` goes to the web app only, and `AUTH_JWKS`
+  to the API only. [ADR 0006](adr/0006-identity-linking-and-session-model.md) has the steps to replace them.
+- Set at least one pair of `GOOGLE_CLIENT_*` or `GITHUB_CLIENT_*`, or nobody can sign in.
 - Keep `GITHUB_APP_PRIVATE_KEY` in the secret store too. The API host needs `git`, to copy repositories.
-- Never set `AUTH_MODE=dev`. It is for local development only, and the auth spec makes boot fail when it is combined with
-  `NODE_ENV=production`.
+- Never set `AUTH_MODE=dev`. It is for local development only, and the services refuse to start with it unless `NODE_ENV` is
+  `development` or `test` and `WEB_URL` is on the same computer.
 
 ## Database and migrations
 
@@ -61,7 +67,8 @@ for development only. The rules are the same everywhere ([ADR 0005](adr/0005-env
   `orchestrator` schema themselves.
 - Apply migrations before a new API version starts: `npm run db:migrate -w @adlc/api` with `DATABASE_URL` set. It is
   safe to run again and applies only what is missing.
-- Do not run `db:seed` in production. It creates demo users and a demo project.
+- Do not run `db:seed` in production. It creates demo users and a demo project. It is also the only thing that creates an
+  organization and the built-in agents and workflows: see [below](#open-before-production).
 - Back up the database before each migration. Migrations go forward only.
 
 ## Continuous integration
@@ -100,12 +107,14 @@ A pull request that changes nothing in the paths above does not start `ci.yml`, 
 and it cannot be merged. Either allow administrators to bypass the ruleset for those pull requests, or remove the
 `paths` filter from `pull_request` before you require the checks.
 
-## Planned
+## Open before production
 
+- **First organization:** nothing but the demo seed creates an organization, its first admin, or the built-in agents and
+  workflows. Sign-up needs an organization with an allowed domain or an invitation, so a new database has to be prepared
+  by hand until there is a command for it.
 - **Hosting target:** open until the multi-cloud decision on the [map](wayfinder/map.md) is made. The services stay
   vendor-neutral either way.
-- **Container images and a release pipeline:** part of the launch spec
-  ([#73](https://github.com/Rajnish-J/ADLC/issues/73)).
+- **Container images** for the API and the web app, and a release pipeline.
 - **Security hardening** that is still open: see the [security review](SECURITY_REVIEW.md#open-findings).
 - **Extension distribution:** CI does not build the VSIX yet, and marketplace publishing is out of scope of
   [#72](https://github.com/Rajnish-J/ADLC/issues/72).
