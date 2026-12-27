@@ -116,7 +116,7 @@ flowchart LR
 
 | Threat | What stops it | What is left |
 | --- | --- | --- |
-| A package with a known hole | Lockfiles, and an audit on every pull request and every week | A new malicious version is not a known hole yet |
+| A package with a known hole | Lockfiles, an audit on every pull request and every week, and Dependabot security updates | A new malicious version is not a known hole yet |
 | A secret in a commit | gitleaks over the whole history in CI, and GitHub's push protection | Secrets without a known shape |
 | A CI action is replaced | Workflows have read-only access and no secrets; `security.yml` pins actions to a commit | `ci.yml` does not yet: [#137](https://github.com/Rajnish-J/ADLC/issues/137) |
-| A change is merged without checks | Pull requests by agreement | Nothing enforces it: [#138](https://github.com/Rajnish-J/ADLC/issues/138) |
+| A change is merged without checks | A [ruleset](DEPLOYMENT.md#branch-protection) for `develop` and `main` requires a pull request and the checks, with no bypass | No second person has to approve, and an administrator can switch the ruleset off |

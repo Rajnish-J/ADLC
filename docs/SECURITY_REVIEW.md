@@ -41,20 +41,20 @@ key.
 | 6 | Low | git, and the programs it starts, inherited every secret of the API | The secrets are taken out. A test reads their names from `.env.example`, so a new one cannot be forgotten |
 | 7 | Low here (the advisory says high) | `dompurify` 3.4.17, which `monaco-editor` needs, has two ways around `SAFE_FOR_TEMPLATES` | Overridden with 3.5.2, see below |
 | 8 | Low | CI looked for neither vulnerable packages nor secrets | `security.yml` |
+| 9 | Medium | Nothing enforced the checks on `develop` and `main`, and Dependabot security updates were off ([#138](https://github.com/Rajnish-J/ADLC/issues/138)) | A [ruleset](DEPLOYMENT.md#branch-protection) that nobody can bypass, and Dependabot switched on |
 
 ## Open findings
 
 | Severity | Finding | Issue |
 | --- | --- | --- |
 | Medium | No limit on how often the API, sign-in and chat can be called | [#132](https://github.com/Rajnish-J/ADLC/issues/132) |
-| Medium | Nothing enforces the checks on `develop` and `main`, and Dependabot security updates are off | [#138](https://github.com/Rajnish-J/ADLC/issues/138) |
 | Low | No policy for scripts in the web app | [#133](https://github.com/Rajnish-J/ADLC/issues/133) |
 | Low | The runs of a person who loses access stop, but are not cancelled | [#134](https://github.com/Rajnish-J/ADLC/issues/134) |
 | Low | Nobody is told when an access token is created or an account is linked | [#135](https://github.com/Rajnish-J/ADLC/issues/135) |
 | Low | Encrypted GitHub tokens are not bound to their row | [#136](https://github.com/Rajnish-J/ADLC/issues/136) |
 | Low | `ci.yml` names its actions by tag | [#137](https://github.com/Rajnish-J/ADLC/issues/137) |
 
-Look at #132 and #138 before the first production deployment.
+Look at #132 before the first production deployment.
 
 ## Accepted risks
 
