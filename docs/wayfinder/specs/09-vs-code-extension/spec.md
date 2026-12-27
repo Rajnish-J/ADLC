@@ -67,14 +67,14 @@ Platform stories view and chat participant use the same API as the web.
 
 - [x] Sign in with a platform PAT, not Microsoft or Azure.
 - [x] Discovery reads the documented project files.
-- [ ] A governed run hands steps to the right harness.
-- [ ] MCP server binds loopback only.
+- [x] A governed run hands steps to the right harness.
+- [x] MCP server binds loopback only.
 
 ## Tasks
 
 - [x] #42 [Extension] Extension skeleton and platform PAT sign-in
 - [x] #43 [Extension] Agent and skill discovery plus catalog sync
-- [ ] #44 [Extension] Governed runs, MCP server and platform views
+- [x] #44 [Extension] Governed runs, MCP server and platform views
 
 ## Risks and open questions
 

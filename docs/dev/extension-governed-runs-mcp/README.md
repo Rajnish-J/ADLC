@@ -9,7 +9,8 @@ assistants in the chat of VS Code.
 
 - Sub-issue: [#44 Governed runs, MCP server and platform views](https://github.com/Rajnish-J/ADLC/issues/44)
 - Parent spec: [#72 VS Code extension](https://github.com/Rajnish-J/ADLC/issues/72). #44 is its last sub-issue.
-- Branch: [`feat/extension-governed-runs-mcp`](https://github.com/Rajnish-J/ADLC/tree/feat/extension-governed-runs-mcp)
+- Branch: [`feat/extension-governed-runs-mcp`](https://github.com/Rajnish-J/ADLC/tree/feat/extension-governed-runs-mcp),
+  pull request [#129](https://github.com/Rajnish-J/ADLC/pull/129)
 - Builds on [the harness protocol](../harness-assignment-protocol/README.md),
   [the sign-in](../extension-pat-sign-in/README.md) and
   [the discovery of agents and skills](../extension-discovery-catalog-sync/README.md) of the extension.
@@ -177,11 +178,12 @@ Run on 2026-12-27 in `v2/` on Windows, against the hosted development Postgres.
 | `npm run test:db`, in three shards | pass: 494 tests (505 s) |
 | `npm run docs:lint`, `docs:api:check`, `rbac:check` | pass |
 | `ruff check`, `ruff format --check`, `mypy` (orchestrator) | pass |
-| `pytest` (orchestrator) | not run locally; runs in CI on the pull request |
-| `npm run test:e2e` | not run locally; runs in CI on the pull request |
+| `pytest` (orchestrator), in CI | pass: 447 tests |
+| `npm run test:e2e`, in CI | pass: 8 tests, without a retry |
 
 Windows Smart App Control blocks the database driver of the orchestrator (`psycopg`) on the development machine, so the
-orchestrator cannot start there. That is why the last two ran in CI only.
+orchestrator cannot start there. That is why the last two ran in CI only, on
+[#129](https://github.com/Rajnish-J/ADLC/pull/129). The other CI jobs passed too.
 
 New tests, in `apps/extension/src/` unless named otherwise:
 
