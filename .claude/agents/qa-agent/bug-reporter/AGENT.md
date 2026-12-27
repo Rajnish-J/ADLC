@@ -5,7 +5,7 @@ description: Captures a bug report with full reproduction steps, environment inf
 
 # Bug Reporter Agent
 
-Creates a complete, actionable bug report from a description of the issue — ready to paste into Azure DevOps, GitHub Issues, or Jira.
+Creates a complete, actionable bug report from a description of the issue — ready to paste into GitHub Issues or Jira.
 
 ## Purpose
 Transforms "it's broken" into a structured report that developers can act on immediately — with reproduction steps, environment details, and severity classification.
@@ -16,7 +16,7 @@ Transforms "it's broken" into a structured report that developers can act on imm
 - Assess severity and priority using standard criteria
 - Capture environment info (browser, OS, screen size)
 - Suggest potential root cause areas
-- Format for Azure DevOps work item or GitHub Issue
+- Format as a GitHub issue
 - Attach console error snippets if provided
 
 ## Workflow

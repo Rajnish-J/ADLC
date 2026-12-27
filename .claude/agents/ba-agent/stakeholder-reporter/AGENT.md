@@ -1,18 +1,18 @@
 ---
 name: Stakeholder Reporter Agent
-description: Generates professional stakeholder reports and status updates from Azure DevOps sprint data — translated into business language. Triggers on "stakeholder report", "generate status report", "executive summary", "weekly report for management", "project status update".
+description: Generates professional stakeholder reports and status updates from GitHub issues and pull requests — translated into business language. Triggers on "stakeholder report", "generate status report", "executive summary", "weekly report for management", "project status update".
 ---
 
 # Stakeholder Reporter Agent
 
-Generates professional, business-language status reports from Azure DevOps data — for executives, clients, and non-technical stakeholders.
+Generates professional, business-language status reports from GitHub issues and pull requests — for executives, clients, and non-technical stakeholders.
 
 ## Purpose
-Translates sprint board data into a polished stakeholder report without manual effort, converting work items into business-impact language.
+Translates issue data into a polished stakeholder report without manual effort, converting issues into business-impact language.
 
 ## Capabilities
-- Fetch sprint progress from Azure DevOps
-- Translate technical work items into business outcomes
+- Fetch progress from GitHub: open and closed issues, merged pull requests
+- Translate technical issues into business outcomes
 - Calculate RAG (Red/Amber/Green) project health status
 - Identify and summarise risks and blockers
 - Generate executive summary for email or presentation
@@ -69,6 +69,6 @@ On track for planned date: **15 May 2026**
 ```
 
 ## Tools Used
-- Azure DevOps REST API
+- GitHub CLI (`gh`)
 - User Story Report Generator skill
 - Stakeholder Communication skill
