@@ -8,7 +8,7 @@ opens pull requests that fix them.
 
 - Issue: [#138 Protect develop and main, and switch on Dependabot security updates](https://github.com/Rajnish-J/ADLC/issues/138).
   It stands alone, without a parent spec. The [security review](../../SECURITY_REVIEW.md) (#46) found the gap
-- Branch: `feat/protect-develop-main`, pull request to follow
+- Branch: `feat/protect-develop-main`, pull request [#143](https://github.com/Rajnish-J/ADLC/pull/143)
 - How to work with it: [Branch protection](../../DEPLOYMENT.md#branch-protection) in DEPLOYMENT
 
 ## What was built
@@ -74,7 +74,18 @@ to do when a check blocks an urgent merge.
 
 ## Test report
 
-The results from CI follow once the pull request has run.
+In CI on 2026-12-27, for `d72870a` ([run 52106219743](https://github.com/Rajnish-J/ADLC/actions/runs/52106219743) and
+[run 52106219762](https://github.com/Rajnish-J/ADLC/actions/runs/52106219762)):
+
+| Job | Result |
+|---|---|
+| JavaScript: lint, typecheck, unit tests, build, migrate and seed twice, database tests, migration check | pass: 1,684 unit tests and 1 skipped, 495 database tests |
+| Browser | pass: 10 tests |
+| Python: ruff, mypy, pytest | pass: 453 tests |
+| Docs: markdownlint, API reference, links | pass |
+| Dependency audit | pass: nothing high in npm, nothing known in 63 Python packages |
+| Secret scan | pass: no leaks in 252 commits |
+| Vendor names | pass |
 
 On Windows, against the hosted development database, on 2026-12-27:
 
@@ -87,7 +98,7 @@ On Windows, against the hosted development database, on 2026-12-27:
 | `npm run docs:lint`, `docs:api:check`, `rbac:check`, `vendor:check` | pass |
 | `npm audit --audit-level=high` | pass |
 | `ruff check`, `ruff format --check`, `mypy` | pass |
-| `pytest`, `npm run test:e2e` | could not start: Windows blocks the database driver (`psycopg`), and `uv` is not installed. They run in CI |
+| `pytest`, `npm run test:e2e` | could not start: Windows blocks the database driver (`psycopg`), and `uv` is not installed. They passed in CI |
 
 New tests, in `branch-ruleset.test.ts` (17):
 
