@@ -20,9 +20,9 @@ Phase 2: Design
   └─ Agents: hld-architect · api-contract-designer · db-schema-designer · adr-writer · tech-spike-researcher
         │
         ▼
-Phase 3: Azure Planning
-  └─ azure-user-story-creation · azure-sprint-planning · task-analyzer
-  └─ Agents: user-story-writer · sprint-planner · feature-prioritizer
+Phase 3: Planning
+  └─ task-analyzer · wayfinder (specs and sub-issues on GitHub)
+  └─ Agents: feature-prioritizer
         │
         ▼
 Phase 4: Implementation
@@ -106,37 +106,32 @@ BRD (from Phase 1)
   → db-schema-designer (agent)     ← outputs Drizzle schema
   → adr-writer (agent)             ← documents key decisions
   ↓
-Phase 3: Azure Planning
+Phase 3: Planning
 ```
 
 ---
 
-## Phase 3: Azure DevOps Planning
+## Phase 3: Planning in GitHub Issues
 
-**Goal:** Translate design artifacts into tracked work items, sprint plan, and team assignments in Azure DevOps.
+**Goal:** Turn design artifacts into tracked work: specs and sub-issues on GitHub, in the order they can be built.
+
+GitHub Issues is the source of truth. `docs/wayfinder/` is a generated copy: edit the issue, then run `node docs/wayfinder/sync.mjs`.
 
 | Step | Type | Name | Trigger Phrase | Output | Feeds Into |
 |------|------|------|---------------|--------|------------|
 | 3.1 | Agent | `feature-prioritizer` | "prioritise features" / "what should we build first" / "rank these features" | MoSCoW or RICE-scored feature list | Step 3.2 |
-| 3.2 | Skill | `azure-user-story-creation` | "create user stories" / "stories in Azure" | User story template with fields for Azure | Step 3.2a |
-| 3.2a | Agent | `user-story-writer` | "write user stories for this feature" / "create stories in Azure" | Complete user stories with AC, created in Azure DevOps | Step 3.3 |
-| 3.3 | Skill | `task-analyzer` | "analyse this task" / "break down the work" | Task breakdown with effort estimate | Step 3.4 |
-| 3.4 | Skill | `azure-sprint-planning` | "plan the sprint" / "sprint planning" | Sprint plan with capacity calculation and assignments | Step 3.4a |
-| 3.4a | Agent | `sprint-planner` | "plan the sprint" / "set up sprint" / "prepare sprint board" | Fully planned Azure sprint with assigned stories | Phase 4 |
-| 3.5 | Skill | `azure-task-fetch` | "fetch my tasks" / "what's in the backlog" | Current backlog items with status | — |
-| 3.6 | Skill | `azure-task-update` | "update the task" / "mark as done in Azure" | Updated Azure DevOps work item | — |
-| 3.7 | Agent | `standup-summarizer` | "standup summary" / "daily standup" / "what got done yesterday" | Standup summary with completed/in-progress/blocked | — |
-| 3.8 | Agent | `velocity-tracker` | "track velocity" / "sprint velocity" / "velocity report" | Velocity trend and forecast | Future sprint planning |
-| 3.9 | Agent | `bug-triager` | "triage bugs" / "classify new bugs" | Severity/priority classifications, routed to right team | QA phase |
+| 3.2 | Skill | `task-analyzer` | "analyse this task" / "break down the work" | Task breakdown with effort estimate | Step 3.3 |
+| 3.3 | Skill | `wayfinder` | "/wayfinder" | Map, spec and sub-issues on GitHub | Step 3.4 |
+| 3.4 | Script | `node docs/wayfinder/next.mjs` | "what is ready to start" | Ready sub-issues, and what each blocked one waits for | Phase 4 |
 
 **Chain:**
 ```
 Design artifacts (from Phase 2)
-  → user-story-writer (agent)      ← creates stories in Azure DevOps
-  → sprint-planner (agent)         ← assigns stories to sprint
+  → feature-prioritizer (agent)    ← ranks the features
+  → wayfinder (skill)              ← creates the specs and sub-issues on GitHub
+  → next.mjs (script)              ← shows what is ready
   ↓
 Phase 4: Implementation
-  (developers pull stories from Azure board)
 ```
 
 ---
@@ -171,7 +166,7 @@ Phase 4: Implementation
 
 **Chain:**
 ```
-Sprint stories (from Phase 3)
+Ready sub-issue (from Phase 3)
   → plan-first-instruction (skill)
   → db-schema-agent (agent)        ← Drizzle schema
   → service-layer-designer (agent) ← service module
@@ -202,8 +197,8 @@ Phase 5: Testing
 | 5.6a | Agent | `code-reviewer` | "AI code review" / "review my code" / "second opinion on this code" | Structured code review: correctness, conventions, maintainability | Phase 6 |
 | 5.7 | Agent | `coverage-analyzer` | "check test coverage" / "what's untested" / "coverage report" | Prioritised list of missing test coverage | Back to 5.2a |
 | 5.8 | Skill | `regression-testing` | "regression test" / "smoke test" | Regression test plan and execution checklist | Phase 6 |
-| 5.9 | Skill | `bug-report-template` | "report a bug" / "document this issue" | Structured bug report with repro steps | Azure (Phase 3.9) |
-| 5.9a | Agent | `bug-reporter` | "create bug report" / "something is broken" | Full bug report with severity, environment, impact | Azure DevOps |
+| 5.9 | Skill | `bug-report-template` | "report a bug" / "document this issue" | Structured bug report with repro steps | GitHub issue |
+| 5.9a | Agent | `bug-reporter` | "create bug report" / "something is broken" | Full bug report with severity, environment, impact | GitHub issue |
 | 5.10 | Agent | `debug-assistant` | "help me debug" / "what's causing this error" / "diagnose this bug" | Root cause + targeted fix | Back to Phase 4 |
 
 **Chain:**
@@ -236,7 +231,7 @@ Phase 6: Git & PR
 | 6.6 | Skill | `git-safe-commit` | "safe commit" / "verify before committing" | Pre-commit checks passed, commit created | Step 6.7 |
 | 6.7 | Skill | `git-pr-preparation` | "prepare PR" / "ready for PR" / "PR preparation" | Rebased branch, clean history, passing checks | Step 6.8 |
 | 6.8 | Skill | `pr-description-generator` | "generate PR description" / "write PR body" | Auto-generated PR description from diff | Step 6.9 |
-| 6.9 | Skill | `pr-raise` | "raise a PR" / "create pull request" | PR created on GitHub/Azure with description | Step 6.10 |
+| 6.9 | Skill | `pr-raise` | "raise a PR" / "create pull request" | PR created on GitHub with description | Step 6.10 |
 | 6.10 | Skill | `code-review-checklist` | "code review checklist" / "what to review" | Reviewer checklist for the PR | Step 6.10a |
 | 6.10a | Agent | `pr-reviewer` | "review PR" / "review this pull request" / "check my changes" | Structured PR review: 🔴 must fix / 🟡 should fix / 🟢 suggestions | Phase 7 |
 
@@ -309,8 +304,7 @@ These skills are not phase-specific — invoke them whenever relevant.
 | API Design | `api-design-patterns` | `api-contract-designer` |
 | DB Schema | `db-schema-design` | `db-schema-agent` / `db-schema-designer` |
 | ADR | `architecture-decision-record` | `adr-writer` |
-| User Stories | `azure-user-story-creation` | `user-story-writer` |
-| Sprint Planning | `azure-sprint-planning` | `sprint-planner` |
+| Specs and sub-issues | `wayfinder` | — |
 | API Route | `nextjs-api-route-scaffold` | `api-route-builder` |
 | Service Layer | `nextjs-service-layer` | `service-layer-designer` |
 | Component | `shadcn-component-integration` | `component-scaffolder` |

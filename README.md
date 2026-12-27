@@ -6,8 +6,8 @@ clients: a web app and a VS Code extension.
 
 ## Status
 
-**v2 is a rebuild from scratch under `v2/`.** v1 is no longer in the working tree. It is kept at the git tag
-`legacy-v1` for reference only (`git show legacy-v1:<path>`).
+**v2 is a rebuild from scratch under `v2/`, and it replaces v1.** v1 is no longer in the working tree. It is
+kept at the git tag `legacy-v1` for reference only (`git show legacy-v1:<path>`).
 
 What works today:
 
@@ -19,8 +19,8 @@ What works today:
 - **VS Code extension:** hands the steps of a run to your coding agent, and shows your stories.
 - **Sign-in** with Google or GitHub, and personal access tokens for the extension.
 
-What is left before v2 replaces v1 is in the launch spec, [#73](https://github.com/Rajnish-J/ADLC/issues/73). There is no
-production deployment yet: see [DEPLOYMENT](docs/DEPLOYMENT.md#open-before-production) for what that still needs.
+The [release notes](docs/RELEASE_NOTES.md) say what changed since v1. There is no production deployment yet: see
+[DEPLOYMENT](docs/DEPLOYMENT.md#open-before-production) for what that still needs.
 
 The stack: npm workspaces, a Fastify + Postgres + Drizzle API, a Next.js web app, a Python 3.12 FastAPI + LangGraph
 orchestrator, a TypeScript VS Code extension, and shared `core` and `contracts` packages. The product is
@@ -52,6 +52,7 @@ npm run dev:api        # then open http://127.0.0.1:4000/health
 | [Security review](docs/SECURITY_REVIEW.md) | What was checked before launch, what was fixed and what is open |
 | [Architecture decisions](docs/adr/README.md) | Why v2 is built the way it is |
 | [API reference](docs/api/contracts.md) | The shared contracts, generated from `v2/packages/contracts` |
+| [Release notes](docs/RELEASE_NOTES.md) | What each release brings, and what to know when you come from v1 |
 | [Removed in v2](docs/removed-in-v2.md) | What v1 code tied to one cloud vendor was removed, and why |
 | [Development log](docs/DEVELOPMENT.md) | One row per shipped piece of v2 work |
 | [Wayfinder](docs/wayfinder/README.md) | The v2 plan: map, specs, tasks and what is ready next |
@@ -73,10 +74,10 @@ A change that touches a boundary (auth, RBAC, repository tokens, the orchestrato
 | `v2/apps/` | `api` (gateway), `web` (Next.js) and `extension` (VS Code). |
 | `v2/packages/` | `core` and `contracts`, shared by every app. |
 | `v2/services/orchestrator/` | The Python orchestrator. |
-| `v2/scripts/` | The env loader, the sign-in key generator, and the generators of the API reference and the permission file. |
+| `v2/scripts/` | The env loader, the sign-in key generator, the generators of the API reference and the permission file, and the check for vendor names. |
 | `v2/e2e/` | The browser tests, the smoke path among them. |
 | [`.github/workflows/`](.github/workflows/ci.yml) | GitHub Actions CI. |
 | [`docs/`](docs/) | Install, usage and deployment guides, ADRs, the API reference and the development log. |
 | [`docs/wayfinder/`](docs/wayfinder/README.md) | Local copy of the v2 plan from GitHub Issues, plus its sync script. |
 | [`docs/legacy-v1/`](docs/legacy-v1/) | v1 plans, guides and ADRs (reference only). |
-| [`.claude/`](.claude/) | Claude Code agents and skills, including [`/wayfinder`](.claude/skills/wayfinder/SKILL.md) (pinned in `skills-lock.json`), [`/implement`](.claude/skills/implement/SKILL.md) and [`/ship-check`](.claude/skills/ship-check/SKILL.md). v1 helper scripts still there are listed in the [removal note](docs/removed-in-v2.md). |
+| [`.claude/`](.claude/) | Claude Code agents and skills, including [`/wayfinder`](.claude/skills/wayfinder/SKILL.md) (pinned in `skills-lock.json`), [`/implement`](.claude/skills/implement/SKILL.md) and [`/ship-check`](.claude/skills/ship-check/SKILL.md). |

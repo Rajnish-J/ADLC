@@ -132,6 +132,7 @@ npm run test:e2e         # browser tests; needs uv, a migrated and seeded databa
 npm run test:smoke       # only the two browser tests that take a story from sign-in through a run to done
 npm run build
 npm audit --audit-level=high   # known vulnerabilities in the packages
+npm run vendor:check     # fails if a file names the cloud vendor of v1, see removed-in-v2.md
 
 # Docs, from v2/
 npm run docs:lint        # markdownlint over README.md, docs/*.md, docs/adr and docs/api

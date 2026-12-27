@@ -32,7 +32,7 @@ Catches security issues before they reach production — covering the OWASP Top 
 ## Input Required
 ```
 Scan scope: [full codebase | API routes only | dependencies only]
-Known sensitive patterns: [AZURE_PAT, OPENAI_API_KEY, DATABASE_URL]
+Known sensitive patterns: [GITHUB_TOKEN, OPENAI_API_KEY, DATABASE_URL]
 ```
 
 ## Output

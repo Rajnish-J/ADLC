@@ -16,7 +16,7 @@ Removes subjectivity from prioritisation decisions by applying consistent scorin
 - Identify must-haves vs nice-to-haves
 - Consider business goals, user pain, and technical dependencies
 - Produce a ranked roadmap with justification
-- Output to Azure DevOps as story priorities
+- Output to GitHub Issues as priority labels
 
 ## Workflow
 1. **Ingest feature list** — parse feature descriptions
@@ -24,7 +24,7 @@ Removes subjectivity from prioritisation decisions by applying consistent scorin
 3. **Rank** — sort by score
 4. **Identify dependencies** — flag features that block others
 5. **Produce roadmap** — grouped by priority tier
-6. **Optional** — update Azure DevOps story priorities
+6. **Optional** — update the priority labels of the GitHub issues
 
 ## Input Required
 ```

@@ -95,12 +95,16 @@ the default branch. It has two jobs:
 A new advisory can fail a pull request that has nothing to do with it. Update the package, or override it in
 `v2/package.json`. If there is no fix, record the risk in the [security review](SECURITY_REVIEW.md).
 
+[`vendor-names.yml`](../.github/workflows/vendor-names.yml) also runs on every pull request and on pushes to `main`. Its one
+job, **Vendor names**, fails when a file outside the [removal note](removed-in-v2.md#checking-for-leftovers) names the cloud
+vendor of v1.
+
 ### Branch protection
 
 This is not set up yet ([#138](https://github.com/Rajnish-J/ADLC/issues/138)). In **Settings → Rules → Rulesets**, add a ruleset for `develop` and `main` that:
 
 - requires a pull request before merging;
-- requires the status checks `JavaScript`, `Browser`, `Python`, `Docs`, `Dependency audit` and `Secret scan`;
+- requires the status checks `JavaScript`, `Browser`, `Python`, `Docs`, `Dependency audit`, `Secret scan` and `Vendor names`;
 - blocks force pushes and deletions.
 
 A pull request that changes nothing in the paths above does not start `ci.yml`, so its required checks stay pending

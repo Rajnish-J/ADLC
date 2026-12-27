@@ -2,7 +2,7 @@
 issue: 45
 title: "[Launch] End-to-end smoke path"
 url: https://github.com/Rajnish-J/ADLC/issues/45
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#73 [Spec] Launch, security and Azure removal"

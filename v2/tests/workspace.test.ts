@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -57,6 +58,17 @@ describe('root package.json', () => {
     ...['db:up', 'db:down', 'db:migrate', 'db:seed', 'dev:api', 'dev:web', 'dev:orchestrator'],
   ])('has a %s script', (script) => {
     expect(root.scripts[script]).toBeTruthy()
+  })
+})
+
+describe('repository root', () => {
+  it('has no workspace or v1 folder beside v2/', () => {
+    const cwd = resolve(ROOT, '..')
+    const tracked = execFileSync('git', ['ls-files', '-z'], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    const entries = new Set(tracked.split('\0').map((path) => path.split('/')[0]))
+    expect(entries).toContain('v2')
+    const v1 = ['package.json', 'package-lock.json', 'docker-compose.yml', 'apps', 'packages', 'services', 'spike']
+    expect(v1.filter((name) => entries.has(name))).toEqual([])
   })
 })
 
