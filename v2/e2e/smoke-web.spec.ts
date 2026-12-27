@@ -56,9 +56,11 @@ test('a story goes from sign-in through an approved run to done', async ({ page,
     await main.getByRole('region', { name: 'Runs', exact: true }).getByRole('link', { name: 'Quick fix' }).click()
     await expect(page).toHaveURL(`/projects/${key}/workflow/runs/${runId}`)
     await expect(main.getByRole('link', { name: `${key}-1 Sign in with a passkey` })).toBeVisible()
-    await expect(main.getByText('Approve the plan for "Implement"?')).toBeVisible()
-    await expect(main.getByText(plan).first()).toBeVisible()
-    await page.getByRole('button', { name: 'Approve', exact: true }).click()
+    // Both are on the page a second time, in the events and the steps.
+    const card = main.getByRole('region', { name: 'Plan to approve' })
+    await expect(card.getByText('Approve the plan for "Implement"?')).toBeVisible()
+    await expect(card.getByText(plan)).toBeVisible()
+    await card.getByRole('button', { name: 'Approve', exact: true }).click()
     await expect(main.getByText('Approved by Asha Admin')).toBeVisible()
   })
 
