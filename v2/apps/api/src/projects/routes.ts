@@ -30,7 +30,7 @@ const callerOf = ({ me, authMethod, auditClient }: FastifyRequest): Caller => ({
   client: auditClient!,
 })
 
-export async function projectRoutes(app: FastifyInstance, { db, bus }: RouteOptions): Promise<void> {
+export async function projectRoutes(app: FastifyInstance, { db, bus, orchestrator }: RouteOptions): Promise<void> {
   app.get('/projects', (request) => listProjects(db, request.me!))
 
   app.post('/projects', async (request, reply) => {
@@ -58,11 +58,11 @@ export async function projectRoutes(app: FastifyInstance, { db, bus }: RouteOpti
 
   app.patch<MemberRoute>('/projects/:key/members/:userId', async (request) => {
     const input = parse(UpdateMemberInputSchema, request.body, 'Give a role.')
-    return updateMember(db, callerOf(request), request.params.key, request.params.userId, input, bus)
+    return updateMember(db, callerOf(request), request.params.key, request.params.userId, input, bus, orchestrator)
   })
 
   app.delete<MemberRoute>('/projects/:key/members/:userId', async (request, reply) => {
-    await removeMember(db, callerOf(request), request.params.key, request.params.userId, bus)
+    await removeMember(db, callerOf(request), request.params.key, request.params.userId, bus, orchestrator)
     return reply.code(204).send()
   })
 }

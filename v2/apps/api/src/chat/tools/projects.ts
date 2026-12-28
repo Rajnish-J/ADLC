@@ -111,7 +111,7 @@ export const projectTools = [
     description: 'Changes the role of a member of the project.',
     input: UpdateMemberInputSchema.extend({ userId }),
     run: ({ deps, caller, access }, { userId, role }) =>
-      updateMember(deps.db, caller, access.project.key, userId, { role }, deps.bus),
+      updateMember(deps.db, caller, access.project.key, userId, { role }, deps.bus, deps.orchestrator),
   }),
   writeTool({
     name: 'remove_member',
@@ -120,7 +120,7 @@ export const projectTools = [
     description: 'Removes a member from the project.',
     input: z.strictObject({ userId }),
     run: async ({ deps, caller, access }, { userId }) => {
-      await removeMember(deps.db, caller, access.project.key, userId, deps.bus)
+      await removeMember(deps.db, caller, access.project.key, userId, deps.bus, deps.orchestrator)
       return { removed: userId }
     },
   }),

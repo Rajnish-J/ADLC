@@ -16,7 +16,9 @@ import { revokeUserSessions } from '../auth/sessions.js'
 import type { Db } from '../db/client.js'
 import { organizationEmailDomains, organizations, users } from '../db/schema.js'
 import { HttpError, notFound } from '../errors.js'
+import type { OrchestratorClient } from '../orchestrator/client.js'
 import type { Caller, Transaction } from '../projects/service.js'
+import { cancelRunsWithoutAccess } from '../runs/revoke.js'
 
 const toUser = (row: typeof users.$inferSelect): User => ({
   id: row.id,
@@ -145,10 +147,16 @@ export async function updateOrgSettings(db: Db, caller: Caller, input: UpdateOrg
  * Makes someone an org admin, or a member again, and signs them out everywhere. The organization always keeps at least
  * one admin.
  */
-export async function setOrgRole(db: Db, caller: Caller, userId: string, orgRole: OrgRole): Promise<User> {
+export async function setOrgRole(
+  db: Db,
+  caller: Caller,
+  userId: string,
+  orgRole: OrgRole,
+  orchestrator?: OrchestratorClient | null,
+): Promise<User> {
   const { me } = caller
   assertCan(actorFor(me.user), 'org.manage')
-  return db.transaction(async (tx) => {
+  const { user, changed } = await db.transaction(async (tx) => {
     await lockOrganization(tx, me)
     const orgId = me.organization.id
     const [target] = await tx
@@ -156,7 +164,7 @@ export async function setOrgRole(db: Db, caller: Caller, userId: string, orgRole
       .from(users)
       .where(and(activeUsers(orgId), eq(users.id, userId)))
     if (!target) throw notFound('There is no such person.')
-    if (target.orgRole === orgRole) return toUser(target)
+    if (target.orgRole === orgRole) return { user: toUser(target), changed: false }
     if (target.orgRole === 'org_admin') {
       const [admins] = await tx
         .select({ total: count() })
@@ -176,6 +184,9 @@ export async function setOrgRole(db: Db, caller: Caller, userId: string, orgRole
       before: { orgRole: target.orgRole },
       after: { orgRole },
     })
-    return toUser({ ...target, orgRole })
+    return { user: toUser({ ...target, orgRole }), changed: true }
   })
+  // A former admin keeps only the projects they are a member of: their runs elsewhere end (#134).
+  if (changed) await cancelRunsWithoutAccess({ db, orchestrator }, caller, userId, 'org_role_changed')
+  return user
 }

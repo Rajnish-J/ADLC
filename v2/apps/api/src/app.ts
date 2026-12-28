@@ -53,6 +53,8 @@ export interface AppOptions {
 /** What the routes for signed-in people need. */
 export interface RouteOptions extends InternalAuthOptions {
   bus: EventBus
+  /** Null without an orchestrator. Changes of access use it to cancel runs (#134). */
+  orchestrator?: OrchestratorClient | null
 }
 
 /**
@@ -96,7 +98,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       // Every route below needs a signed-in caller.
       v1.addHook('onRequest', requireUser(auth, failures))
       v1.addHook('onRequest', limitUser())
-      const routeOptions: RouteOptions = { ...auth, bus }
+      const routeOptions: RouteOptions = { ...auth, bus, orchestrator }
       v1.register(aiRoutes, { ai })
       v1.register(userRoutes, routeOptions)
       v1.register(orgRoutes, routeOptions)

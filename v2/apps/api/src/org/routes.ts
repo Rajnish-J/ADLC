@@ -14,7 +14,7 @@ const sessionOnly: onRequestAsyncHookHandler = async (request, reply) => {
     .send({ error: 'session_required', message: 'Sign in to the web app to manage the organization.' })
 }
 
-export async function orgRoutes(app: FastifyInstance, { db }: RouteOptions): Promise<void> {
+export async function orgRoutes(app: FastifyInstance, { db, orchestrator }: RouteOptions): Promise<void> {
   app.get('/org/members', (request) => listOrgMembers(db, request.me!))
 
   app.get('/org/settings', (request) => getOrgSettings(db, request.me!))
@@ -28,6 +28,6 @@ export async function orgRoutes(app: FastifyInstance, { db }: RouteOptions): Pro
     const userId = UserSchema.shape.id.safeParse(request.params.userId)
     if (!userId.success) throw notFound('There is no such person.')
     const { orgRole } = parse(UpdateOrgMemberInputSchema, request.body, 'Give an organization role.')
-    return setOrgRole(db, callerOf(request), userId.data, orgRole)
+    return setOrgRole(db, callerOf(request), userId.data, orgRole, orchestrator)
   })
 }

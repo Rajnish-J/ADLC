@@ -170,8 +170,15 @@ decision settled first.
   run id in the request. The orchestrator acts only within that run.
 - **Orchestrator to API:** callbacks carry `ORCHESTRATOR_TOKEN` plus the run id. The API authorizes each callback
   against the user who started the run, checking `can()` and `deleted_at` again.
-- **Losing access:** revoking all of a user's sessions, deleting their account or changing their role cancels or
-  re-authorizes that user's in-flight runs.
+- **Losing access:** the API checks the access of the person who started a run again before it hands out a step or
+  takes a result. When a person loses the right to drive their runs, their open runs are also cancelled, so that the
+  coding agent in their VS Code is told to stop ([#134](https://github.com/Rajnish-J/ADLC/issues/134)):
+  - removed from a project, or given a project role that may not run workflows: their runs in that project;
+  - an org admin made a member: their runs in projects where they are not a member who may run workflows;
+  - their account deleted: all of their runs, once account deletion exists.
+
+  The audit log records each cancellation with its reason. **Signing out everywhere does not cancel runs:** the person
+  still has access, and the extension drives runs with an access token, which they may keep.
 
 ### CSRF
 
@@ -222,7 +229,7 @@ decision settled first.
   - replace the email with `deleted+<user id>@invalid`, which no provider can verify;
   - clear the display name and avatar;
   - delete the user's identities, sessions and personal access tokens;
-  - cancel their in-flight runs.
+  - cancel their in-flight runs (`cancelRunsWithoutAccess` in `apps/api/src/runs/revoke.ts`).
 - **Audit:** the user id stays, so audit entries, which are never edited or deleted, still point at a real row.
 - **Signing up again:** the same Google or GitHub account can later sign up again as a new user, subject to the
   sign-up rule.
@@ -253,15 +260,13 @@ decision settled first.
 
 ## Not built yet
 
-As of 2026-12-27. The decisions above still hold, and whoever builds these follows them.
+As of 2026-12-28. The decisions above still hold, and whoever builds these follows them.
 
 - **Linking and unlinking from Settings.** Only the automatic link at sign-in exists. The API has `rotateSession()` ready
   for both.
 - **Account deletion.** `users.deleted_at` exists, and sign-in, sessions and access tokens respect it, but nothing sets it.
 - **Notifications** about an automatic link or a new personal access token ([#135](https://github.com/Rajnish-J/ADLC/issues/135)). Both are in the
   audit log.
-- **Cancelling the runs of someone who loses access** ([#134](https://github.com/Rajnish-J/ADLC/issues/134)). The API checks access again for
-  every step and result, so such a run stops, but it is not cancelled.
 - **Managing sign-up.** Sign-in accepts invitations, but nothing creates them. An org admin can change the allowed domains
   with `PATCH /api/v1/org/settings`; the web app has no page for it.
 
