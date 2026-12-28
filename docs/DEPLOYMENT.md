@@ -236,6 +236,10 @@ If a check blocks an urgent merge and cannot be fixed, set the ruleset to **Disa
 Dependabot alerts and security updates are on, under **Settings → Advanced Security**. For a known vulnerability that has
 a fix, Dependabot opens a pull request to `develop`, the default branch. It needs the same checks as any other.
 
+Every workflow pins its actions to a full commit, with the version in a comment, because a tag can be moved.
+`.github/dependabot.yml` has Dependabot propose a weekly pull request that moves the commits and the comments together.
+`v2/tests/workflows.test.ts` fails on an action that is named by tag.
+
 ## Open before production
 
 - **First organization:** nothing but the demo seed creates an organization, its first admin, or the built-in agents. A new
