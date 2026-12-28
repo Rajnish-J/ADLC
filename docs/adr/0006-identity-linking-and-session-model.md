@@ -191,7 +191,10 @@ decision settled first.
   both.
 - **The one exception:** the OAuth callbacks are GETs, protected by `state` and PKCE instead.
 - **No cookies at the API:** the API never reads cookies. No separate CSRF token is used.
-- Pages send `Content-Security-Policy: frame-ancestors 'none'`.
+- Pages send `Content-Security-Policy: frame-ancestors 'none'`, as part of a full policy
+  ([#133](https://github.com/Rajnish-J/ADLC/issues/133)). The web app's proxy sets it with a new nonce for each request.
+  Scripts run only with that nonce (`'strict-dynamic'`, no `'unsafe-inline'`), and `object-src 'none'`, `base-uri 'none'`
+  and `form-action 'self'` are set too. The policy is in `apps/web/src/csp.ts`.
 
 ### Other clients and modes
 
