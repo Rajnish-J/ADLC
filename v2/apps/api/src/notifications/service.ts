@@ -1,7 +1,7 @@
 // Notifications about a person's own account (ADR 0006; #135). The change that causes one writes it in its own
 // transaction, with `notify`, so that both are saved or neither. Each person reads and marks only their own.
 import { NOTIFICATION_LIST_LIMIT, NotificationSchema, type Notification, type NotificationList } from '@adlc/contracts'
-import { and, count, desc, eq, isNull, lte } from 'drizzle-orm'
+import { and, count, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
 import { notifications } from '../db/schema.js'
 
@@ -47,19 +47,22 @@ export async function listNotifications(db: Db, userId: string): Promise<Notific
 }
 
 /**
- * Marks the caller's notifications as seen, up to and including `upTo`. Seeing them changes no platform data, so it is
- * not audited. False when `upTo` is not one of theirs.
+ * Marks the caller's notifications as seen, up to and including `upTo`, in the order of the list. Seeing them changes no
+ * platform data, so it is not audited. False when `upTo` is not one of theirs.
  */
 export async function markNotificationsRead(db: Db, userId: string, upTo: string): Promise<boolean> {
   const mine = eq(notifications.userId, userId)
-  const [last] = await db
-    .select({ createdAt: notifications.createdAt })
+  const [found] = await db
+    .select({ id: notifications.id })
     .from(notifications)
     .where(and(mine, eq(notifications.id, upTo)))
-  if (!last) return false
+  if (!found) return false
+  // Compared in the database, which keeps more of a time than JavaScript does: a Date would make the given one newer
+  // than itself.
+  const upToThis = sql`(${notifications.createdAt}, ${notifications.id}) <= (select created_at, id from notifications where id = ${upTo})`
   await db
     .update(notifications)
-    .set({ readAt: new Date() })
-    .where(and(mine, isNull(notifications.readAt), lte(notifications.createdAt, last.createdAt)))
+    .set({ readAt: sql`now()` })
+    .where(and(mine, isNull(notifications.readAt), upToThis))
   return true
 }
