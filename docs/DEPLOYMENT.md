@@ -248,6 +248,7 @@ Every workflow pins its actions to a full commit, with the version in a comment,
 - **Hosting target:** open until the multi-cloud decision on the [map](wayfinder/map.md) is made. The services stay
   vendor-neutral either way.
 - **Container images** for the API and the web app, and a release pipeline.
-- **Security hardening** that is still open: see the [security review](SECURITY_REVIEW.md#open-findings).
+- **Security hardening:** the [security review](SECURITY_REVIEW.md#open-findings) has no open findings. Set up the
+  [reverse proxy](#reverse-proxy), which is the only limit on sign-in.
 - **Extension distribution:** CI does not build the VSIX yet, and marketplace publishing is out of scope of
   [#72](https://github.com/Rajnish-J/ADLC/issues/72).

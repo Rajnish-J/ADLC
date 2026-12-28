@@ -43,16 +43,15 @@ key.
 | 8 | Low | CI looked for neither vulnerable packages nor secrets | `security.yml` |
 | 9 | Medium | Nothing enforced the checks on `develop` and `main`, and Dependabot security updates were off ([#138](https://github.com/Rajnish-J/ADLC/issues/138)) | A [ruleset](DEPLOYMENT.md#branch-protection) that nobody can bypass, and Dependabot switched on |
 | 10 | Medium | Nothing limited how often the API, sign-in and chat can be called ([#132](https://github.com/Rajnish-J/ADLC/issues/132)) | [Limits](DEPLOYMENT.md#request-limits) per person in the API, and per address for bad tokens and webhooks. The [reverse proxy](DEPLOYMENT.md#reverse-proxy) limits sign-in |
+| 11 | Low | No policy for scripts in the web app ([#133](https://github.com/Rajnish-J/ADLC/issues/133)) | A full Content-Security-Policy with a new nonce for each request: scripts run only with it (`strict-dynamic`, no `unsafe-inline`), and `object-src 'none'`, `base-uri 'none'` and `form-action 'self'` |
+| 12 | Low | The runs of a person who loses access stopped, but were not cancelled ([#134](https://github.com/Rajnish-J/ADLC/issues/134)) | Removing a member, a role that may not run workflows, or losing org admin cancels their open runs where they lost access, with the reason in the audit log. Signing out everywhere does not |
+| 13 | Low | Nobody was told when an access token was created or an account was linked ([#135](https://github.com/Rajnish-J/ADLC/issues/135)) | A notification in the web app, under the bell, with what happened and when, never the token |
+| 14 | Low | Encrypted GitHub tokens were not bound to their row ([#136](https://github.com/Rajnish-J/ADLC/issues/136)) | A `v2:` envelope that authenticates the table and the row id with the value. `v1:` is read and written again as `v2:` |
+| 15 | Low | `ci.yml` named its actions by tag ([#137](https://github.com/Rajnish-J/ADLC/issues/137)) | Every workflow pins its actions to a commit, a test checks it, and Dependabot proposes updates |
 
 ## Open findings
 
-| Severity | Finding | Issue |
-| --- | --- | --- |
-| Low | No policy for scripts in the web app | [#133](https://github.com/Rajnish-J/ADLC/issues/133) |
-| Low | The runs of a person who loses access stop, but are not cancelled | [#134](https://github.com/Rajnish-J/ADLC/issues/134) |
-| Low | Nobody is told when an access token is created or an account is linked | [#135](https://github.com/Rajnish-J/ADLC/issues/135) |
-| Low | Encrypted GitHub tokens are not bound to their row | [#136](https://github.com/Rajnish-J/ADLC/issues/136) |
-| Low | `ci.yml` names its actions by tag | [#137](https://github.com/Rajnish-J/ADLC/issues/137) |
+None. Findings 11 to 15 were fixed in [#145](https://github.com/Rajnish-J/ADLC/pull/145).
 
 Before the first production deployment, set up the [reverse proxy](DEPLOYMENT.md#reverse-proxy) of finding 10. Only the
 proxy limits sign-in.
