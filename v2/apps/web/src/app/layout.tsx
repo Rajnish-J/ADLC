@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next'
 import { Poppins, Ubuntu } from 'next/font/google'
+import { headers } from 'next/headers'
 import type { ReactNode } from 'react'
 import { PLATFORM_NAME } from '@adlc/core'
 import { ThemeProvider } from '../components/theme/ThemeProvider.tsx'
+import { NONCE_HEADER } from '../csp.ts'
 import { Toaster } from '../components/ui/sonner.tsx'
 import { TooltipProvider } from '../components/ui/tooltip.tsx'
 import './globals.css'
@@ -20,12 +22,14 @@ export const metadata: Metadata = { title: { default: PLATFORM_NAME, template: `
 // Lets the dock keep clear of a phone's home indicator.
 export const viewport: Viewport = { viewportFit: 'cover' }
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // The nonce the proxy made for this request, for the one script the app writes itself (#133).
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined
   return (
     // The appearance script changes <html> before React loads.
     <html lang="en" className={`${ubuntu.variable} ${poppins.variable}`} suppressHydrationWarning>
       <body>
-        <ThemeProvider>
+        <ThemeProvider nonce={nonce}>
           <TooltipProvider delay={0}>{children}</TooltipProvider>
           <Toaster position="bottom-right" mobileOffset={{ bottom: 'var(--dock-clearance)' }} />
         </ThemeProvider>

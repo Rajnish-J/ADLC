@@ -16,6 +16,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Actions are pinned to a commit, because a tag can be moved. Dependabot proposes updates (.github/dependabot.yml).
 jobs:
   javascript:
     name: JavaScript
@@ -41,8 +42,8 @@ jobs:
     env:
       DATABASE_URL: postgres://adlc:adlc_ci_password@127.0.0.1:5432/adlc
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: v2/.nvmrc
           cache: npm
@@ -91,14 +92,14 @@ jobs:
       AUTH_MODE: dev
       ORCHESTRATOR_TOKEN: ci-orchestrator-token
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: v2/.nvmrc
           cache: npm
           cache-dependency-path: v2/package-lock.json
       # The runs need the orchestrator.
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: v2/services/orchestrator/uv.lock
@@ -114,7 +115,7 @@ jobs:
       - run: npm run db:seed
       - run: npm run test:e2e
       # Traces, screenshots and the logs of the servers. Also when a retry passed, to see why the first try did not.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
@@ -131,8 +132,8 @@ jobs:
       run:
         working-directory: v2
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: v2/.nvmrc
           cache: npm
@@ -142,7 +143,7 @@ jobs:
       - name: Check that the API reference matches the contracts
         run: npm run docs:api:check
       - name: Check links between the docs (no network)
-        uses: lycheeverse/lychee-action@v2
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: >-
             --offline --no-progress
@@ -174,8 +175,8 @@ jobs:
       # The tests of the run lifecycle need it. Without it they are skipped.
       DATABASE_URL: postgres://adlc:adlc_ci_password@127.0.0.1:5432/adlc
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: v2/services/orchestrator/uv.lock

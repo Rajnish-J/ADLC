@@ -6,6 +6,7 @@ import { and, desc, eq, gt, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import { clientOf, recordAudit, type RequestOrigin } from '../audit/record.js'
 import type { Db } from '../db/client.js'
 import { organizations, personalAccessTokens, users } from '../db/schema.js'
+import { notify } from '../notifications/service.js'
 
 /** Who acts, for the audit log. */
 export interface Actor extends RequestOrigin {
@@ -62,6 +63,9 @@ export function createAccessToken(db: Db, actor: Actor, { name, expiresInDays }:
       .returning()
     const accessToken = toAccessToken(row!)
     await record(tx, actor, 'token.created', accessToken.id, { name, expiresAt: accessToken.expiresAt })
+    // So that the owner notices a token someone else made with their open session (ADR 0006; #135).
+    const { hint, expiresAt } = accessToken
+    await notify(tx, actor.userId, { kind: 'token.created', data: { name, hint, expiresAt, client: clientOf(actor) } })
     return { token, accessToken }
   })
 }

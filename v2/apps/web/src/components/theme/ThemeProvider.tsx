@@ -72,12 +72,13 @@ function withoutTransitions(change: () => void) {
   requestAnimationFrame(() => requestAnimationFrame(() => style.remove()))
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+/** `nonce`: the one of this request, without which the Content-Security-Policy blocks the inline script. */
+export function ThemeProvider({ nonce, children }: { nonce?: string | undefined; children: ReactNode }) {
   const inserted = useRef(false)
   useServerInsertedHTML(() => {
     if (inserted.current) return null
     inserted.current = true
-    return <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
+    return <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
   })
 
   const theme = useSyncExternalStore<Theme>(subscribe, storedTheme, () => 'system')

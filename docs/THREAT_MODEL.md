@@ -71,7 +71,7 @@ flowchart LR
 | "Connect GitHub" is finished by another person in the same browser | The flow is tied to the session that started it | None known |
 | Another site sends a request as the signed-in person | `SameSite=Lax`, and one same-origin check for every request that is not GET, HEAD or OPTIONS | A GET route must never change anything; reviewers have to watch this |
 | A stolen or forged cookie | `HttpOnly`, `Secure`, encrypted; the API checks the session on every request, so sign-out works at once | A cookie stolen from the computer works until sign-out or expiry (7 days idle, 30 at most) |
-| Script injection | React escapes text, and what agents and models write is shown as plain text | No policy for scripts yet: [#133](https://github.com/Rajnish-J/ADLC/issues/133) |
+| Script injection | React escapes text, and what agents and models write is shown as plain text. A Content-Security-Policy runs only scripts with the nonce of the request ([#133](https://github.com/Rajnish-J/ADLC/issues/133)) | Inline styles are allowed, which Monaco needs |
 | Our pages inside another site | `frame-ancestors 'none'` | None known |
 | A return address that leads to another site | Only a path of this app is accepted | None known |
 
@@ -83,8 +83,8 @@ flowchart LR
 | A database leak gives access | Sessions and access tokens are stored as SHA-256 of 32 random bytes; GitHub tokens with AES-256-GCM | Code, stories and chat are readable in the database |
 | Taking over an account with a matching email | Only verified emails; automatic linking only when Google runs the mailbox | A stale GitHub address on an allowed domain can still sign up as a new user |
 | Doing more than the role allows | Services check permissions themselves, whoever calls them; a project one may not see is "not found" | None known |
-| A leaked access token is used to get more | It cannot create or list tokens, or change roles and organization settings; it expires | Nobody is told when a token is created: [#135](https://github.com/Rajnish-J/ADLC/issues/135) |
-| An encrypted token is moved to another row | Needs write access to the database | [#136](https://github.com/Rajnish-J/ADLC/issues/136) |
+| A leaked access token is used to get more | It cannot create or list tokens, or change roles and organization settings; it expires. The owner is notified in the web app when a token is created ([#135](https://github.com/Rajnish-J/ADLC/issues/135)) | The notification is only in the web app; there is no email |
+| An encrypted token is moved to another row | Needs write access to the database; the table and row id are authenticated with the value, so it does not decrypt there ([#136](https://github.com/Rajnish-J/ADLC/issues/136)) | None known |
 | A repository address or its content attacks the server | Only `https://github.com`; git runs without a shell, over https only, without the platform's secrets | git itself must be kept up to date |
 | Credentials in logs | GitHub tokens are passed to git in its environment, never as an argument, and are redacted from messages and logs | Matching is by shape |
 | Forged webhooks | HMAC signature over the exact body, compared in constant time | A replayed webhook only syncs again, or marks an uninstalled connection as revoked again |
@@ -97,7 +97,7 @@ flowchart LR
 | --- | --- | --- |
 | Someone calls it directly | It listens on `127.0.0.1` by default; every route but `/health` needs the shared token; production refuses a short one | In a container it listens on every address, so the network has to keep others out |
 | A confused API asks for something the person may not do | Catalog changes made for a person check the permission again | For runs, the check of the API is the only one |
-| A person who lost access goes on with a run | The API checks access again for every step and result | The run is not cancelled: [#134](https://github.com/Rajnish-J/ADLC/issues/134) |
+| A person who lost access goes on with a run | The API checks access again for every step and result, and their open runs are cancelled when they lose access ([#134](https://github.com/Rajnish-J/ADLC/issues/134)) | When the orchestrator cannot be reached at that moment, the run stays open, but still cannot go on |
 | Bad work passes a gate because the judge was not there | Gates fail closed by default | `"failClosed": false` in the gate policy switches this off |
 | Text in the work talks the judge into a high score | A person approves the steps that the workflow marks for approval | A judge that is a model can be misled. Do not use a gate as the only control for risky work |
 
@@ -118,5 +118,5 @@ flowchart LR
 | --- | --- | --- |
 | A package with a known hole | Lockfiles, an audit on every pull request and every week, and Dependabot security updates | A new malicious version is not a known hole yet |
 | A secret in a commit | gitleaks over the whole history in CI, and GitHub's push protection | Secrets without a known shape |
-| A CI action is replaced | Workflows have read-only access and no secrets; `security.yml` pins actions to a commit | `ci.yml` does not yet: [#137](https://github.com/Rajnish-J/ADLC/issues/137) |
+| A CI action is replaced | Workflows have read-only access and no secrets; every workflow pins its actions to a commit, and a test checks it ([#137](https://github.com/Rajnish-J/ADLC/issues/137)) | A pinned commit is trusted as it was reviewed; Dependabot proposes the updates |
 | A change is merged without checks | A [ruleset](DEPLOYMENT.md#branch-protection) for `develop` and `main` requires a pull request and the checks, with no bypass | No second person has to approve, and an administrator can switch the ruleset off |

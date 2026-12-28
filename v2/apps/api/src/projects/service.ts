@@ -28,6 +28,8 @@ import type { Db } from '../db/client.js'
 import { agents, projectAgents, projectBoards, projectMembers, projects, users, workflows } from '../db/schema.js'
 import { forbidden, HttpError, notFound } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
+import type { OrchestratorClient } from '../orchestrator/client.js'
+import { cancelRunsWithoutAccess } from '../runs/revoke.js'
 
 /** Who makes a change. */
 export type Caller = { me: Me } & RequestOrigin
@@ -343,6 +345,7 @@ export async function updateMember(
   userId: string,
   { role }: UpdateMemberInput,
   bus?: EventBus,
+  orchestrator?: OrchestratorClient | null,
 ): Promise<Member> {
   let changed: ProjectRow | undefined
   const member = await db.transaction(async (tx) => {
@@ -364,11 +367,24 @@ export async function updateMember(
     changed = project
     return toMember(user, { ...membership, role })
   })
-  if (changed) announce(bus, caller, changed, 'member.updated')
+  if (changed) {
+    announce(bus, caller, changed, 'member.updated')
+    // A role that may no longer run workflows ends the runs of the member (#134).
+    await cancelRunsWithoutAccess({ db, bus, orchestrator }, caller, member.user.id, 'project_role_changed', [
+      changed.id,
+    ])
+  }
   return member
 }
 
-export async function removeMember(db: Db, caller: Caller, key: string, userId: string, bus?: EventBus): Promise<void> {
+export async function removeMember(
+  db: Db,
+  caller: Caller,
+  key: string,
+  userId: string,
+  bus?: EventBus,
+  orchestrator?: OrchestratorClient | null,
+): Promise<void> {
   const project = await db.transaction(async (tx) => {
     const access = await lockProject(tx, caller.me, key, 'project.manage_members')
     const { project } = access
@@ -387,6 +403,8 @@ export async function removeMember(db: Db, caller: Caller, key: string, userId: 
     return project
   })
   announce(bus, caller, project, 'member.removed')
+  // Ends the runs the person can no longer drive here (#134). An org admin keeps access, and their runs.
+  await cancelRunsWithoutAccess({ db, bus, orchestrator }, caller, userId, 'member_removed', [project.id])
 }
 
 /**

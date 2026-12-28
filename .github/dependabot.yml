@@ -1,0 +1,14 @@
+# Version updates for the actions in .github/workflows. They are pinned to commits; Dependabot moves the commit and the
+# version in the comment after it together. Security updates for npm and uv are switched on in the repository settings
+# (docs/DEPLOYMENT.md, Dependabot).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

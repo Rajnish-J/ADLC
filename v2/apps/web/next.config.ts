@@ -9,9 +9,8 @@ const nextConfig: NextConfig = {
   headers: async () => [
     {
       source: '/:path*',
+      // The Content-Security-Policy needs a new nonce for each request, so src/proxy.ts sets it.
       headers: [
-        // No other site may show our pages in a frame (ADR 0006, CSRF).
-        { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         // Addresses name projects and stories, so other sites do not get them.
         { key: 'Referrer-Policy', value: 'same-origin' },

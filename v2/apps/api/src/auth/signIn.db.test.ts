@@ -6,7 +6,15 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { buildApp } from '../app.js'
 import { openDb } from '../db/client.js'
 import { runMigrations } from '../db/migrate.js'
-import { auditLog, invitations, oauthIdentities, organizationEmailDomains, organizations, users } from '../db/schema.js'
+import {
+  auditLog,
+  invitations,
+  notifications,
+  oauthIdentities,
+  organizationEmailDomains,
+  organizations,
+  users,
+} from '../db/schema.js'
 import { createTestDatabase } from '../db/testDatabase.js'
 import { signIn } from './signIn.js'
 
@@ -140,6 +148,10 @@ it.each([
   expect((await identitiesOf(user.id)).map((identity) => identity.provider).sort()).toEqual(['github', 'google'])
   expect(await auditOf(user.id)).toMatchObject([
     { action: 'identity.linked', after: { provider: 'google', automatic: true } },
+  ])
+  // The person is told, in the app (#135).
+  expect(await db.select().from(notifications).where(eq(notifications.userId, user.id))).toMatchObject([
+    { kind: 'identity.linked', data: { provider: 'google' }, readAt: null },
   ])
 })
 

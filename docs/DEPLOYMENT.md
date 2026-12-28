@@ -236,6 +236,10 @@ If a check blocks an urgent merge and cannot be fixed, set the ruleset to **Disa
 Dependabot alerts and security updates are on, under **Settings → Advanced Security**. For a known vulnerability that has
 a fix, Dependabot opens a pull request to `develop`, the default branch. It needs the same checks as any other.
 
+Every workflow pins its actions to a full commit, with the version in a comment, because a tag can be moved.
+`.github/dependabot.yml` has Dependabot propose a weekly pull request that moves the commits and the comments together.
+`v2/tests/workflows.test.ts` fails on an action that is named by tag.
+
 ## Open before production
 
 - **First organization:** nothing but the demo seed creates an organization, its first admin, or the built-in agents. A new
@@ -244,6 +248,7 @@ a fix, Dependabot opens a pull request to `develop`, the default branch. It need
 - **Hosting target:** open until the multi-cloud decision on the [map](wayfinder/map.md) is made. The services stay
   vendor-neutral either way.
 - **Container images** for the API and the web app, and a release pipeline.
-- **Security hardening** that is still open: see the [security review](SECURITY_REVIEW.md#open-findings).
+- **Security hardening:** the [security review](SECURITY_REVIEW.md#open-findings) has no open findings. Set up the
+  [reverse proxy](#reverse-proxy), which is the only limit on sign-in.
 - **Extension distribution:** CI does not build the VSIX yet, and marketplace publishing is out of scope of
   [#72](https://github.com/Rajnish-J/ADLC/issues/72).

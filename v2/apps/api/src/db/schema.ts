@@ -13,6 +13,7 @@ import {
   MEMORY_KINDS,
   MEMORY_SCOPES,
   MEMORY_SOURCES,
+  NOTIFICATION_KINDS,
   MEMORY_STATUSES,
   OAUTH_PROVIDERS,
   ORG_ROLES,
@@ -100,6 +101,7 @@ export const memoryScope = pgEnum('memory_scope', MEMORY_SCOPES)
 export const memoryKind = pgEnum('memory_kind', MEMORY_KINDS)
 export const memoryStatus = pgEnum('memory_status', MEMORY_STATUSES)
 export const memorySource = pgEnum('memory_source', MEMORY_SOURCES)
+export const notificationKind = pgEnum('notification_kind', NOTIFICATION_KINDS)
 export const gitProvider = pgEnum('git_provider', GIT_PROVIDERS)
 export const gitConnectionKind = pgEnum('git_connection_kind', GIT_CONNECTION_KINDS)
 export const githubAccountType = pgEnum('github_account_type', GITHUB_ACCOUNT_TYPES)
@@ -250,6 +252,25 @@ export const personalAccessTokens = pgTable(
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
   (table) => [index('personal_access_tokens_user_id_idx').on(table.userId)],
+)
+
+/**
+ * What the platform tells a person about their own account: a new personal access token, an identity linked at
+ * sign-in (ADR 0006; #135). Written in the transaction of the change. `data` never holds a token or its hash.
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id,
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: notificationKind('kind').notNull(),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    createdAt,
+    readAt: timestamp('read_at', { withTimezone: true }),
+  },
+  (t) => [index('notifications_user_id_created_at_idx').on(t.userId, t.createdAt)],
 )
 
 export const projects = pgTable(
@@ -858,8 +879,9 @@ export const chatDrafts = pgTable(
  * - `app_installation`: an installation of the platform's GitHub App. Its tokens last an hour and are minted when
  *   needed (#40), so the row holds no secret.
  * - `pat`: a fine-grained personal access token, for development and for owners who will not install the app.
- *   `credential_enc` holds only ciphertext, in a versioned envelope that starts with `v1:` (AES-256-GCM with
- *   REPO_CREDENTIAL_KEY, #40). There is no column for the plain token.
+ *   `credential_enc` holds only ciphertext, in a versioned envelope (AES-256-GCM with REPO_CREDENTIAL_KEY, #40). `v2:`
+ *   binds it to its row (#136); `v1:`, written before, is read and written again as `v2:`. There is no column for the
+ *   plain token.
  */
 export const gitConnections = pgTable(
   'git_connections',
@@ -907,7 +929,10 @@ export const gitConnections = pgTable(
         and ${t.installationId} is null and ${t.repositorySelection} is null)`,
     ),
     check('git_connections_installation_id_positive', sql`${t.installationId} > 0`),
-    check('git_connections_credential_encrypted', sql`${t.credentialEnc} like 'v1:%'`),
+    check(
+      'git_connections_credential_encrypted',
+      sql`${t.credentialEnc} like 'v1:%' or ${t.credentialEnc} like 'v2:%'`,
+    ),
     check('git_connections_credential_hint_short', sql`char_length(${t.credentialHint}) between 1 and 4`),
   ],
 )
@@ -915,7 +940,7 @@ export const gitConnections = pgTable(
 /**
  * The GitHub App refresh token of a user, so that commits and branches are made as them (#41). Their access token
  * lasts 8 hours and stays in memory. Each refresh replaces both tokens, so write the new one in the same transaction.
- * `refresh_token_enc` holds only ciphertext, in the same `v1:` envelope as `git_connections`.
+ * `refresh_token_enc` holds only ciphertext, in the same envelope as `git_connections`, bound to `user_id`.
  */
 export const githubUserTokens = pgTable(
   'github_user_tokens',
@@ -931,7 +956,12 @@ export const githubUserTokens = pgTable(
     createdAt,
     updatedAt,
   },
-  (t) => [check('github_user_tokens_refresh_token_encrypted', sql`${t.refreshTokenEnc} like 'v1:%'`)],
+  (t) => [
+    check(
+      'github_user_tokens_refresh_token_encrypted',
+      sql`${t.refreshTokenEnc} like 'v1:%' or ${t.refreshTokenEnc} like 'v2:%'`,
+    ),
+  ],
 )
 
 /** The repository of a project. A project has at most one. */

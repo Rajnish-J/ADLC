@@ -7,6 +7,7 @@ import {
   GitConnectionSchema,
   type GitConnection,
 } from '@adlc/contracts'
+import { randomUUID } from 'node:crypto'
 import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { clientOf, recordAudit } from '../audit/record.js'
 import { assertCan } from '../auth/access.js'
@@ -14,7 +15,7 @@ import type { Db } from '../db/client.js'
 import { gitConnections, projectRepositories, projects } from '../db/schema.js'
 import { HttpError, notFound, parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
-import type { CredentialCipher } from './cipher.js'
+import { needsRewrite, type CredentialBinding, type CredentialCipher } from './cipher.js'
 import type { GitHubClient } from './github.js'
 
 export interface ProviderDeps {
@@ -26,6 +27,9 @@ export interface ProviderDeps {
 
 type ConnectionRow = typeof gitConnections.$inferSelect
 type ConnectionValues = typeof gitConnections.$inferInsert
+
+/** The row a token is bound to. The id is made before the insert, so that the token can name it (#136). */
+const bindingOf = (rowId: string): CredentialBinding => ({ table: 'git_connections', rowId })
 
 /** What may leave the API: never the credential, not even encrypted. */
 function present(row: ConnectionRow): GitConnection {
@@ -47,18 +51,19 @@ function requireCipher(cipher: CredentialCipher | null): CredentialCipher {
 }
 
 /** Asks GitHub about the credential first, so that nothing is saved that does not work. */
-async function verify({ github, cipher }: ProviderDeps, input: CreateGitConnectionInput) {
+async function verify({ github, cipher }: ProviderDeps, input: CreateGitConnectionInput, rowId: string) {
   if (input.kind === 'pat') {
     const vault = requireCipher(cipher)
     const { account, accountType, expiresAt } = await github.checkToken(input.token, input.owner)
     return {
+      id: rowId,
       kind: input.kind,
       owner: input.owner,
       name: input.name,
       account,
       accountType,
       expiresAt,
-      credentialEnc: vault.encrypt(input.token),
+      credentialEnc: vault.encrypt(input.token, bindingOf(rowId)),
       credentialHint: input.token.slice(-4),
     }
   }
@@ -68,6 +73,7 @@ async function verify({ github, cipher }: ProviderDeps, input: CreateGitConnecti
   }
   const { owner, accountType, repositorySelection } = installation
   return {
+    id: rowId,
     kind: input.kind,
     owner,
     name: input.name ?? owner,
@@ -86,7 +92,7 @@ export async function createGitConnection(
 ): Promise<GitConnection> {
   assertCan(actorFor(me.user), 'org.manage')
   const input = parse(CreateGitConnectionInputSchema, data)
-  const values: Omit<ConnectionValues, 'orgId'> = await verify(deps, input)
+  const values: Omit<ConnectionValues, 'orgId'> = await verify(deps, input, randomUUID())
   return deps.db.transaction(async (tx) => {
     const [row] = await tx
       .insert(gitConnections)
@@ -207,8 +213,13 @@ export async function repositoryToken(
   const connection = await pickConnection(db, repository)
   if (!connection) return null
   let token: string
+  let rewritten: string | undefined
   if (connection.kind === 'pat') {
-    token = requireCipher(cipher).decrypt(connection.credentialEnc!)
+    const vault = requireCipher(cipher)
+    // A value copied here from another row does not decrypt (#136).
+    token = vault.decrypt(connection.credentialEnc!, bindingOf(connection.id))
+    // An old value without a binding is written again with one.
+    if (needsRewrite(connection.credentialEnc!)) rewritten = vault.encrypt(token, bindingOf(connection.id))
   } else {
     try {
       token = await github.installationToken(connection.installationId!)
@@ -217,6 +228,9 @@ export async function repositoryToken(
       throw error
     }
   }
-  await db.update(gitConnections).set({ lastUsedAt: new Date() }).where(eq(gitConnections.id, connection.id))
+  await db
+    .update(gitConnections)
+    .set({ lastUsedAt: new Date(), ...(rewritten ? { credentialEnc: rewritten } : {}) })
+    .where(eq(gitConnections.id, connection.id))
   return token
 }

@@ -19,8 +19,11 @@ const filesWhere = (test: (source: string) => boolean) =>
 /** A Drizzle write names a table, unlike a route such as app.delete('/tokens'). */
 const WRITES = /\.(insert|update|delete)\(\s*[a-z]\w*\s*\)/i
 
-/** The seed and the reindex run without a caller. Chats are a person's own notes, not changes to platform data. */
-const EXEMPT = ['chat/store.ts', 'db/seed.ts', 'memory/reindex.ts']
+/**
+ * The seed and the reindex run without a caller. Chats are a person's own notes, not changes to platform data. A
+ * notification is written in the audited change that causes it, and marking it seen changes nothing but the person's own.
+ */
+const EXEMPT = ['chat/store.ts', 'db/seed.ts', 'memory/reindex.ts', 'notifications/service.ts']
 
 it('every file that writes also records it, or is a known exception', () => {
   expect(filesWhere((source) => WRITES.test(source) && !/\brecordAudit\(/.test(source))).toEqual(EXEMPT)
