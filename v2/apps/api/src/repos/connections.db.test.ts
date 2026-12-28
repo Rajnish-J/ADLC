@@ -1,6 +1,6 @@
 import type { Me } from '@adlc/contracts'
 import { eq } from 'drizzle-orm'
-import { randomBytes, generateKeyPairSync } from 'node:crypto'
+import { createCipheriv, randomBytes, generateKeyPairSync } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { openDb } from '../db/client.js'
 import { runMigrations } from '../db/migrate.js'
@@ -25,6 +25,15 @@ let repository: typeof projectRepositories.$inferSelect
 /** Whether GitHub still knows the installation and accepts the token. */
 let installed: boolean
 let accepted: boolean
+let key: Buffer
+
+/** A value as the first format wrote it, without a binding to its row. */
+function legacyEncrypt(plain: string): string {
+  const iv = randomBytes(12)
+  const legacy = createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
+  const data = Buffer.concat([legacy.update(plain, 'utf8'), legacy.final()])
+  return ['v1', ...[iv, legacy.getAuthTag(), data].map((part) => part.toString('base64'))].join(':')
+}
 
 const fakeGitHub = (async (url: string) => {
   const { pathname } = new URL(url)
@@ -49,6 +58,7 @@ afterAll(async () => {
 beforeEach(async () => {
   const { db } = connection
   installed = accepted = true
+  key = randomBytes(32)
   await db.delete(projects)
   await db.delete(users)
   await db.delete(organizations)
@@ -67,7 +77,7 @@ beforeEach(async () => {
   deps = {
     db,
     github: new GitHubClient({ app: { appId: '1', privateKey }, fetch: fakeGitHub }),
-    cipher: new CredentialCipher(randomBytes(32).toString('base64')),
+    cipher: new CredentialCipher(key.toString('base64')),
   }
 })
 
@@ -81,7 +91,7 @@ describe('createGitConnection', () => {
     expect(created).toMatchObject({ owner: 'acme', kind: 'pat', credentialHint: 'abcd', account: 'acme' })
     expect(created).not.toHaveProperty('credentialEnc')
     const [row] = await rows()
-    expect(row!.credentialEnc).toMatch(/^v1:/)
+    expect(row!.credentialEnc).toMatch(/^v2:/)
     expect(row!.credentialEnc).not.toContain(TOKEN)
     const audit = await connection.db.select().from(auditLog).where(eq(auditLog.targetId, created.id))
     expect(audit.map(({ action }) => action)).toEqual(['git_connection.created'])
@@ -134,6 +144,34 @@ describe('repositoryToken', () => {
     installed = false
     await expect(repositoryToken(deps, repository)).rejects.toMatchObject({ code: 'installation_not_found' })
     expect((await rows()).filter((row) => row.revokedAt).map((row) => row.kind)).toEqual(['app_installation'])
+    expect(await repositoryToken(deps, repository)).toBe(TOKEN)
+  })
+})
+
+describe('a stored token is bound to its row (#136)', () => {
+  it('refuses a token copied onto another connection, and does not use it', async () => {
+    const first = await createGitConnection(deps, as(admin), pat)
+    const second = await createGitConnection(deps, as(admin), { ...pat, name: 'Other' })
+    const [source] = await rows().then((all) => all.filter((row) => row.id === first.id))
+    await connection.db
+      .update(gitConnections)
+      .set({ credentialEnc: source!.credentialEnc })
+      .where(eq(gitConnections.id, second.id))
+
+    await expect(repositoryToken(deps, { ...repository, connectionId: second.id })).rejects.toThrow()
+    const [copy] = await rows().then((all) => all.filter((row) => row.id === second.id))
+    expect(copy!.lastUsedAt).toBeNull()
+  })
+
+  it('reads an old token without a binding and writes it again bound', async () => {
+    const created = await createGitConnection(deps, as(admin), pat)
+    await connection.db.update(gitConnections).set({ credentialEnc: legacyEncrypt(TOKEN) })
+
+    expect(await repositoryToken(deps, repository)).toBe(TOKEN)
+
+    const [row] = await rows()
+    expect(row!.id).toBe(created.id)
+    expect(row!.credentialEnc).toMatch(/^v2:/)
     expect(await repositoryToken(deps, repository)).toBe(TOKEN)
   })
 })

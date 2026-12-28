@@ -13,7 +13,7 @@ import type { Db } from '../db/client.js'
 import { githubUserTokens, oauthIdentities } from '../db/schema.js'
 import { forbidden, HttpError, parse } from '../errors.js'
 import type { Caller, Transaction } from '../projects/service.js'
-import type { CredentialCipher } from './cipher.js'
+import type { CredentialBinding, CredentialCipher } from './cipher.js'
 import type { GitHubClient, OAuthCredentials, UserGrant } from './github.js'
 
 export interface UserAuthSettings {
@@ -31,6 +31,9 @@ export interface UserTokenDeps {
 }
 
 type TokenRow = typeof githubUserTokens.$inferSelect
+
+/** A refresh token is bound to the row of its user, the table's key (#136). */
+const bindingOf = (userId: string): CredentialBinding => ({ table: 'github_user_tokens', rowId: userId })
 
 const present = (row: TokenRow): GitHubAuthorization =>
   GitHubAuthorizationSchema.parse({
@@ -112,7 +115,7 @@ export async function authorizeGitHub(
     await assertOwnAccount(tx, userId, githubAccountId)
     const values = {
       githubAccountId,
-      refreshTokenEnc: cipher.encrypt(grant.refreshToken),
+      refreshTokenEnc: cipher.encrypt(grant.refreshToken, bindingOf(userId)),
       refreshExpiresAt: grant.refreshExpiresAt,
     }
     const [row] = await tx
@@ -159,17 +162,19 @@ export async function userAccessToken(deps: UserTokenDeps, userId: string): Prom
     if (row.refreshExpiresAt > new Date()) {
       grant = await deps.github.userGrant(userAuth.client, {
         grant_type: 'refresh_token',
-        refresh_token: cipher.decrypt(row.refreshTokenEnc),
+        refresh_token: cipher.decrypt(row.refreshTokenEnc, bindingOf(userId)),
       })
     }
     if (!grant) {
       await tx.delete(githubUserTokens).where(ofUser)
       return null
     }
+    // The token is read only to refresh it, and each refresh writes the new one bound to its row: a `v1:` value is
+    // replaced here.
     await tx
       .update(githubUserTokens)
       .set({
-        refreshTokenEnc: cipher.encrypt(grant.refreshToken),
+        refreshTokenEnc: cipher.encrypt(grant.refreshToken, bindingOf(userId)),
         refreshExpiresAt: grant.refreshExpiresAt,
         updatedAt: new Date(),
       })

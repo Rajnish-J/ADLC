@@ -858,8 +858,9 @@ export const chatDrafts = pgTable(
  * - `app_installation`: an installation of the platform's GitHub App. Its tokens last an hour and are minted when
  *   needed (#40), so the row holds no secret.
  * - `pat`: a fine-grained personal access token, for development and for owners who will not install the app.
- *   `credential_enc` holds only ciphertext, in a versioned envelope that starts with `v1:` (AES-256-GCM with
- *   REPO_CREDENTIAL_KEY, #40). There is no column for the plain token.
+ *   `credential_enc` holds only ciphertext, in a versioned envelope (AES-256-GCM with REPO_CREDENTIAL_KEY, #40). `v2:`
+ *   binds it to its row (#136); `v1:`, written before, is read and written again as `v2:`. There is no column for the
+ *   plain token.
  */
 export const gitConnections = pgTable(
   'git_connections',
@@ -907,7 +908,10 @@ export const gitConnections = pgTable(
         and ${t.installationId} is null and ${t.repositorySelection} is null)`,
     ),
     check('git_connections_installation_id_positive', sql`${t.installationId} > 0`),
-    check('git_connections_credential_encrypted', sql`${t.credentialEnc} like 'v1:%'`),
+    check(
+      'git_connections_credential_encrypted',
+      sql`${t.credentialEnc} like 'v1:%' or ${t.credentialEnc} like 'v2:%'`,
+    ),
     check('git_connections_credential_hint_short', sql`char_length(${t.credentialHint}) between 1 and 4`),
   ],
 )
@@ -915,7 +919,7 @@ export const gitConnections = pgTable(
 /**
  * The GitHub App refresh token of a user, so that commits and branches are made as them (#41). Their access token
  * lasts 8 hours and stays in memory. Each refresh replaces both tokens, so write the new one in the same transaction.
- * `refresh_token_enc` holds only ciphertext, in the same `v1:` envelope as `git_connections`.
+ * `refresh_token_enc` holds only ciphertext, in the same envelope as `git_connections`, bound to `user_id`.
  */
 export const githubUserTokens = pgTable(
   'github_user_tokens',
@@ -931,7 +935,12 @@ export const githubUserTokens = pgTable(
     createdAt,
     updatedAt,
   },
-  (t) => [check('github_user_tokens_refresh_token_encrypted', sql`${t.refreshTokenEnc} like 'v1:%'`)],
+  (t) => [
+    check(
+      'github_user_tokens_refresh_token_encrypted',
+      sql`${t.refreshTokenEnc} like 'v1:%' or ${t.refreshTokenEnc} like 'v2:%'`,
+    ),
+  ],
 )
 
 /** The repository of a project. A project has at most one. */

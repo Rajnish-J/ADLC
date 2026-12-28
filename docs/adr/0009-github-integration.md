@@ -38,8 +38,10 @@ The deciding facts:
 - **Writes use the user's token.** GitHub then enforces the user's own repository rights and branch protection, and
   commits are attributed to the user. When refresh fails, the user re-authorizes. There is no fallback to the
   installation token for writes.
-- **Storage:** refresh tokens and PATs are encrypted with AES-256-GCM, with a random IV per value and a key-version
-  prefix (`v1:`), under `REPO_CREDENTIAL_KEY`. Refresh tokens are single-use, so the new pair is stored in the same
+- **Storage:** refresh tokens and PATs are encrypted with AES-256-GCM, with a random IV per value and a format prefix,
+  under `REPO_CREDENTIAL_KEY`. Since [#136](https://github.com/Rajnish-J/ADLC/issues/136) the prefix is `v2:`. The table
+  and the id of the row are authenticated with the value, so a value copied to another row does not decrypt. `v1:`
+  values, which have no binding, are still read, and are written again as `v2:` when they are next used. Refresh tokens are single-use, so the new pair is stored in the same
   transaction and refreshes are serialized per user. The app private key lives in a secret store, or in an environment
   variable in development only.
 - **One connection per GitHub owner:** one row per app installation (or per PAT), and a project's repository points at

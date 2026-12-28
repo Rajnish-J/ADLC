@@ -1,7 +1,9 @@
 // Connecting GitHub, committing drafts, creating branches and importing agents, with a repository on disk for GitHub and
 // stand-ins for GitHub's API and the orchestrator.
+import { createCipheriv, randomBytes } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openTestApi } from '../../../../tests/apiProject.js'
 import { gitConnections, githubUserTokens, oauthIdentities } from '../db/schema.js'
@@ -20,7 +22,16 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 })
 
 const PROJECT = '/projects/ONE/repository'
 const VERIFIER = 'v'.repeat(43)
-const cipher = new CredentialCipher(Buffer.alloc(32, 1).toString('base64'))
+const KEY = Buffer.alloc(32, 1)
+const cipher = new CredentialCipher(KEY.toString('base64'))
+
+/** A value as the first format wrote it, without a binding to its row. */
+function legacyEncrypt(plain: string): string {
+  const iv = randomBytes(12)
+  const legacy = createCipheriv('aes-256-gcm', KEY, iv, { authTagLength: 16 })
+  const data = Buffer.concat([legacy.update(plain, 'utf8'), legacy.final()])
+  return ['v1', ...[iv, legacy.getAuthTag(), data].map((part) => part.toString('base64'))].join(':')
+}
 
 let api: Api
 let runner: RepoSyncRunner
@@ -155,7 +166,10 @@ describe('connecting GitHub', () => {
     expect(status.body).not.toMatch(/gh[ur]_/)
     const [row] = await api.db.select().from(githubUserTokens)
     expect(row!.refreshTokenEnc).not.toContain('ghr_')
-    expect(cipher.decrypt(row!.refreshTokenEnc)).toBe('ghr_refresh1')
+    expect(row!.refreshTokenEnc).toMatch(/^v2:/)
+    expect(cipher.decrypt(row!.refreshTokenEnc, { table: 'github_user_tokens', rowId: row!.userId })).toBe(
+      'ghr_refresh1',
+    )
     expect(await audited(/^github\./)).toEqual(['github.authorized'])
   })
 
@@ -187,7 +201,37 @@ describe('connecting GitHub', () => {
     expect(new Set(tokens)).toEqual(new Set(['ghu_access2']))
     expect(grants).toHaveLength(2)
     const [row] = await api.db.select().from(githubUserTokens)
-    expect(cipher.decrypt(row!.refreshTokenEnc)).toBe('ghr_refresh2')
+    expect(cipher.decrypt(row!.refreshTokenEnc, { table: 'github_user_tokens', rowId: row!.userId })).toBe(
+      'ghr_refresh2',
+    )
+  })
+
+  it('writes an old token without a binding again when it refreshes it (#136)', async () => {
+    await connect(people.developer)
+    runner.deps.github.forgetUserToken(people.developer.id)
+    await api.db.update(githubUserTokens).set({ refreshTokenEnc: legacyEncrypt('ghr_refresh1') })
+
+    expect(await userAccessToken(runner.deps, people.developer.id)).toBe('ghu_access2')
+
+    expect(grants.at(-1)!.get('refresh_token')).toBe('ghr_refresh1')
+    const [row] = await api.db.select().from(githubUserTokens)
+    expect(row!.refreshTokenEnc).toMatch(/^v2:/)
+  })
+
+  it('refuses a refresh token copied from the row of another user (#136)', async () => {
+    await connect(people.developer)
+    const [stolen] = await api.db.select().from(githubUserTokens)
+    await connect(people.other)
+    runner.deps.github.forgetUserToken(people.other.id)
+    await api.db
+      .update(githubUserTokens)
+      .set({ refreshTokenEnc: stolen!.refreshTokenEnc })
+      .where(eq(githubUserTokens.userId, people.other.id))
+    const before = grants.length
+
+    await expect(userAccessToken(runner.deps, people.other.id)).rejects.toThrow()
+    // The copied token never reached GitHub.
+    expect(grants).toHaveLength(before)
   })
 
   it('forgets a token GitHub no longer accepts, and one the user removes', async () => {

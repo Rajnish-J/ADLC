@@ -1,0 +1,4 @@
+ALTER TABLE "git_connections" DROP CONSTRAINT "git_connections_credential_encrypted";--> statement-breakpoint
+ALTER TABLE "github_user_tokens" DROP CONSTRAINT "github_user_tokens_refresh_token_encrypted";--> statement-breakpoint
+ALTER TABLE "git_connections" ADD CONSTRAINT "git_connections_credential_encrypted" CHECK ("git_connections"."credential_enc" like 'v1:%' or "git_connections"."credential_enc" like 'v2:%');--> statement-breakpoint
+ALTER TABLE "github_user_tokens" ADD CONSTRAINT "github_user_tokens_refresh_token_encrypted" CHECK ("github_user_tokens"."refresh_token_enc" like 'v1:%' or "github_user_tokens"."refresh_token_enc" like 'v2:%');
