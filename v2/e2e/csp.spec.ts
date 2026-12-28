@@ -82,7 +82,7 @@ test('pages work under the Content-Security-Policy', async ({ page, context }) =
       await file.locator('.view-lines').click()
       await page.keyboard.press('Control+End')
       await page.keyboard.type('// changed')
-      await page.keyboard.press('Control+s')
+      await file.getByRole('button', { name: 'Save draft' }).click()
       await expect(file.getByText('draft saved')).toBeVisible()
       await file.getByRole('link', { name: 'Changes' }).click()
       await expect(file.locator('.monaco-diff-editor .line-insert').first()).toBeVisible()
