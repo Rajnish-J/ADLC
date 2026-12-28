@@ -39,6 +39,7 @@ What stays off without its settings:
 | Code | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches |
 | Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it |
 | Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens |
+| Notifications | The bell in the header tells you when an access token is created for you, or when a sign-in account is linked to yours. Revoke a token you did not make under **Settings → Access tokens** |
 
 ### VS Code extension
 

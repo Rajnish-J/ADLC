@@ -11,6 +11,7 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm'
 import { recordAudit } from '../audit/record.js'
 import type { Db } from '../db/client.js'
 import { invitations, oauthIdentities, organizationEmailDomains, users } from '../db/schema.js'
+import { notify } from '../notifications/service.js'
 
 type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 type User = typeof users.$inferSelect
@@ -90,6 +91,8 @@ async function linkIdentity(tx: Transaction, user: User, claims: SignInRequest):
   if (!allowed) throw new SignInRefused('account_exists')
   await addIdentity(tx, user.id, claims)
   await record(tx, user, 'identity.linked', { provider: claims.provider, automatic: true })
+  // The person learns of it in the app, in case it was not them (ADR 0006; #135).
+  await notify(tx, user.id, { kind: 'identity.linked', data: { provider: claims.provider } })
 }
 
 async function createUser(tx: Transaction, claims: SignInRequest): Promise<string> {

@@ -13,6 +13,7 @@ import {
   MEMORY_KINDS,
   MEMORY_SCOPES,
   MEMORY_SOURCES,
+  NOTIFICATION_KINDS,
   MEMORY_STATUSES,
   OAUTH_PROVIDERS,
   ORG_ROLES,
@@ -100,6 +101,7 @@ export const memoryScope = pgEnum('memory_scope', MEMORY_SCOPES)
 export const memoryKind = pgEnum('memory_kind', MEMORY_KINDS)
 export const memoryStatus = pgEnum('memory_status', MEMORY_STATUSES)
 export const memorySource = pgEnum('memory_source', MEMORY_SOURCES)
+export const notificationKind = pgEnum('notification_kind', NOTIFICATION_KINDS)
 export const gitProvider = pgEnum('git_provider', GIT_PROVIDERS)
 export const gitConnectionKind = pgEnum('git_connection_kind', GIT_CONNECTION_KINDS)
 export const githubAccountType = pgEnum('github_account_type', GITHUB_ACCOUNT_TYPES)
@@ -250,6 +252,25 @@ export const personalAccessTokens = pgTable(
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
   (table) => [index('personal_access_tokens_user_id_idx').on(table.userId)],
+)
+
+/**
+ * What the platform tells a person about their own account: a new personal access token, an identity linked at
+ * sign-in (ADR 0006; #135). Written in the transaction of the change. `data` never holds a token or its hash.
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id,
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: notificationKind('kind').notNull(),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    createdAt,
+    readAt: timestamp('read_at', { withTimezone: true }),
+  },
+  (t) => [index('notifications_user_id_created_at_idx').on(t.userId, t.createdAt)],
 )
 
 export const projects = pgTable(

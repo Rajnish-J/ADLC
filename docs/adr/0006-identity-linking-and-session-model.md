@@ -63,8 +63,9 @@ decision settled first.
      Otherwise sign-in is rejected with: "An account with this email exists. Sign in with your other provider and
      link this one from Settings."
 
-  3. Every automatic link is written to the audit log (#16), and the user is notified at `users.email` and in
-     Settings.
+  3. Every automatic link is written to the audit log (#16), and the user is notified in the web app
+     ([#135](https://github.com/Rajnish-J/ADLC/issues/135)): a notification under the bell in the header says which
+     provider was linked and when. Email notifications are not built; v2 sends no mail.
 - **Later sign-ins** find the identity by account id and update `oauth_identities.email` when the provider now
   reports another address. They never move an identity to another user, and never change `users.email` on their own.
 - **Linking from Settings:** a signed-in user starts the provider's flow. It succeeds only if the callback returns to
@@ -209,7 +210,8 @@ decision settled first.
   #14), never with a Google or GitHub token.
   - The API accepts a PAT in place of a bearer. A PAT is not a session, so the cookie and CSRF rules don't apply.
   - Creating a PAT needs a session signed in within the last 10 minutes; otherwise the user signs in again.
-  - PAT creation is audited, and the user is notified.
+  - PAT creation is audited, and the user is notified in the web app with the token's name, hint, client and time,
+    never the token ([#135](https://github.com/Rajnish-J/ADLC/issues/135)).
   - A PAT cannot create PATs, link or unlink identities, change the email or delete the account. Those actions
     require a session.
 - **Dev bypass:** `AUTH_MODE=dev` signs in a seeded user without OAuth (#13).
@@ -265,8 +267,6 @@ As of 2026-12-28. The decisions above still hold, and whoever builds these follo
 - **Linking and unlinking from Settings.** Only the automatic link at sign-in exists. The API has `rotateSession()` ready
   for both.
 - **Account deletion.** `users.deleted_at` exists, and sign-in, sessions and access tokens respect it, but nothing sets it.
-- **Notifications** about an automatic link or a new personal access token ([#135](https://github.com/Rajnish-J/ADLC/issues/135)). Both are in the
-  audit log.
 - **Managing sign-up.** Sign-in accepts invitations, but nothing creates them. An org admin can change the allowed domains
   with `PATCH /api/v1/org/settings`; the web app has no page for it.
 

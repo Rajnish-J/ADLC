@@ -5,6 +5,7 @@ import { SidebarProvider, SidebarTrigger } from '../ui/sidebar.tsx'
 import { AccountMenu } from './AccountMenu.tsx'
 import { AppSidebar } from './AppSidebar.tsx'
 import { Breadcrumb, BreadcrumbProvider } from './breadcrumb.tsx'
+import { NotificationBell } from './NotificationBell.tsx'
 import { PhoneDock } from './PhoneDock.tsx'
 
 /** Two soft circles of light behind everything. */
@@ -36,7 +37,10 @@ export function AppShell({ sidebarOpen, children }: { sidebarOpen: boolean; chil
               <span aria-hidden className="h-4 w-px bg-border max-md:hidden" />
               <Breadcrumb />
             </div>
-            <AccountMenu />
+            <div className="flex shrink-0 items-center gap-1">
+              <NotificationBell />
+              <AccountMenu />
+            </div>
           </header>
           <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col">
             {children}
