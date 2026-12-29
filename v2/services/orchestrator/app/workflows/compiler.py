@@ -9,6 +9,9 @@ one or more graph nodes, named after its id and what they do:
     gate, set-variable and goto   id/run
     a step where parallel branches meet   id/join -> id/merge, before its own nodes
 
+A run that tries again from a step goes through the same graph from its start. A step that an earlier run did gives what
+it gave then, and nothing is asked of a harness or a gate. So conditions, loops and joins need no rules of their own.
+
 A run waits by interrupting the graph. LangGraph then runs the waiting node again from its first line, and after a crash
 it can run any node again. So the nodes that wait only wait and write down the answer. What reaches the outside world is
 in the nodes before them and in the gate, through `RunHooks`, with a step id that stays the same.
@@ -43,7 +46,7 @@ from app.workflows.spec import (
     WorkflowNode,
     WorkflowSpec,
 )
-from app.workflows.state import FINDINGS, LAST_OUTPUT, RunState, Step, iso, over_budget
+from app.workflows.state import FINDINGS, LAST_OUTPUT, RunState, Step, is_taken_over, iso, over_budget
 from app.workflows.validate import InvalidWorkflowError, graph_problems
 
 logger = logging.getLogger(__name__)
@@ -126,8 +129,10 @@ def compile_workflow(
     *,
     default_harness: str,
     clock: Callable[[], datetime] = _utc_now,
+    taken_over: int = 0,
 ) -> CompiledWorkflow:
-    """The graph of a run. Start it with `initial_state()`.
+    """The graph of a run. Start it with `initial_state()`. `taken_over` is how many steps an earlier run did: they do
+    not count for the budget, but the graph goes through them.
 
     Compiling the same spec again gives the same graph, so a run can go on in another process. Interrupts hold
     `waitFor`: "harness" (with `stepId`, `nodeId`, `phase` and `harness`) or "person" (with the fields of
@@ -140,7 +145,7 @@ def compile_workflow(
     problems = graph_problems(spec)
     if problems:
         raise InvalidWorkflowError(problems)
-    return _Compiler(spec, hooks, default_harness, clock).compile(checkpointer)
+    return _Compiler(spec, hooks, default_harness, clock).compile(checkpointer, taken_over)
 
 
 def new_step(state: RunState, node: WorkflowNode, now: datetime) -> Step:
@@ -169,7 +174,27 @@ def new_step(state: RunState, node: WorkflowNode, now: datetime) -> Step:
         "tokensOut": None,
         "startedAt": iso(now),
         "finishedAt": None,
+        "takenFromRunId": None,
     }
+
+
+def _done_before(step: Step, state: RunState) -> Step | None:
+    """The new step as an earlier run did it. None when this run has to do it."""
+    retry = state.get("retry")
+    done = retry["steps"].get(step["stepId"]) if retry else None
+    # Another kind: the workflow was changed since then.
+    if done is None or done["kind"] != step["kind"]:
+        return None
+    return {**step, **done, "startedAt": step["startedAt"], "finishedAt": step["startedAt"]}
+
+
+def _task(state: RunState, step: Step) -> str:
+    """What the step works on, with what the person wants to be different this time."""
+    task = str(state["variables"].get(LAST_OUTPUT) or "")
+    retry = state.get("retry")
+    if not retry or not retry["instruction"] or step["stepId"] != retry["from_step_id"]:
+        return task
+    return f"{task}\n\nThis is another attempt. What to do differently:\n{retry['instruction']}".strip()
 
 
 def _current_step(state: RunState, node: WorkflowNode) -> Step:
@@ -206,7 +231,7 @@ class _Compiler:
         }
         self.builder: StateGraph[RunState, None, RunState, RunState] = StateGraph(RunState)
 
-    def compile(self, checkpointer: BaseCheckpointSaver[Any]) -> CompiledWorkflow:
+    def compile(self, checkpointer: BaseCheckpointSaver[Any], taken_over: int = 0) -> CompiledWorkflow:
         self._leave(START, self.trigger)
         for node in self.spec.nodes:
             match node:
@@ -231,7 +256,7 @@ class _Compiler:
                 self._join(node, names[0])
             self._leave(names[-1], node.id)
         # A step takes at most 5 graph steps, and a join before it 2, or 4 when it has to wait for an earlier one.
-        limit = 10 * (self.spec.budget.max_steps + 1)
+        limit = 10 * (self.spec.budget.max_steps + taken_over + 1)
         return self.builder.compile(checkpointer=checkpointer).with_config({"recursion_limit": limit})
 
     # Nodes and edges
@@ -359,7 +384,7 @@ class _Compiler:
                 agent_slug=data.agent_slug or "",
                 skills=tuple(data.skills),
                 harness=harness,
-                task=str(state["variables"].get(LAST_OUTPUT) or ""),
+                task=_task(state, step),
                 approved_plan=step["plan"],
                 findings=state["variables"].get(FINDINGS),
                 stage=data.sdlc_step,
@@ -374,8 +399,25 @@ class _Compiler:
 
         async def begin(state: RunState, phase: Literal["plan", "execute"]) -> Update:
             step, refused = self._start(state, node)
+            if done := _done_before(step, state):
+                return {"steps": [done], "variables": handed_on(state, str(done["output"] or ""))}
             step |= {"agentSlug": data.agent_slug, "skills": list(data.skills), "harness": harness}
             return refused or await request(state, step, phase)
+
+        def handed_on(state: RunState, output: str) -> dict[str, Any]:
+            """The variables after the step."""
+            variables: dict[str, Any] = {LAST_OUTPUT: output, **({data.output_var: output} if data.output_var else {})}
+            if state["variables"].get(FINDINGS):
+                variables[FINDINGS] = None
+            return variables
+
+        def unless_done(action: Action) -> Action:
+            """The rest of a step that an earlier run did does nothing."""
+
+            async def run(state: RunState) -> Update:
+                return {} if is_taken_over(_current_step(state, node)) else await action(state)
+
+            return run
 
         def wait(state: RunState, phase: Literal["plan", "execute"]) -> tuple[Step, dict[str, Any], Update | None]:
             """The step with the tokens that were used, the result, and an update when the harness failed."""
@@ -435,20 +477,17 @@ class _Compiler:
                 changedFiles=list(result.get("changedFiles") or []),
                 toolCalls=result.get("toolCalls"),
             )
-            variables: dict[str, Any] = {LAST_OUTPUT: output, **({data.output_var: output} if data.output_var else {})}
-            if state["variables"].get(FINDINGS):
-                variables[FINDINGS] = None
-            return {"steps": [done], "tokens": result["tokens"], "variables": variables}
+            return {"steps": [done], "tokens": result["tokens"], "variables": handed_on(state, output)}
 
         if data.require_plan_approval:
             return {
                 "plan": plan,
-                "plan-wait": plan_wait,
-                "approve": approve,
-                "execute": execute,
-                "execute-wait": execute_wait,
+                "plan-wait": unless_done(plan_wait),
+                "approve": unless_done(approve),
+                "execute": unless_done(execute),
+                "execute-wait": unless_done(execute_wait),
             }
-        return {"execute": execute, "execute-wait": execute_wait}
+        return {"execute": execute, "execute-wait": unless_done(execute_wait)}
 
     def _ask(
         self,
@@ -473,10 +512,15 @@ class _Compiler:
     def _approval(self, node: ApprovalNode) -> dict[str, Action]:
         async def ask(state: RunState) -> Update:
             step, refused = self._start(state, node)
+            if done := _done_before(step, state):
+                variables = {node.data.output_var: done["approval"]} if node.data.output_var else {}
+                return {"steps": [done], "variables": variables}
             return refused or {"steps": [step], "asked_at": {node.id: step["startedAt"]}}
 
         async def wait(state: RunState) -> Update:
             step = _current_step(state, node)
+            if is_taken_over(step):
+                return {}
             work = _latest_agent_step(state)
             context = work["output"] if work else None
             decision, pause = self._ask(state, node, step, "approval", node.data.question, context)
@@ -493,6 +537,10 @@ class _Compiler:
     def _gate(self, node: GateNode) -> Action:
         async def run(state: RunState) -> Update:
             step, refused = self._start(state, node)
+            done = _done_before(step, state)
+            if done and (done["gatePass"] or self._handles_no(node)):
+                findings = done.pop("findings", None)
+                return self._judged(state, node, done, done["gatePass"], done["gateReason"], findings, 0)
             if refused:
                 return refused
             work = _latest_agent_step(state)
@@ -517,15 +565,29 @@ class _Compiler:
             if not verdict.passed and not self._handles_no(node):
                 message = f'"{label}" did not pass: {verdict.reason}'
                 return {**self._fail(step, message, "blocked", **result), "tokens": used}
-            attempt = sum(item["nodeId"] == node.id for item in state["steps"]) + 1
-            # A condition can end a loop with `attempt`: Local.Tests.attempt < 4
-            variable = {"pass": verdict.passed, "reason": verdict.reason, "attempt": attempt}
-            variables: dict[str, Any] = {node.data.output_var: variable} if node.data.output_var else {}
-            if verdict.findings or (verdict.passed and state["variables"].get(FINDINGS)):
-                variables[FINDINGS] = verdict.findings
-            return {"steps": [self._finish(step, **result)], "variables": variables, "tokens": used}
+            step = self._finish(step, **result)
+            return self._judged(state, node, step, verdict.passed, verdict.reason, verdict.findings, used)
 
         return run
+
+    @staticmethod
+    def _judged(
+        state: RunState,
+        node: GateNode,
+        step: Step,
+        passed: bool,
+        reason: str,
+        findings: dict[str, Any] | None,
+        used: int,
+    ) -> Update:
+        """What a verdict leaves for the steps after the gate."""
+        attempt = sum(item["nodeId"] == node.id for item in state["steps"]) + 1
+        # A condition can end a loop with `attempt`: Local.Tests.attempt < 4
+        variable = {"pass": passed, "reason": reason, "attempt": attempt}
+        variables: dict[str, Any] = {node.data.output_var: variable} if node.data.output_var else {}
+        if findings or (passed and state["variables"].get(FINDINGS)):
+            variables[FINDINGS] = findings
+        return {"steps": [step], "variables": variables, "tokens": used}
 
     def _stage(self, step: Step | None) -> SdlcStep | None:
         node = self.graph.nodes[step["nodeId"]] if step else None

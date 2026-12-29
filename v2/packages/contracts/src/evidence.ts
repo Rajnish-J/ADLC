@@ -126,6 +126,8 @@ export const EvidenceItemSchema = z.discriminatedUnion('type', [
     purpose: ContextPurposeSchema,
     reason: ContextMissingSchema,
   }),
+  // The extension keeps the files as they were at the start of the step, on the computer only.
+  z.strictObject({ type: z.literal('files.saved'), ...about }),
 ])
 export type EvidenceItem = z.infer<typeof EvidenceItemSchema>
 

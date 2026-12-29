@@ -91,6 +91,12 @@ export const RunSchema = z.object({
   startedAt: z.iso.datetime().nullable(),
   finishedAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime(),
+  /** The run it tries again from. Null for any other run, and once that run is deleted. */
+  parentRunId: z.uuid().nullable().default(null),
+  /** The step of that run it starts at. The steps before it are taken over. Null for any other run. */
+  fromStepId: z.string().nullable().default(null),
+  /** What the person wants to be different this time. */
+  retryInstruction: z.string().nullable().default(null),
 })
 export type Run = z.infer<typeof RunSchema>
 
@@ -136,6 +142,8 @@ export const RunStepSchema = z.object({
   tokensOut: tokens.nullable(),
   startedAt: z.iso.datetime().nullable(),
   finishedAt: z.iso.datetime().nullable(),
+  /** The run that did this step. Null when this run did it itself. */
+  takenFromRunId: z.uuid().nullable().default(null),
 })
 export type RunStep = z.infer<typeof RunStepSchema>
 
@@ -296,7 +304,11 @@ export const StartRunInputSchema = z
 export type StartRunInput = z.infer<typeof StartRunInputSchema>
 
 /** The body of POST /projects/:key/runs/:id/claim. */
-export const ClaimRunInputSchema = z.strictObject({ clientId: RunClientIdSchema })
+export const ClaimRunInputSchema = z.strictObject({
+  clientId: RunClientIdSchema,
+  /** The folder has the files of the step that the run starts at. A run that tries again is given to no other window. */
+  restored: z.literal(true).optional(),
+})
 export type ClaimRunInput = z.infer<typeof ClaimRunInputSchema>
 
 /** The body of POST /projects/:key/runs/:id/cancel. It may be left out. */
@@ -330,9 +342,10 @@ export type NextAssignmentInput = z.infer<typeof NextAssignmentInputSchema>
 /**
  * The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has
  * it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested.
- * `context` finds code. A step gets it with its context package.
+ * `context` finds code. A step gets it with its context package. `recordings` tells what was tried before. A step gets it
+ * when there is something to tell.
  */
-export const TOOL_GROUPS = ['run', 'memory', 'debug', 'context'] as const
+export const TOOL_GROUPS = ['run', 'memory', 'debug', 'context', 'recordings'] as const
 export type ToolGroup = (typeof TOOL_GROUPS)[number]
 
 /** The groups of a step that names none. */

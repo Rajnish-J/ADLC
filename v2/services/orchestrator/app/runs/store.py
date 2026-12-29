@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import RowMapping, func, insert, select, text, update
+from sqlalchemy import RowMapping, case, func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -27,6 +27,8 @@ UNCLAIMED: frozenset[str] = frozenset({"requested", "queued"})
 ACTIVE: frozenset[str] = frozenset({"running", "awaiting_approval"})
 REQUEST_TTL = timedelta(minutes=2)
 """How long a run waits for a VS Code window to pick it up."""
+RETRY_TTL = timedelta(minutes=15)
+"""The same for a run that tries again. The window makes a folder first, which a person then has to open and trust."""
 
 
 @dataclass(frozen=True)
@@ -47,15 +49,18 @@ async def find_run(connection: AsyncConnection, run_id: str, *, lock: bool = Fal
     return (await connection.execute(query.with_for_update() if lock else query)).mappings().one_or_none()
 
 
-async def is_stale(connection: AsyncConnection, created_at: datetime) -> bool:
+async def is_stale(connection: AsyncConnection, run: RowMapping) -> bool:
     """Whether a request is too old to be picked up, by the clock of the database."""
     now: datetime = (await connection.execute(select(func.now()))).scalar_one()
-    return created_at < now - REQUEST_TTL
+    created_at: datetime = run["created_at"]
+    return created_at < now - (RETRY_TTL if run["from_step_id"] else REQUEST_TTL)
 
 
 async def stale_requests(connection: AsyncConnection) -> list[str]:
     query = select(runs.c.id).where(
-        runs.c.driver == "orchestrator", runs.c.status.in_(UNCLAIMED), runs.c.created_at < func.now() - REQUEST_TTL
+        runs.c.driver == "orchestrator",
+        runs.c.status.in_(UNCLAIMED),
+        runs.c.created_at < func.now() - case((runs.c.from_step_id.is_not(None), RETRY_TTL), else_=REQUEST_TTL),
     )
     return list((await connection.execute(query)).scalars())
 
@@ -193,6 +198,8 @@ def _step_row(run_id: str, step: Step) -> dict[str, Any]:
         "tokens_out": step["tokensOut"],
         "started_at": _time(step["startedAt"]),
         "finished_at": _time(step["finishedAt"]),
+        # Not in the checkpoint of a run that started before there was such a thing.
+        "taken_from_run_id": step.get("takenFromRunId"),
     }
 
 
@@ -222,6 +229,10 @@ async def _save_steps(connection: AsyncConnection, run_id: str, state: RunState)
 def _step_events(old: RowMapping | None, new: dict[str, Any]) -> list[tuple[dict[str, Any], str]]:
     """What happened to a step, in order, each with the action that the gateway is told."""
     id, label = new["step_id"], new["label"] or new["node_id"]
+    if new["taken_from_run_id"]:
+        # Nothing of it happened in this run.
+        event = _event("step.taken_over", id, label, kind=new["kind"], fromRunId=new["taken_from_run_id"])
+        return [(event, "completed")] if old is None else []
     found: list[tuple[dict[str, Any], str]] = []
     if old is None:
         found.append((_event("step.started", id, label, kind=new["kind"]), "started"))

@@ -102,6 +102,7 @@ import {
   uniqueIndex,
   uuid,
   vector,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 
 export const orgRole = pgEnum('org_role', ORG_ROLES)
@@ -607,8 +608,13 @@ export const runs = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     updatedAt,
+    /** The run it tries again from. */
+    parentRunId: uuid('parent_run_id').references((): AnyPgColumn => runs.id, { onDelete: 'set null' }),
+    fromStepId: text('from_step_id'),
+    retryInstruction: text('retry_instruction'),
   },
   (t) => [
+    index('runs_parent_run_id_idx').on(t.parentRunId),
     index('runs_project_id_status_idx').on(t.projectId, t.status),
     index('runs_project_id_created_at_idx').on(t.projectId, t.createdAt),
     index('runs_user_id_status_idx').on(t.userId, t.status),
@@ -649,6 +655,8 @@ export const runSteps = pgTable(
     tokensOut: integer('tokens_out'),
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** The run that did the step, when this one took it over. It stays when that run is deleted. */
+    takenFromRunId: uuid('taken_from_run_id'),
   },
   (t) => [primaryKey({ columns: [t.runId, t.stepId] })],
 )

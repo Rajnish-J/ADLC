@@ -4,7 +4,7 @@ The gateway has checked who may do it, and that everything belongs to the projec
 are the rules about the state of a run. docs/dev/runs-approvals-sse describes the contract.
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Depends, Request
@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.runs.evidence import delete_evidence
+from app.runs.retry import RetryRequest
 from app.runs.runner import RunRequest
 from app.runs.runtime import Runtime
 from app.security import Caller, gateway_router, require_gateway
@@ -33,6 +34,15 @@ class StartBody(_Body):
     task_id: UUID | None = None
     prompt: Annotated[str, Field(min_length=1)] | None = None
     model: str | None = None
+    client_id: ClientId | None = None
+
+
+class RetryBody(_Body):
+    step_id: Annotated[str, Field(min_length=1, max_length=200)]
+    instruction: Annotated[str, Field(min_length=1)] | None = None
+    harness: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")] | None = None
+    model: str | None = None
+    workflow: Literal["same", "current"] = "same"
     client_id: ClientId | None = None
 
 
@@ -76,6 +86,11 @@ async def start(body: StartBody, caller: Who, service: Service) -> dict[str, str
         ),
     )
     return {"runId": run_id}
+
+
+@router.post("/runs/{run_id}/retry", status_code=201)
+async def retry(run_id: UUID, body: RetryBody, caller: Who, service: Service) -> dict[str, str]:
+    return {"runId": await service.runner.retry(caller.user_id, RetryRequest(str(run_id), **body.model_dump()))}
 
 
 @router.post("/runs/{run_id}/claim", status_code=204)
