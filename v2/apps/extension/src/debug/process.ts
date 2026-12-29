@@ -44,7 +44,7 @@ export class Output {
 }
 
 export interface Running {
-  /** Resolves when it ended. The code is null when it was stopped by a signal. Rejects when it never started. */
+  /** Resolves when it ended. The code is null when it was stopped. Rejects when it never started. */
   ended: Promise<number | null>
   /** Ends it and everything it started. */
   stop(): Promise<void>
@@ -92,6 +92,7 @@ export function start(
     }
   }
   let hasExited = false
+  let isKilled = false
   const ended = new Promise<number | null>((done, fail) => {
     child.once('error', (error) => (child.pid === undefined ? fail(error) : undefined))
     child.once('exit', (code) => {
@@ -103,7 +104,8 @@ export function start(
         if (!isWindows) signal('SIGKILL')
         child.stdout?.destroy()
         child.stderr?.destroy()
-        done(code)
+        // Windows has no signals: a program that was ended has a code like one that failed.
+        done(isKilled ? null : code)
       }
       const timer = setTimeout(finish, DRAIN_MS)
       child.once('close', finish)
@@ -113,8 +115,10 @@ export function start(
 
   const stop = async () => {
     if (child.pid === undefined || hasExited) return
-    if (isWindows) await kill(child.pid, env)
-    else {
+    if (isWindows) {
+      isKilled = true
+      await kill(child.pid, env)
+    } else {
       signal('SIGTERM')
       const timer = setTimeout(() => signal('SIGKILL'), GRACE_MS)
       await ended.catch(() => {})

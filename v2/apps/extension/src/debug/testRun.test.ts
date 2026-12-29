@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { copyFile, readFile, symlink } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { TestSettingsSchema, type TestCommand } from '@adlc/contracts'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkFolder } from '../runs/folder.js'
 import { GitFiles } from '../runs/git.js'
 import { tempFolder, type TempFolder } from '../testing/folder.js'
@@ -12,6 +12,9 @@ import { runTests, type TestRunOptions } from './testRun.js'
 
 const samples = fileURLToPath(new URL('../../../../tests/reports/', import.meta.url))
 const NODE = JSON.stringify(process.execPath)
+
+// Each test starts Git and Node many times, which is slow on Windows.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
 
 let folder: TempFolder
 beforeEach(async () => {

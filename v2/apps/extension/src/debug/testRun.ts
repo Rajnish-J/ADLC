@@ -9,7 +9,15 @@ import { RUNS_FOLDER } from '../mcp/hooks.js'
 import type { WorkFolder } from '../runs/folder.js'
 import type { CodeState, GitFiles } from '../runs/git.js'
 import { ignoreRunsFolder } from '../runs/material.js'
-import { CommandProblem, cleanEnv, fileFlags, launchOf, reportFlags, type ReportPlace } from './command.js'
+import {
+  CommandProblem,
+  cleanEnv,
+  fileFlags,
+  isUnknownOnWindows,
+  launchOf,
+  reportFlags,
+  type ReportPlace,
+} from './command.js'
 import { LogFiles, type CapturedLog } from './logs.js'
 import { Output, start, untilEnd, type Ending } from './process.js'
 import { countsOf, ProjectPaths, readReport, ReportProblem, type Counts, type ReportedTest } from './reports.js'
@@ -82,6 +90,9 @@ const minutes = (ms: number) =>
 
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT'
 
+const notFound = ({ command }: TestCommand) =>
+  new CommandProblem(`${command.split(' ')[0]} was not found on this computer.`)
+
 /** Runs the tests. Throws a CommandProblem when they cannot be started. */
 export async function runTests(place: TestPlace, options: TestRunOptions): Promise<TestOutcome> {
   const { folder } = place
@@ -112,6 +123,7 @@ async function inScratch(
   const { flags, env: more } = reportFlags(command.runner, report)
   const env = cleanEnv(process.env, more)
   const wanted = fileFlags(command.runner, await filesFrom(folder, files, tidy(command.folder)))
+  if (process.platform === 'win32' && isUnknownOnWindows(command.command, cwd, env)) throw notFound(command)
   const launch = launchOf(command.command, [...flags, ...wanted], { folder: cwd, env })
 
   const earlier = await stampOf(report.file)
@@ -133,11 +145,7 @@ async function inScratch(
     try {
       ;({ how, exitCode } = await untilEnd(running, { timeoutMs: testsMs, signal }))
     } catch (error) {
-      throw new CommandProblem(
-        isMissing(error)
-          ? `${command.command.split(' ')[0]} was not found on this computer.`
-          : 'The command could not be started.',
-      )
+      throw isMissing(error) ? notFound(command) : new CommandProblem('The command could not be started.')
     }
     finishedAt = new Date()
     const paths = new ProjectPaths(folder.root, await realpath(folder.root))

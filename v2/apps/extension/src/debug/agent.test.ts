@@ -269,7 +269,7 @@ describe('the report of a test run', () => {
     expect(results.length).toBeLessThanOrEqual(2_000)
     expect(JSON.stringify(results).length).toBeLessThan(600_000)
     expect(results.every(({ signature }) => signature)).toBe(true)
-  })
+  }, 30_000)
 
   it('is only facts in a project that records no more', () => {
     const report = factsOnly(outcomeWith().report)

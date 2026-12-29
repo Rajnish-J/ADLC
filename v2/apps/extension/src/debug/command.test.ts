@@ -1,7 +1,7 @@
 import { chmod, writeFile } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder, type TempFolder } from '../testing/folder.js'
-import { cleanEnv, CommandProblem, fileFlags, launchOf, reportFlags, wordsOf } from './command.js'
+import { cleanEnv, CommandProblem, fileFlags, isUnknownOnWindows, launchOf, reportFlags, wordsOf } from './command.js'
 
 const PLACE = { file: '/a b/report', results: '/a b/results' }
 const at = (isWindows: boolean, env: NodeJS.ProcessEnv = {}) => ({ folder: '/project', env, isWindows })
@@ -96,6 +96,15 @@ describe('a program on Windows', () => {
     expect(launchOf('uv run pytest', [], place)).toEqual({ program: folder.at('uv.exe'), args: ['run', 'pytest'] })
     expect(launchOf('npm test', [], place)).toEqual({ line: 'npm test' })
     expect(launchOf('npm.cmd test', [], place)).toEqual({ line: 'npm.cmd test' })
+  })
+
+  it('is unknown only when nothing of that name can start', async () => {
+    await program('npm.cmd')
+    const isUnknown = (command: string) =>
+      isUnknownOnWindows(command, '/project', { Path: folder.root, PATHEXT: '.exe;.cmd' })
+    expect(['nmp test', 'npm.exe test', 'bin\\none'].map(isUnknown)).toEqual([true, true, true])
+    // The last ones are for cmd: a word of its own, and a line that only it can read.
+    expect(['npm test', 'npm.cmd test', 'call x', 'nmp test && x'].map(isUnknown)).toEqual([false, false, false, false])
   })
 
   it('is not looked for in the folder of the project', async () => {

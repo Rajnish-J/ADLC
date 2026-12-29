@@ -1,6 +1,6 @@
 // Turns a test command of the project's settings into a process: what is added so that it writes a report, and whether it
 // needs a shell. A shell is used only when the command cannot run without one.
-import { accessSync, constants, statSync } from 'node:fs'
+import { accessSync, constants, existsSync, statSync } from 'node:fs'
 import { delimiter, extname, isAbsolute, join, resolve } from 'node:path'
 import type { TestRunner } from '@adlc/contracts'
 
@@ -109,6 +109,24 @@ function windowsProgram(name: string, folder: string, env: NodeJS.ProcessEnv): s
   return null
 }
 const pathOf = (env: NodeJS.ProcessEnv) => Object.entries(env).find(([name]) => /^path$/i.test(name))?.[1] ?? ''
+
+/** What cmd does by itself, without a program. */
+const CMD_WORDS =
+  /^(call|cd|chdir|cls|copy|del|dir|echo|erase|exit|for|if|md|mkdir|move|path|popd|pushd|rd|rem|ren|rename|rmdir|set|setlocal|start|title|type|ver|verify|vol)$/i
+
+/**
+ * Whether Windows knows no such program. cmd starts in any case, and says so only in the language of the computer. Other
+ * systems start the program itself, which fails.
+ */
+export function isUnknownOnWindows(command: string, folder: string, env: NodeJS.ProcessEnv): boolean {
+  const name = wordsOf(command, true)?.[0]
+  if (!name || CMD_WORDS.test(name)) return false
+  const ending = Object.entries(env).find(([key]) => /^pathext$/i.test(key))?.[1] ?? '.COM;.EXE;.BAT;.CMD'
+  const folders = /[\\/]/.test(name) ? [''] : pathOf(env).split(delimiter).filter(Boolean)
+  return !folders.some((at) =>
+    ['', ...ending.split(';')].some((end) => existsSync(resolve(folder, at.replaceAll('"', ''), name + end))),
+  )
+}
 
 /** How to start a command with these arguments behind it. */
 export function launchOf(

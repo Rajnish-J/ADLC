@@ -10,6 +10,9 @@ const NODE = JSON.stringify(process.execPath)
 const REPORT = readFileSync(new URL('../../../../tests/reports/vitest.json', import.meta.url), 'utf8')
 const COMMAND = { name: 'Unit tests', runner: 'vitest', command: `${NODE} runner.mjs` }
 
+// Each test starts Git and Node, which is slow on Windows.
+vi.setConfig({ testTimeout: 30_000 })
+
 let here: Awaited<ReturnType<typeof openWindow>>
 beforeEach(async () => {
   here = await openWindow()
@@ -120,7 +123,7 @@ describe('a test command', () => {
     await openRun()
     here.reply('Run the tests', 'Run')
     const running = runTests()
-    await vi.waitFor(() => expect(hasRun()).toBe(true))
+    await vi.waitFor(() => expect(hasRun()).toBe(true), 10_000)
     await runTests()
     await here.says('Tests are running here already')
     vscode.cancelProgress()
