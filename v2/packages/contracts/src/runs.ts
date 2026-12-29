@@ -309,6 +309,16 @@ export type MissingHarnesses = z.infer<typeof MissingHarnessesSchema>
 export const NextAssignmentInputSchema = z.strictObject({ clientId: RunClientIdSchema, harness: HarnessIdSchema })
 export type NextAssignmentInput = z.infer<typeof NextAssignmentInputSchema>
 
+/**
+ * The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has
+ * it.
+ */
+export const TOOL_GROUPS = ['run', 'memory'] as const
+export type ToolGroup = (typeof TOOL_GROUPS)[number]
+
+/** The groups of a step that names none. */
+export const DEFAULT_TOOL_GROUPS: readonly ToolGroup[] = ['run', 'memory']
+
 /** One phase of a step, as a harness gets it. */
 export const HarnessAssignmentSchema = z.object({
   id: z.uuid(),
@@ -322,6 +332,11 @@ export const HarnessAssignmentSchema = z.object({
   task: z.string(),
   /** The plan that was approved. Null for a plan, and for a step that needs no approval. */
   approvedPlan: z.string().nullable(),
+  /**
+   * The groups of tools the step needs, as in TOOL_GROUPS. Left out, it gets the default ones. A client ignores a name it
+   * does not know, so that an older extension can still do the step.
+   */
+  toolGroups: z.array(z.string().min(1).max(40)).max(20).optional(),
 })
 export type HarnessAssignment = z.infer<typeof HarnessAssignmentSchema>
 

@@ -3,7 +3,7 @@
 import type { HarnessAssignment } from '@adlc/contracts'
 import { TEXT_MAX, type CompletedStep } from '../mcp/tools.js'
 import { pause } from '../platform/liveEvents.js'
-import { fileText, resultFile, stepFile } from './brief.js'
+import { fileText, memoryFile, resultFile, stepFile, type PreparedFile } from './brief.js'
 import type { WorkFolder } from './folder.js'
 import { ignoreRunsFolder } from './material.js'
 import { StepRefused, type RunSession } from './session.js'
@@ -41,7 +41,7 @@ export class StepFiles {
   private readonly stop = new AbortController()
 
   constructor(
-    private readonly session: Pick<RunSession, 'runId' | 'next' | 'submitPlan' | 'complete'>,
+    private readonly session: Pick<RunSession, 'runId' | 'next' | 'submitPlan' | 'complete' | 'memoryFor'>,
     private readonly harness: string,
     private readonly folder: WorkFolder,
     /** A step came after the harness had probably stopped reading. */
@@ -65,8 +65,9 @@ export class StepFiles {
         await pause(this.pollMs, signal)
         continue
       }
+      const prepared = turn.kind === 'step' ? await this.prepare(turn.assignment) : []
       if (signal.aborted) return
-      await this.folder.write(file, fileText(turn, this.session.runId, this.harness))
+      await this.folder.write(file, fileText(turn, this.session.runId, this.harness, prepared))
       if (turn.kind === 'handoff' || turn.kind === 'done') return
       if (turn.kind === 'wait') {
         waitingSince ??= Date.now()
@@ -80,6 +81,19 @@ export class StepFiles {
 
   dispose(): void {
     this.stop.abort()
+  }
+
+  /** What a harness with tools would ask for. Without an answer of the platform, the step comes without it. */
+  private async prepare(assignment: HarnessAssignment): Promise<PreparedFile[]> {
+    try {
+      const memory = await this.session.memoryFor(assignment)
+      if (memory === null || this.stop.signal.aborted) return []
+      const path = memoryFile(this.session.runId, assignment.id)
+      await this.folder.write(path, `${memory}\n`)
+      return [{ path, about: 'what the team wrote down that may matter for this task. Read what fits.' }]
+    } catch {
+      return []
+    }
   }
 
   /** Waits for the result file and hands it in. */

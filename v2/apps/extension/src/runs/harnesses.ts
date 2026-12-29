@@ -8,10 +8,21 @@ export interface Harness {
   extensionId: string
   /** `mcp`: it calls the tools of the run. `files`: it reads its steps from files, and writes the results to files. */
   connection: 'mcp' | 'files'
+  /**
+   * It reads the list of tools again when the server says that it changed. Only for those known to do so: the others get
+   * every group from the start, because they would never see one that comes later.
+   */
+  refreshesTools?: true
 }
 
 export const HARNESSES: readonly Harness[] = [
-  { id: 'claude-code', label: 'Claude Code', extensionId: 'anthropic.claude-code', connection: 'mcp' },
+  {
+    id: 'claude-code',
+    label: 'Claude Code',
+    extensionId: 'anthropic.claude-code',
+    connection: 'mcp',
+    refreshesTools: true,
+  },
   { id: 'copilot', label: 'GitHub Copilot', extensionId: 'GitHub.copilot-chat', connection: 'mcp' },
   { id: 'codex', label: 'Codex', extensionId: 'openai.chatgpt', connection: 'mcp' },
   { id: 'cline', label: 'Cline', extensionId: 'saoudrizwan.claude-dev', connection: 'files' },

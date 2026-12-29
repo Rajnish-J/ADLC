@@ -1,6 +1,6 @@
 // A run that goes on in this window, with everything that is there only for it: the doors of its harnesses, their
 // settings and their step files. All of that is gone when the run is.
-import type { PendingApproval, Run, RunStatus } from '@adlc/contracts'
+import { TOOL_GROUPS, type PendingApproval, type Run, type RunStatus } from '@adlc/contracts'
 import { HookActivity } from '../mcp/hooks.js'
 import type { Door, LoopbackServer } from '../mcp/server.js'
 import { toolServer } from '../mcp/tools.js'
@@ -79,6 +79,7 @@ export class ActiveRun implements SessionHost {
       materials: new Materials(call, folder, projectKey, runId),
       host: this,
       activityOf: (harness) => (harness === 'claude-code' ? this.doors.get(harness)?.activity : undefined),
+      onToolsChanged: (harness) => this.doors.get(harness)?.door.toolsChanged(),
       ...(times ? { times } : {}),
     })
   }
@@ -135,13 +136,17 @@ export class ActiveRun implements SessionHost {
   }
 
   /** Gives a harness its door. False when it has to work with step files. */
-  private async connect({ id, label }: Harness): Promise<boolean> {
+  private async connect({ id, label, refreshesTools }: Harness): Promise<boolean> {
     const { server, wiring, ui, version, folder } = this.deps
     let opened = this.doors.get(id)
     if (!opened) {
       const activity = new HookActivity(folder.root, () => this.session.harnessStopped(id))
       const door = await server.open({
-        mcpServer: () => toolServer(this.session.toolsFor(id), version, explainToHarness),
+        // The older protocol has no way here to say that the list changed.
+        mcpServer: ({ era }) => {
+          const groups = refreshesTools && era === 'modern' ? this.session.toolGroupsFor(id) : TOOL_GROUPS
+          return toolServer(this.session.toolsFor(id), version, explainToHarness, groups)
+        },
         ...(id === 'claude-code' ? { onHook: (input: unknown) => activity.report(input) } : {}),
       })
       opened = { door, activity }

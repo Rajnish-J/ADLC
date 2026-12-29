@@ -10,9 +10,10 @@ import {
   type RunStatus,
   type SkillUse,
   type SubmitAssignmentInput,
+  type ToolGroup,
 } from '@adlc/contracts'
 import type { Activity } from '../mcp/hooks.js'
-import type { CompletedStep, MemoryNote, ToolActions } from '../mcp/tools.js'
+import { limited, toolGroupsOf, type CompletedStep, type MemoryNote, type ToolActions } from '../mcp/tools.js'
 import { PlatformError, type PlatformClient } from '../platform/client.js'
 import { pause } from '../platform/liveEvents.js'
 import { toolText, type Turn } from './brief.js'
@@ -73,6 +74,10 @@ export const SESSION_TIMES: SessionTimes = {
 const WAITS_MAX = 10
 const CHANGED_FILES_MAX = 2_000
 const PATH_MAX = 1_000
+/** What a memory search takes. */
+const QUERY_MAX = 1_000
+/** How many memory items a harness without tools gets with a step. */
+const PREPARED_ITEMS = 8
 
 export const ENDED: ReadonlySet<RunStatus> = new Set(['completed', 'failed', 'cancelled', 'expired'])
 
@@ -103,6 +108,8 @@ export interface SessionOptions {
   /** What was seen of a harness. Only Claude Code reports that. */
   activityOf?: (harness: string) => ActivityLog | undefined
   times?: Partial<SessionTimes>
+  /** The step of the harness needs other groups of tools than before. */
+  onToolsChanged?: (harness: string) => void
 }
 
 export class RunSession {
@@ -111,6 +118,8 @@ export class RunSession {
   private turn: string | null = null
   /** The step the harness works on. */
   private given: HarnessAssignment | null = null
+  /** The groups of tools of the latest step of each harness. */
+  private readonly groups = new Map<string, readonly ToolGroup[]>()
   private endedAs: RunStatus | null = null
   private readonly stop = new AbortController()
   /** Rings when something about the run changed. */
@@ -192,7 +201,7 @@ export class RunSession {
           const { assignment } = answer
           const material = await this.options.materials.prepare(assignment)
           this.turn = harness
-          this.given = assignment
+          this.give(assignment)
           return { kind: 'step', assignment, material }
         }
         if (answer.status === 'handoff') {
@@ -249,6 +258,18 @@ export class RunSession {
     log?.reset()
   }
 
+  /** The groups of tools for the step of a harness. The default ones before it has a step. */
+  toolGroupsFor(harness: string): readonly ToolGroup[] {
+    return this.groups.get(harness) ?? toolGroupsOf(undefined)
+  }
+
+  /** What the team knows about the task of a step, for a harness without tools. Null when there is nothing. */
+  async memoryFor({ task, toolGroups }: Pick<HarnessAssignment, 'task' | 'toolGroups'>): Promise<string | null> {
+    const query = task.trim().slice(0, QUERY_MAX).trim()
+    if (!query || !toolGroupsOf(toolGroups).includes('memory')) return null
+    return this.findMemory(query, PREPARED_ITEMS, 'The web app has the rest, on the Memory page of the project.')
+  }
+
   /** What the tools of one harness do. */
   toolsFor(harness: string): ToolActions {
     const { projectKey, call, run } = this.options
@@ -262,18 +283,31 @@ export class RunSession {
         await this.complete(harness, step)
         return 'The result is handed in. Call adlc_next_step now.'
       },
-      searchMemory: async (query, limit) => {
-        const { results } = await call((client) => client.searchMemory(projectKey, query, limit))
-        if (results.length === 0) return 'Nothing was found.'
-        return results
-          .map(({ item }) => `## ${item.title}\n\n${item.kind}, ${item.scope} memory\n\n${item.content}`)
-          .join('\n\n')
-      },
+      searchMemory: async (query, limit) =>
+        (await this.findMemory(query, limit, 'Search for something narrower, or with a lower limit.')) ??
+        'Nothing was found.',
       addMemory: async (note) => {
         await call((client) => client.addMemory(projectKey, memoryOf(note, run)))
         return 'The team will see it after it is checked, if that is needed.'
       },
     }
+  }
+
+  private async findMemory(query: string, limit: number, howToGetMore: string): Promise<string | null> {
+    const { call, projectKey } = this.options
+    const { results } = await call((client) => client.searchMemory(projectKey, query, limit))
+    if (results.length === 0) return null
+    const texts = results.map(({ item }) => `## ${item.title}\n\n${item.kind}, ${item.scope} memory\n\n${item.content}`)
+    return limited(texts.join('\n\n'), howToGetMore)
+  }
+
+  private give(assignment: HarnessAssignment): void {
+    const { harness } = assignment
+    const before = this.toolGroupsFor(harness)
+    const now = toolGroupsOf(assignment.toolGroups)
+    this.given = assignment
+    this.groups.set(harness, now)
+    if (now.join() !== before.join()) this.options.onToolsChanged?.(harness)
   }
 
   private heard(harness: string): void {
@@ -302,7 +336,7 @@ export class RunSession {
       throw new StepRefused('This is not your current step. It may be handed in already. Ask for the next step.')
     }
     this.turn = harness
-    this.given = answer.assignment
+    this.give(answer.assignment)
     return answer.assignment
   }
 

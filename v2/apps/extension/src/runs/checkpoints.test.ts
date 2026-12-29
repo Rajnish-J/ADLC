@@ -1,3 +1,4 @@
+import type { MemorySearch } from '@adlc/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PlatformError } from '../platform/client.js'
 import { tempFolder, type TempFolder } from '../testing/folder.js'
@@ -9,6 +10,8 @@ import { RunSession, type SessionClient } from './session.js'
 const WINDOW = 'window-0001'
 const RUN = `.adlc/runs/${uuid(1)}`
 const NEXT = `${RUN}/next-cline.md`
+
+type Case = { fails?: boolean; toolGroups?: string[] }
 
 let folder: TempFolder
 const open: { dispose(): void }[] = []
@@ -25,13 +28,20 @@ afterEach(async () => {
 function setUp(steps: FakeStep[], lateMs = 60_000) {
   const fake = new FakeRun(steps)
   fake.claim(WINDOW)
-  const problem = { submit: null as Error | null }
+  const problem = { submit: null as Error | null, memory: null as Error | null }
+  const found: { item: { title: string; kind: string; scope: string; content: string } }[] = []
+  const searched: string[] = []
   const client: Partial<SessionClient> = {
     run: async () => fake.detail(),
     nextAssignment: async (_key, _run, { clientId, harness }) => fake.next(clientId, harness),
     submitAssignment: async (_key, _run, id, input) => {
       if (problem.submit) throw problem.submit
       fake.submit(id, input)
+    },
+    searchMemory: async (_key, query) => {
+      searched.push(query)
+      if (problem.memory) throw problem.memory
+      return { results: found } as unknown as MemorySearch
     },
   }
   const nothing = () => {}
@@ -56,7 +66,7 @@ function setUp(steps: FakeStep[], lateMs = 60_000) {
   const files = new StepFiles(session, 'cline', new WorkFolder(folder.root), onLate, 10, lateMs)
   open.push(session, files)
   const nextSays = (text: string) => vi.waitFor(async () => expect(await folder.read(NEXT)).toContain(text))
-  return { fake, files, onLate, problem, nextSays }
+  return { fake, files, onLate, problem, nextSays, found, searched }
 }
 
 it('gives the steps in a file and takes the results from files', async () => {
@@ -81,6 +91,29 @@ it('gives the steps in a file and takes the results from files', async () => {
       changedFiles: ['a.ts', 'b.ts'],
     },
   ])
+})
+
+it('puts what the team knows next to the step', async () => {
+  const { files, nextSays, found, searched } = setUp([{ harness: 'cline' }])
+  found.push({ item: { title: 'Cache', kind: 'decision', scope: 'project', content: 'Use it.' } })
+  void files.run()
+  const path = `${RUN}/${uuid(100)}/memory.md`
+  await nextSays(path)
+  expect(await folder.read(path)).toBe('## Cache\n\ndecision, project memory\n\nUse it.\n')
+  expect(searched).toEqual(['Fix the login.'])
+})
+
+it.each([
+  ['nothing is known', {}, 1],
+  ['the platform does not answer', { fails: true }, 1],
+  ['the step does not need memory', { toolGroups: ['run'] }, 0],
+])('gives the step without it when %s', async (_case, { fails, toolGroups }: Case, searches) => {
+  const { files, nextSays, problem, searched } = setUp([{ harness: 'cline', ...(toolGroups ? { toolGroups } : {}) }])
+  if (fails) problem.memory = new PlatformError('unreachable', 'Away.')
+  void files.run()
+  await nextSays('Write your whole plan')
+  expect(await folder.read(NEXT)).not.toContain('Prepared for you')
+  expect(searched).toHaveLength(searches)
 })
 
 it('hands in a failure, and says that the run is over', async () => {

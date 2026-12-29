@@ -2,6 +2,7 @@ import type { CreateMemoryInput, NextAssignmentInput, SubmitAssignmentInput } fr
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PlatformError } from '../platform/client.js'
 import { FakeRun, uuid, type FakeStep } from '../testing/runs.js'
+import { toolText } from './brief.js'
 import { explainToHarness, RunSession, type SessionClient, type SessionOptions } from './session.js'
 
 const WINDOW = 'window-0001'
@@ -275,6 +276,27 @@ describe('a harness', () => {
     expect(memory).toEqual([
       { title: 'T', content: 'C', kind: 'note', runId: fake.run.id, scope: 'story', storyId: fake.run.storyId },
     ])
+  })
+})
+
+describe('the groups of tools of a harness', () => {
+  it('follow its step, and it is told when they change', async () => {
+    const onToolsChanged = vi.fn()
+    const { session, step } = setUp([{ harness: 'claude-code', toolGroups: ['run'] }, { harness: 'claude-code' }], {
+      onToolsChanged,
+    })
+    expect(session.toolGroupsFor('claude-code')).toEqual(['run', 'memory'])
+    await session.submitPlan('claude-code', (await step('claude-code')).id, 'Plan')
+    expect(session.toolGroupsFor('claude-code')).toEqual(['run'])
+    const work = await session.next('claude-code', NEVER)
+    // The same groups again are no news.
+    expect(onToolsChanged).toHaveBeenCalledExactlyOnceWith('claude-code')
+    expect(work.kind === 'step' && toolText(work)).not.toContain('adlc_search_memory')
+    await session.complete('claude-code', { assignmentId: uuid(101), summary: 'Done' })
+    await step('claude-code')
+    expect(session.toolGroupsFor('claude-code')).toEqual(['run', 'memory'])
+    expect(onToolsChanged).toHaveBeenCalledTimes(2)
+    expect(session.toolGroupsFor('copilot')).toEqual(['run', 'memory'])
   })
 })
 
