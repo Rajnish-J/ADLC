@@ -9,7 +9,7 @@ import {
 } from '@adlc/contracts'
 
 const COMMAND = { name: 'Unit tests', runner: 'vitest', command: 'npm test' }
-const NOTHING = { commands: [], logFiles: [], healthUrl: null }
+const NOTHING = { commands: [], server: null, logFiles: [], healthUrl: null }
 
 describe('the test settings of a project', () => {
   it('are empty in every project that never set them, and when they cannot be read', () => {
@@ -30,6 +30,7 @@ describe('the test settings of a project', () => {
     ['too many commands', { commands: Array.from({ length: 11 }, (_, at) => ({ ...COMMAND, name: `${at}` })) }],
     ['a log file that holds secrets', { logFiles: ['config/.env'] }],
     ['a log file on another disk', { logFiles: ['D:\\server.log'] }],
+    ['a server without an address that says when it is ready', { server: { command: 'npm run dev' } }],
     ['a health address with a password', { healthUrl: 'http://ada:pw@localhost:3000/health' }],
     ['a health address of another kind', { healthUrl: 'file:///etc/passwd' }],
     ['an unknown field', { env: { A: '1' } }],
@@ -44,6 +45,7 @@ describe('the test settings of a project', () => {
         COMMAND,
         { name: 'Go', runner: 'junit', command: 'make test', folder: 'api', report: 'out/junit.xml' },
       ],
+      server: { command: 'npm run dev' },
       logFiles: ['logs/dev.log'],
       healthUrl: 'http://localhost:3000/health',
     }

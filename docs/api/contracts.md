@@ -16225,6 +16225,7 @@ The setting `testing` of a project.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `commands` | `object[]` | yes |  |
+| `server` | `object \| null` | yes | Started before the tests when the health address does not answer, and stopped after them. Its output is its log. |
 | `logFiles` | `string[]` | yes | Files that the project's servers write their log to. |
 | `healthUrl` | `string (uri) \| null` | yes | An address that answers when the project's server and its database work. |
 
@@ -16282,6 +16283,33 @@ The setting `testing` of a project.
         "additionalProperties": false
       }
     },
+    "server": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "folder": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "command"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "logFiles": {
       "default": [],
       "maxItems": 10,
@@ -16308,6 +16336,7 @@ The setting `testing` of a project.
   },
   "required": [
     "commands",
+    "server",
     "logFiles",
     "healthUrl"
   ],

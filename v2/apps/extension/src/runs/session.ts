@@ -144,6 +144,11 @@ export class RunSession {
     return this.options.run.id
   }
 
+  /** The step that a harness works on now. */
+  get stepId(): string | null {
+    return this.given?.stepId ?? null
+  }
+
   get isEnded(): boolean {
     return this.endedAs !== null
   }

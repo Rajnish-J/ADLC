@@ -48,33 +48,48 @@ export type TestCommand = z.infer<typeof TestCommandSchema>
 
 export const TEST_COMMANDS_MAX = 10
 
+/** Starts what the tests talk to, for example `npm run dev`. */
+const TestServerSchema = z.strictObject({ command: line(1_000), folder: folderPath.optional() })
+export type TestServer = z.infer<typeof TestServerSchema>
+
 /** The setting `testing` of a project. */
-export const TestSettingsSchema = z.strictObject({
-  commands: z
-    .array(TestCommandSchema)
-    .max(TEST_COMMANDS_MAX)
-    .refine((commands) => new Set(commands.map(({ name }) => name.toLowerCase())).size === commands.length, {
-      message: 'Give each command a name of its own.',
-    })
-    .default([]),
-  /** Files that the project's servers write their log to. */
-  logFiles: z
-    .array(folderPath.refine((path) => !looksSecret(path), 'This file usually holds secrets.'))
-    .max(10)
-    .default([]),
-  /** An address that answers when the project's server and its database work. */
-  healthUrl: z
-    .url({ protocol: /^https?$/ })
-    .max(1_000)
-    .refine((url) => !/^[a-z]+:\/\/[^/?#]*@/i.test(url), 'Leave the name and password out of the address.')
-    .nullable()
-    .default(null),
-})
+export const TestSettingsSchema = z
+  .strictObject({
+    commands: z
+      .array(TestCommandSchema)
+      .max(TEST_COMMANDS_MAX)
+      .refine((commands) => new Set(commands.map(({ name }) => name.toLowerCase())).size === commands.length, {
+        message: 'Give each command a name of its own.',
+      })
+      .default([]),
+    /**
+     * Started before the tests when the health address does not answer, and stopped after them. Its output is its log.
+     */
+    server: TestServerSchema.nullable().default(null),
+    /** Files that the project's servers write their log to. */
+    logFiles: z
+      .array(folderPath.refine((path) => !looksSecret(path), 'This file usually holds secrets.'))
+      .max(10)
+      .default([]),
+    /** An address that answers when the project's server and its database work. */
+    healthUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(1_000)
+      .refine((url) => !/^[a-z]+:\/\/[^/?#]*@/i.test(url), 'Leave the name and password out of the address.')
+      .nullable()
+      .default(null),
+  })
+  .refine(({ server, healthUrl }) => server === null || healthUrl !== null, {
+    path: ['healthUrl'],
+    message: 'Give the address that answers when the server is ready.',
+  })
 export type TestSettings = z.infer<typeof TestSettingsSchema>
+
+const NO_TEST_SETTINGS: TestSettings = { commands: [], server: null, logFiles: [], healthUrl: null }
 
 /** What the settings of a project say about its tests. Without a setting, or with one that cannot be read: nothing. */
 export const testSettingsOf = (settings: Record<string, unknown>): TestSettings =>
-  TestSettingsSchema.safeParse(settings.testing ?? {}).data ?? { commands: [], logFiles: [], healthUrl: null }
+  TestSettingsSchema.safeParse(settings.testing ?? {}).data ?? NO_TEST_SETTINGS
 
 // What the tests said.
 

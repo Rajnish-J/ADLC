@@ -112,6 +112,8 @@ flowchart LR
 | Another program on the computer uses it | A random secret for each agent, which ends with the run | A program of the same user can read the secret in the agent's settings file during a run |
 | The access token goes to another server | Kept in VS Code's secret storage together with the address, never in a setting; https only, except on this computer | None known |
 | Opening a hostile repository | Runs need a trusted folder; settings files that git tracks are never touched, and links out of the folder are not followed | The coding agent has the rights that the person gave it |
+| A test command of the project's settings does harm | Only owners and leads can set it. VS Code shows the exact command, with signs that hide something made visible, and runs it only after a yes, and again when it changed; only in a trusted folder | It runs with the developer's rights. What a script behind it does, such as `npm test`, can change without a new question |
+| The trace of a browser holds cookies and bodies | Only console errors and the method, address and status of failed requests are read, without the values of the query; the trace is deleted after the tests | A secret in the path of an address, when it has no known shape |
 | The secret of a run is committed | git ignores the settings files during a run, and they are cleaned up after it | None known |
 | Text in a story or a file tells the agent what to do | Plans can need approval, and each step and changed file is on the run page | The agent acts on the developer's computer with their rights. **This is the largest risk that is left** |
 

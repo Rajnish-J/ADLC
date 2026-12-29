@@ -62,6 +62,25 @@ agents get every group from the start. An answer with more than 30,000 character
   them.
 - Codex reads its settings only in a folder that it trusts.
 
+## Tests
+
+**ADLC: Run Tests** runs a test command of the project during a run, and sends the results to the run. The commands are in
+the settings of the project. ADLC reads the reports of Vitest, Jest, Playwright and pytest, and JUnit XML of any other.
+
+- **You are asked first.** VS Code shows the exact command, and asks again when the command, its folder, the server or
+  what is recorded changes. Nothing runs in a folder that you do not trust.
+- **The command runs with your rights,** as if you typed it. ADLC adds only the options for a report, and nothing to your
+  files.
+- **Cancel** in the notice ends the command with everything it started. After 15 minutes it is stopped.
+- **When a test fails,** ADLC also reads the new lines of the project's log files, and for Playwright the errors of the
+  console and the failed requests. It reads no headers, cookies or bodies, and the trace is deleted.
+- **What is sent:** names and results. Output, logs and errors only when the owner of the project switched on recording
+  of output. Secrets with a known shape and the values of `.env` files are taken out before.
+- **A server for the tests:** the project can name one. It is started when its address does not answer, and stopped after
+  the tests.
+
+A missing or broken report is shown as a problem with the exit code, and never as a success.
+
 ## Stories
 
 The Stories view shows the open stories assigned to you, then the board of each project. It follows what others change.
@@ -105,6 +124,7 @@ Problems panel. When two files define an agent or a skill of the same name, the 
 | ----------------------------------- | ----------------------------------------------------------- |
 | **ADLC: Start Run**                 | Starts a run on a story or a quick fix, in this window      |
 | **ADLC: Open Run in Browser**       | Opens the run of this window in the web app                 |
+| **ADLC: Run Tests**                 | Runs the tests of the project for the run of this window    |
 | **ADLC: Refresh Stories**           | Reads the stories again                                     |
 | **ADLC: Sync Agents and Skills**    | Sends the agents and skills of the open folder to a project |
 | **ADLC: Refresh Agents and Skills** | Reads the files again                                       |

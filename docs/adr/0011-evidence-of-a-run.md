@@ -68,8 +68,12 @@ switches it on, because the data then leaves the platform. Without it, a diagnos
   to them ([#157](https://github.com/Rajnish-J/ADLC/issues/157), [#158](https://github.com/Rajnish-J/ADLC/issues/158))
   must also delete them, at their end date and when an owner deletes the evidence of a run.
 
-Still to come: the extension sends nothing yet ([#156](https://github.com/Rajnish-J/ADLC/issues/156),
-[#172](https://github.com/Rajnish-J/ADLC/issues/172), with the notice and the pause in VS Code), no endpoint gives out
+- **Test runs** are sent since [#156](https://github.com/Rajnish-J/ADLC/issues/156): the results always, and the output,
+  new log lines and browser errors only with extended capture. The question before the first test command says which, and
+  comes again when that changes. At most 500 tests of one run are sent as events, and those that failed come first.
+
+Still to come: what a coding agent does is not sent yet ([#172](https://github.com/Rajnish-J/ADLC/issues/172), with the
+notice and the pause in VS Code), no endpoint gives out
 long content ([#173](https://github.com/Rajnish-J/ADLC/issues/173) adds it, for developers and above), and nothing is sent
 to the AI provider ([#157](https://github.com/Rajnish-J/ADLC/issues/157) reads the switch).
 

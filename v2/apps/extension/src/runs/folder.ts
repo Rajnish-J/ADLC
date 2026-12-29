@@ -78,7 +78,8 @@ export class WorkFolder {
     }
   }
 
-  private async locate(path: string): Promise<string> {
+  /** Where a path of the folder is on this computer. Refuses one that leads out of it, also through a link. */
+  async locate(path: string): Promise<string> {
     const parts = path.split('/')
     if (parts.some((part) => !part || part === '.' || part === '..' || /[\\:]/.test(part))) {
       throw new Error(`${path} is not a path in the folder.`)

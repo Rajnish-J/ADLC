@@ -4,6 +4,9 @@ import { RunClientIdSchema } from '@adlc/contracts'
 import * as vscode from 'vscode'
 import manifest from '../../package.json' with { type: 'json' }
 import { COMMANDS } from '../commands.js'
+import { registerTests } from '../debug/index.js'
+import type { TestDesk } from '../debug/desk.js'
+import type { TestPlace } from '../debug/testRun.js'
 import { gitPath } from '../discovery/branch.js'
 import { runPage } from '../links.js'
 import { LoopbackServer } from '../mcp/server.js'
@@ -32,6 +35,7 @@ export interface RunsDeps extends PlatformAccess {
 
 export interface Runs {
   manager: RunManager
+  tests: TestDesk
   startRun: (story?: StoryRef, instructions?: string) => Promise<boolean>
   disposables: vscode.Disposable[]
 }
@@ -56,6 +60,16 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
     place,
     isFocused: () => vscode.window.state.focused,
     state: () => connection.state,
+    memento,
+  })
+  const tests = registerTests({
+    call,
+    clientId: () => window.id,
+    activeRun: () => {
+      const { activeRun, activeStep } = manager
+      return activeRun && { ...activeRun, ...(activeStep ? { stepId: activeStep } : {}) }
+    },
+    place,
     memento,
   })
   const start: Runs['startRun'] = (story, instructions) =>
@@ -83,8 +97,10 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
   }
   return {
     manager,
+    tests: tests.desk,
     startRun: start,
     disposables: [
+      ...tests.disposables,
       chatServer,
       vscode.lm.registerMcpServerDefinitionProvider(MCP_PROVIDER_ID, chatServer),
       vscode.commands.registerCommand(COMMANDS.startRun, (node?: { story?: StoryRef }) => start(node?.story)),
@@ -112,7 +128,7 @@ const windowId = (memento: vscode.Memento) => RunClientIdSchema.safeParse(mement
 
 /** Where a run works: the first open folder. It stays the same object, because it knows what was changed. */
 function placeFinder(folder: () => vscode.WorkspaceFolder | undefined, memento: vscode.Memento) {
-  let found: { root: string; place: Pick<ActiveRunDeps, 'folder' | 'wiring'> } | null = null
+  let found: { root: string; place: Pick<ActiveRunDeps, 'folder' | 'wiring'> & TestPlace } | null = null
   return () => {
     const root = folder()?.uri.fsPath
     if (!root || !vscode.workspace.isTrusted) return null
@@ -124,7 +140,8 @@ function placeFinder(folder: () => vscode.WorkspaceFolder | undefined, memento: 
         get: () => memento.get<ChangedConfig[]>(key, []),
         set: async (files: ChangedConfig[]) => memento.update(key, files.length > 0 ? files : undefined),
       }
-      found = { root, place: { folder: work, wiring: new Wiring(work, new GitFiles(root, gitPath), store) } }
+      const git = new GitFiles(root, gitPath)
+      found = { root, place: { folder: work, git, wiring: new Wiring(work, git, store) } }
     }
     return found.place
   }

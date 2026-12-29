@@ -5,7 +5,11 @@ import {
   ACCESS_TOKEN_PREFIX,
   DEFAULT_BOARD_COLUMNS,
   type AnswerApprovalInput,
+  EvidenceBatchSchema,
+  evidenceSettingsOf,
+  isExtendedEvidence,
   type ChatStreamEvent,
+  type EvidenceBatch,
   type PlatformEvent,
   type ProjectRole,
   type StartRunInput,
@@ -36,7 +40,7 @@ export const projectWith = (key: string, name: string, role: ProjectRole) => ({
     key,
     name,
     description: '',
-    settings: {},
+    settings: {} as Record<string, unknown>,
     archivedAt: null,
     createdAt: '2026-12-01T08:00:00.000Z',
   },
@@ -118,6 +122,8 @@ export async function startPlatform() {
       said: { content: string } | AnswerApprovalInput,
     ) => ChatStreamEvent[],
     chats: [] as { projectId: string | null }[],
+    /** Each batch of evidence that was taken. */
+    evidence: [] as EvidenceBatch[],
     /** Tells everybody who listens. */
     tell: (event: PlatformEvent) => {
       for (const listener of listeners) listener.write(`event: platform\ndata: ${JSON.stringify(event)}\n\n`)
@@ -178,7 +184,7 @@ export async function startPlatform() {
 
 type FakePlatform = Pick<
   Awaited<ReturnType<typeof startPlatform>>,
-  'runs' | 'onStart' | 'windows' | 'stories' | 'workflows' | 'onChat' | 'chats'
+  'runs' | 'onStart' | 'windows' | 'stories' | 'workflows' | 'onChat' | 'chats' | 'evidence' | 'projects'
 >
 
 /** What the endpoints for runs, stories and chats answer: JSON, a stream, null for no content, undefined for 404. */
@@ -245,12 +251,21 @@ function workspaceAnswer(
     return run.run
   }
   const [, runId, action = '', assignmentId = ''] =
-    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments)(?:\/([\w-]+)\/submit)?)?$/.exec(inProject) ?? []
+    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments|evidence)(?:\/([\w-]+)\/submit)?)?$/.exec(inProject) ?? []
   const run = runs.find((one) => one.run.id === runId)
   if (!run) return undefined
   const { clientId = '', harness = '' } = body as { clientId?: string; harness?: string }
   if (action === 'claim') return run.claim(clientId)
   if (action === 'next') return run.next(clientId, harness)
+  if (action === 'evidence') {
+    const batch = EvidenceBatchSchema.parse(body)
+    const settings = platform.projects.find(({ project }) => project.key === run.projectKey)!.project.settings
+    if (evidenceSettingsOf(settings).evidenceCapture === 'basic' && batch.items.some(isExtendedEvidence)) {
+      throw new PlatformError('unexpected', 'This project does not record this.', 'capture_off')
+    }
+    platform.evidence.push(batch)
+    return { added: batch.items.length }
+  }
   if (action === 'assignments') {
     run.submit(assignmentId, body as SubmitAssignmentInput)
     return null

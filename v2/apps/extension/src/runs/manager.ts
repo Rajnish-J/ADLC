@@ -81,6 +81,11 @@ export class RunManager {
     return this.active?.info ?? null
   }
 
+  /** The step that is worked on now. */
+  get activeStep(): string | null {
+    return this.active?.session.stepId ?? null
+  }
+
   /** Call it whenever the connection changes. */
   update(state: ConnectionState): void {
     const { window } = this.deps
