@@ -89,6 +89,11 @@ export function statusByNode(
   )
 }
 
+function gateDetail({ sdlcStep, tests }: Extract<WorkflowNode, { kind: 'gate' }>['data']): string {
+  if (tests === 'only') return 'Checks the tests'
+  return `Checks ${sdlcStep ?? 'the step before'}${tests ? ' and the tests' : ''}`
+}
+
 /** The second line of a node: the setting that tells it apart from others of its kind. */
 export function detailOf(node: WorkflowNode): string {
   switch (node.kind) {
@@ -97,7 +102,7 @@ export function detailOf(node: WorkflowNode): string {
     case 'agent':
       return [node.data.agentSlug ?? 'No agent yet', node.data.harness].filter(Boolean).join(' in ')
     case 'gate':
-      return node.data.sdlcStep ? `Checks ${node.data.sdlcStep}` : 'Checks the step before'
+      return gateDetail(node.data)
     case 'approval':
       return node.data.question
     case 'condition':

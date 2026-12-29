@@ -97,6 +97,8 @@ export const EvidenceItemSchema = z.discriminatedUnion('type', [
     url: text(4_000),
     /** Null when there was no answer. */
     status: z.int().min(100).max(599).nullable(),
+    /** Until the answer. The event is at the moment when it was sent. */
+    durationMs: duration,
   }),
 ])
 export type EvidenceItem = z.infer<typeof EvidenceItemSchema>

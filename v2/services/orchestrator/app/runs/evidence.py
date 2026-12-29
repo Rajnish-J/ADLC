@@ -14,6 +14,7 @@ from sqlalchemy import delete, exists, func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.db.tables import run_artifacts, run_events
+from app.diagnosis.store import delete_debug_content
 from app.errors import HttpError, conflict, not_found
 from app.runs.store import ENDED, find_run, next_seq
 
@@ -46,26 +47,31 @@ class Evidence:
     content: Content | None = None
 
 
+async def lock_for_evidence(connection: AsyncConnection, user_id: str, run_id: str, client_id: str) -> datetime:
+    """Locks the run when this user and window may add to what is known of it, and gives the time."""
+    run = await find_run(connection, run_id, lock=True)
+    if run is None:
+        raise not_found("There is no such run.")
+    if str(run["user_id"]) != user_id:
+        raise HttpError(403, "forbidden", "This run was started by someone else.")
+    if run["claimed_at"] is None:
+        raise conflict("not_claimed", "Claim the run first.")
+    if run["client_id"] != client_id:
+        raise conflict("other_window", "This run is for another VS Code window.")
+    now: datetime = (await connection.execute(select(func.now()))).scalar_one()
+    if run["status"] in ENDED and run["finished_at"] < now - GRACE:
+        raise conflict("run_ended", f"This run is already {run['status']}.")
+    if await was_deleted(connection, run_id):
+        raise conflict("evidence_deleted", "The evidence of this run was deleted. It takes no more.")
+    return now
+
+
 async def add_evidence(
     engine: AsyncEngine, user_id: str, run_id: str, client_id: str, keep_days: int, items: list[Evidence]
 ) -> int:
     """Adds what is new to the log of the run, in the order given, and says how much that was."""
     async with engine.begin() as connection:
-        run = await find_run(connection, run_id, lock=True)
-        if run is None:
-            raise not_found("There is no such run.")
-        if str(run["user_id"]) != user_id:
-            raise HttpError(403, "forbidden", "This run was started by someone else.")
-        if run["claimed_at"] is None:
-            raise conflict("not_claimed", "Claim the run first.")
-        if run["client_id"] != client_id:
-            raise conflict("other_window", "This run is for another VS Code window.")
-        now: datetime = (await connection.execute(select(func.now()))).scalar_one()
-        if run["status"] in ENDED and run["finished_at"] < now - GRACE:
-            raise conflict("run_ended", f"This run is already {run['status']}.")
-        if await _was_deleted(connection, run_id):
-            raise conflict("evidence_deleted", "The evidence of this run was deleted. It takes no more.")
-
+        now = await lock_for_evidence(connection, user_id, run_id, client_id)
         query = select(run_events.c.evidence_id).where(
             run_events.c.run_id == run_id, run_events.c.evidence_id.in_([item.id for item in items])
         )
@@ -99,7 +105,7 @@ async def delete_evidence(engine: AsyncEngine, run_id: str) -> bool:
     async with engine.begin() as connection:
         if await find_run(connection, run_id, lock=True) is None:
             raise not_found("There is no such run.")
-        if await _was_deleted(connection, run_id):
+        if await was_deleted(connection, run_id):
             return False
         seq = await next_seq(connection, run_id)
         # The artifacts first, as the sweeper does. In another order, the two could wait for each other.
@@ -107,6 +113,7 @@ async def delete_evidence(engine: AsyncEngine, run_id: str) -> bool:
         await connection.execute(
             delete(run_events).where(run_events.c.run_id == run_id, run_events.c.evidence_id.is_not(None))
         )
+        await delete_debug_content(connection, run_id)
         event = {"run_id": run_id, "seq": seq, "at": func.now(), "type": DELETED}
         await connection.execute(insert(run_events).values(event))
         return True
@@ -128,7 +135,7 @@ async def expire_artifacts(connection: AsyncConnection) -> int:
     return (await connection.execute(statement, {"limit": EXPIRED_AT_ONCE})).rowcount
 
 
-async def _was_deleted(connection: AsyncConnection, run_id: str) -> bool:
+async def was_deleted(connection: AsyncConnection, run_id: str) -> bool:
     query = select(exists().where(run_events.c.run_id == run_id, run_events.c.type == DELETED))
     return bool((await connection.execute(query)).scalar_one())
 

@@ -56,6 +56,10 @@ story_activity_kind = postgresql.ENUM(
     name="story_activity_kind",
     create_type=False,
 )
+debug_session_status = postgresql.ENUM(
+    "collecting", "diagnosing", "diagnosed", "resolved", "dismissed", name="debug_session_status", create_type=False
+)
+debug_trigger = postgresql.ENUM("tests_failed", "person", "agent", name="debug_trigger", create_type=False)
 run_driver = postgresql.ENUM("extension", "orchestrator", name="run_driver", create_type=False)
 run_origin = postgresql.ENUM("extension", "server", "web", name="run_origin", create_type=False)
 run_status = postgresql.ENUM(
@@ -363,6 +367,85 @@ run_artifacts = Table(
     _created_at(),
     Column("expires_at", DateTime(timezone=True), nullable=False),
     ForeignKeyConstraint(["run_id", "seq"], ["run_events.run_id", "run_events.seq"], ondelete="CASCADE"),
+)
+
+test_runs = Table(
+    "test_runs",
+    metadata,
+    Column("id", postgresql.UUID(as_uuid=False), primary_key=True),
+    _reference("run_id", "runs.id", ondelete="CASCADE"),
+    Column("step_id", Text),
+    Column("runner", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("command", Text),
+    Column("commit_sha", Text),
+    Column("tree_hash", Text),
+    Column("passed", Integer, nullable=False, server_default=text("0")),
+    Column("failed", Integer, nullable=False, server_default=text("0")),
+    Column("skipped", Integer, nullable=False, server_default=text("0")),
+    Column("broken", Integer, nullable=False, server_default=text("0")),
+    Column("exit_code", Integer),
+    Column("problem", Text),
+    Column("is_healthy", Boolean),
+    Column("is_partial", Boolean, nullable=False, server_default=text("false")),
+    Column("started_at", DateTime(timezone=True), nullable=False),
+    Column("finished_at", DateTime(timezone=True), nullable=False),
+    _created_at(),
+    Column("expires_at", DateTime(timezone=True)),
+)
+
+test_results = Table(
+    "test_results",
+    metadata,
+    _reference("test_run_id", "test_runs.id", ondelete="CASCADE"),
+    Column("seq", Integer, nullable=False),
+    Column("name", Text),
+    Column("file", Text),
+    Column("line", Integer),
+    Column("status", Text, nullable=False),
+    Column("duration_ms", Integer),
+    Column("retries", Integer, nullable=False, server_default=text("0")),
+    Column("error", Text),
+    Column("stack", Text),
+    Column("signature", Text),
+    PrimaryKeyConstraint("test_run_id", "seq"),
+)
+
+debug_sessions = Table(
+    "debug_sessions",
+    metadata,
+    _id(),
+    _reference("run_id", "runs.id", ondelete="CASCADE"),
+    Column("step_id", Text),
+    Column("test_run_id", postgresql.UUID(as_uuid=False), ForeignKey("test_runs.id", ondelete="SET NULL")),
+    Column("trigger", debug_trigger, nullable=False),
+    Column("status", debug_session_status, nullable=False, server_default=text("'collecting'")),
+    Column("started_by", postgresql.UUID(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL")),
+    Column("closed_by", postgresql.UUID(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL")),
+    Column("closed_at", DateTime(timezone=True)),
+    Column("resolution", Text),
+    _created_at(),
+    _updated_at(),
+)
+
+diagnoses = Table(
+    "diagnoses",
+    metadata,
+    _id(),
+    _reference("session_id", "debug_sessions.id", ondelete="CASCADE"),
+    Column("version", Integer, nullable=False),
+    Column("timeline", postgresql.JSONB, nullable=False),
+    Column("causes", postgresql.JSONB, nullable=False),
+    Column("model", Text),
+    Column("no_ai_reason", Text),
+    Column("tokens_in", Integer),
+    Column("tokens_out", Integer),
+    Column("verdict", Text),
+    Column("right_cause", Integer),
+    Column("rated_by", postgresql.UUID(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL")),
+    Column("rated_at", DateTime(timezone=True)),
+    _created_at(),
+    Column("expires_at", DateTime(timezone=True)),
 )
 
 step_assignments = Table(

@@ -2,7 +2,7 @@
 issue: 154
 title: "[Debug] Research test reports and evidence sources"
 url: https://github.com/Rajnish-J/ADLC/issues/154
-state: open
+state: closed
 labels: [wayfinder:research]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"
@@ -30,10 +30,10 @@ What can we read from the common test runners and from a dev server, without cha
 
 ## Acceptance criteria
 
-- [ ] A report in `docs/research/` with one table of fields for each runner.
-- [ ] A sample report of each runner, for a passing, failing and retried test, that later tasks use as test data.
-- [ ] A recommendation for the first version, with what is left out.
-- [ ] Sources are cited.
+- [x] A report in `docs/research/` with one table of fields for each runner.
+- [x] A sample report of each runner, for a passing, failing and retried test, that later tasks use as test data.
+- [x] A recommendation for the first version, with what is left out.
+- [x] Sources are cited.
 
 ## Notes
 

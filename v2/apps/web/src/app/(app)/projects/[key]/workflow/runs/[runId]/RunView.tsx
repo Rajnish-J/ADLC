@@ -1,6 +1,7 @@
 import {
   runLinkFor,
   type Actor,
+  type DebugSessionSummary,
   type Member,
   type RunChanges,
   type RunDetail,
@@ -21,6 +22,7 @@ import { Part } from '../../../stories/[number]/Part.tsx'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { LongText } from './LongText.tsx'
 import { describeEvent, evaluationsByStep, timeline } from './run.ts'
+import { WhyItFailed } from './WhyItFailed.tsx'
 
 interface RunViewProps {
   projectKey: string
@@ -29,11 +31,13 @@ interface RunViewProps {
   /** The story the run works on. Null for a run without one. */
   story: Pick<Story, 'key' | 'number' | 'title'> | null
   members: Member[]
+  /** The debug sessions of the run, the newest first. */
+  debugSessions: DebugSessionSummary[]
 }
 
 const nameOf = (step: RunStep) => step.label || step.nodeId
 
-export function RunView({ projectKey, actor, detail, story, members }: RunViewProps) {
+export function RunView({ projectKey, actor, detail, story, members, debugSessions }: RunViewProps) {
   const { run, steps, events, eventsTruncated, evaluations, changes } = detail
   const names = new Map(members.map(({ user }) => [user.id, user.displayName]))
   const personOf = (id: string | null) => (id && names.get(id)) || 'someone who is not a member now'
@@ -83,6 +87,7 @@ export function RunView({ projectKey, actor, detail, story, members }: RunViewPr
           pending={pending}
         />
       )}
+      <WhyItFailed projectKey={projectKey} actor={actor} run={run} sessions={debugSessions} />
       <WorkflowCanvas spec={run.specSnapshot} statuses={statusByNode(steps, pending)} />
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="min-w-0 space-y-4 lg:col-span-2">
@@ -109,7 +114,7 @@ export function RunView({ projectKey, actor, detail, story, members }: RunViewPr
                   </div>
                   {step.gateReason && <p className="text-sm break-words">{step.gateReason}</p>}
                   <ul className="divide-y divide-border/60 rounded-md border">
-                    {evaluations.map(({ evaluator, score, threshold, pass, required, reason }) => (
+                    {evaluations.map(({ evaluator, score, threshold, pass, required, reason, details }) => (
                       <li key={evaluator} className="flex items-start justify-between gap-3 px-3 py-2 text-sm">
                         <div className="min-w-0">
                           <p>
@@ -117,6 +122,14 @@ export function RunView({ projectKey, actor, detail, story, members }: RunViewPr
                             {!required && <span className="text-muted-foreground"> (advisory)</span>}
                           </p>
                           {reason && <p className="text-xs break-words text-muted-foreground">{reason}</p>}
+                          {typeof details?.sessionId === 'string' && (
+                            <Link
+                              href={`/projects/${projectKey}/debug/${details.sessionId}`}
+                              className="text-xs underline underline-offset-4 hover:no-underline"
+                            >
+                              Why the tests failed
+                            </Link>
+                          )}
                         </div>
                         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums">
                           {score !== null && `${score}${threshold === null ? '' : `, needs ${threshold}`}`}

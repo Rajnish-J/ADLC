@@ -74,7 +74,7 @@ describe('the settings', () => {
       'agent',
       ['Agent', 'Harness', 'Skills', 'A person approves the plan first', 'Stage', 'Save the result as', 'Leads to'],
     ],
-    ['gate', ['Stage', 'Save the result as', 'Leads to']],
+    ['gate', ['Stage', 'Tests', 'Save the result as', 'Leads to']],
     ['approval', ['Question', 'Save the result as']],
     ['condition', ['Branch', 'Holds when']],
     ['set-variable', ['Variable', 'Value']],
@@ -86,6 +86,16 @@ describe('the settings', () => {
     const html = inspect(spec, { nodeId: id })
     for (const text of ['Label', 'Delete step', ...texts]) expect(html).toContain(text)
     if (kind === 'goto' || kind === 'end') expect(html).not.toContain('Leads to')
+  })
+
+  it('has no stage for a gate that looks at the tests only', () => {
+    const { spec, id } = addNode(blankWorkflow(), 'gate', 'start')
+    const html = inspect(
+      updateNode(spec, id, (one) => ({ ...one, data: { ...one.data, tests: 'only' } }) as WorkflowNode),
+      { nodeId: id },
+    )
+    expect(html).toContain('Check nothing else')
+    expect(html).not.toContain('Stage')
   })
 
   it('shows those of the workflow, and of a connection', () => {

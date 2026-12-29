@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="2" failures="1" skipped="1" tests="8" time="0.041" timestamp="2026-12-29T03:41:17.347081+00:00" hostname="vm"><testcase classname="" name="test_broken" file="test_broken.py" time="0.000"><error message="collection failure">ImportError while importing test module '/project/test_broken.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test_broken.py:1: in &lt;module&gt;
+    from missing import nothing
+E   ModuleNotFoundError: No module named 'missing'</error></testcase><testcase classname="test_cart.TestCart" name="test_adds_up_the_prices" file="test_cart.py" line="10" time="0.000" /><testcase classname="test_cart.TestCart" name="test_counts_an_empty_cart_as_zero" file="test_cart.py" line="13" time="0.001" /><testcase classname="test_cart.TestCart" name="test_counts_an_empty_cart_as_zero" file="test_cart.py" line="13" time="0.000"><failure message="assert 0 == 1&#10; +  where 0 = total([])">self = &lt;test_cart.TestCart object at 0x7f4551133230&gt;
+
+    def test_counts_an_empty_cart_as_zero(self) -&gt; None:
+&gt;       assert total([]) == 1
+E       assert 0 == 1
+E        +  where 0 = total([])
+
+test_cart.py:15: AssertionError</failure></testcase><testcase classname="test_cart.TestCart" name="test_knows_discounts" file="test_cart.py" line="16" time="0.000"><skipped type="pytest.skip" message="later">/project/test_cart.py:17: later</skipped></testcase><testcase classname="test_cart" name="test_needs_a_database" file="test_cart.py" line="25" time="0.000" /><testcase classname="test_cart" name="test_needs_a_database" file="test_cart.py" line="25" time="0.000"><error message="failed on setup with &quot;ConnectionError: connection refused on port 5432&quot;">@pytest.fixture
+    def database() -&gt; None:
+&gt;       raise ConnectionError("connection refused on port 5432")
+E       ConnectionError: connection refused on port 5432
+
+test_cart.py:23: ConnectionError</error></testcase><testcase classname="test_cart" name="test_takes_one_price[1]" file="test_cart.py" line="28" time="0.000" /><testcase classname="test_cart" name="test_takes_one_price[2]" file="test_cart.py" line="28" time="0.000" /><testcase classname="test_cart" name="test_answers_at_the_second_try" file="test_cart.py" line="33" time="0.002" /><testcase classname="test_cart" name="test_answers_at_the_second_try" file="test_cart.py" line="33" time="0.000" /></testsuite></testsuites>

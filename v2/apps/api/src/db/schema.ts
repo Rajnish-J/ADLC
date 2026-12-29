@@ -3,6 +3,8 @@
 import {
   CATALOG_SOURCES,
   CHAT_ROLES,
+  DEBUG_SESSION_STATUSES,
+  DEBUG_TRIGGERS,
   EMBEDDING_DIMENSIONS,
   EXECUTION_TARGETS,
   GIT_CONNECTION_KINDS,
@@ -38,15 +40,19 @@ import {
   type ArtifactKind,
   type AuditClient,
   type BoardColumn,
+  type Cause,
   type ChangedFile,
   type ChatAssistant,
   type ChatToolCall,
+  type DiagnosisVerdict,
   type DraftKind,
   type DraftResult,
   type DraftStatus,
+  type EvidenceRef,
   type FileRef,
   type IssueLink,
   type IssueState,
+  type NoAiReason,
   type NodeKind,
   type PendingApproval,
   type RepoSyncStats,
@@ -54,6 +60,8 @@ import {
   type RunEventType,
   type RunRating,
   type SkillUse,
+  type TestResult,
+  type TestRunner,
   type WorkflowSpec,
 } from '@adlc/contracts'
 import { sql } from 'drizzle-orm'
@@ -93,6 +101,8 @@ export const runDriver = pgEnum('run_driver', RUN_DRIVERS)
 export const runStepStatus = pgEnum('run_step_status', RUN_STEP_STATUSES)
 export const stepPhase = pgEnum('step_phase', STEP_PHASES)
 export const stepAssignmentStatus = pgEnum('step_assignment_status', STEP_ASSIGNMENT_STATUSES)
+export const debugSessionStatus = pgEnum('debug_session_status', DEBUG_SESSION_STATUSES)
+export const debugTrigger = pgEnum('debug_trigger', DEBUG_TRIGGERS)
 export const storyStatus = pgEnum('story_status', STORY_STATUSES)
 export const storyPriority = pgEnum('story_priority', STORY_PRIORITIES)
 export const taskStatus = pgEnum('task_status', TASK_STATUSES)
@@ -767,6 +777,129 @@ export const runFeedback = pgTable(
     primaryKey({ columns: [t.runId, t.userId] }),
     index('run_feedback_user_id_idx').on(t.userId),
     check('run_feedback_rating', sql`${t.rating} in (1, -1)`),
+  ],
+)
+
+// Debugging. The text of a failure is evidence: whoever writes it sets `expiresAt`, and what holds it is deleted then.
+
+/** One run of a test command. The sender makes the id, so that a report sent again adds nothing. */
+export const testRuns = pgTable(
+  'test_runs',
+  {
+    id: uuid('id').primaryKey(),
+    runId,
+    stepId: text('step_id'),
+    runner: text('runner').$type<TestRunner>().notNull(),
+    name: text('name').notNull(),
+    command: text('command'),
+    commitSha: text('commit_sha'),
+    /** Stands for every file as it was. Two test runs with the same one ran on the same code. */
+    treeHash: text('tree_hash'),
+    passed: integer('passed').notNull().default(0),
+    failed: integer('failed').notNull().default(0),
+    skipped: integer('skipped').notNull().default(0),
+    broken: integer('broken').notNull().default(0),
+    exitCode: integer('exit_code'),
+    problem: text('problem'),
+    /** Whether the project's health address answered after the tests. */
+    isHealthy: boolean('is_healthy'),
+    isPartial: boolean('is_partial').notNull().default(false),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }).notNull(),
+    createdAt,
+    /** When `command` and the errors of its results are deleted. Null when there are none. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('test_runs_run_id_started_at_idx').on(t.runId, t.startedAt),
+    index('test_runs_expires_at_idx')
+      .on(t.expiresAt)
+      .where(sql`${t.expiresAt} is not null`),
+  ],
+)
+
+/** One test of a test run, or a file that could not be loaded. */
+export const testResults = pgTable(
+  'test_results',
+  {
+    testRunId: uuid('test_run_id')
+      .notNull()
+      .references(() => testRuns.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    name: text('name'),
+    file: text('file'),
+    line: integer('line'),
+    status: text('status').$type<TestResult>().notNull(),
+    durationMs: integer('duration_ms'),
+    retries: integer('retries').notNull().default(0),
+    error: text('error'),
+    stack: text('stack'),
+    signature: text('signature'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.testRunId, t.seq] }),
+    index('test_results_signature_idx')
+      .on(t.signature)
+      .where(sql`${t.signature} is not null`),
+  ],
+)
+
+/** One investigation of a failure. */
+export const debugSessions = pgTable(
+  'debug_sessions',
+  {
+    id,
+    runId,
+    stepId: text('step_id'),
+    testRunId: uuid('test_run_id').references(() => testRuns.id, { onDelete: 'set null' }),
+    trigger: debugTrigger('trigger').notNull(),
+    status: debugSessionStatus('status').notNull().default('collecting'),
+    startedBy: uuid('started_by').references(() => users.id, { onDelete: 'set null' }),
+    closedBy: uuid('closed_by').references(() => users.id, { onDelete: 'set null' }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    resolution: text('resolution'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('debug_sessions_run_id_created_at_idx').on(t.runId, t.createdAt),
+    index('debug_sessions_test_run_id_idx').on(t.testRunId),
+    // The ones that a restart may have left behind.
+    index('debug_sessions_open_idx')
+      .on(t.updatedAt)
+      .where(sql`${t.status} in ('collecting', 'diagnosing')`),
+  ],
+)
+
+/** What was found out in a session. Asking again adds a version. */
+export const diagnoses = pgTable(
+  'diagnoses',
+  {
+    id,
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => debugSessions.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    timeline: jsonb('timeline').$type<EvidenceRef[]>().notNull(),
+    causes: jsonb('causes').$type<Cause[]>().notNull(),
+    model: text('model'),
+    noAiReason: text('no_ai_reason').$type<NoAiReason>(),
+    tokensIn: integer('tokens_in'),
+    tokensOut: integer('tokens_out'),
+    verdict: text('verdict').$type<DiagnosisVerdict>(),
+    rightCause: integer('right_cause'),
+    ratedBy: uuid('rated_by').references(() => users.id, { onDelete: 'set null' }),
+    ratedAt: timestamp('rated_at', { withTimezone: true }),
+    createdAt,
+    /** When it is deleted, because it quotes output and logs. Null when it quotes none. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+  },
+  (t) => [
+    unique('diagnoses_session_id_version_unique').on(t.sessionId, t.version),
+    index('diagnoses_expires_at_idx')
+      .on(t.expiresAt)
+      .where(sql`${t.expiresAt} is not null`),
+    check('diagnoses_model_or_reason', sql`(${t.model} is null) <> (${t.noAiReason} is null)`),
   ],
 )
 

@@ -34,6 +34,7 @@ from app.workflows.spec import (
     ConditionNode,
     EndNode,
     GateNode,
+    GateTests,
     GotoNode,
     SdlcStep,
     SetVariableNode,
@@ -41,7 +42,7 @@ from app.workflows.spec import (
     WorkflowNode,
     WorkflowSpec,
 )
-from app.workflows.state import LAST_OUTPUT, RunState, Step, iso, over_budget
+from app.workflows.state import FINDINGS, LAST_OUTPUT, RunState, Step, iso, over_budget
 from app.workflows.validate import InvalidWorkflowError, graph_problems
 
 logger = logging.getLogger(__name__)
@@ -66,6 +67,8 @@ class StepRequest:
     task: str
     """The output of the agent step before this one, or the task of the run."""
     approved_plan: str | None
+    findings: dict[str, Any] | None = None
+    """What the gate before this step found about the tests, as in FINDINGS. The step is there to fix it."""
 
 
 @dataclass(frozen=True)
@@ -75,6 +78,8 @@ class GateRequest:
     stage: SdlcStep
     output: str
     """What is judged: the output of the latest agent step."""
+    tests: GateTests | None = None
+    """The setting of the gate."""
 
 
 @dataclass(frozen=True)
@@ -84,6 +89,9 @@ class Verdict:
     tokens_in: int = 0
     """What judging took. It counts for the run like the tokens of a harness."""
     tokens_out: int = 0
+    findings: dict[str, Any] | None = None
+    """For the next agent step, when the tests did not pass. No text of the tests is in it: that is evidence, which is
+    deleted one day, and the state of a run is not."""
 
 
 class RunHooks(Protocol):
@@ -350,6 +358,7 @@ class _Compiler:
                 harness=harness,
                 task=str(state["variables"].get(LAST_OUTPUT) or ""),
                 approved_plan=step["plan"],
+                findings=state["variables"].get(FINDINGS),
             )
             try:
                 await self.hooks.request_step(order)
@@ -421,7 +430,9 @@ class _Compiler:
                 changedFiles=list(result.get("changedFiles") or []),
                 toolCalls=result.get("toolCalls"),
             )
-            variables = {LAST_OUTPUT: output, **({data.output_var: output} if data.output_var else {})}
+            variables: dict[str, Any] = {LAST_OUTPUT: output, **({data.output_var: output} if data.output_var else {})}
+            if state["variables"].get(FINDINGS):
+                variables[FINDINGS] = None
             return {"steps": [done], "tokens": result["tokens"], "variables": variables}
 
         if data.require_plan_approval:
@@ -467,7 +478,9 @@ class _Compiler:
             if not decision["approved"] and not self._handles_no(node):
                 message = _refusal(f'"{node.label or node.id}" was rejected', decision)
                 return {**pause, **self._fail(step, message, "blocked", approval=decision)}
-            variables = {node.data.output_var: decision} if node.data.output_var else {}
+            variables: dict[str, Any] = {node.data.output_var: decision} if node.data.output_var else {}
+            if decision["approved"] and state["variables"].get(FINDINGS):
+                variables[FINDINGS] = None  # The person knows that the tests fail, and wants to go on.
             return {**pause, "steps": [self._finish(step, approval=decision)], "variables": variables}
 
         return {"ask": ask, "wait": wait}
@@ -483,6 +496,7 @@ class _Compiler:
                 node_id=node.id,
                 stage=node.data.sdlc_step or self._stage(work) or DEFAULT_STAGE,
                 output=(work["output"] or "") if work else "",
+                tests=node.data.tests,
             )
             label = node.label or node.id
             try:
@@ -498,8 +512,12 @@ class _Compiler:
             if not verdict.passed and not self._handles_no(node):
                 message = f'"{label}" did not pass: {verdict.reason}'
                 return {**self._fail(step, message, "blocked", **result), "tokens": used}
-            variable = {"pass": verdict.passed, "reason": verdict.reason}
-            variables = {node.data.output_var: variable} if node.data.output_var else {}
+            attempt = sum(item["nodeId"] == node.id for item in state["steps"]) + 1
+            # A condition can end a loop with `attempt`: Local.Tests.attempt < 4
+            variable = {"pass": verdict.passed, "reason": verdict.reason, "attempt": attempt}
+            variables: dict[str, Any] = {node.data.output_var: variable} if node.data.output_var else {}
+            if verdict.findings or (verdict.passed and state["variables"].get(FINDINGS)):
+                variables[FINDINGS] = verdict.findings
             return {"steps": [self._finish(step, **result)], "variables": variables, "tokens": used}
 
         return run

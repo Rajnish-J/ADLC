@@ -88,6 +88,32 @@ export class OrchestratorClient {
     return deleted
   }
 
+  /** POST /runs/:id/test-runs. Returns the id of the session that looks for the cause, when there is one. */
+  async addTestRun(userId: string, runId: string, body: object): Promise<string | null> {
+    const answer = await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/test-runs`, body)
+    const sessionId = RunSchema.shape.id.nullable().safeParse((answer as { sessionId?: unknown } | null)?.sessionId)
+    if (!sessionId.success) throw badAnswer()
+    return sessionId.data
+  }
+
+  /** POST /runs/:id/debug-sessions. Returns the id of the session. */
+  async openDebugSession(userId: string, runId: string, body: object): Promise<string> {
+    const answer = await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/debug-sessions`, body)
+    const id = RunSchema.shape.id.safeParse((answer as { id?: unknown } | null)?.id)
+    if (!id.success) throw badAnswer()
+    return id.data
+  }
+
+  /** POST /debug-sessions/:id/diagnose, rating or close. */
+  async debugAction(
+    userId: string,
+    sessionId: string,
+    action: 'diagnose' | 'rating' | 'close',
+    body: object,
+  ): Promise<void> {
+    await this.send('run', 'POST', userId, `/debug-sessions/${encodeURIComponent(sessionId)}/${action}`, body)
+  }
+
   /** POST /catalog/:kind. Returns the id of the entry it created. */
   async createEntry(userId: string, kind: CatalogKind, body: object): Promise<string> {
     const answer = (await this.send('catalog', 'POST', userId, `/catalog/${kind}`, body)) as

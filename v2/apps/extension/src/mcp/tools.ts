@@ -12,6 +12,10 @@ export const TOOLS = {
   completeStep: 'adlc_complete_step',
   searchMemory: 'adlc_search_memory',
   addMemory: 'adlc_add_memory',
+  runTests: 'adlc_run_tests',
+  diagnoseFailure: 'adlc_diagnose_failure',
+  failureTimeline: 'adlc_get_failure_timeline',
+  getEvidence: 'adlc_get_evidence',
 } as const
 
 /** What the platform takes for a plan or an output. */
@@ -35,8 +39,25 @@ export interface MemoryNote {
   kind: MemoryKind
 }
 
+export interface RunTestsRequest {
+  name?: string | undefined
+  files?: string[] | undefined
+}
+
+/** What the tools for tests do. A session left out is the latest one that the harness worked with. */
+export interface DebugActions {
+  /** Waits a while for the end of the tests. */
+  runTests(input: RunTestsRequest, signal: AbortSignal): Promise<string>
+  /** Waits a while for the diagnosis. */
+  diagnoseFailure(sessionId: string | undefined, signal: AbortSignal): Promise<string>
+  failureTimeline(sessionId: string | undefined): Promise<string>
+  getEvidence(number: number, sessionId: string | undefined): Promise<string>
+  /** The latest diagnosis of the run, for a harness without tools. Null when there is none, or when it is solved. */
+  latestDiagnosis(): Promise<string | null>
+}
+
 /** What the tools do. Each answers with a text for the harness. */
-export interface ToolActions {
+export interface ToolActions extends Omit<DebugActions, 'latestDiagnosis'> {
   /** Waits a while for a step when there is none. */
   nextStep(signal: AbortSignal): Promise<string>
   submitPlan(assignmentId: string, plan: string): Promise<string>
@@ -137,7 +158,56 @@ const addMemoryTools: AddGroup = (server, actions, answer) => {
   )
 }
 
-const GROUPS: Record<ToolGroup, AddGroup> = { run: addRunTools, memory: addMemoryTools }
+const addDebugTools: AddGroup = (server, actions, answer) => {
+  const sessionId = z.uuid().optional().describe('The session of a test run that failed. Without it, the latest one.')
+  server.registerTool(
+    TOOLS.runTests,
+    {
+      title: 'Run tests',
+      description:
+        'Runs the tests of the project as its settings say, and tells which failed. The person may have to agree ' +
+        'first. It can wait up to a minute: when it says that the tests are not done yet, call it again.',
+      inputSchema: z.object({
+        name: text.max(100).optional().describe('The name of the test command, when the project has several.'),
+        files: list('Only these test files, relative to the project folder.', 100),
+      }),
+    },
+    (input, { mcpReq }) => answer(actions.runTests(input, mcpReq.signal)),
+  )
+  server.registerTool(
+    TOOLS.diagnoseFailure,
+    {
+      title: 'Diagnose failure',
+      description:
+        'Tells the likely causes of a failure, each with the evidence for it: requests, logs, the browser and what ' +
+        'changed. Call it after tests failed and before you change code. Without a session it looks at your step.',
+      inputSchema: z.object({ sessionId }),
+    },
+    (input, { mcpReq }) => answer(actions.diagnoseFailure(input.sessionId, mcpReq.signal)),
+  )
+  server.registerTool(
+    TOOLS.failureTimeline,
+    {
+      title: 'Failure timeline',
+      description: 'Lists everything that was recorded around a failure in the order of time, with a number for each.',
+      inputSchema: z.object({ sessionId }),
+      annotations: { readOnlyHint: true },
+    },
+    (input) => answer(actions.failureTimeline(input.sessionId)),
+  )
+  server.registerTool(
+    TOOLS.getEvidence,
+    {
+      title: 'Get evidence',
+      description: 'Shows one numbered piece of evidence in full, for example the log of the server.',
+      inputSchema: z.object({ number: z.int().positive().describe('Its number in the timeline.'), sessionId }),
+      annotations: { readOnlyHint: true },
+    },
+    (input) => answer(actions.getEvidence(input.number, input.sessionId)),
+  )
+}
+
+const GROUPS: Record<ToolGroup, AddGroup> = { run: addRunTools, memory: addMemoryTools, debug: addDebugTools }
 
 /** @param explain The text for a harness about something that went wrong. */
 export function toolServer(

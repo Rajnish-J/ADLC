@@ -90,6 +90,7 @@ flowchart LR
 | Credentials in logs | GitHub tokens are passed to git in its environment, never as an argument, and are redacted from messages and logs | Matching is by shape |
 | A secret in the output of a command is stored | Redacted on the computer and again by the API, with the same rules; content of files that usually hold secrets is dropped; output is recorded only after an owner switched it on, and deleted after 30 days or what the project chose ([ADR 0011](adr/0011-evidence-of-a-run.md)) | A secret without a known shape that is in no `.env` file. An owner can delete the evidence of a run |
 | Made-up evidence for the run of someone else | Only the person who started the run, from the window that claimed it, while they may still run workflows, and up to an hour after its end | The person can make up evidence for their own run: it comes from their computer |
+| Text in a log or a page gives the model orders while it looks for the cause of a failure | Nothing goes to the model before an owner switched it on; the evidence is sent as numbered data; the answer can only be causes that cite existing evidence; causes that fixed rules are sure of stay in the list; the model has no tools here | The words of a cause can still be wrong or misleading. The page shows the evidence next to it |
 | Forged webhooks | HMAC signature over the exact body, compared in constant time | A replayed webhook only syncs again, or marks an uninstalled connection as revoked again |
 | Flooding, and cost through the AI provider | Size limits on requests, time limits on calls, and [limits on how often](DEPLOYMENT.md#request-limits) per person and, for bad tokens and webhooks, per address | Sign-in is limited only by the [reverse proxy](DEPLOYMENT.md#reverse-proxy), which each deployment has to set up. There is no budget for the AI provider: set one there |
 | Covering one's tracks | A database trigger refuses to change or delete audit entries | The owner of the database can remove the trigger |
@@ -102,6 +103,7 @@ flowchart LR
 | A confused API asks for something the person may not do | Catalog changes made for a person check the permission again | For runs, the check of the API is the only one |
 | A person who lost access goes on with a run | The API checks access again for every step and result, and their open runs are cancelled when they lose access ([#134](https://github.com/Rajnish-J/ADLC/issues/134)) | When the orchestrator cannot be reached at that moment, the run stays open, but still cannot go on |
 | Bad work passes a gate because the judge was not there | Gates fail closed by default | `"failClosed": false` in the gate policy switches this off |
+| An agent says that the tests pass, but they did not | A gate can check the results that the extension reports for exactly the code that was handed in | An agent can weaken or delete a test, and the person's own computer runs them. A person still reviews the change |
 | Text in the work talks the judge into a high score | A person approves the steps that the workflow marks for approval | A judge that is a model can be misled. Do not use a gate as the only control for risky work |
 
 ## VS Code extension
@@ -112,6 +114,9 @@ flowchart LR
 | Another program on the computer uses it | A random secret for each agent, which ends with the run | A program of the same user can read the secret in the agent's settings file during a run |
 | The access token goes to another server | Kept in VS Code's secret storage together with the address, never in a setting; https only, except on this computer | None known |
 | Opening a hostile repository | Runs need a trusted folder; settings files that git tracks are never touched, and links out of the folder are not followed | The coding agent has the rights that the person gave it |
+| Text in a log or test output that gives a coding agent orders | The tools for tests quote it in a fence and call it no instruction, and a cause must cite evidence that exists ([#158](https://github.com/Rajnish-J/ADLC/issues/158)) | The agent can still believe it. It has the rights that the person gave it |
+| A test command of the project's settings does harm | Only owners and leads can set it. VS Code shows the exact command, with signs that hide something made visible, and runs it only after a yes, and again when it changed; only in a trusted folder | It runs with the developer's rights. What a script behind it does, such as `npm test`, can change without a new question |
+| The trace of a browser holds cookies and bodies | Only console errors and the method, address and status of failed requests are read, without the values of the query; the trace is deleted after the tests | A secret in the path of an address, when it has no known shape |
 | The secret of a run is committed | git ignores the settings files during a run, and they are cleaned up after it | None known |
 | Text in a story or a file tells the agent what to do | Plans can need approval, and each step and changed file is on the run page | The agent acts on the developer's computer with their rights. **This is the largest risk that is left** |
 

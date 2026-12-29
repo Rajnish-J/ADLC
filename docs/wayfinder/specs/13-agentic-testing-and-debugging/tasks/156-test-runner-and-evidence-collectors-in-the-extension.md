@@ -2,7 +2,7 @@
 issue: 156
 title: "[Debug] Test runner and evidence collectors in the extension"
 url: https://github.com/Rajnish-J/ADLC/issues/156
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"
@@ -32,12 +32,12 @@ As a developer, I want the extension to run my project's tests and collect what 
 
 ## Acceptance criteria
 
-- [ ] Each runner's sample report gives the right counts, names and errors.
-- [ ] A command never starts in an untrusted folder or without the confirmation.
-- [ ] Cancelling or a timeout ends the whole process tree, on Windows too.
-- [ ] A failing Playwright test sends its console errors and failed requests, without headers and bodies.
-- [ ] A broken or missing report becomes a clear message, with the exit code, and not an empty success.
-- [ ] No file that git tracks is changed.
+- [x] Each runner's sample report gives the right counts, names and errors.
+- [x] A command never starts in an untrusted folder or without the confirmation.
+- [x] Cancelling or a timeout ends the whole process tree, on Windows too.
+- [x] A failing Playwright test sends its console errors and failed requests, without headers and bodies.
+- [x] A broken or missing report becomes a clear message, with the exit code, and not an empty success.
+- [x] No file that git tracks is changed.
 
 ## Notes
 

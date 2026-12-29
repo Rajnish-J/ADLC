@@ -9,6 +9,11 @@ import {
   CatalogSyncResultSchema,
   ChatSessionSchema,
   ChatStreamEventSchema,
+  DebugSessionDetailSchema,
+  SimilarFailuresSchema,
+  type SimilarFailures,
+  DebugSessionListSchema,
+  EvidenceDetailSchema,
   EvidenceReceiptSchema,
   MemoryItemSchema,
   MemorySearchSchema,
@@ -24,6 +29,7 @@ import {
   SkillSchema,
   StoryDetailsSchema,
   StoryListSchema,
+  TestReportReceiptSchema,
   WorkflowListSchema,
   type AgentDetail,
   type AgentList,
@@ -34,7 +40,10 @@ import {
   type ChatStreamEvent,
   type CreateChatSessionInput,
   type CreateMemoryInput,
+  type DebugSessionDetail,
+  type DebugSessionList,
   type EvidenceBatch,
+  type EvidenceDetail,
   type EvidenceReceipt,
   type Me,
   type MemoryItem,
@@ -49,11 +58,14 @@ import {
   type RunDetail,
   type Skill,
   type SkillList,
+  type StartDebugSessionInput,
   type StartRunInput,
   type StoryDetails,
   type StoryList,
   type SubmitAssignmentInput,
   type SyncCatalogInput,
+  type TestReport,
+  type TestReportReceipt,
   type WorkflowList,
 } from '@adlc/contracts'
 import { readEvents } from './eventStream.js'
@@ -152,6 +164,36 @@ export class PlatformClient {
   /** Sends what a run did, in order. A batch can be sent again. Secrets are taken out first: runs/evidence.ts. */
   async sendEvidence(projectKey: string, runId: string, batch: EvidenceBatch): Promise<EvidenceReceipt> {
     return this.send('POST', `${runPath(projectKey, runId)}/evidence`, batch, EvidenceReceiptSchema)
+  }
+
+  /** Sends what the tests said, after their evidence. Sent again, it changes nothing. */
+  async addTestRun(projectKey: string, runId: string, report: TestReport): Promise<TestReportReceipt> {
+    return this.send('POST', `${runPath(projectKey, runId)}/test-runs`, report, TestReportReceiptSchema)
+  }
+
+  /** The debug sessions of a run, the newest first. */
+  async debugSessions(projectKey: string, query: { runId: string; limit: number }): Promise<DebugSessionList> {
+    const search = new URLSearchParams({ runId: query.runId, limit: String(query.limit) })
+    return this.read(`${projectPath(projectKey)}/debug/sessions?${search}`, DebugSessionListSchema)
+  }
+
+  async debugSession(projectKey: string, sessionId: string): Promise<DebugSessionDetail> {
+    return this.read(sessionPath(projectKey, sessionId), DebugSessionDetailSchema)
+  }
+
+  /** Has the platform look for the cause of a failure. */
+  async startDebugSession(projectKey: string, input: StartDebugSessionInput): Promise<DebugSessionDetail> {
+    return this.send('POST', `${projectPath(projectKey)}/debug/sessions`, input, DebugSessionDetailSchema)
+  }
+
+  /** One piece of evidence of the latest diagnosis, in full. */
+  async debugEvidence(projectKey: string, sessionId: string, number: number): Promise<EvidenceDetail> {
+    return this.read(`${sessionPath(projectKey, sessionId)}/evidence/${number}`, EvidenceDetailSchema)
+  }
+
+  /** What was learned from failures with a like meaning. */
+  async similarFailures(projectKey: string, sessionId: string): Promise<SimilarFailures> {
+    return this.read(`${sessionPath(projectKey, sessionId)}/similar`, SimilarFailuresSchema)
   }
 
   /** Says that a window is open, and which harnesses it has. */
@@ -330,6 +372,7 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 const projectPath = (key: string) => `/projects/${encodeURIComponent(key)}`
 const runPath = (key: string, runId: string) => `${projectPath(key)}/runs/${encodeURIComponent(runId)}`
+const sessionPath = (key: string, id: string) => `${projectPath(key)}/debug/sessions/${encodeURIComponent(id)}`
 
 const notThePlatform = (url: string) =>
   new PlatformError('unexpected', `${url} did not answer as an ADLC API of this version. Check the platform URL.`)

@@ -16,6 +16,8 @@ export type Turn =
 export const stepFile = (runId: string, harness: string) => `${runFolder(runId)}/next-${harness}.md`
 /** What the team knows about the task of a step, for a harness that cannot search. */
 export const memoryFile = (runId: string, id: string) => `${runFolder(runId)}/${id}/memory.md`
+/** Why the tests failed, for a harness that cannot ask. */
+export const diagnosisFile = (runId: string, id: string) => `${runFolder(runId)}/${id}/diagnosis.md`
 export const resultFile = (runId: string, { id, phase }: Pick<HarnessAssignment, 'id' | 'phase'>) =>
   `${runFolder(runId)}/${id}/${phase === 'plan' ? 'plan' : 'done'}.md`
 
@@ -38,7 +40,7 @@ const ENDINGS: Partial<Record<RunStatus, string>> = {
 
 /** The step of a turn, or why there is none, without how to go on. */
 export function stepText({ assignment, material }: Extract<Turn, { kind: 'step' }>): string {
-  const { phase, task, approvedPlan, agentSlug, id } = assignment
+  const { phase, task, approvedPlan, findings, agentSlug, id } = assignment
   const isPlan = phase === 'plan'
   const { agentFile, skills } = material
   const found = skills.filter(({ file }) => file !== null)
@@ -72,6 +74,7 @@ export function stepText({ assignment, material }: Extract<Turn, { kind: 'step' 
         ]),
     section('Task', task),
     ...(approvedPlan === null ? [] : [section('Approved plan', approvedPlan)]),
+    ...(findings ? [section('Why you got this step', findings)] : []),
   ].join('\n\n')
 }
 
@@ -84,11 +87,17 @@ export function toolText(turn: Turn): string {
         : `Call ${TOOLS.completeStep} with the assignment id and a summary: what you did, and what the next step needs ` +
           'to know. Name the skills you followed and the files you changed. If the step cannot be done, call it with ' +
           '`error` instead.'
-    const memory = toolGroupsOf(turn.assignment.toolGroups).includes('memory')
+    const groups = toolGroupsOf(turn.assignment.toolGroups)
+    const memory = groups.includes('memory')
       ? `\n\n${TOOLS.searchMemory} finds what the team knows about this project, and ${TOOLS.addMemory} writes down ` +
         'what later work should know.'
       : ''
-    return `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.${memory}`
+    const tests = groups.includes('debug')
+      ? `\n\n${TOOLS.runTests} runs the tests of the project. Use it before you hand in work that changes code, and ` +
+        `once more after your last change: a gate only counts tests of the code you hand in. When ` +
+        `tests fail, ${TOOLS.diagnoseFailure} tells the likely cause with its evidence: ask it before you change code.`
+      : ''
+    return `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.${memory}${tests}`
   }
   if (turn.kind === 'wait' && !turn.isLong) {
     return `${waitingFor(turn.runStatus)} Call ${TOOLS.nextStep} again now. It waits for you.`

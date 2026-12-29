@@ -13,6 +13,10 @@ const actions = () =>
     completeStep: vi.fn(async () => 'done'),
     searchMemory: vi.fn(async () => 'found'),
     addMemory: vi.fn(async () => 'kept'),
+    runTests: vi.fn(async () => 'tested'),
+    diagnoseFailure: vi.fn(async () => 'the cause'),
+    failureTimeline: vi.fn(async () => 'in order'),
+    getEvidence: vi.fn(async () => 'in full'),
   }) satisfies ToolActions
 const explain = (error: unknown) => `Explained: ${(error as Error).message}`
 
@@ -105,9 +109,15 @@ describe('who can reach it', () => {
 })
 
 describe.each([OLD_PROTOCOL, NEW_PROTOCOL])('the tools, with protocol %s', (protocol) => {
-  it('lists the five tools', async () => {
+  it('lists the tools of the default groups', async () => {
     const { result } = await rpc(await open(), 'tools/list', {}, { protocol })
-    expect(result!.tools!.map(({ name }) => name).sort()).toEqual(Object.values(TOOLS).sort())
+    expect(result!.tools!.map(({ name }) => name).sort()).toEqual([
+      TOOLS.addMemory,
+      TOOLS.completeStep,
+      TOOLS.nextStep,
+      TOOLS.searchMemory,
+      TOOLS.submitPlan,
+    ])
   })
 
   it('passes on what a harness hands in', async () => {
@@ -178,6 +188,22 @@ describe('the groups of tools', () => {
     expect(result!.tools!.map(({ name }) => name).sort()).toEqual(run)
     const missing = await rpc(door, 'tools/call', { name: TOOLS.searchMemory, arguments: { query: 'x' } })
     expect(missing.error ?? missing.result?.isError).toBeTruthy()
+  })
+
+  it('has the tools for tests in a step that needs them', async () => {
+    const tools = actions()
+    const door = await server.open({ mcpServer: () => toolServer(tools, '1.0.0', explain, ['run', 'debug']) })
+    doors.push(door)
+    const call = async (name: string, input: Record<string, unknown>) => (await callTool(door, name, input)).text
+    expect(await call(TOOLS.runTests, { files: ['a.test.ts'] })).toBe('tested')
+    expect(tools.runTests).toHaveBeenCalledWith({ files: ['a.test.ts'] }, expect.any(AbortSignal))
+    expect(await call(TOOLS.diagnoseFailure, { sessionId: ID })).toBe('the cause')
+    expect(tools.diagnoseFailure).toHaveBeenCalledWith(ID, expect.any(AbortSignal))
+    expect(await call(TOOLS.failureTimeline, {})).toBe('in order')
+    expect(await call(TOOLS.getEvidence, { number: 2 })).toBe('in full')
+    expect(tools.getEvidence).toHaveBeenCalledWith(2, undefined)
+    const bad = await rpc(door, 'tools/call', { name: TOOLS.getEvidence, arguments: { number: 0 } })
+    expect(bad.error ?? bad.result?.isError).toBeTruthy()
   })
 
   it('always has the run, and leaves out what it does not know', () => {

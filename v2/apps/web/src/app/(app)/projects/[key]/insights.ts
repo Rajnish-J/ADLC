@@ -21,8 +21,8 @@ export const INSIGHTS = [
     icon: Bug,
     question: 'Why did something fail?',
     about:
-      'When a test fails in a run, this page will show what failed, the most likely cause and the evidence for it. ' +
-      'The first entry will come from the first run with a failed test.',
+      'When a test fails in a run, this page shows what failed, the most likely cause and the evidence for it. ' +
+      'The first entry comes from the first run with a failed test.',
     ofRun: 'Why something failed',
   },
   {

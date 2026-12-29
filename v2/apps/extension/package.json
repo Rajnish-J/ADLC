@@ -63,6 +63,12 @@
         "category": "ADLC"
       },
       {
+        "command": "adlc.runTests",
+        "title": "Run Tests",
+        "category": "ADLC",
+        "icon": "$(beaker)"
+      },
+      {
         "command": "adlc.openStory",
         "title": "Open Story in Browser",
         "category": "ADLC",
@@ -160,6 +166,10 @@
       "commandPalette": [
         {
           "command": "adlc.startRun",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.runTests",
           "when": "isWorkspaceTrusted"
         },
         {

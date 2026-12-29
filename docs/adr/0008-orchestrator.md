@@ -75,6 +75,61 @@ Paths are below `v2/services/orchestrator/app/`.
   evaluators and thresholds of each stage have defaults in code (`gates/policy.py`), which the JSON file named in
   `GATE_POLICY_FILE` can replace. By default a gate **fails closed**: it does not pass when a required evaluator could not
   be checked, for example because AI is not configured.
+- **One check of a gate needs no AI** ([#159](https://github.com/Rajnish-J/ADLC/issues/159)): `tests_pass`
+  (`gates/tests_check.py`) looks at the tests that ran, not at what the agent says about them.
+  - The window sends a hash of all files, the Git tree, with each test run and with each result of a step. Only test runs
+    on the tree of the latest result count. So tests from before the last change never pass a gate.
+  - The latest run of every test command on that tree has to pass. A run of some test files only can fail the check, but
+    not pass it. A command that did not run is named in the reason.
+  - Without test runs, without test settings or without Git, the answer is "not checked", which fails closed as above.
+  - The gate policy can ask for it. A gate can too, with its field `tests`: `required`, `advisory`, or `only`, which leaves
+    out the AI judge. A gate cannot make a check of the policy weaker. No default asks for it, so nothing changes for the
+    workflows that exist.
+- **The way back.** When the check fails and the workflow goes on, the next agent step gets the reason and the diagnosis
+  in `findings`, until it is done. The run keeps only the reason and the id of the session. The text is read when the step
+  is given out, so it goes when the evidence is deleted. A gate waits up to 30 seconds for the diagnosis.
+- **A loop ends by a condition.** The variable of a gate counts its `attempt`, from 1. The template "Implement, test and
+  fix" uses it: after three fixes a person decides. `maxSteps` still ends every loop.
+
+### Diagnoses
+
+Added with [#157](https://github.com/Rajnish-J/ADLC/issues/157), in `diagnosis/`.
+
+- **A diagnosis is a graph, but not a run.** Its steps are collect, timeline, rules, rank and check. It takes seconds, uses
+  nothing of the budget of the run, and has no thread id because it keeps no checkpoints.
+- **The open session is the memory.** A session in the status `collecting` or `diagnosing` still needs its diagnosis.
+  Whoever makes it holds an advisory lock named after the session. So the sweeper finds what a restart cut off and starts
+  it again from the evidence. After 15 minutes it gives up and stores an empty diagnosis, so no session stays open.
+- **Rules first, the model second.** Fixed rules (`diagnosis/rules.py`) always give an answer. The model of
+  [ADR 0007](0007-ai-provider.md) ranks and explains only when the owner allows evidence to go there
+  ([ADR 0011](0011-evidence-of-a-run.md)). The diagnosis says when it was made without a model, and why.
+- **An answer of the model is checked.** A cause must cite evidence that exists, or it is dropped. When the rules are sure of
+  a cause and the model says nothing about its evidence, that cause stays in the list. A text in a log can therefore make
+  the model say something wrong, but cannot hide such a cause or invent evidence.
+
+- **Who asks** ([#158](https://github.com/Rajnish-J/ADLC/issues/158)): a test run that did not pass opens a session by
+  itself. The window sends the evidence first and the results of the tests after it, so that the diagnosis finds
+  everything. A person or a coding agent can also ask. The orchestrator tells the gateway when a diagnosis is there.
+- **Next to the causes** ([#160](https://github.com/Rajnish-J/ADLC/issues/160)) the gateway says what is known already, each
+  time somebody looks: sessions of other runs with the same signature, and failed tests that are flaky. A test is flaky
+  when it passed and failed on the same tree, in two runs or through a retry, by the
+  [rule of the research report](../research/154-test-reports-and-evidence-sources.md#7-when-is-a-test-flaky). The numbers
+  go back 90 days. Neither changes the causes or hides the failure.
+- **A coding agent gets the `debug` tools** in the execute phase of a step, when the project says how it is tested. No tool
+  waits longer than 45 seconds, because Codex allows a minute: the agent then asks again and hears the same tests.
+  An agent with step files finds the latest diagnosis in a file next to its step.
+
+**Measured** on 44 prepared failures with a known cause (`tests/measure_diagnosis.py`), with the rules alone:
+
+| Failures | True cause first | Among the first three |
+| --- | --- | --- |
+| All 44 | 77% | 84% |
+| The 12 that were written after the rules, which were not changed for them | 50% | 67% |
+
+The goal of 80% is met for the whole set, which is also what the tests check. The second row is closer to what a new
+project will see, and it is below the goal. The rules miss what they have no pattern for (a removed fixture, a certificate that is
+not trusted) and changes whose effect shows elsewhere. The ranking by a model has not been measured, because that needs a
+provider: `measure_diagnosis.py --ai` does it, and a person compares the answers.
 
 ## Consequences
 

@@ -2,7 +2,7 @@
 issue: 152
 title: "[Common] Navigation and page frame for the new project pages"
 url: https://github.com/Rajnish-J/ADLC/issues/152
-state: open
+state: closed
 labels: [wayfinder:prototype]
 assignees: []
 parent: "#148 [Spec] Common"
@@ -45,12 +45,12 @@ The owner wants all five pages in the Insights section from the start. A page wh
 
 ## Acceptance criteria
 
-- [ ] The owner has chosen an option from a prototype.
-- [ ] A project that was just created shows the same pages as one that is a year old.
-- [ ] Every page has its own address, title and breadcrumb.
-- [ ] The run page has one place for links to the diagnosis, recording, context and policy results of that run.
-- [ ] Empty states say what the page is for and how to get the first data on it. A page that is not built yet says that.
-- [ ] It works with the keyboard, with a screen reader and at 360 px width.
+- [x] The owner has chosen an option from a prototype.
+- [x] A project that was just created shows the same pages as one that is a year old.
+- [x] Every page has its own address, title and breadcrumb.
+- [x] The run page has one place for links to the diagnosis, recording, context and policy results of that run.
+- [x] Empty states say what the page is for and how to get the first data on it. A page that is not built yet says that.
+- [x] It works with the keyboard, with a screen reader and at 360 px width.
 
 ## Notes
 

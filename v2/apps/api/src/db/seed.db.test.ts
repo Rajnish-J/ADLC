@@ -6,6 +6,8 @@ import { withDb, type Db } from './client.js'
 import { runMigrations } from './migrate.js'
 import {
   agents,
+  debugSessions,
+  diagnoses,
   organizations,
   projectAgents,
   projectBoards,
@@ -28,6 +30,8 @@ const contents = async (db: Db) => ({
   projectAgents: await db.select().from(projectAgents).orderBy(projectAgents.agentId),
   workflows: await db.select().from(workflows).orderBy(workflows.id),
   boards: await db.select().from(projectBoards),
+  sessions: await db.select().from(debugSessions),
+  diagnoses: await db.select().from(diagnoses),
 })
 
 beforeAll(async () => {
@@ -77,13 +81,21 @@ it('creates the workflow templates and copies them into the demo project', async
       .map(({ name, isDefault }) => [name, isDefault])
       .sort()
   expect(list(false)).toEqual([
+    ['Implement, test and fix', false],
     ['Quick fix', false],
     ['Story delivery', false],
   ])
   expect(list(true)).toEqual([
+    ['Implement, test and fix', false],
     ['Quick fix', false],
     ['Story delivery', true],
   ])
+})
+
+it('gives the demo project a failed run with a session and its diagnosis', async () => {
+  const data = await withDb(database.url, contents)
+  expect(data.sessions).toMatchObject([{ status: 'diagnosed', trigger: 'tests_failed' }])
+  expect(data.diagnoses).toMatchObject([{ sessionId: data.sessions[0]!.id, version: 1 }])
 })
 
 it('gives the demo project a default board with a column for every status', async () => {
@@ -113,7 +125,10 @@ it('keeps the choices of a project when it runs again', async () => {
     const data = await contents(db)
     expect(data.projectAgents.every(({ enabled }) => !enabled)).toBe(true)
     const own = data.workflows.filter(({ projectId }) => projectId !== null)
-    expect(own.map(({ name, version }) => [name, version])).toEqual([['Ours', 2]])
+    expect(own.map(({ name, version }) => [name, version]).sort()).toEqual([
+      ['Implement, test and fix', 1],
+      ['Ours', 2],
+    ])
   })
 })
 

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TestSettingsSchema } from './debug.js'
 import { EVIDENCE_DAYS_MAX, EvidenceSettingsSchema, type EvidenceSettings } from './evidence.js'
 import { UserSchema } from './identity.js'
 import { ProjectRoleSchema } from './roles.js'
@@ -87,6 +88,9 @@ export const UpdateProjectInputSchema = z
           const value = settings[name] ?? null
           if (value === null || schema.safeParse(value).success) continue
           context.addIssue({ code: 'custom', path: [name], message: EVIDENCE_HINTS[name as keyof EvidenceSettings] })
+        }
+        for (const issue of TestSettingsSchema.safeParse(settings.testing ?? {}).error?.issues ?? []) {
+          context.addIssue({ code: 'custom', path: ['testing', ...issue.path], message: issue.message })
         }
       })
       .optional(),

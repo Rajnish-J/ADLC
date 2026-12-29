@@ -13,10 +13,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.ai.client import AiClient
-from app.db.tables import harness_windows, run_steps, runs, step_assignments
+from app.db.tables import harness_windows, projects, run_steps, runs, step_assignments
+from app.diagnosis.brief import findings_text
 from app.errors import HttpError, conflict, not_found
 from app.gates.evaluator import GateEvaluator
 from app.gates.policy import DEFAULT_POLICY, GatePolicy
+from app.gates.tests_check import command_names
 from app.runs.store import ACTIVE, ENDED, OPEN_ASSIGNMENTS, UNCLAIMED, find_run
 from app.workflows.compiler import GateRequest, StepRequest, Verdict
 
@@ -57,6 +59,8 @@ class HarnessHooks:
                     "skills": list(request.skills),
                     "task": request.task,
                     "approvedPlan": request.approved_plan,
+                    **await _tool_groups(connection, run["project_id"], request.phase),
+                    **({"findings": request.findings} if request.findings else {}),
                 },
             }
             once = ["run_id", "step_id", "phase"]
@@ -65,8 +69,15 @@ class HarnessHooks:
             )
 
     async def evaluate_gate(self, request: GateRequest) -> Verdict:
-        """Has the AI judge the output, by the policy of the stage (app/gates/policy.py)."""
+        """Checks the work, by the policy of the stage (app/gates/policy.py) and the setting of the gate."""
         return await self.gate.evaluate(request)
+
+
+async def _tool_groups(connection: AsyncConnection, project_id: str, phase: str) -> dict[str, list[str]]:
+    """The step gets the tools for tests when the project says how it is tested. Otherwise the default ones do."""
+    query = select(projects.c.settings).where(projects.c.id == project_id)
+    has_tests = bool(command_names((await connection.execute(query)).scalar_one_or_none()))
+    return {"toolGroups": ["run", "memory", "debug"]} if has_tests and phase == "execute" else {}
 
 
 async def _claimed_run(connection: AsyncConnection, user_id: str, run_id: str, client_id: str) -> RowMapping:
@@ -110,8 +121,12 @@ async def next_assignment(
             .where(step_assignments.c.id == mine["id"])
             .values(status="delivered", delivered_at=func.coalesce(step_assignments.c.delivered_at, func.now()))
         )
+        payload = dict(mine["payload"])
+        # Read now and not kept with the step: a diagnosis quotes evidence, which is deleted at its end date.
+        if findings := payload.pop("findings", None):
+            payload["findings"] = await findings_text(connection, findings)
     assignment = {"id": str(mine["id"]), "stepId": mine["step_id"], "nodeId": mine["node_id"], "phase": mine["phase"]}
-    return {"status": "assignment", "assignment": {**assignment, "harness": mine["harness"], **mine["payload"]}}
+    return {"status": "assignment", "assignment": {**assignment, "harness": mine["harness"], **payload}}
 
 
 async def submit(

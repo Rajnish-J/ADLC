@@ -219,7 +219,19 @@ function NodeSettings({ node, spec, catalog, errorOf, onData }: NodeSettingsProp
     case 'gate':
       return (
         <>
-          {stage(node.data.sdlcStep, 'Of the agent step before')}
+          {node.data.tests !== 'only' && stage(node.data.sdlcStep, 'Of the agent step before')}
+          <ChoiceField
+            label="Tests"
+            value={node.data.tests ?? NONE}
+            choices={[
+              { value: NONE, label: 'As the gate policy says' },
+              { value: 'required', label: 'Must pass' },
+              { value: 'advisory', label: 'Only noted' },
+              { value: 'only', label: 'Check nothing else' },
+            ]}
+            hint="Looks at the tests that ran on the current code. Set how the project is tested first."
+            onChange={(tests) => onData({ tests: tests || null }, 'tests')}
+          />
           {output(node.data.outputVar)}
         </>
       )

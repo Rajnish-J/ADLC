@@ -5,15 +5,23 @@ import {
   ACCESS_TOKEN_PREFIX,
   DEFAULT_BOARD_COLUMNS,
   type AnswerApprovalInput,
+  EvidenceBatchSchema,
+  evidenceSettingsOf,
+  isExtendedEvidence,
+  TestReportSchema,
   type ChatStreamEvent,
+  type DebugSessionDetail,
+  type EvidenceBatch,
   type PlatformEvent,
   type ProjectRole,
   type StartRunInput,
   type Story,
   type SubmitAssignmentInput,
   type SyncCatalogInput,
+  type TestReport,
 } from '@adlc/contracts'
 import { PlatformError } from '../platform/client.js'
+import { receiptOf } from './debug.js'
 import type { FakeRun } from './runs.js'
 
 /** Made up. Built from the prefix, so that secret scanners do not take it for a real token. */
@@ -36,7 +44,7 @@ export const projectWith = (key: string, name: string, role: ProjectRole) => ({
     key,
     name,
     description: '',
-    settings: {},
+    settings: {} as Record<string, unknown>,
     archivedAt: null,
     createdAt: '2026-12-01T08:00:00.000Z',
   },
@@ -118,6 +126,11 @@ export async function startPlatform() {
       said: { content: string } | AnswerApprovalInput,
     ) => ChatStreamEvent[],
     chats: [] as { projectId: string | null }[],
+    /** Each batch of evidence that was taken. */
+    evidence: [] as EvidenceBatch[],
+    /** Each test run that was taken. */
+    testRuns: [] as TestReport[],
+    debugSessions: [] as DebugSessionDetail[],
     /** Tells everybody who listens. */
     tell: (event: PlatformEvent) => {
       for (const listener of listeners) listener.write(`event: platform\ndata: ${JSON.stringify(event)}\n\n`)
@@ -178,7 +191,17 @@ export async function startPlatform() {
 
 type FakePlatform = Pick<
   Awaited<ReturnType<typeof startPlatform>>,
-  'runs' | 'onStart' | 'windows' | 'stories' | 'workflows' | 'onChat' | 'chats'
+  | 'runs'
+  | 'onStart'
+  | 'windows'
+  | 'stories'
+  | 'workflows'
+  | 'onChat'
+  | 'chats'
+  | 'evidence'
+  | 'testRuns'
+  | 'debugSessions'
+  | 'projects'
 >
 
 /** What the endpoints for runs, stories and chats answer: JSON, a stream, null for no content, undefined for 404. */
@@ -244,13 +267,38 @@ function workspaceAnswer(
     runs.unshift(run)
     return run.run
   }
+  if (route.startsWith('GET') && inProject === '/debug/sessions') {
+    return { sessions: platform.debugSessions.slice(0, 1), nextCursor: null }
+  }
+  if (/^\/debug\/sessions\/[\w-]+\/similar$/.test(inProject)) return { isSearched: false, items: [] }
+  const sessionId = /^\/debug\/sessions\/([\w-]+)$/.exec(inProject)?.[1]
+  if (sessionId) return platform.debugSessions.find(({ session }) => session.id === sessionId)
   const [, runId, action = '', assignmentId = ''] =
-    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments)(?:\/([\w-]+)\/submit)?)?$/.exec(inProject) ?? []
+    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments|evidence|test-runs)(?:\/([\w-]+)\/submit)?)?$/.exec(inProject) ?? []
   const run = runs.find((one) => one.run.id === runId)
   if (!run) return undefined
   const { clientId = '', harness = '' } = body as { clientId?: string; harness?: string }
   if (action === 'claim') return run.claim(clientId)
   if (action === 'next') return run.next(clientId, harness)
+  if (action === 'evidence') {
+    const batch = EvidenceBatchSchema.parse(body)
+    const settings = platform.projects.find(({ project }) => project.key === run.projectKey)!.project.settings
+    if (evidenceSettingsOf(settings).evidenceCapture === 'basic' && batch.items.some(isExtendedEvidence)) {
+      throw new PlatformError('unexpected', 'This project does not record this.', 'capture_off')
+    }
+    platform.evidence.push(batch)
+    return { added: batch.items.length }
+  }
+  if (action === 'test-runs') {
+    const report = TestReportSchema.parse(body)
+    const settings = platform.projects.find(({ project }) => project.key === run.projectKey)!.project.settings
+    const hasText = report.command !== undefined || report.results.some(({ error, stack }) => error || stack)
+    if (evidenceSettingsOf(settings).evidenceCapture === 'basic' && hasText) {
+      throw new PlatformError('unexpected', 'This project does not record this.', 'capture_off')
+    }
+    platform.testRuns.push(report)
+    return receiptOf(run.run.id, report)
+  }
   if (action === 'assignments') {
     run.submit(assignmentId, body as SubmitAssignmentInput)
     return null

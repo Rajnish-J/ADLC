@@ -37,11 +37,11 @@ export interface ManagerUi extends RunUi {
   askToStart(request: RunRequest, isUrgent: boolean): Promise<boolean>
 }
 
-export interface ManagerDeps extends Omit<ActiveRunDeps, 'clientId' | 'ui' | 'folder' | 'wiring'> {
+export interface ManagerDeps extends Omit<ActiveRunDeps, 'clientId' | 'ui' | 'folder' | 'git' | 'wiring'> {
   window: HarnessWindow
   ui: ManagerUi
   /** Null without a trusted folder on this computer. */
-  place: () => Pick<ActiveRunDeps, 'folder' | 'wiring'> | null
+  place: () => Pick<ActiveRunDeps, 'folder' | 'git' | 'wiring'> | null
   isFocused: () => boolean
   state: () => ConnectionState
   memento: { get(key: string): unknown; update(key: string, value: unknown): PromiseLike<void> }
@@ -79,6 +79,11 @@ export class RunManager {
 
   get activeRun(): ActiveRunInfo | null {
     return this.active?.info ?? null
+  }
+
+  /** The step that is worked on now. */
+  get activeStep(): string | null {
+    return this.active?.session.stepId ?? null
   }
 
   /** Call it whenever the connection changes. */

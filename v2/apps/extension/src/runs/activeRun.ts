@@ -4,10 +4,12 @@ import { TOOL_GROUPS, type PendingApproval, type Run, type RunStatus } from '@ad
 import { HookActivity } from '../mcp/hooks.js'
 import type { Door, LoopbackServer } from '../mcp/server.js'
 import { toolServer } from '../mcp/tools.js'
+import { debugActions, type AgentDeps } from '../debug/agent.js'
 import type { PlatformClient } from '../platform/client.js'
 import { openingPrompt, stepFile } from './brief.js'
 import { StepFiles } from './checkpoints.js'
 import type { WorkFolder } from './folder.js'
+import type { GitFiles } from './git.js'
 import { harnessWith, type Harness } from './harnesses.js'
 import { ignoreRunsFolder, Materials, type CallPlatform } from './material.js'
 import { explainToHarness, RunSession, type SessionHost, type SessionTimes } from './session.js'
@@ -40,9 +42,12 @@ export interface ActiveRunDeps {
   call: CallPlatform<PlatformClient>
   clientId: string
   folder: WorkFolder
+  git: GitFiles
   wiring: Wiring
   server: LoopbackServer
   ui: RunUi
+  /** Runs the tests of the project, for the run of this window. */
+  runTests: AgentDeps['runTests']
   version: string
   times?: Partial<SessionTimes>
   /** How often the result files are looked at. */
@@ -67,7 +72,7 @@ export class ActiveRun implements SessionHost {
     private readonly onClosed: () => void,
     isResumed: boolean,
   ) {
-    const { call, clientId, folder, times } = deps
+    const { call, clientId, folder, git, times, runTests } = deps
     const { projectKey, runId } = info
     this.session = new RunSession({
       run,
@@ -78,6 +83,8 @@ export class ActiveRun implements SessionHost {
       call,
       materials: new Materials(call, folder, projectKey, runId),
       host: this,
+      debug: debugActions({ call, runTests }, { projectKey, runId, stepId: () => this.session.stepId }),
+      treeHash: async () => (await git.stateIn(folder)).treeHash,
       activityOf: (harness) => (harness === 'claude-code' ? this.doors.get(harness)?.activity : undefined),
       onToolsChanged: (harness) => this.doors.get(harness)?.door.toolsChanged(),
       ...(times ? { times } : {}),

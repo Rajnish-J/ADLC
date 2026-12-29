@@ -2,7 +2,7 @@
 issue: 174
 title: "[Recorder] Decide what replay promises"
 url: https://github.com/Rajnish-J/ADLC/issues/174
-state: open
+state: closed
 labels: [wayfinder:grilling]
 assignees: []
 parent: "#170 [Spec] Agent execution recorder and replay"
@@ -39,8 +39,8 @@ Decided by the owner on 2026-12-29.
 
 ## Acceptance criteria
 
-- [ ] An ADR in `docs/adr/` records the decision and the words used in the product.
-- [ ] #175 [Recorder] Restore a step and try again from it and #182 [Quality] Benchmark runner need no further decisions about this.
+- [x] An ADR in `docs/adr/` records the decision and the words used in the product.
+- [x] #175 [Recorder] Restore a step and try again from it and #182 [Quality] Benchmark runner need no further decisions about this.
 
 ## Notes
 

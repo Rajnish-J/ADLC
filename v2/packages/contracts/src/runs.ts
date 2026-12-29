@@ -170,6 +170,10 @@ export const RunEvaluationSchema = z.object({
   reason: z.string().nullable(),
   tokensIn: tokens.nullable(),
   tokensOut: tokens.nullable(),
+  /**
+   * More about it. For `tests_pass`: `checked`, false when there was nothing to go by, and `sessionId`, the debug session
+   * about the failure or null.
+   */
   details: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.iso.datetime(),
 })
@@ -250,6 +254,13 @@ export function runLinkFor(projectKey: string, runId: string): string {
   return `vscode://${EXTENSION_ID}/run?project=${encodeURIComponent(projectKey)}&run=${encodeURIComponent(runId)}`
 }
 
+/** Runs the tests again for a run that goes on in a window of VS Code. The extension asks the person first. */
+export function testsLinkFor(projectKey: string, runId: string, name?: string): string {
+  const query = [`project=${encodeURIComponent(projectKey)}`, `run=${encodeURIComponent(runId)}`]
+  if (name) query.push(`name=${encodeURIComponent(name)}`)
+  return `vscode://${EXTENSION_ID}/tests?${query.join('&')}`
+}
+
 /** The VS Code window a run is for. */
 export const RunClientIdSchema = z.string().regex(/^[\w-]{8,64}$/)
 
@@ -311,9 +322,9 @@ export type NextAssignmentInput = z.infer<typeof NextAssignmentInputSchema>
 
 /**
  * The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has
- * it.
+ * it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested.
  */
-export const TOOL_GROUPS = ['run', 'memory'] as const
+export const TOOL_GROUPS = ['run', 'memory', 'debug'] as const
 export type ToolGroup = (typeof TOOL_GROUPS)[number]
 
 /** The groups of a step that names none. */
@@ -332,6 +343,11 @@ export const HarnessAssignmentSchema = z.object({
   task: z.string(),
   /** The plan that was approved. Null for a plan, and for a step that needs no approval. */
   approvedPlan: z.string().nullable(),
+  /**
+   * Set when a gate sent the run back because of the tests: why, and the diagnosis. It quotes evidence, so it is written
+   * when the step is given out and not kept with it.
+   */
+  findings: z.string().optional(),
   /**
    * The groups of tools the step needs, as in TOOL_GROUPS. Left out, it gets the default ones. A client ignores a name it
    * does not know, so that an older extension can still do the step.
@@ -366,6 +382,11 @@ export const SubmitAssignmentInputSchema = z
     model: z.string().min(1).max(120).optional(),
     skillsUsed: z.array(SkillUseSchema).max(100).optional(),
     changedFiles: z.array(z.string().max(1_000)).max(2_000).optional(),
+    /** Stands for every file as it is after the step, as in a test run. A gate compares the two. */
+    treeHash: z
+      .string()
+      .regex(/^[0-9a-f]{40,64}$/)
+      .optional(),
     toolCalls: count.optional(),
     tokensIn: count.optional(),
     tokensOut: count.optional(),
@@ -445,5 +466,7 @@ export const RunChangedInputSchema = z.strictObject({
   /** What happened, for example started or completed. */
   action: z.string().min(1).max(100),
   stepId: z.string().min(1).max(200).optional(),
+  /** The debug session of the run that changed, and not the run itself. */
+  debugSessionId: z.uuid().optional(),
 })
 export type RunChangedInput = z.infer<typeof RunChangedInputSchema>

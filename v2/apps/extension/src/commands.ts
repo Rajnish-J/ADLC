@@ -16,6 +16,8 @@ export const COMMANDS = {
   // Registered in runs/index.ts.
   startRun: 'adlc.startRun',
   openRun: 'adlc.openRun',
+  // Registered in debug/index.ts.
+  runTests: 'adlc.runTests',
   // Registered in views/stories.ts.
   openStory: 'adlc.openStory',
   refreshStories: 'adlc.refreshStories',

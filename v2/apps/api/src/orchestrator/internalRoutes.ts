@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify'
 import { eq } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
 import { projects, runs } from '../db/schema.js'
+import { announceDebug } from '../debug/announce.js'
 import { notFound, parse } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
 import { announceRun } from '../runs/announce.js'
@@ -40,7 +41,9 @@ export async function orchestratorRoutes(app: FastifyInstance, { db, bus, token 
           .where(eq(runs.id, id.data))
       : []
     if (!found) throw notFound('There is no such run.')
-    announceRun(bus, found.project, id.data!, input.action, null, input.stepId)
+    const { action, stepId, debugSessionId } = input
+    if (debugSessionId) announceDebug(bus, found.project, { runId: id.data!, id: debugSessionId }, action, null)
+    else announceRun(bus, found.project, id.data!, action, null, stepId)
     return reply.code(204).send()
   })
 }

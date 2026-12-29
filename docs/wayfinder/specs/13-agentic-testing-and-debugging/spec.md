@@ -2,7 +2,7 @@
 issue: 153
 title: "[Spec] Agentic testing and debugging"
 url: https://github.com/Rajnish-J/ADLC/issues/153
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"
@@ -133,25 +133,25 @@ Every member sees sessions. Whoever may work on the run may start one and rate t
 
 ## Acceptance criteria
 
-- [ ] The page is there in every project, also in one that was just created.
-- [ ] A failing test in a run leads to a session without anyone asking for it.
-- [ ] The timeline connects a failed test with its request and its log line.
-- [ ] Every cause shown cites evidence that exists.
-- [ ] A gate refuses a step whose tests fail or did not run on the current changes.
-- [ ] The implementing step gets the diagnosis when the workflow goes back to it.
-- [ ] Without AI configured, results and timeline still work.
-- [ ] On a set of at least 20 prepared failures, the right cause is among the first three in 80% or more.
+- [x] The page is there in every project, also in one that was just created.
+- [x] A failing test in a run leads to a session without anyone asking for it.
+- [x] The timeline connects a failed test with its request and its log line.
+- [x] Every cause shown cites evidence that exists.
+- [x] A gate refuses a step whose tests fail or did not run on the current changes.
+- [x] The implementing step gets the diagnosis when the workflow goes back to it.
+- [x] Without AI configured, results and timeline still work.
+- [x] On a set of at least 20 prepared failures, the right cause is among the first three in 80% or more.
 
 ## Tasks
 
-- [ ] #154 [Debug] Research test reports and evidence sources
-- [ ] #155 [Debug] Debug sessions, test results and diagnoses schema
-- [ ] #156 [Debug] Test runner and evidence collectors in the extension
-- [ ] #157 [Debug] Diagnosis graph in the orchestrator
-- [ ] #158 [Debug] Debug endpoints and tools for coding agents
-- [ ] #159 [Debug] Test evidence at gates and the way back to the fixing step
-- [ ] #160 [Debug] Similar failures and flaky tests
-- [ ] #161 [Debug] Debug page
+- [x] #154 [Debug] Research test reports and evidence sources
+- [x] #155 [Debug] Debug sessions, test results and diagnoses schema
+- [x] #156 [Debug] Test runner and evidence collectors in the extension
+- [x] #157 [Debug] Diagnosis graph in the orchestrator
+- [x] #158 [Debug] Debug endpoints and tools for coding agents
+- [x] #159 [Debug] Test evidence at gates and the way back to the fixing step
+- [x] #160 [Debug] Similar failures and flaky tests
+- [x] #161 [Debug] Debug page
 
 ## Risks and open questions
 

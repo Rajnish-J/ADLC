@@ -2,7 +2,7 @@
 issue: 158
 title: "[Debug] Debug endpoints and tools for coding agents"
 url: https://github.com/Rajnish-J/ADLC/issues/158
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"
@@ -33,11 +33,11 @@ As a coding agent in a run, I want one tool that explains a failure so that I do
 
 ## Acceptance criteria
 
-- [ ] An agent runs the tests, asks for the diagnosis and gets the cause with its evidence in two calls.
-- [ ] A tool's answer stays below the limit and names what was left out.
-- [ ] A person outside the project gets "not found", and a viewer cannot start a session.
-- [ ] Contracts, API reference and audit coverage are up to date.
-- [ ] Starting a diagnosis has its own rate limit, because it asks the AI provider.
+- [x] An agent runs the tests, asks for the diagnosis and gets the cause with its evidence in two calls.
+- [x] A tool's answer stays below the limit and names what was left out.
+- [x] A person outside the project gets "not found", and a viewer cannot start a session.
+- [x] Contracts, API reference and audit coverage are up to date.
+- [x] Starting a diagnosis has its own rate limit, because it asks the AI provider.
 
 ## Notes
 

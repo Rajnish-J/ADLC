@@ -2,7 +2,7 @@
 issue: 155
 title: "[Debug] Debug sessions, test results and diagnoses schema"
 url: https://github.com/Rajnish-J/ADLC/issues/155
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"
@@ -35,11 +35,11 @@ As a platform developer, I want tables and contracts for tests and diagnoses so 
 
 ## Acceptance criteria
 
-- [ ] Migration, contracts and Python mirrors exist, and the parity test passes.
-- [ ] Deleting a run deletes its sessions, tests and diagnoses.
-- [ ] The signature is the same for the same failure in two runs, and differs for two causes, with tests on the sample reports.
-- [ ] `rbac.json` is generated again and the matrix is tested.
-- [ ] The seed has one session with a diagnosis, for the demo project.
+- [x] Migration, contracts and Python mirrors exist, and the parity test passes.
+- [x] Deleting a run deletes its sessions, tests and diagnoses.
+- [x] The signature is the same for the same failure in two runs, and differs for two causes, with tests on the sample reports.
+- [x] `rbac.json` is generated again and the matrix is tested.
+- [x] The seed has one session with a diagnosis, for the demo project.
 
 ## Notes
 

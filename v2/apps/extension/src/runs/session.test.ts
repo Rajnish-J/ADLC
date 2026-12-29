@@ -203,6 +203,38 @@ describe('results', () => {
   })
 })
 
+it('a step that a gate asked for says why, after the plan', async () => {
+  const { step } = setUp([{ harness: 'claude-code', toolGroups: ['run', 'debug'] }])
+  const assignment = { ...(await step('claude-code')), approvedPlan: 'Plan', findings: 'A gate sent the run back.' }
+  const text = toolText({ kind: 'step', assignment, material: { agentFile: null, skills: [] } })
+  expect(text).toMatch(/Approved plan\s+Plan\s+## Why you got this step\s+A gate sent the run back\./)
+})
+
+describe('the code after a step', () => {
+  const HASH = 'a'.repeat(40)
+  const DEBUG = { harness: 'claude-code', toolGroups: ['run', 'memory', 'debug'] }
+  const handIn = async (steps: FakeStep[], treeHash: SessionOptions['treeHash'], error?: string) => {
+    const { fake, session, step } = setUp(steps, { treeHash })
+    await session.submitPlan('claude-code', (await step('claude-code')).id, 'Plan')
+    const { id } = await step('claude-code')
+    await session.complete('claude-code', { assignmentId: id, ...(error ? { error } : { summary: 'Done' }) })
+    return fake.submitted.map(({ input }) => input.treeHash)
+  }
+
+  it('is told in a project with tests, so that a gate can compare it with them', async () => {
+    expect(await handIn([DEBUG], async () => HASH)).toEqual([undefined, HASH])
+  })
+
+  it('is left out when it is not known, or when nobody needs it', async () => {
+    expect(await handIn([DEBUG], async () => null)).toEqual([undefined, undefined])
+    expect(await handIn([DEBUG], () => Promise.reject(new Error('git')))).toEqual([undefined, undefined])
+    const read = vi.fn(async () => HASH)
+    expect(await handIn([{ harness: 'claude-code' }], read)).toEqual([undefined, undefined])
+    expect(await handIn([DEBUG], read, 'No access.')).toEqual([undefined, undefined])
+    expect(read).not.toHaveBeenCalled()
+  })
+})
+
 describe('a harness', () => {
   it('that does not connect gets the offer of step files, once', async () => {
     const { session, host } = setUp([{ harness: 'claude-code' }])

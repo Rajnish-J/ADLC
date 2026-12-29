@@ -13,7 +13,14 @@ import {
   type ToolGroup,
 } from '@adlc/contracts'
 import type { Activity } from '../mcp/hooks.js'
-import { limited, toolGroupsOf, type CompletedStep, type MemoryNote, type ToolActions } from '../mcp/tools.js'
+import {
+  limited,
+  toolGroupsOf,
+  type CompletedStep,
+  type DebugActions,
+  type MemoryNote,
+  type ToolActions,
+} from '../mcp/tools.js'
 import { PlatformError, type PlatformClient } from '../platform/client.js'
 import { pause } from '../platform/liveEvents.js'
 import { toolText, type Turn } from './brief.js'
@@ -107,6 +114,10 @@ export interface SessionOptions {
   host: SessionHost
   /** What was seen of a harness. Only Claude Code reports that. */
   activityOf?: (harness: string) => ActivityLog | undefined
+  /** What a harness can do about the tests of the project. Null without a folder to run them in. */
+  debug?: DebugActions
+  /** Stands for every file as it is now. Null when that is not known. */
+  treeHash?: () => Promise<string | null>
   times?: Partial<SessionTimes>
   /** The step of the harness needs other groups of tools than before. */
   onToolsChanged?: (harness: string) => void
@@ -142,6 +153,11 @@ export class RunSession {
 
   get runId(): string {
     return this.options.run.id
+  }
+
+  /** The step that a harness works on now. */
+  get stepId(): string | null {
+    return this.given?.stepId ?? null
   }
 
   get isEnded(): boolean {
@@ -251,11 +267,20 @@ export class RunSession {
       throw new StepRefused('This step needs a plan first. Hand in the plan, then ask for the next step.')
     }
     const log = this.options.activityOf?.(harness)
+    const treeHash = summary === undefined ? null : await this.codeAfter(assignment)
     await this.submit(assignment, {
       ...(summary === undefined ? { error: error! } : { output: summary }),
+      ...(treeHash ? { treeHash } : {}),
       ...workOf(step, log),
     })
     log?.reset()
+  }
+
+  /** What a gate compares with the tests that ran. Without it the gate says that it could not check them. */
+  private async codeAfter({ toolGroups }: HarnessAssignment): Promise<string | null> {
+    // Only a project that says how it is tested has the tools for it. For any other this would be time lost.
+    if (!toolGroupsOf(toolGroups).includes('debug')) return null
+    return (await this.options.treeHash?.().catch(() => null)) ?? null
   }
 
   /** The groups of tools for the step of a harness. The default ones before it has a step. */
@@ -268,6 +293,12 @@ export class RunSession {
     const query = task.trim().slice(0, QUERY_MAX).trim()
     if (!query || !toolGroupsOf(toolGroups).includes('memory')) return null
     return this.findMemory(query, PREPARED_ITEMS, 'The web app has the rest, on the Memory page of the project.')
+  }
+
+  /** Why something failed in this run, for a harness without tools. Null when nothing did, or when it is solved. */
+  async diagnosisFor({ toolGroups }: Pick<HarnessAssignment, 'toolGroups'>): Promise<string | null> {
+    if (!toolGroupsOf(toolGroups).includes('debug')) return null
+    return (await this.options.debug?.latestDiagnosis()) ?? null
   }
 
   /** What the tools of one harness do. */
@@ -290,7 +321,19 @@ export class RunSession {
         await call((client) => client.addMemory(projectKey, memoryOf(note, run)))
         return 'The team will see it after it is checked, if that is needed.'
       },
+      runTests: (input, signal) => this.tests(harness).runTests(input, signal),
+      diagnoseFailure: (sessionId, signal) => this.tests(harness).diagnoseFailure(sessionId, signal),
+      failureTimeline: (sessionId) => this.tests(harness).failureTimeline(sessionId),
+      getEvidence: (number, sessionId) => this.tests(harness).getEvidence(number, sessionId),
     }
+  }
+
+  /** A harness that works with the tests is at work, also when it is long until it hands something in. */
+  private tests(harness: string): DebugActions {
+    this.heard(harness)
+    const { debug } = this.options
+    if (!debug) throw new StepRefused('Tests cannot be run in this window.')
+    return debug
   }
 
   private async findMemory(query: string, limit: number, howToGetMore: string): Promise<string | null> {

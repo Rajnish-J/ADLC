@@ -112,7 +112,7 @@ async function record(
 }
 
 /** Call it after the change is committed. */
-function announce(bus: EventBus | undefined, { me }: Caller, project: ProjectRow, action: string): void {
+export function announce(bus: EventBus | undefined, { me }: Caller, project: ProjectRow, action: string): void {
   const event = { type: 'project.changed', projectKey: project.key, action, actorId: me.user.id } as const
   bus?.publish({ orgId: project.orgId, projectId: project.id, event })
 }

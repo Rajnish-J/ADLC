@@ -15,6 +15,9 @@ from app.workflows.spec import RunBudget
 LAST_OUTPUT = "System.LastMessage.Text"
 """The variable that holds the output of the latest agent step. A run starts with its task in it."""
 
+FINDINGS = "System.GateFindings"
+"""What a gate found about the tests when it did not pass: `reason` and `sessionId`. For the next agent step only."""
+
 Step = dict[str, Any]
 """One step of a run, with the fields of RunStepSchema in packages/contracts/src/runs.ts, except for runId."""
 

@@ -23,6 +23,9 @@ const memory: PlatformEvent = {
   ...by,
 }
 
+const sessionId = crypto.randomUUID()
+const debug: PlatformEvent = { type: 'debug.changed', projectKey: 'DEMO', runId, sessionId, ...by }
+
 const DASHBOARD = {}
 const BOARD = { projectKey: 'DEMO' }
 const STORY = { projectKey: 'DEMO', storyNumber: 4 }
@@ -64,6 +67,14 @@ it.each<[string, LiveScope, PlatformEvent, boolean]>([
   ['code, the project', CODE, project('DEMO'), true],
   ['code, a story', CODE, story('DEMO', 1), false],
   ['code, a repository elsewhere', { ...CODE, projectKey: 'OPS' }, repo, false],
+  ['debug, a session', { projectKey: 'DEMO', debug: 'all' }, debug, true],
+  ['debug, a session elsewhere', { projectKey: 'OPS', debug: 'all' }, debug, false],
+  ['a session, itself', { projectKey: 'DEMO', debug: sessionId }, debug, true],
+  ['a session, another one', { projectKey: 'DEMO', debug: crypto.randomUUID() }, debug, false],
+  ['run with its sessions, a session', { ...RUN, debug: runId }, debug, true],
+  ['run with its sessions, a step', { ...RUN, debug: runId }, step, true],
+  ['run, a session', RUN, debug, false],
+  ['board, a session', BOARD, debug, false],
   ['every repository, one of them', { repo: true }, repo, true],
   ['every repository, a story', { repo: true }, story('DEMO', 1), false],
   ['run, a new connection', RUN, { type: 'ready' }, true],

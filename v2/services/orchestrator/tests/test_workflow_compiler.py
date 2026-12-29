@@ -1,16 +1,18 @@
 """Runs compiled workflows from start to end, with a harness, a gate and people that the test plays."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
+from test_workflow_spec import CASES
 from workflow_specs import agent, in_a_row, node, otherwise, put, when, workflow
 
 from app.workflows.compiler import GateRequest, StepRequest, Verdict, compile_workflow
-from app.workflows.spec import WorkflowSpec
+from app.workflows.spec import WorkflowSpec, parse_spec
 from app.workflows.state import initial_state, iso, working_time
 from app.workflows.validate import InvalidWorkflowError
 
@@ -79,6 +81,12 @@ class World:
     def work(self, *step_ids: str, output: str = "Done") -> None:
         for step_id in step_ids:
             self.answer(step_id, {"output": output})
+
+    def fix(self, step_id: str) -> None:
+        """An agent step with a plan that a person approves."""
+        self.answer(step_id, {"plan": "Close the pool"})
+        self.answer(step_id, APPROVE)
+        self.work(step_id, output="Fixed")
 
     @property
     def steps(self) -> list[str]:
@@ -282,10 +290,10 @@ def test_the_tokens_of_a_judge_use_up_the_budget() -> None:
     assert world.requests == []
 
 
-def fix_loop(**budget: Any) -> WorkflowSpec:
+def fix_loop(plan: bool = False, **budget: Any) -> WorkflowSpec:
     return workflow(
         [
-            agent("build"),
+            agent("build", plan=plan),
             node("check", "gate", outputVar="Local.Gate"),
             when("failed", "=Not(Local.Gate.pass)"),
             otherwise("passed"),
@@ -303,7 +311,57 @@ def test_a_failed_gate_can_loop_back_until_it_passes() -> None:
     world.assert_completed()
     assert world.steps == ["build-1", "check-1", "again-1", "build-2", "check-2"]
     assert [step["seq"] for step in world.state["steps"]] == [1, 2, 3, 4, 5]
-    assert world.state["variables"]["Local.Gate"] == {"pass": True, "reason": "Good"}
+    assert world.state["variables"]["Local.Gate"] == {"pass": True, "reason": "Good", "attempt": 2}
+
+
+def loop_of_fixes() -> WorkflowSpec:
+    """The template "Implement, test and fix" of the platform. apps/api/src/db/catalog.test.ts compares the two."""
+    [case] = [case for case in CASES["accepted"] if case["name"] == "the template that tests and fixes"]
+    return parse_spec(case["spec"])
+
+
+class WithFindings(World):
+    async def evaluate_gate(self, request: GateRequest) -> Verdict:
+        verdict = await super().evaluate_gate(request)
+        found = {"reason": verdict.reason, "sessionId": request.step_id}
+        return verdict if verdict.passed else replace(verdict, findings=found)
+
+
+def test_only_the_step_after_a_failed_gate_gets_what_it_found() -> None:
+    world = WithFindings(loop_of_fixes(), [False, True]).start()
+    world.fix("implement-1")
+    world.work("fix-1", output="Fixed")
+    world.work("review-1")
+    world.assert_completed()
+    found = {"reason": "No tests", "sessionId": "tests-1"}
+    assert [(order.step_id, order.phase, order.findings) for order in world.requests] == [
+        ("implement-1", "plan", None),
+        ("implement-1", "execute", None),
+        ("fix-1", "execute", found),
+        ("review-1", "execute", None),
+    ]
+    assert world.gates[0].tests == "only"
+
+
+def test_what_a_gate_found_stays_until_the_step_is_done() -> None:
+    world = WithFindings(fix_loop(plan=True), [False, True]).start()
+    world.fix("build-1")
+    world.fix("build-2")
+    world.assert_completed()
+    found = [(order.step_id, order.phase) for order in world.requests if order.findings]
+    assert found == [("build-2", "plan"), ("build-2", "execute")]
+
+
+def test_a_loop_of_fixes_ends_at_its_limit() -> None:
+    world = WithFindings(loop_of_fixes(), [False] * 4).start()
+    world.fix("implement-1")
+    world.work("fix-1", "fix-2", "fix-3")
+    assert world.asked == [("go-on-1", "approval")]
+    assert len(world.gates) == 4
+    world.answer("go-on-1", APPROVE)
+    world.work("review-1")
+    world.assert_completed()
+    assert world.requests[-1].findings is None  # A person decided, so the reviewer is not told to fix it.
 
 
 def test_an_approval_shows_the_latest_output() -> None:

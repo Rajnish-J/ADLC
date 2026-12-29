@@ -65,8 +65,11 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
   return { platform: PLATFORM_NAME }
 }
 
-/** VS Code waits for this a few seconds: the settings of the harnesses are put back, and the window signs off. */
+/**
+ * VS Code waits for this a few seconds: tests are stopped, the settings of the harnesses are put back, and the window
+ * signs off.
+ */
 export async function deactivate(): Promise<void> {
-  await runs?.manager.dispose()
+  await Promise.all([runs?.tests.dispose(), runs?.manager.dispose()])
   runs = undefined
 }

@@ -9,6 +9,8 @@ export interface LiveScope {
   runs?: 'all' | (string & {}) | undefined
   /** For the memory of a project, beside the project itself. */
   memory?: boolean | undefined
+  /** For debug sessions, beside the rest: `all` of the project, or the id of one session or of the run they belong to. */
+  debug?: 'all' | (string & {}) | undefined
   /** For the repository of a project, or with no project, for every repository. */
   repo?: boolean | undefined
 }
@@ -21,7 +23,10 @@ const RETRY_MAX_MS = 30_000
 const CLOSED = 2
 
 /** Whether the page has to load again. After every (re)connection it does: events missed until then are not repeated. */
-export function concerns({ projectKey, storyNumber, runs, memory, repo }: LiveScope, event: PlatformEvent): boolean {
+export function concerns(
+  { projectKey, storyNumber, runs, memory, debug, repo }: LiveScope,
+  event: PlatformEvent,
+): boolean {
   if (event.type === 'ready') return true
   if (repo) {
     // Stories change often and say nothing about code.
@@ -31,6 +36,8 @@ export function concerns({ projectKey, storyNumber, runs, memory, repo }: LiveSc
   if (projectKey === undefined) return ['story.changed', 'project.changed', 'run.changed'].includes(event.type)
   if (event.projectKey !== projectKey) return false
   if (memory && event.type === 'memory.changed') return true
+  if (event.type === 'debug.changed')
+    return debug !== undefined && ['all', event.sessionId, event.runId].includes(debug)
   if (runs !== undefined) {
     if (event.type === 'run.changed') return runs === 'all' || runs === event.runId
     // A list shows no steps.

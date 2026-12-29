@@ -103,7 +103,7 @@ function blankNode(kind: NodeKind, id: string, position: { x: number; y: number 
         },
       }
     case 'gate':
-      return { ...base, kind, data: { sdlcStep: null, outputVar: null } }
+      return { ...base, kind, data: { sdlcStep: null, tests: null, outputVar: null } }
     case 'approval':
       return { ...base, kind, data: { question: 'Continue?', outputVar: null } }
     case 'condition':

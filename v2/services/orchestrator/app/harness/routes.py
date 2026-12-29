@@ -49,6 +49,7 @@ class ResultBody(_Body):
     model: Annotated[str, Field(min_length=1, max_length=120)] | None = None
     skills_used: Annotated[list[SkillUse], Field(max_length=100)] | None = None
     changed_files: Annotated[list[Annotated[str, Field(max_length=1_000)]], Field(max_length=2_000)] | None = None
+    tree_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{40,64}$")] | None = None
     tool_calls: Count | None = None
     tokens_in: Count | None = None
     tokens_out: Count | None = None

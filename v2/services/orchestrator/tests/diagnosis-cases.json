@@ -1,0 +1,991 @@
+[
+ {
+  "name": "Pool has no free connection behind a 500",
+  "cause": "pool_exhausted",
+  "failures": [
+   {
+    "name": "Checkout > retries a failed payment",
+    "file": "e2e/checkout.spec.ts",
+    "error": "Error: expect(received).toBe(expected)\n\nExpected: 200\nReceived: 500",
+    "stack": "    at e2e/checkout.spec.ts:27:31",
+    "ended": 46.31,
+    "ms": 30300,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 16.12,
+    "method": "POST",
+    "url": "http://localhost:3000/api/payments/retry",
+    "status": 500,
+    "ms": 30020
+   }
+  ],
+  "console": [
+   {
+    "at": 46.15,
+    "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)\n    at http://localhost:3000/api/payments/retry:1"
+   }
+  ],
+  "logs": [
+   {
+    "path": null,
+    "text": "2026-12-01T10:00:10.000Z ready on http://localhost:3000\n2026-12-01T10:00:12.100Z GET / 200 in 31ms\n2026-12-01T10:00:46.131Z Error: timeout exceeded when trying to connect\n    at /app/node_modules/pg-pool/index.js:45:11\n    at async retryPayment (src/payments/retry.ts:41:18)\n2026-12-01T10:00:46.140Z POST /api/payments/retry 500 in 30018ms\n"
+   }
+  ],
+  "changes": [
+   "src/payments/retry.ts",
+   "src/payments/retry.test.ts"
+  ]
+ },
+ {
+  "name": "Postgres is not running (Node)",
+  "cause": "database_unreachable",
+  "failures": [
+   {
+    "name": "orders > saves an order",
+    "file": "src/orders/store.test.ts",
+    "error": "AggregateError [ECONNREFUSED]: \nError: connect ECONNREFUSED ::1:5432\nError: connect ECONNREFUSED 127.0.0.1:5432",
+    "stack": "    at internalConnectMultiple (node:net:1139:18)\n    at saveOrder (src/orders/store.ts:18:9)\n    at src/orders/store.test.ts:11:5",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 9
+   }
+  ],
+  "changes": [
+   "src/orders/store.ts"
+  ]
+ },
+ {
+  "name": "Postgres is not running (Python)",
+  "cause": "database_unreachable",
+  "failures": [
+   {
+    "name": "test_saves_an_order",
+    "file": "tests/test_orders.py",
+    "error": "sqlalchemy.exc.OperationalError: (psycopg.OperationalError) connection failed: connection to server at \"127.0.0.1\", port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?",
+    "stack": "app/orders.py:22: in save\n    with engine.begin() as connection:\nE   sqlalchemy.exc.OperationalError",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 14
+   }
+  ]
+ },
+ {
+  "name": "Database named in the address does not exist",
+  "cause": "database_login",
+  "failures": [
+   {
+    "name": "users > signs up",
+    "file": "test/users.test.js",
+    "error": "error: database \"shop_test\" does not exist",
+    "stack": "    at Parser.parseErrorMessage (/app/node_modules/pg-protocol/dist/parser.js:283:98)\n    at async signUp (src/users.js:8:3)",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ]
+ },
+ {
+  "name": "A setting is missing when the server starts",
+  "cause": "missing_env",
+  "title": "STRIPE_SECRET_KEY",
+  "failures": [
+   {
+    "name": "pays with a card",
+    "file": "e2e/pay.spec.ts",
+    "error": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3000/pay\nCall log:\n  - navigating to \"http://localhost:3000/pay\", waiting until \"load\"",
+    "stack": "    at e2e/pay.spec.ts:5:14",
+    "ended": 31,
+    "ms": 900,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 30.4,
+    "method": "GET",
+    "url": "http://localhost:3000/pay",
+    "status": null,
+    "ms": 3
+   }
+  ],
+  "logs": [
+   {
+    "path": null,
+    "text": "2026-12-01T10:00:08.000Z > shop@1.0.0 dev\n2026-12-01T10:00:09.200Z Invalid environment:\n  - STRIPE_SECRET_KEY is required.\n2026-12-01T10:00:09.300Z npm error Lifecycle script `dev` failed\n"
+   }
+  ],
+  "healthy": false
+ },
+ {
+  "name": "A setting is missing (Python KeyError)",
+  "cause": "missing_env",
+  "title": "PAYMENT_API_URL",
+  "failures": [
+   {
+    "name": "test_charges",
+    "file": "tests/test_pay.py",
+    "error": "KeyError: 'PAYMENT_API_URL'",
+    "stack": "app/pay.py:12: in charge\n    url = os.environ['PAYMENT_API_URL']\n<frozen os>:685: KeyError",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "app/pay.py"
+  ]
+ },
+ {
+  "name": "A package is not installed",
+  "cause": "module_not_found",
+  "title": "date-fns",
+  "failures": [
+   {
+    "name": null,
+    "file": "src/report.test.ts",
+    "error": "Error: Cannot find package 'date-fns' imported from /app/src/report.ts",
+    "stack": "",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "src/report.ts",
+   "package.json"
+  ]
+ },
+ {
+  "name": "A file was renamed",
+  "cause": "module_not_found",
+  "title": "\\./totals",
+  "failures": [
+   {
+    "name": null,
+    "file": "src/cart.test.ts",
+    "error": "Error: Failed to resolve import \"./totals\" from \"src/cart.ts\". Does the file exist?",
+    "stack": "",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "src/total.ts",
+   "src/cart.ts"
+  ]
+ },
+ {
+  "name": "A Python module is missing",
+  "cause": "module_not_found",
+  "title": "httpx",
+  "problem": "The tests could not be loaded.",
+  "exitCode": 2,
+  "failures": [
+   {
+    "name": null,
+    "file": "tests/test_client.py",
+    "error": "ModuleNotFoundError: No module named 'httpx'",
+    "stack": "tests/test_client.py:3: in <module>\n    import httpx",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ]
+ },
+ {
+  "name": "An old server still has the port",
+  "cause": "port_in_use",
+  "title": "3000",
+  "problem": "The command wrote no report. The command ended with exit code 1.",
+  "exitCode": 1,
+  "output": "Error: http://localhost:3000 is already used, make sure that nothing is running on the port/url or set reuseExistingServer:true in config.webServer.\n[WebServer] Error: listen EADDRINUSE: address already in use :::3000\n[WebServer]     at Server.setupListenHandle (node:net:1940:16)\n"
+ },
+ {
+  "name": "A migration did not run",
+  "cause": "migration",
+  "title": "discount_code",
+  "failures": [
+   {
+    "name": "Cart > applies a code",
+    "file": "e2e/cart.spec.ts",
+    "error": "Error: Timed out 5000ms waiting for expect(locator).toHaveText(expected)\n\nLocator: getByTestId('total')\nExpected string: \"€ 9.00\"\nReceived string: \"€ 10.00\"",
+    "stack": "    at e2e/cart.spec.ts:19:46",
+    "ended": 40,
+    "ms": 7200,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 34.5,
+    "method": "POST",
+    "url": "http://localhost:3000/api/cart/code",
+    "status": 500,
+    "ms": 12
+   }
+  ],
+  "logs": [
+   {
+    "path": null,
+    "text": "2026-12-01T10:00:34.510Z {\"level\":50,\"time\":1796119234512,\"msg\":\"request failed\",\"err\":{\"type\":\"DatabaseError\",\"message\":\"column \\\"discount_code\\\" of relation \\\"carts\\\" does not exist\",\"stack\":\"error: column \\\"discount_code\\\" of relation \\\"carts\\\" does not exist\\n    at async applyCode (src/cart/code.ts:14:3)\"},\"req\":{\"method\":\"POST\",\"url\":\"/api/cart/code\"},\"res\":{\"statusCode\":500}}\n"
+   }
+  ],
+  "changes": [
+   "src/cart/code.ts",
+   "migrations/0009_discount.sql"
+  ]
+ },
+ {
+  "name": "Rows of an earlier test are still there",
+  "cause": "data_conflict",
+  "title": "users_email_key",
+  "failures": [
+   {
+    "name": "test_registers",
+    "file": "tests/test_users.py",
+    "error": "sqlalchemy.exc.IntegrityError: (psycopg.errors.UniqueViolation) duplicate key value violates unique constraint \"users_email_key\"\nDETAIL:  Key (email)=(ada@example.com) already exists.",
+    "stack": "app/users.py:31: in register\n    connection.execute(insert(users).values(email=email))",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "app/users.py"
+  ]
+ },
+ {
+  "name": "The session is too old",
+  "cause": "session_expired",
+  "failures": [
+   {
+    "name": "Profile > shows the name",
+    "file": "e2e/profile.spec.ts",
+    "error": "Error: Timed out 5000ms waiting for expect(locator).toBeVisible()\n\nLocator: getByText('Ada')\nExpected: visible\nReceived: <element(s) not found>\nCall log:\n  - waiting for getByText('Ada')",
+    "stack": "    at e2e/profile.spec.ts:9:37",
+    "ended": 38,
+    "ms": 6100,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 32.7,
+    "method": "GET",
+    "url": "http://localhost:3000/api/me",
+    "status": 401,
+    "ms": 6
+   }
+  ],
+  "logs": [
+   {
+    "path": null,
+    "text": "2026-12-01T10:00:32.703Z WARN  auth: TokenExpiredError: jwt expired\n2026-12-01T10:00:32.704Z GET /api/me 401 3.1ms\n"
+   }
+  ]
+ },
+ {
+  "name": "The role may not do it",
+  "cause": "not_allowed",
+  "failures": [
+   {
+    "name": "Members > removes a member",
+    "file": "e2e/members.spec.ts",
+    "error": "Error: expect(locator).toHaveCount(expected) failed\n\nExpected: 1\nReceived: 2",
+    "stack": "    at e2e/members.spec.ts:33:40",
+    "ended": 44,
+    "ms": 5600,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 38.9,
+    "method": "DELETE",
+    "url": "http://localhost:3000/api/projects/7/members/3",
+    "status": 403,
+    "ms": 9
+   }
+  ],
+  "logs": [
+   {
+    "path": null,
+    "text": "2026-12-01T10:00:38.905Z DELETE /api/projects/7/members/3 403 8ms\n"
+   }
+  ],
+  "changes": [
+   "src/members/rules.ts"
+  ]
+ },
+ {
+  "name": "The page asks for an address that was renamed",
+  "cause": "wrong_address",
+  "failures": [
+   {
+    "name": "Search > finds a story",
+    "file": "e2e/search.spec.ts",
+    "error": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('link', { name: 'DEMO-1' })",
+    "stack": "    at e2e/search.spec.ts:14:52",
+    "ended": 52,
+    "ms": 10900,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 41.4,
+    "method": "GET",
+    "url": "http://localhost:3000/api/search?q",
+    "status": 404,
+    "ms": 4
+   }
+  ],
+  "console": [
+   {
+    "at": 41.42,
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)\n    at http://localhost:3000/api/search?q:1"
+   }
+  ],
+  "changes": [
+   "server/routes/find.ts",
+   "web/search/page.tsx"
+  ]
+ },
+ {
+  "name": "Both sides differ about a field",
+  "cause": "bad_request",
+  "failures": [
+   {
+    "name": "Story > saves the priority",
+    "file": "e2e/story.spec.ts",
+    "error": "Error: expect(received).toBe(expected)\n\nExpected: \"Saved\"\nReceived: \"Something went wrong\"",
+    "stack": "    at e2e/story.spec.ts:21:30",
+    "ended": 35,
+    "ms": 900,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 34.8,
+    "method": "PATCH",
+    "url": "http://localhost:3000/api/stories/12",
+    "status": 422,
+    "ms": 7
+   }
+  ],
+  "logs": [
+   {
+    "path": null,
+    "text": "2026-12-01T10:00:34.806Z PATCH /api/stories/12 422 6ms\n"
+   }
+  ],
+  "changes": [
+   "web/story/form.tsx"
+  ]
+ },
+ {
+  "name": "A changed function throws on an empty list",
+  "cause": "changed_code",
+  "title": "src/cart/total\\.ts",
+  "failures": [
+   {
+    "name": "cart > is zero without items",
+    "file": "src/cart/total.test.ts",
+    "error": "TypeError: Reduce of empty array with no initial value",
+    "stack": "    at Array.reduce (<anonymous>)\n    at total (src/cart/total.ts:7:16)\n    at src/cart/total.test.ts:14:12",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "src/cart/total.ts",
+   "README.md"
+  ]
+ },
+ {
+  "name": "A changed function gives a wrong number",
+  "cause": "changed_code",
+  "title": "src/price/tax\\.ts",
+  "failures": [
+   {
+    "name": "tax > rounds half up",
+    "file": "src/price/tax.test.ts",
+    "error": "AssertionError: expected 1.04 to be 1.05 // Object.is equality\n\n- Expected\n+ Received\n\n- 1.05\n+ 1.04",
+    "stack": "    at src/price/tax.test.ts:9:27",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "src/price/index.ts",
+   "src/price/tax.ts"
+  ]
+ },
+ {
+  "name": "The wrong number comes from a changed helper with another name",
+  "cause": "changed_code",
+  "title": "lib/money\\.py",
+  "failures": [
+   {
+    "name": "test_invoice_total",
+    "file": "tests/test_invoice.py",
+    "error": "assert Decimal('10.0') == Decimal('10.00')\n +  where Decimal('10.0') = total(lines)",
+    "stack": "tests/test_invoice.py:18: AssertionError",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "docs/invoices.md",
+   "app/pdf.py",
+   "lib/money.py"
+  ]
+ },
+ {
+  "name": "The server crashes on a missing value in changed code",
+  "cause": "changed_code",
+  "title": "src/stories/list\\.ts",
+  "failures": [
+   {
+    "name": "Board > shows the stories",
+    "file": "e2e/board.spec.ts",
+    "error": "Error: Timed out 5000ms waiting for expect(locator).toHaveCount(expected)\n\nExpected: 3\nReceived: 0",
+    "stack": "    at e2e/board.spec.ts:12:38",
+    "ended": 50,
+    "ms": 6800,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 43.6,
+    "method": "GET",
+    "url": "http://localhost:3000/api/board",
+    "status": 500,
+    "ms": 15
+   }
+  ],
+  "logs": [
+   {
+    "path": null,
+    "text": "2026-12-01T10:00:43.300Z DeprecationWarning: url.parse() is deprecated\n2026-12-01T10:00:43.610Z TypeError: Cannot read properties of null (reading 'displayName')\n    at toStory (src/stories/list.ts:58:31)\n    at Array.map (<anonymous>)\n2026-12-01T10:00:43.615Z GET /api/board 500 14ms\n"
+   }
+  ],
+  "changes": [
+   "src/stories/list.ts",
+   "src/stories/sort.ts"
+  ]
+ },
+ {
+  "name": "The name of a container is used on the computer",
+  "cause": "host_unknown",
+  "title": "redis",
+  "failures": [
+   {
+    "name": "queue > takes a job",
+    "file": "test/queue.test.ts",
+    "error": "Error: getaddrinfo ENOTFOUND redis",
+    "stack": "    at GetAddrInfoReqWrap.onlookupall [as oncomplete] (node:dns:122:26)\n    at connect (src/queue.ts:9:11)",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ]
+ },
+ {
+  "name": "The file does not parse",
+  "cause": "syntax",
+  "failures": [
+   {
+    "name": null,
+    "file": "src/app.test.tsx",
+    "error": "Error: Transform failed with 1 error:\n/app/src/app.tsx:31:4: ERROR: Unexpected closing \"div\" tag does not match opening \"section\" tag",
+    "stack": "",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "src/app.tsx"
+  ]
+ },
+ {
+  "name": "The browser of the tests is not installed",
+  "cause": "command_not_found",
+  "failures": [
+   {
+    "name": "opens the shop",
+    "file": "e2e/shop.spec.ts",
+    "error": "Error: browserType.launch: Executable doesn't exist at /home/ada/.cache/ms-playwright/chromium-1187/chrome-linux/chrome\n╔════╗\n║ Looks like Playwright was just installed or updated. ║\n║     npx playwright install ║",
+    "stack": "",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 12
+   }
+  ]
+ },
+ {
+  "name": "The page and the server have other addresses",
+  "cause": "cross_origin",
+  "failures": [
+   {
+    "name": "Login > signs in",
+    "file": "e2e/login.spec.ts",
+    "error": "TimeoutError: page.waitForURL: Timeout 15000ms exceeded.",
+    "stack": "    at e2e/login.spec.ts:16:14",
+    "ended": 60,
+    "ms": 16000,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 45.2,
+    "method": "POST",
+    "url": "http://localhost:4000/login",
+    "status": null,
+    "ms": 5
+   }
+  ],
+  "console": [
+   {
+    "at": 45.21,
+    "text": "Access to fetch at 'http://localhost:4000/login' from origin 'http://localhost:3000' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+   }
+  ],
+  "changes": [
+   "web/api/client.ts"
+  ]
+ },
+ {
+  "name": "The log has a clock of its own, and other errors",
+  "cause": "pool_exhausted",
+  "failures": [
+   {
+    "name": "Reports > opens",
+    "file": "e2e/reports.spec.ts",
+    "error": "Test timeout of 30000ms exceeded.\n\nError: locator.click: Test timeout of 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Open' })",
+    "stack": "    at e2e/reports.spec.ts:8:50",
+    "ended": 58,
+    "ms": 30000,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 28.4,
+    "method": "GET",
+    "url": "http://localhost:3000/api/reports",
+    "status": 500,
+    "ms": 29500
+   }
+  ],
+  "logs": [
+   {
+    "path": "logs/dev.log",
+    "text": "[2026-12-01 11:00:21,013] ERROR mail: SMTP is not configured, mails are not sent\n[2026-12-01 11:01:00,020] ERROR app: Exception on /api/reports [GET]\nTraceback (most recent call last):\n  File \"/app/reports.py\", line 44, in all_reports\n    with engine.connect() as connection:\nsqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00\n"
+   }
+  ],
+  "changes": [
+   "reports.py"
+  ]
+ },
+ {
+  "name": "The test looks for a text that was changed",
+  "cause": "not_on_the_page",
+  "failures": [
+   {
+    "name": "Settings > saves",
+    "file": "e2e/settings.spec.ts",
+    "error": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Save changes' })",
+    "stack": "    at e2e/settings.spec.ts:11:60",
+    "ended": 44,
+    "ms": 10400,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "web/settings/page.tsx"
+  ]
+ },
+ {
+  "name": "A snapshot is old",
+  "cause": "snapshot",
+  "failures": [
+   {
+    "name": "Button > looks right",
+    "file": "src/button.test.tsx",
+    "error": "Error: Snapshot `Button > looks right 1` mismatched\n\n- Expected\n+ Received\n\n- class=\"btn\"\n+ class=\"btn btn-small\"",
+    "stack": "    at src/button.test.tsx:8:20",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "src/button.tsx"
+  ]
+ },
+ {
+  "name": "The disk is full",
+  "cause": "no_space",
+  "problem": "The command wrote no report. The command ended with exit code 1.",
+  "exitCode": 1,
+  "output": "Error: ENOSPC: no space left on device, write\n    at writeFileSync (node:fs:2425:20)\n"
+ },
+ {
+  "name": "The tests send too many requests",
+  "cause": "rate_limit",
+  "failures": [
+   {
+    "name": "API > lists projects",
+    "file": "tests/api.spec.ts",
+    "error": "Error: expect(received).toBe(expected)\n\nExpected: 200\nReceived: 429",
+    "stack": "    at tests/api.spec.ts:40:33",
+    "ended": 33,
+    "ms": 60,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 32.98,
+    "method": "GET",
+    "url": "http://localhost:3000/api/projects",
+    "status": 429,
+    "ms": 2
+   }
+  ]
+ },
+ {
+  "name": "A test needs the time zone of its author",
+  "cause": "wrong_result",
+  "failures": [
+   {
+    "name": "calendar > shows the day",
+    "file": "src/calendar.test.ts",
+    "error": "AssertionError: expected '30 Nov' to be '1 Dec' // Object.is equality",
+    "stack": "    at src/calendar.test.ts:7:31",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ]
+ },
+ {
+  "name": "A changed setting makes an unchanged file fail",
+  "cause": "changed_code",
+  "title": "config/limits\\.json",
+  "failures": [
+   {
+    "name": "upload > takes a large file",
+    "file": "src/upload.test.ts",
+    "error": "Error: File is too large",
+    "stack": "    at check (src/upload.ts:19:11)\n    at src/upload.test.ts:15:9",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "README.md",
+   "src/other.ts",
+   "config/limits.json"
+  ]
+ },
+ {
+  "name": "Two tests use the same row at the same time",
+  "cause": "data_conflict",
+  "failures": [
+   {
+    "name": "test_moves_a_story",
+    "file": "tests/test_board.py",
+    "error": "assert 'done' == 'todo'\n  - todo\n  + done",
+    "stack": "tests/test_board.py:52: AssertionError",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "tests/test_import.py"
+  ]
+ },
+ {
+  "name": "Redis is not running",
+  "cause": "database_unreachable",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "sessions > keeps a login",
+    "file": "test/session.test.ts",
+    "error": "Error: Reached the max retries per request limit (which is 20).",
+    "stack": "    at Socket.<anonymous> (/app/node_modules/ioredis/built/redis/event_handler.js:182:37)",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "logs": [
+   {
+    "path": null,
+    "text": "2026-12-01T10:00:21.100Z [ioredis] Unhandled error event: Error: connect ECONNREFUSED 127.0.0.1:6379\n2026-12-01T10:00:21.100Z     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1611:16)\n"
+   }
+  ]
+ },
+ {
+  "name": "SQLite has an old schema",
+  "cause": "migration",
+  "title": "orders",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "test_lists_orders",
+    "file": "tests/test_api.py",
+    "error": "django.db.utils.OperationalError: no such table: shop_orders",
+    "stack": "shop/views.py:14: in index\n    return list(Order.objects.all())",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ]
+ },
+ {
+  "name": "The payment service answers too slowly",
+  "cause": "too_slow",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "test_refund",
+    "file": "tests/test_refund.py",
+    "error": "httpx.ReadTimeout: timed out",
+    "stack": "shop/refund.py:27: in refund\n    client.post(url, json=body)\n/usr/lib/python3.12/site-packages/httpx/_client.py:1014: ReadTimeout",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ]
+ },
+ {
+  "name": "A JavaScript package has no such export",
+  "cause": "module_not_found",
+  "title": "formatPrice",
+  "isLater": true,
+  "failures": [
+   {
+    "name": null,
+    "file": "test/price.test.mjs",
+    "error": "SyntaxError: The requested module '../src/price.js' does not provide an export named 'formatPrice'",
+    "stack": "",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "src/price.js"
+  ]
+ },
+ {
+  "name": "A fixture was removed",
+  "cause": "fixture",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "test_exports",
+    "file": "tests/test_export.py",
+    "error": "fixture 'sample_story' not found\navailable fixtures: cache, capsys, tmp_path",
+    "stack": "",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "tests/conftest.py"
+  ]
+ },
+ {
+  "name": "Next.js server component crashes",
+  "cause": "changed_code",
+  "title": "app/stories/page\\.tsx",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "Stories > opens",
+    "file": "e2e/stories.spec.ts",
+    "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Stories' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found",
+    "stack": "    at e2e/stories.spec.ts:6:60",
+    "ended": 40,
+    "ms": 6000,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 34.2,
+    "method": "GET",
+    "url": "http://localhost:8080/stories",
+    "status": 500,
+    "ms": 180
+   }
+  ],
+  "logs": [
+   {
+    "path": null,
+    "text": "2026-12-01T10:00:34.310Z  ⨯ ReferenceError: storyCount is not defined\n2026-12-01T10:00:34.310Z     at StoriesPage (app/stories/page.tsx:22:18)\n2026-12-01T10:00:34.310Z   20 |   return (\n2026-12-01T10:00:34.310Z > 22 |     <p>{storyCount}</p>\n2026-12-01T10:00:34.371Z  GET /stories 500 in 178ms\n"
+   }
+  ],
+  "changes": [
+   "app/stories/page.tsx"
+  ]
+ },
+ {
+  "name": "The API key of the payment service is wrong",
+  "cause": "session_expired",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "test_creates_a_customer",
+    "file": "tests/test_billing.py",
+    "error": "stripe.error.AuthenticationError: Invalid API Key provided: ***",
+    "stack": "shop/billing.py:9: in customer\n    return stripe.Customer.create(email=email)",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ]
+ },
+ {
+  "name": "The CSRF token is missing after a change of the form",
+  "cause": "not_allowed",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "Login > signs in",
+    "file": "e2e/login.spec.ts",
+    "error": "TimeoutError: page.waitForURL: Timeout 10000ms exceeded.",
+    "stack": "    at e2e/login.spec.ts:12:14",
+    "ended": 50,
+    "ms": 11000,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 39.6,
+    "method": "POST",
+    "url": "http://localhost:8080/login",
+    "status": 403,
+    "ms": 14
+   }
+  ],
+  "logs": [
+   {
+    "path": "logs/django.log",
+    "text": "[01/Dec/2026 10:00:39] \"POST /login HTTP/1.1\" 403 2518\nWARNING Forbidden (CSRF token missing.): /login\n"
+   }
+  ],
+  "changes": [
+   "templates/login.html"
+  ]
+ },
+ {
+  "name": "A foreign key is missing in the test data",
+  "cause": "data_conflict",
+  "title": "fk|foreign",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "stories > adds a task",
+    "file": "src/tasks.test.ts",
+    "error": "PostgresError: insert or update on table \"tasks\" violates foreign key constraint \"tasks_story_id_fk\"",
+    "stack": "    at addTask (src/tasks.ts:12:5)\n    at src/tasks.test.ts:20:9",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ]
+ },
+ {
+  "name": "The certificate of the test server is not trusted",
+  "cause": "certificate",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "webhook > arrives",
+    "file": "test/webhook.test.ts",
+    "error": "TypeError: fetch failed\n  [cause]: Error: self-signed certificate",
+    "stack": "    at node:internal/deps/undici/undici:13510:13\n    at send (src/webhook.ts:8:20)",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ]
+ },
+ {
+  "name": "Tests wait for a server that crashed on a type error",
+  "cause": "changed_code",
+  "title": "server/index\\.ts",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "Home > opens",
+    "file": "e2e/home.spec.ts",
+    "error": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:8080/",
+    "stack": "    at e2e/home.spec.ts:4:14",
+    "ended": 30,
+    "ms": 300,
+    "count": 1
+   }
+  ],
+  "requests": [
+   {
+    "at": 29.8,
+    "method": "GET",
+    "url": "http://localhost:8080/",
+    "status": null,
+    "ms": 2
+   }
+  ],
+  "healthy": false,
+  "logs": [
+   {
+    "path": null,
+    "text": "2026-12-01T10:00:06.000Z TypeError: app.register is not a function\n2026-12-01T10:00:06.000Z     at start (server/index.ts:17:7)\n2026-12-01T10:00:06.010Z Node.js v22.21.1\n"
+   }
+  ],
+  "changes": [
+   "server/index.ts"
+  ]
+ },
+ {
+  "name": "A rounding rule was changed in a shared package",
+  "cause": "changed_code",
+  "title": "packages/money/src/round\\.ts",
+  "isLater": true,
+  "failures": [
+   {
+    "name": "invoice > adds up",
+    "file": "apps/shop/invoice.test.ts",
+    "error": "AssertionError: expected 19.99 to equal 20",
+    "stack": "    at apps/shop/invoice.test.ts:31:22",
+    "ended": 30.0,
+    "ms": 1000,
+    "count": 1
+   }
+  ],
+  "changes": [
+   "packages/money/src/round.ts"
+  ]
+ }
+]

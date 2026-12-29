@@ -110,6 +110,10 @@ let uriHandler: UriHandler | undefined
 /** Opens a `vscode://` link to this extension. */
 export const openLink = async (link: string) => uriHandler?.handleUri(Uri.parse(link))
 
+const cancelled = new Emitter<void>()
+/** Presses Cancel in the notices that are open. */
+export const cancelProgress = () => cancelled.fire()
+
 export const window = {
   state: { focused: true },
   registerUriHandler: (handler: UriHandler) => {
@@ -118,7 +122,8 @@ export const window = {
   },
   createStatusBarItem: () => statusBarItem,
   onDidChangeWindowState: windowState.event,
-  withProgress: <T>(...[, task]: [options: unknown, task: () => Promise<T>]) => task(),
+  withProgress: <T>(...[, task]: [options: unknown, task: (progress: object, token: object) => Promise<T>]) =>
+    task({ report: () => {} }, { onCancellationRequested: cancelled.event }),
   showInputBox: vi.fn<Ask<[options: InputBox]>>().mockResolvedValue(undefined),
   showInformationMessage: message(),
   showWarningMessage: message(),
