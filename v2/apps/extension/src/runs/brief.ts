@@ -7,7 +7,13 @@ import { runFolder, type Material } from './material.js'
 
 /** What a harness is told when it asks for its next step. */
 export type Turn =
-  | { kind: 'step'; assignment: HarnessAssignment; material: Material }
+  | {
+      kind: 'step'
+      assignment: HarnessAssignment
+      material: Material
+      /** The file with the code that matters for the step. Left out when there is none. */
+      contextFile?: string | null
+    }
   | { kind: 'handoff'; to: string }
   /** `isLong`: it asked many times already, and should stop. */
   | { kind: 'wait'; runStatus: RunStatus; isLong: boolean }
@@ -16,6 +22,8 @@ export type Turn =
 export const stepFile = (runId: string, harness: string) => `${runFolder(runId)}/next-${harness}.md`
 /** What the team knows about the task of a step, for a harness that cannot search. */
 export const memoryFile = (runId: string, id: string) => `${runFolder(runId)}/${id}/memory.md`
+/** The code, tests and decisions that matter for a step. */
+export const contextFileOf = (runId: string, id: string) => `${runFolder(runId)}/${id}/context.md`
 /** Why the tests failed, for a harness that cannot ask. */
 export const diagnosisFile = (runId: string, id: string) => `${runFolder(runId)}/${id}/diagnosis.md`
 export const resultFile = (runId: string, { id, phase }: Pick<HarnessAssignment, 'id' | 'phase'>) =>
@@ -39,7 +47,7 @@ const ENDINGS: Partial<Record<RunStatus, string>> = {
 }
 
 /** The step of a turn, or why there is none, without how to go on. */
-export function stepText({ assignment, material }: Extract<Turn, { kind: 'step' }>): string {
+export function stepText({ assignment, material, contextFile }: Extract<Turn, { kind: 'step' }>): string {
   const { phase, task, approvedPlan, findings, agentSlug, id } = assignment
   const isPlan = phase === 'plan'
   const { agentFile, skills } = material
@@ -73,6 +81,15 @@ export function stepText({ assignment, material }: Extract<Turn, { kind: 'step' 
           ),
         ]),
     section('Task', task),
+    ...(contextFile
+      ? [
+          section(
+            'Context',
+            `Read ${contextFile} before you search: it has the code, tests and decisions that most likely matter for ` +
+              'this task, each with the reason. It can be wrong or not enough, so look further when something is missing.',
+          ),
+        ]
+      : []),
     ...(approvedPlan === null ? [] : [section('Approved plan', approvedPlan)]),
     ...(findings ? [section('Why you got this step', findings)] : []),
   ].join('\n\n')
@@ -97,7 +114,11 @@ export function toolText(turn: Turn): string {
         `once more after your last change: a gate only counts tests of the code you hand in. When ` +
         `tests fail, ${TOOLS.diagnoseFailure} tells the likely cause with its evidence: ask it before you change code.`
       : ''
-    return `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.${memory}${tests}`
+    const code = groups.includes('context')
+      ? `\n\n${TOOLS.findCode} finds code, ${TOOLS.getDependencies} tells what uses it and which tests cover it, and ` +
+        `${TOOLS.getContext} gathers what matters for a question.`
+      : ''
+    return `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.${memory}${code}${tests}`
   }
   if (turn.kind === 'wait' && !turn.isLong) {
     return `${waitingFor(turn.runStatus)} Call ${TOOLS.nextStep} again now. It waits for you.`

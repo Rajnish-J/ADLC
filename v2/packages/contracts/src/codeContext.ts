@@ -192,6 +192,151 @@ export const CONTEXT_CHOICES = ['pin', 'remove'] as const
 export const ContextChoiceKindSchema = z.enum(CONTEXT_CHOICES)
 export type ContextChoiceKind = z.infer<typeof ContextChoiceKindSchema>
 
+/** One choice for a story. */
+export const ContextChoiceSchema = z.object({
+  path: RepoPathSchema,
+  /** With its class. Empty for the whole file. */
+  symbol: z.string().max(500),
+  choice: ContextChoiceKindSchema,
+})
+export type ContextChoice = z.infer<typeof ContextChoiceSchema>
+
+/** The answer of GET /projects/:key/context/choices?storyId= */
+export const ContextChoiceListSchema = z.object({ choices: z.array(ContextChoiceSchema) })
+export type ContextChoiceList = z.infer<typeof ContextChoiceListSchema>
+
+export const ContextChoiceListQuerySchema = z.object({ storyId: z.uuid() })
+
+/** The body of PUT /projects/:key/context/choices. */
+export const SetContextChoiceInputSchema = z.strictObject({
+  storyId: z.uuid(),
+  path: RepoPathSchema,
+  symbol: z.string().max(500).default(''),
+  /** Null takes the choice back. */
+  choice: ContextChoiceKindSchema.nullable(),
+})
+export type SetContextChoiceInput = z.input<typeof SetContextChoiceInputSchema>
+
+/** A review is about these files. */
+const changedFiles = z.array(RepoPathSchema).max(500)
+
+/** The body of POST /projects/:key/context/packages: what somebody would get for a task. */
+export const MakeContextInputSchema = z.strictObject({
+  task: z.string().trim().min(1).max(CONTEXT_TASK_MAX),
+  purpose: ContextPurposeSchema.default('implement'),
+  /** The default branch when it is left out, or when its files are not in the index. */
+  branch: BranchNameSchema.optional(),
+  /** Without it, the budget of the project. */
+  budget: ContextBudgetSchema.optional(),
+  /** With a story, what people pinned or removed for it counts. */
+  storyId: z.uuid().optional(),
+  changed: changedFiles.optional(),
+})
+export type MakeContextInput = z.input<typeof MakeContextInputSchema>
+
+/** A package with its texts, which are not stored with it. */
+export const ContextPackageWithTextsSchema = z.object({
+  package: ContextPackageSchema,
+  /** The text of each piece, in the same order. Null when it is gone: an old commit, or a deleted memory. */
+  texts: z.array(z.string().nullable()),
+})
+export type ContextPackageWithTexts = z.infer<typeof ContextPackageWithTextsSchema>
+
+// What a step of a run gets.
+
+/** Why a step started without its package. */
+export const CONTEXT_MISSING = ['not_indexed', 'too_slow', 'unreachable', 'failed'] as const
+export const ContextMissingSchema = z.enum(CONTEXT_MISSING)
+export type ContextMissing = z.infer<typeof ContextMissingSchema>
+
+/** What the window that has the run says about the package of a step. */
+export const StepContextSchema = z.object({
+  stepId: z.string(),
+  purpose: ContextPurposeSchema,
+  /** Null when the step started without one. */
+  packageId: z.uuid().nullable(),
+  pieces: count,
+  tokens: count,
+  /** Pieces whose file was another one on the computer of the developer. */
+  changed: count,
+  missing: ContextMissingSchema.nullable(),
+})
+export type StepContext = z.infer<typeof StepContextSchema>
+
+// Search and relations.
+
+export const CODE_SEARCH_LIMIT_MAX = 50
+
+/** The query of GET /projects/:key/context/search. */
+export const CodeSearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(1_000),
+  branch: BranchNameSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(CODE_SEARCH_LIMIT_MAX).default(20),
+})
+export type CodeSearchQuery = z.infer<typeof CodeSearchQuerySchema>
+
+export const CodeSearchHitSchema = CodePlaceSchema.extend({
+  blobSha: GitShaSchema,
+  /** With its class. Null for code outside of one. */
+  symbol: z.string().nullable(),
+  kind: CodeSymbolKindSchema.nullable(),
+  /** The signature, or the first line that says something. */
+  signature: z.string(),
+  reasons: z.array(z.string().min(1)).min(1),
+  certainty: CodeCertaintySchema,
+})
+export type CodeSearchHit = z.infer<typeof CodeSearchHitSchema>
+
+const searched = { branch: BranchNameSchema, commitSha: GitShaSchema }
+
+export const CodeSearchResultSchema = z.object({
+  ...searched,
+  search: ContextSearchSchema,
+  /** Best first. */
+  hits: z.array(CodeSearchHitSchema),
+})
+export type CodeSearchResult = z.infer<typeof CodeSearchResultSchema>
+
+/** The query of GET /projects/:key/context/neighbours. */
+export const CodeNeighboursQuerySchema = z.object({
+  path: RepoPathSchema,
+  /** With its class, such as PaymentService.charge. Without it, the whole file. */
+  symbol: z.string().trim().min(1).max(500).optional(),
+  branch: BranchNameSchema.optional(),
+})
+export type CodeNeighboursQuery = z.infer<typeof CodeNeighboursQuerySchema>
+
+/** One relation of a file or a symbol with another place. */
+export const CodeNeighbourSchema = z.object({
+  kind: CodeEdgeKindSchema,
+  /** `out`: what was asked for imports, calls, tests or uses the other place. `in`: the other way round. */
+  direction: z.enum(['in', 'out']),
+  path: RepoPathSchema,
+  blobSha: GitShaSchema,
+  /** With its class, or a route such as `GET /users`. Null for the whole file. */
+  symbol: z.string().nullable(),
+  /** The lines of the symbol. Null when it is not known where it is. */
+  lines: z.object({ start: line, end: line }).nullable(),
+  /** The symbol of the asked file that the relation is about. */
+  of: z.string().nullable(),
+  certainty: CodeCertaintySchema,
+  /** For `changes_with`: in how many commits. */
+  times: count,
+})
+export type CodeNeighbour = z.infer<typeof CodeNeighbourSchema>
+
+export const CodeNeighboursSchema = z.object({
+  ...searched,
+  path: RepoPathSchema,
+  blobSha: GitShaSchema,
+  symbol: z.string().nullable(),
+  symbols: z.array(CodeSymbolSchema.omit({ path: true })),
+  neighbours: z.array(CodeNeighbourSchema),
+  /** True when there are more than are listed. */
+  truncated: z.boolean(),
+})
+export type CodeNeighbours = z.infer<typeof CodeNeighboursSchema>
+
 // Settings.
 
 /** A folder that stays out of the index, such as generated/. */
@@ -223,3 +368,32 @@ export function contextSettingsOf(settings: Record<string, unknown>): ContextSet
     exclude: exclude.safeParse(saved.exclude).data ?? [],
   }
 }
+
+/** The answer of GET /projects/:key/context: how the index is, and what is set. */
+export const ContextStatusSchema = z.object({
+  /** False when no repository is linked. Everything else is then empty. */
+  linked: z.boolean(),
+  settings: ContextSettingsSchema,
+  embeddings: z.object({
+    /** Whether the platform has a model for it. */
+    available: z.boolean(),
+    /** Pieces of code in the index, and how many of them can be found by meaning. */
+    pieces: count,
+    embedded: count,
+  }),
+  /** Those with files on the platform, the default one first. */
+  branches: z.array(
+    z.object({
+      name: BranchNameSchema,
+      isDefault: z.boolean(),
+      /** The commit of the latest sync. */
+      syncedSha: GitShaSchema,
+      syncedAt: z.iso.datetime().nullable(),
+      /** The commit in the index. Null when it is not there yet. */
+      indexedSha: GitShaSchema.nullable(),
+    }),
+  ),
+  /** The latest jobs, the newest first. */
+  jobs: z.array(CodeIndexJobSchema),
+})
+export type ContextStatus = z.infer<typeof ContextStatusSchema>

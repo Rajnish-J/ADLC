@@ -1,6 +1,8 @@
 // The rules of the workflow editor, without React. The workflow itself is the state: every edit gives a new one.
 // What stops a run is decided by the orchestrator (app/workflows/validate.py). `problemsOf` tells the author early.
 import {
+  CONTEXT_BUDGET_MAX,
+  CONTEXT_BUDGET_MIN,
   DEFAULT_RUN_BUDGET,
   WorkflowSpecSchema,
   type AgentList,
@@ -99,6 +101,7 @@ function blankNode(kind: NodeKind, id: string, position: { x: number; y: number 
           harness: null,
           requirePlanApproval: true,
           sdlcStep: null,
+          context: 'auto',
           outputVar: null,
         },
       }
@@ -286,6 +289,7 @@ const MESSAGES: Record<string, string> = {
   variable: 'Give a variable name, such as Local.Result.',
   outputVar: 'Use at most 200 characters.',
   targetId: 'Choose the step to continue at.',
+  context: `Use a whole number from ${CONTEXT_BUDGET_MIN} to ${CONTEXT_BUDGET_MAX}.`,
 }
 
 /** What the API would refuse, so it stops saving. */

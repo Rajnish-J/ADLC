@@ -26,6 +26,7 @@ import {
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { recordAudit } from '../audit/record.js'
 import { assertCan, loadProjectAccess, type ProjectAccess } from '../auth/access.js'
+import { withContext } from '../context/steps.js'
 import type { Db } from '../db/client.js'
 import { runChanges, runEvaluations, runEvents, runs, runSteps, stories, storyTasks, workflows } from '../db/schema.js'
 import { forbidden, notFound } from '../errors.js'
@@ -34,7 +35,7 @@ import { orchestratorUnavailable, type OrchestratorClient } from '../orchestrato
 import { auditEntry, listProjects, type Caller } from '../projects/service.js'
 import { findStory, numberFrom } from '../stories/common.js'
 import { announceRun } from './announce.js'
-import { toChanges, toEvaluation, toEvent, toRun, toStep } from './present.js'
+import { toChanges, toContexts, toEvaluation, toEvent, toRun, toStep } from './present.js'
 
 /** What a change of a run needs. `orchestrator` is null when the API runs without one. */
 export interface RunDeps {
@@ -114,7 +115,7 @@ export async function listMyRuns(db: Db, me: Me, { limit }: MyRunListQuery): Pro
 export async function getRun(db: Db, me: Me, key: string, runId: string): Promise<RunDetail> {
   const access = await loadProjectAccess(db, me, key)
   const run = await findRun(db, access, runId)
-  const [steps, events, evaluations, [changes]] = await Promise.all([
+  const [steps, events, evaluations, [changes], contexts] = await Promise.all([
     db.select().from(runSteps).where(eq(runSteps.runId, run.id)).orderBy(asc(runSteps.seq)),
     db
       .select()
@@ -128,6 +129,12 @@ export async function getRun(db: Db, me: Me, key: string, runId: string): Promis
       .where(eq(runEvaluations.runId, run.id))
       .orderBy(asc(runEvaluations.createdAt), asc(runEvaluations.stepId), asc(runEvaluations.evaluator)),
     db.select().from(runChanges).where(eq(runChanges.runId, run.id)),
+    // Apart from the others, of which only the latest are read.
+    db
+      .select({ type: runEvents.type, stepId: runEvents.stepId, data: runEvents.data })
+      .from(runEvents)
+      .where(and(eq(runEvents.runId, run.id), inArray(runEvents.type, ['context.given', 'context.missing'])))
+      .orderBy(asc(runEvents.seq)),
   ])
   return {
     run: toRun(run),
@@ -136,6 +143,7 @@ export async function getRun(db: Db, me: Me, key: string, runId: string): Promis
     eventsTruncated: events.length > RUN_DETAIL_EVENTS_MAX,
     evaluations: evaluations.map(toEvaluation),
     changes: changes ? toChanges(changes, can(access.actor, 'evidence.read')) : null,
+    contexts: toContexts(contexts),
   }
 }
 
@@ -253,8 +261,9 @@ export async function nextAssignment(
   runId: string,
   input: NextAssignmentInput,
 ): Promise<NextAssignment> {
-  const { run } = await ownRun(deps.db, caller.me, key, runId)
-  return required(deps).nextAssignment(caller.me.user.id, run.id, input)
+  const { access, run } = await ownRun(deps.db, caller.me, key, runId)
+  const next = await required(deps).nextAssignment(caller.me.user.id, run.id, input)
+  return withContext(deps.db, access.project, next)
 }
 
 export async function submitAssignment(

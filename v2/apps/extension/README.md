@@ -42,10 +42,15 @@ No agent reports its model or its tokens. In a folder without git, the changed f
 
 The MCP tools come in groups. A step gets the groups it needs, because every tool takes some of the agent's attention:
 
-| Group    | Tools                                                      | Agents with step files                                  |
-| -------- | ---------------------------------------------------------- | ------------------------------------------------------- |
-| `run`    | `adlc_next_step`, `adlc_submit_plan`, `adlc_complete_step` | read the step from a file and write the result to one   |
-| `memory` | `adlc_search_memory`, `adlc_add_memory`                    | get what fits the task in `memory.md`, and cannot write |
+| Group     | Tools                                                         | Agents with step files                                  |
+| --------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| `run`     | `adlc_next_step`, `adlc_submit_plan`, `adlc_complete_step`    | read the step from a file and write the result to one   |
+| `memory`  | `adlc_search_memory`, `adlc_add_memory`                       | get what fits the task in `memory.md`, and cannot write |
+| `context` | `adlc_get_context`, `adlc_find_code`, `adlc_get_dependencies` | get the same `context.md` as every agent                |
+
+A step can come with a file `context.md`: the code, tests and decisions that most likely matter for its task. ADLC compares
+each file in it with the one on your computer. When yours is another one, the file says so and has your lines. Making it
+takes ten seconds at most. Without it the step starts anyway, and the page of the run says why.
 
 Only Claude Code is known to read the list of tools again when it changes, and only with the newer MCP protocol. All other
 agents get every group from the start. An answer with more than 30,000 characters is cut, and says how to get the rest.

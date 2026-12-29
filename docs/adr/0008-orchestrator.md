@@ -91,6 +91,23 @@ Paths are below `v2/services/orchestrator/app/`.
 - **A loop ends by a condition.** The variable of a gate counts its `attempt`, from 1. The template "Implement, test and
   fix" uses it: after three fixes a person decides. `maxSteps` still ends every loop.
 
+### Context packages
+
+Added with [#167](https://github.com/Rajnish-J/ADLC/issues/167).
+
+- **The orchestrator says what for, the gateway makes it.** An assignment has `context: {purpose, budget}`: planning, doing
+  or reviewing, from the stage and the phase of the step. The code index is in the gateway, so the window asks there for
+  the package, at `POST /projects/:key/runs/:id/context`. Giving out a step does not wait for it.
+- **The step never waits for long.** The window gives it ten seconds. When there is none, the step starts without it, and an
+  event `context.missing` says why. Otherwise `context.given` names the package.
+- **The window checks the files.** The platform knows the last sync, not what is on the computer. The window compares the
+  Git hash of each file, takes changed lines from the disk, and says so in the file.
+- **Every harness gets the same file,** next to the step: `.adlc/runs/<run>/<assignment>/context.md`. Those with tools can
+  ask for more with the group `context`.
+- **A step can have a size of its own, or none** (`context` on an agent step: `auto`, `off` or a number of tokens). With `off`
+  its tools refuse too, so that runs with and without context can be compared. A project can switch it off for all steps.
+- **Workflows from before** have no such setting and count as `auto`.
+
 ### Diagnoses
 
 Added with [#157](https://github.com/Rajnish-J/ADLC/issues/157), in `diagnosis/`.

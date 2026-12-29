@@ -9,8 +9,10 @@ import {
   evidenceSettingsOf,
   isExtendedEvidence,
   ReportChangesInputSchema,
+  StepContextInputSchema,
   TestReportSchema,
   type ChatStreamEvent,
+  type ContextPackageWithTexts,
   type DebugSessionDetail,
   type EvidenceBatch,
   type PlatformEvent,
@@ -134,6 +136,8 @@ export async function startPlatform() {
     changes: [] as ReportChangesInput[],
     /** Each test run that was taken. */
     testRuns: [] as TestReport[],
+    /** The context package of each step. Without one, the code is not in the index. */
+    context: null as ContextPackageWithTexts | null,
     debugSessions: [] as DebugSessionDetail[],
     /** Tells everybody who listens. */
     tell: (event: PlatformEvent) => {
@@ -205,6 +209,7 @@ type FakePlatform = Pick<
   | 'evidence'
   | 'changes'
   | 'testRuns'
+  | 'context'
   | 'debugSessions'
   | 'projects'
 >
@@ -279,7 +284,7 @@ function workspaceAnswer(
   const sessionId = /^\/debug\/sessions\/([\w-]+)$/.exec(inProject)?.[1]
   if (sessionId) return platform.debugSessions.find(({ session }) => session.id === sessionId)
   const [, runId, action = '', assignmentId = ''] =
-    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments|evidence|changes|test-runs)(?:\/([\w-]+)\/submit)?)?$/.exec(
+    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments|evidence|changes|test-runs|context)(?:\/([\w-]+)\/submit)?)?$/.exec(
       inProject,
     ) ?? []
   const run = runs.find((one) => one.run.id === runId)
@@ -287,6 +292,11 @@ function workspaceAnswer(
   const { clientId = '', harness = '' } = body as { clientId?: string; harness?: string }
   if (action === 'claim') return run.claim(clientId)
   if (action === 'next') return run.next(clientId, harness)
+  if (action === 'context') {
+    StepContextInputSchema.parse(body)
+    if (!platform.context) throw new PlatformError('unexpected', 'There is no index yet.', 'code_not_indexed')
+    return platform.context
+  }
   if (action === 'evidence') {
     const batch = EvidenceBatchSchema.parse(body)
     const settings = platform.projects.find(({ project }) => project.key === run.projectKey)!.project.settings

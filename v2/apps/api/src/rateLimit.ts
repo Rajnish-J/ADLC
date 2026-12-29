@@ -28,6 +28,8 @@ export const ROUTE_LIMITS = {
   diagnosis: { max: 30, seconds: 10 * MINUTE },
   /** The AI provider makes a vector of the text. */
   memory: { max: 60, seconds: MINUTE },
+  /** A search through the code of a project. The AI provider can make a vector of the task. */
+  context: { max: 60, seconds: MINUTE },
 } as const satisfies Record<string, Limit>
 
 /** Per person, for all routes together. */

@@ -51,10 +51,12 @@ const PLACE_MIN = 0.5
 const REASONS_MAX = 3
 /** A file that scores less than this part of the best one is not missed when it is left out. */
 const MISSED = 0.1
+/** The first line of a place without a symbol. */
+const SIGNATURE_MAX = 200
 /** A name that so many files define does not say which one is meant. */
 const SAME_NAME_MAX = 3
 
-interface Place {
+export interface Place {
   file: FileContent
   symbol: SymbolRead | null
   startLine: number
@@ -155,14 +157,7 @@ export async function pack(
     })
     const lines = file.text.split('\n')
     let [startLine, endLine] = [place.startLine, place.endLine]
-    let text =
-      symbol?.signature ??
-      lines
-        .slice(startLine - 1, endLine)
-        .find((line) => line.trim() !== '')
-        ?.trim()
-        .slice(0, 200) ??
-      ''
+    let text = signatureOf(place)
     if (how === 'code') {
       if (taken.some((one) => one !== known && one.start <= endLine && one.end >= startLine)) return false
       // A short place says it all in one line already.
@@ -253,6 +248,13 @@ export async function pack(
   }
 }
 
+/** The signature of a symbol, or the first line that says something. */
+export function signatureOf({ file, symbol, startLine, endLine }: Place): string {
+  if (symbol) return symbol.signature
+  const lines = file.text.split('\n').slice(startLine - 1, endLine)
+  return (lines.find((line) => line.trim() !== '') ?? '').trim().slice(0, SIGNATURE_MAX)
+}
+
 function symbolAt(file: FileContent, name: string): Place | null {
   const symbol = file.symbols.find((one) => nameOf(one) === name)
   return symbol ? { file, symbol, startLine: symbol.startLine, endLine: symbol.endLine, score: 1 } : null
@@ -267,7 +269,7 @@ function scoreOf(text: string, name: string, weights: ReadonlyMap<string, number
 }
 
 /** The places of a file, best first: its symbols, or its pieces when it has none. */
-function placesOf(
+export function placesOf(
   file: FileContent,
   ranked: RankedFile | undefined,
   weights: ReadonlyMap<string, number>,
@@ -315,7 +317,7 @@ function bestPart(file: FileContent, { startLine, endLine }: Place, weights: Rea
 
 const quote = (words: string[]) => words.map((word) => `"${word}"`).join(', ')
 
-function reasonsOf(ranked: RankedFile | undefined, place: Place, task: TaskWords, isPinned: boolean) {
+export function reasonsOf(ranked: RankedFile | undefined, place: Place, task: TaskWords, isPinned: boolean) {
   const found = ranked?.found ?? []
   const reasons: string[] = isPinned ? ['pinned for this story'] : []
   const lines = place.file.text.split('\n').slice(place.startLine - 1, place.endLine)

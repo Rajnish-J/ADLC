@@ -194,6 +194,7 @@ def test_a_step_is_planned_and_executed_through_its_assignments(database: str) -
             changed = submit(runner, project.user_id, run_id, plan["id"], WINDOW, {"plan": "Other"})
             assert await refusal(changed) == (409, "already_submitted")
 
+            assert plan["context"] == {"purpose": "plan", "budget": None}
             assert "toolGroups" not in plan
             commands = '[{"name": "Unit tests", "runner": "vitest", "command": "npm test"}]'
             await project.execute(f"""UPDATE projects SET settings = '{{"testing": {{"commands": {commands}}}}}'""")
@@ -204,6 +205,7 @@ def test_a_step_is_planned_and_executed_through_its_assignments(database: str) -
             await runner.idle()
             execute = (await take(project, runner, run_id))["assignment"]
             assert (execute["phase"], execute["approvedPlan"]) == ("execute", "Do it")
+            assert execute["context"]["purpose"] == "plan"  # The planner designs, also when it does its work.
             assert execute["toolGroups"] == ["run", "memory", "debug"]  # The project says how it is tested.
             await hand_in(project, runner, run_id, execute["id"], DONE_WORK)
 

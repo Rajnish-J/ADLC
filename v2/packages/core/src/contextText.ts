@@ -30,6 +30,8 @@ export interface ContextText {
   byMeaning: boolean
   pieces: readonly ContextPieceText[]
   leftOut: number
+  /** Where the reader works, when that is a folder in the repository, such as `web/`. */
+  folder?: string | undefined
 }
 
 const GROUPS = {
@@ -40,7 +42,7 @@ const GROUPS = {
 } as const
 
 /** What the parts around the pieces take, at most. */
-export const CONTEXT_FRAME_TOKENS = 300
+export const CONTEXT_FRAME_TOKENS = 350
 
 /** A fence that the text cannot end. */
 function fenced(text: string, path: string): string {
@@ -61,7 +63,20 @@ export function renderPiece({ place, name, reasons, text, signatureOnly, note }:
   return [`### ${title}`, why, ...said, fenced(text, place?.path ?? 'memory.md')].join('\n')
 }
 
-export function renderContext({ title, budget, branch, commitSha, byMeaning, pieces, leftOut }: ContextText): string {
+/** The index knows a file by its path in the repository. */
+export const pathsStartAt = (folder: string) =>
+  `Paths start at the root of the repository. The open folder is ${oneLine(folder)} in it.`
+
+export function renderContext({
+  title,
+  budget,
+  branch,
+  commitSha,
+  byMeaning,
+  pieces,
+  leftOut,
+  folder,
+}: ContextText): string {
   const parts = [
     `# Context for ${oneLine(title)}`,
     `${pieces.length} pieces for ${budget} tokens, from the branch ${branch} at ${commitSha.slice(0, 12)}. ADLC chose them: ` +
@@ -72,7 +87,9 @@ export function renderContext({ title, budget, branch, commitSha, byMeaning, pie
     const own = pieces.filter((piece) => piece.group === group)
     if (own.length > 0) parts.push(`## ${heading}`, ...own.map(renderPiece))
   }
-  if (leftOut > 0) parts.push(`Left out for size: ${leftOut} files. Ask with the tool adlc_get_context.`)
+  if (leftOut > 0)
+    parts.push(`Left out for size: ${leftOut} files. The tool adlc_get_context finds more, if you have it.`)
+  if (folder) parts.push(pathsStartAt(folder))
   if (!byMeaning) parts.push('Found by words, names and relations. The search by meaning was off.')
   return `${parts.join('\n\n')}\n`
 }

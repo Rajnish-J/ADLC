@@ -67,12 +67,27 @@ function summaryOf(item: EvidenceItem): string | null {
   return null
 }
 
+const FACTS = [
+  'durationMs',
+  'exitCode',
+  'result',
+  'level',
+  'change',
+  'status',
+  'purpose',
+  'packageId',
+  'pieces',
+  'tokens',
+  'changed',
+  'reason',
+] as const
+
 /** An item as the orchestrator stores it, without secrets. */
 export function toStoredEvent(sent: EvidenceItem) {
   const item = redactEvidence(sent)
   const { id, at, type, stepId = null, agentName = null } = item
   const facts: Record<string, unknown> = {}
-  for (const name of ['durationMs', 'exitCode', 'result', 'level', 'change', 'status'] as const) {
+  for (const name of FACTS) {
     const value = (item as Partial<Record<typeof name, unknown>>)[name]
     if (value !== undefined) facts[name] = value
   }

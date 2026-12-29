@@ -6,6 +6,7 @@ import {
   type RunChanges,
   type RunDetail,
   type RunStep,
+  type StepContext,
   type Story,
 } from '@adlc/contracts'
 import Link from 'next/link.js'
@@ -21,7 +22,7 @@ import { INSIGHTS } from '../../../insights.ts'
 import { Part } from '../../../stories/[number]/Part.tsx'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { LongText } from './LongText.tsx'
-import { describeChange, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
+import { describeChange, describeContext, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
 import { WhyItFailed } from './WhyItFailed.tsx'
 
 interface RunViewProps {
@@ -38,7 +39,7 @@ interface RunViewProps {
 const nameOf = (step: RunStep) => step.label || step.nodeId
 
 export function RunView({ projectKey, actor, detail, story, members, debugSessions }: RunViewProps) {
-  const { run, steps, events, eventsTruncated, evaluations, changes } = detail
+  const { run, steps, events, eventsTruncated, evaluations, changes, contexts } = detail
   const names = new Map(members.map(({ user }) => [user.id, user.displayName]))
   const personOf = (id: string | null) => (id && names.get(id)) || 'someone who is not a member now'
   const pending = run.pendingApproval
@@ -98,7 +99,12 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
               <ol className="divide-y divide-border/60">
                 {steps.map((step) => (
                   <li key={step.stepId} className="space-y-2 py-3 first:pt-0 last:pb-0">
-                    <Step step={step} status={statusOf(step)} personOf={personOf} />
+                    <Step
+                      step={step}
+                      status={statusOf(step)}
+                      personOf={personOf}
+                      contexts={contexts.filter(({ stepId }) => stepId === step.stepId)}
+                    />
                   </li>
                 ))}
               </ol>
@@ -215,9 +221,10 @@ interface StepProps {
   step: RunStep
   status: NodeStatus
   personOf: (id: string | null) => string
+  contexts: StepContext[]
 }
 
-function Step({ step, status, personOf }: StepProps) {
+function Step({ step, status, personOf, contexts }: StepProps) {
   const { approval, skills, skillsUsed, changedFiles } = step
   const used = new Set(skillsUsed.map(({ slug }) => slug))
   const facts = [
@@ -257,6 +264,11 @@ function Step({ step, status, personOf }: StepProps) {
           ))}
         </p>
       )}
+      {contexts.map((context) => (
+        <p key={context.purpose} className="text-sm break-words text-muted-foreground">
+          {describeContext(context)}
+        </p>
+      ))}
       {step.plan && <LongText label="Plan" text={step.plan} />}
       {step.output && <LongText label="Output" text={step.output} />}
       {changedFiles.length > 0 && (

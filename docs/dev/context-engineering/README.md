@@ -84,3 +84,47 @@ The search asks its questions through one small interface (`context/store.ts`). 
 tests and the measurements answer from memory with the same rules, so they need no database.
 
 With 10,000 files, ranking and filling took about 0.2 s without the time in Postgres, which was not measured.
+
+## In a run
+
+```mermaid
+sequenceDiagram
+  participant O as Orchestrator
+  participant A as API
+  participant W as VS Code window
+  participant G as Coding agent
+  W->>A: Next step?
+  A->>O: Next step?
+  O-->>W: Step, with what its context is for
+  W->>A: Package for this step
+  A-->>W: Places, reasons and code
+  W->>W: Compare with the files on the disk
+  W->>G: Step, and context.md
+  G->>W: adlc_find_code, when it needs more
+```
+
+- **Every agent gets the same file.** Those with step files get it as well.
+- **A file that changed on the computer** is marked, and has its lines from the disk. A file that is not there is named
+  without its code.
+- **A step does not wait long.** After ten seconds it starts without the file. The page of the run says why: *not in the
+  index yet*, *too slow*, *not reachable* or *failed*.
+- **The open folder can be a part of the repository.** Paths then still start at the root of the repository, and the file
+  says so.
+
+| Tool | Answers |
+|---|---|
+| `adlc_get_context` | What matters for a question, up to 10,000 tokens |
+| `adlc_find_code` | Where something is: by name, by words, or by meaning if that is on |
+| `adlc_get_dependencies` | What uses a place, what it uses, its tests, and what changes with it |
+
+### Settings
+
+| Where | What | Who |
+|---|---|---|
+| Agent step in a workflow | *Context*: automatic, a size of its own, or off | Who may edit workflows |
+| Project | On or off, the size, folders to leave out | Owner and leads |
+| Project | Code to the AI provider | Owner |
+| Story | Places to pin or to leave out | Who may edit the story |
+
+Every member can search and try packages, as in the code browser. A package that somebody tried is deleted after 30 days.
+The one of a step stays as long as its run.

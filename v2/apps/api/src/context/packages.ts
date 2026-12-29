@@ -8,7 +8,7 @@ import {
   type ContextSearch,
   type ContextSettings,
 } from '@adlc/contracts'
-import { and, asc, desc, eq, isNotNull } from 'drizzle-orm'
+import { and, asc, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { AiError, type AiClient } from '../ai/client.js'
 import type { Db } from '../db/client.js'
 import {
@@ -33,6 +33,8 @@ const MEMORY_QUERY_MAX = 1_000
 const EMBEDDED_MAX = 8_000
 const EMBED_TIMEOUT_MS = 5_000
 const MEMORY_ITEMS = 5
+/** How long a package is kept that no step got. */
+const TRIED_DAYS = 30
 
 type ProjectRow = typeof projects.$inferSelect
 export type PackageRow = typeof contextPackages.$inferSelect
@@ -161,6 +163,12 @@ export async function makePackage(
       set: { ...values, createdAt: new Date() },
     })
     .returning()
+  if (!run) {
+    const old = lt(contextPackages.createdAt, sql`now() - make_interval(days => ${TRIED_DAYS}::int)`)
+    await db
+      .delete(contextPackages)
+      .where(and(eq(contextPackages.projectId, project.id), isNull(contextPackages.runId), old))
+  }
   return { package: toContextPackage(row!, story), texts }
 }
 

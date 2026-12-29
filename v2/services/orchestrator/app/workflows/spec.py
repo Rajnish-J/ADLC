@@ -15,6 +15,7 @@ Slug = Annotated[str, StringConstraints(max_length=100, pattern=r"^[a-z0-9][a-z0
 HarnessId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
 SdlcStep = Literal["design", "implement", "review", "release"]
 GateTests = Literal["required", "advisory", "only"]
+StepContext = Literal["auto", "off"] | Annotated[int, Field(ge=1_000, le=32_000)]
 Branch = Literal["IF", "ELSE_IF", "ELSE"]
 Variable = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 NodeId = Annotated[str, StringConstraints(min_length=1, max_length=200)]
@@ -60,6 +61,8 @@ class AgentData(SpecModel):
     """The harness this step must run in. None means the harness of the run."""
     require_plan_approval: bool = True
     sdlc_step: SdlcStep | None = None
+    context: StepContext = "auto"
+    """Whether the step gets a context package. A number is a budget of its own, in tokens."""
     output_var: Variable | None = None
 
 

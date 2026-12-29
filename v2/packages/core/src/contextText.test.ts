@@ -83,6 +83,7 @@ describe('a context package', () => {
       branch: 'b'.repeat(60),
       pieces,
       leftOut: 999,
+      folder: 'a/'.repeat(50),
       byMeaning: false,
     })
     const own = pieces.reduce((sum, piece) => sum + estimateTokens(`${renderPiece(piece)}\n\n`), 0)

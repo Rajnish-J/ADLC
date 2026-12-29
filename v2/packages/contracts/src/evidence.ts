@@ -2,6 +2,7 @@
 // it is kept is decided in docs/adr/0011-evidence-of-a-run.md.
 import { isPlainText, looksSecret, redactText } from '@adlc/core'
 import { z } from 'zod'
+import { ContextMissingSchema, ContextPurposeSchema } from './codeContext.js'
 import { ChangedFileSchema, FileChangeStatusSchema, RunClientIdSchema, RunCommitSchema } from './runs.js'
 
 /** `basic`: only facts. `extended`: also command lines, output, logs and what the browser reports. */
@@ -50,6 +51,8 @@ const content = {
   /** There was content, but it was not sent: no text, or from a file that usually holds secrets. */
   contentWithheld: z.literal(true).optional(),
 }
+
+const contextCount = z.int().nonnegative().max(1_000_000)
 
 const tool = { ...about, tool: text(200), path: text(1_000).optional(), durationMs: duration }
 
@@ -105,6 +108,22 @@ export const EvidenceItemSchema = z.discriminatedUnion('type', [
   // The person stopped the recording for a while. What happened in between is not known.
   z.strictObject({ type: z.literal('capture.paused'), ...about }),
   z.strictObject({ type: z.literal('capture.resumed'), ...about }),
+  // What the platform prepared for a step, or why the step started without it.
+  z.strictObject({
+    type: z.literal('context.given'),
+    ...about,
+    purpose: ContextPurposeSchema,
+    packageId: z.uuid(),
+    pieces: contextCount,
+    tokens: contextCount,
+    changed: contextCount,
+  }),
+  z.strictObject({
+    type: z.literal('context.missing'),
+    ...about,
+    purpose: ContextPurposeSchema,
+    reason: ContextMissingSchema,
+  }),
 ])
 export type EvidenceItem = z.infer<typeof EvidenceItemSchema>
 

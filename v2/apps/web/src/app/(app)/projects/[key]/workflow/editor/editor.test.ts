@@ -72,7 +72,16 @@ describe('the settings', () => {
   it.each([
     [
       'agent',
-      ['Agent', 'Harness', 'Skills', 'A person approves the plan first', 'Stage', 'Save the result as', 'Leads to'],
+      [
+        'Agent',
+        'Harness',
+        'Skills',
+        'A person approves the plan first',
+        'Stage',
+        'Context',
+        'Save the result as',
+        'Leads to',
+      ],
     ],
     ['gate', ['Stage', 'Tests', 'Save the result as', 'Leads to']],
     ['approval', ['Question', 'Save the result as']],
@@ -86,6 +95,19 @@ describe('the settings', () => {
     const html = inspect(spec, { nodeId: id })
     for (const text of ['Label', 'Delete step', ...texts]) expect(html).toContain(text)
     if (kind === 'goto' || kind === 'end') expect(html).not.toContain('Leads to')
+  })
+
+  it('asks for the size of the context only when the step has one of its own', () => {
+    const { spec, id } = addNode(blankWorkflow(), 'agent', 'start')
+    const withContext = (context: unknown) =>
+      inspect(
+        updateNode(spec, id, (one) => ({ ...one, data: { ...one.data, context } }) as WorkflowNode),
+        {
+          nodeId: id,
+        },
+      )
+    expect(withContext(4_000)).toContain('Size of the context in tokens')
+    for (const context of ['auto', 'off']) expect(withContext(context)).not.toContain('Size of the context')
   })
 
   it('has no stage for a gate that looks at the tests only', () => {
