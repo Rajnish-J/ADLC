@@ -2,7 +2,7 @@
 issue: 157
 title: "[Debug] Diagnosis graph in the orchestrator"
 url: https://github.com/Rajnish-J/ADLC/issues/157
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"

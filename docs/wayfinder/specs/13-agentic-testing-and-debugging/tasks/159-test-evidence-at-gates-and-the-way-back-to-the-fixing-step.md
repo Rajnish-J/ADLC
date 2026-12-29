@@ -2,7 +2,7 @@
 issue: 159
 title: "[Debug] Test evidence at gates and the way back to the fixing step"
 url: https://github.com/Rajnish-J/ADLC/issues/159
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"

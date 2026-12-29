@@ -2,7 +2,7 @@
 issue: 154
 title: "[Debug] Research test reports and evidence sources"
 url: https://github.com/Rajnish-J/ADLC/issues/154
-state: open
+state: closed
 labels: [wayfinder:research]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"

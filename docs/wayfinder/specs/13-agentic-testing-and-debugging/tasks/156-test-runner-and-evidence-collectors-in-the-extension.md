@@ -2,7 +2,7 @@
 issue: 156
 title: "[Debug] Test runner and evidence collectors in the extension"
 url: https://github.com/Rajnish-J/ADLC/issues/156
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"

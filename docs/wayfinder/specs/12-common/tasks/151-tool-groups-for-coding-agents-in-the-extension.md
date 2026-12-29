@@ -36,11 +36,11 @@ As a developer, I want my coding agent to get just the platform tools a step nee
 
 ## Acceptance criteria
 
-- [ ] The five existing tools behave as before, and their tests pass unchanged.
-- [ ] A step gets the groups of its assignment and no others.
-- [ ] A long answer is cut at the limit and says how to get the rest.
-- [ ] A step-file agent finds the prepared files, named in its instructions.
-- [ ] The server still listens on `127.0.0.1` only, with a secret for each agent.
+- [x] The five existing tools behave as before, and their tests pass unchanged.
+- [x] A step gets the groups of its assignment and no others.
+- [x] A long answer is cut at the limit and says how to get the rest.
+- [x] A step-file agent finds the prepared files, named in its instructions.
+- [x] The server still listens on `127.0.0.1` only, with a secret for each agent.
 
 ## Notes
 

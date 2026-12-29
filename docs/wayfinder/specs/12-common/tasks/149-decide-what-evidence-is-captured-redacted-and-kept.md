@@ -44,9 +44,9 @@ Decided by the owner on 2026-12-29.
 
 ## Acceptance criteria
 
-- [ ] An ADR in `docs/adr/` records the decision, with the table above in its final form.
-- [ ] [The threat model](https://github.com/Rajnish-J/ADLC/blob/develop/docs/THREAT_MODEL.md) names captured evidence as something to protect.
-- [ ] The other specs of #147 [Plan] Agent development intelligence: five features on top of v2 need no further privacy decisions.
+- [x] An ADR in `docs/adr/` records the decision, with the table above in its final form.
+- [x] [The threat model](https://github.com/Rajnish-J/ADLC/blob/develop/docs/THREAT_MODEL.md) names captured evidence as something to protect.
+- [x] The other specs of #147 [Plan] Agent development intelligence: five features on top of v2 need no further privacy decisions.
 
 ## Notes
 

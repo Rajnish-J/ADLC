@@ -2,7 +2,7 @@
 issue: 158
 title: "[Debug] Debug endpoints and tools for coding agents"
 url: https://github.com/Rajnish-J/ADLC/issues/158
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"

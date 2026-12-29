@@ -2,7 +2,7 @@
 issue: 160
 title: "[Debug] Similar failures and flaky tests"
 url: https://github.com/Rajnish-J/ADLC/issues/160
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"

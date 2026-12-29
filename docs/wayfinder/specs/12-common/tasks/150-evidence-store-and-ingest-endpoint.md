@@ -39,15 +39,15 @@ As a developer, I want what happens during a run to be stored safely and in orde
 
 ## Acceptance criteria
 
-- [ ] A batch is stored in order, and the same batch sent twice adds nothing.
-- [ ] Only the window that claimed the run can send evidence, and not after access was lost.
-- [ ] Known shapes of secrets are redacted on both sides, with tests that share one list of cases.
-- [ ] Content above the limit is cut and marked as cut.
-- [ ] Expired content is deleted and its event still reads well.
-- [ ] Projects that exist and new projects both have the default setting, without a step by a person.
-- [ ] A project with capture off refuses everything that is not always captured.
-- [ ] An owner deletes the evidence of a run. The run stays, says that its evidence was deleted, and the audit log says by whom. A lead cannot do it.
-- [ ] The schema parity test and the API reference are up to date.
+- [x] A batch is stored in order, and the same batch sent twice adds nothing.
+- [x] Only the window that claimed the run can send evidence, and not after access was lost.
+- [x] Known shapes of secrets are redacted on both sides, with tests that share one list of cases.
+- [x] Content above the limit is cut and marked as cut.
+- [x] Expired content is deleted and its event still reads well.
+- [x] Projects that exist and new projects both have the default setting, without a step by a person.
+- [x] A project with capture off refuses everything that is not always captured.
+- [x] An owner deletes the evidence of a run. The run stays, says that its evidence was deleted, and the audit log says by whom. A lead cannot do it.
+- [x] The schema parity test and the API reference are up to date.
 
 ## Notes
 

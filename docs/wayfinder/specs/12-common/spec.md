@@ -61,17 +61,17 @@ Everything here is about a run. Evidence belongs to a run and, where known, to a
 
 ## Acceptance criteria
 
-- [ ] An ADR says what is captured, what is redacted, who may see it and when it is deleted.
-- [ ] Evidence sent by the extension can be read back in order, and sending it twice changes nothing.
-- [ ] A step gets only the tool groups it needs.
-- [ ] Each of the five pages has a place in the navigation of every project, old or new, that works on a phone.
+- [x] An ADR says what is captured, what is redacted, who may see it and when it is deleted.
+- [x] Evidence sent by the extension can be read back in order, and sending it twice changes nothing.
+- [x] A step gets only the tool groups it needs.
+- [x] Each of the five pages has a place in the navigation of every project, old or new, that works on a phone.
 
 ## Tasks
 
-- [ ] #149 [Common] Decide what evidence is captured, redacted and kept
-- [ ] #150 [Common] Evidence store and ingest endpoint
-- [ ] #151 [Common] Tool groups for coding agents in the extension
-- [ ] #152 [Common] Navigation and page frame for the new project pages
+- [x] #149 [Common] Decide what evidence is captured, redacted and kept
+- [x] #150 [Common] Evidence store and ingest endpoint
+- [x] #151 [Common] Tool groups for coding agents in the extension
+- [x] #152 [Common] Navigation and page frame for the new project pages
 
 ## Risks and open questions
 

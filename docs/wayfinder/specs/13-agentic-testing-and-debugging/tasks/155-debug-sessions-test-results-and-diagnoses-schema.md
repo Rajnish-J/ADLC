@@ -2,7 +2,7 @@
 issue: 155
 title: "[Debug] Debug sessions, test results and diagnoses schema"
 url: https://github.com/Rajnish-J/ADLC/issues/155
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"

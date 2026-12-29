@@ -2,7 +2,7 @@
 issue: 161
 title: "[Debug] Debug page"
 url: https://github.com/Rajnish-J/ADLC/issues/161
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#153 [Spec] Agentic testing and debugging"
