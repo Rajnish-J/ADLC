@@ -159,6 +159,7 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
       'repository.linked': ({ values }) => `linked the repository ${text(values.owner)}/${text(values.name)}`,
       'repository.unlinked': () => 'unlinked the repository',
       'repository.sync_requested': (context) => `asked for a sync of the repository${branch(context)}`,
+      'repository.code_index_requested': () => 'asked for a new code index of the repository',
       'repository.synced': () => 'synced the repository',
       'repository.catalog_imported': (context) => `imported agents and skills${branch(context)}`,
       'code.committed': (context) => `committed${branch(context)}`,

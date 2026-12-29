@@ -1318,8 +1318,10 @@ export interface CodeFacts {
   reexports: { from: string; name: string; as: string }[]
   /** `on` is what a method is called on. `at` is the symbol the call is in, by its position. */
   calls: { name: string; on: string | null; at: number | null }[]
-  /** Addresses that the file answers. */
-  routes: { method: string; path: string; handler: string | null; at: number | null }[]
+  /** Imported names, and tables of this file, that are used without a call. */
+  uses: { name: string; at: number | null }[]
+  /** Addresses that the file answers. `handlers` are functions that it names, or calls in a function written in place. */
+  routes: { method: string; path: string; handlers: string[]; at: number | null }[]
 }
 
 /** A file that was read as code. What it holds is the same on every branch that has the blob, so it is read once. */

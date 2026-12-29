@@ -22438,13 +22438,13 @@ One step of a run changed.
 
 ### RepoChangedEventSchema
 
-The repository of a project was linked or unlinked, or a sync of it ended.
+The repository of a project was linked or unlinked, or a sync of it or a job of its code index ended.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `type` | `"repo.changed"` | yes |  |
 | `projectKey` | `string` | yes |  |
-| `action` | `string` | yes | What happened: linked, unlinked, synced or sync_failed. |
+| `action` | `string` | yes | What happened: linked, unlinked, synced, sync_failed, code_indexed or code_index_failed. |
 | `actorId` | `string (uuid) \| null` | yes | Null when the platform did it. |
 
 <details>

@@ -18,6 +18,7 @@
   "dependencies": {
     "@adlc/contracts": "*",
     "@adlc/core": "*",
+    "@vscode/tree-sitter-wasm": "^0.3.1",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
     "ignore": "^7.0.18",

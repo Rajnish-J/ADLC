@@ -69,7 +69,7 @@ beforeEach(async () => {
       .returning()
     const file = { repositoryId, sha: SHA }
     await db.insert(repoBlobs).values({ ...file, size: 5, content: 'Hello' })
-    const facts = { imports: [], reexports: [], calls: [], routes: [] }
+    const facts = { imports: [], reexports: [], calls: [], uses: [], routes: [] }
     await db.insert(codeBlobs).values({ ...file, language: 'typescript', facts, reader: 1 })
     const place = { ...file, position: 0, startLine: 1, endLine: 1 }
     await db
