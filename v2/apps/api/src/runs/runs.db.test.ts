@@ -572,6 +572,29 @@ const FACT = {
   exitCode: 1,
 }
 const batch = (...items: object[]) => ({ clientId: 'window-1234', items })
+/** News about evidence comes a moment later, so that of an earlier test can still arrive. */
+const eventsOf = (runId: string) => events.filter((event) => 'runId' in event && event.runId === runId)
+
+it('gives the evidence of a run back in order, with what became of its content', async () => {
+  const { id: runId } = await addRun()
+  const content = { status: 'expired', artifactId: null, kind: 'output', truncated: false }
+  const evidenceId = FACT.id
+  const at = new Date(FACT.at)
+  await api.db.insert(runEvents).values([
+    { runId, seq: 1, at, type: 'command.finished', summary: 'npm test', data: { exitCode: 1, content }, evidenceId },
+    // A clock that was set back does not change the order.
+    { runId, seq: 0, at: new Date(at.getTime() + 60_000), type: 'step.started' },
+  ])
+  const again = { runId, seq: 2, at, type: 'command.finished' as const, evidenceId }
+  await expect(api.db.insert(runEvents).values(again)).rejects.toThrow()
+
+  const detail = (await viewer.call('GET', `${RUNS}/${runId}`)).json()
+  expect(RunDetailSchema.parse(detail).events).toMatchObject([
+    { seq: 0, type: 'step.started' },
+    { seq: 1, type: 'command.finished', at: FACT.at, summary: 'npm test', data: { exitCode: 1, content } },
+  ])
+  expect(JSON.stringify(detail)).not.toContain(evidenceId)
+})
 
 it('takes evidence of a run from the person who has it, without secrets, and records nothing in the audit log', async () => {
   await api.db.update(projects).set({ settings: { evidenceCapture: 'extended', evidenceDays: 7 } })
@@ -598,7 +621,7 @@ it('takes evidence of a run from the person who has it, without secrets, and rec
     },
   })
   expect(calls[0]!.headers['x-adlc-user-id']).toBe(developer.id)
-  await vi.waitFor(() => expect(events).toMatchObject([{ action: 'evidence_added', runId: run.id }]), 3_000)
+  await vi.waitFor(() => expect(eventsOf(run.id)).toMatchObject([{ action: 'evidence_added' }]), 3_000)
   expect(await runActions()).toEqual([])
 })
 
@@ -638,7 +661,7 @@ it('lets an owner delete the evidence of a run, and records who did it', async (
   expect(await runActions()).toMatchObject([
     { action: 'run.evidence_deleted', targetType: 'run', targetId: run.id, actorId: owner.id },
   ])
-  expect(events).toMatchObject([{ type: 'run.changed', action: 'evidence_deleted', runId: run.id }])
+  expect(eventsOf(run.id)).toMatchObject([{ type: 'run.changed', action: 'evidence_deleted' }])
 
   // Deleting it again changes nothing.
   answer = { status: 200, body: '{"deleted":false}' }
