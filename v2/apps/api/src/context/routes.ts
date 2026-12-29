@@ -17,6 +17,7 @@ import {
   getContextStatus,
   getNeighbours,
   getPackage,
+  getQuality,
   listChoices,
   rebuildIndex,
   searchCode,
@@ -71,6 +72,8 @@ export async function contextRoutes(app: FastifyInstance, deps: ContextDeps): Pr
     const { key, id } = request.params
     return reply.code(201).send(await packageForStep(deps, callerOf(request), key, id, input, optionsOf(request)))
   })
+
+  app.get<ProjectRoute>(`${CONTEXT}/quality`, (request) => getQuality(db, request.me!, request.params.key))
 
   app.get<ProjectRoute>(`${CONTEXT}/choices`, (request) => {
     const { storyId } = parse(ContextChoiceListQuerySchema, request.query, 'Say which story.')

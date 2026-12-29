@@ -79,6 +79,7 @@ const FACTS = [
   'pieces',
   'tokens',
   'changed',
+  'folder',
   'reason',
 ] as const
 

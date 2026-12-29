@@ -9,6 +9,7 @@ import {
   CodeSearchResultSchema,
   ContextChoiceListSchema,
   ContextPackageWithTextsSchema,
+  ContextQualitySchema,
   contextSettingsOf,
   ContextStatusSchema,
   type ApiError,
@@ -24,6 +25,7 @@ import {
   contextPackages,
   projectRepositories,
   projects,
+  runEvents,
   runs,
   stepAssignments,
   stories,
@@ -331,6 +333,32 @@ describe('the context of a step', () => {
     const { package: made } = ContextPackageWithTextsSchema.parse(response.json())
     expect(made).toMatchObject({ purpose: 'review', budget: 2_000 })
     expect(JSON.stringify(made.pieces)).toContain('src/mail/newsletter.ts')
+  })
+
+  it('can be held against what the step opened and changed', async () => {
+    await addRun()
+    const { package: made } = ContextPackageWithTextsSchema.parse((await askForStep()).json())
+    const read = async () =>
+      ContextPackageWithTextsSchema.parse((await viewer.call('GET', `${CONTEXT}/packages/${made.id}`)).json())
+    // Until the window says that the step got it.
+    expect(await read()).not.toHaveProperty('uses')
+    const about = { runId, stepId: 'work-1', at: new Date() }
+    await api.db.insert(runEvents).values([
+      { ...about, seq: 1, type: 'context.given', data: { purpose: 'implement', packageId: made.id } },
+      { ...about, seq: 2, type: 'tool.called', tool: 'Read', path: 'src/jobs/queue.ts' },
+      { ...about, seq: 3, type: 'file.changed', path: 'src/payments/service.ts', data: { change: 'modified' } },
+    ])
+    const { uses } = await read()
+    const useOf = (path: string) =>
+      uses![made.pieces.findIndex((piece) => piece.type === 'code' && piece.path === path)]
+    expect(useOf('src/payments/service.ts')).toBe('changed')
+    expect(useOf('src/jobs/queue.ts')).toBe('opened')
+    const response = await viewer.call('GET', `${CONTEXT}/quality`)
+    const { weeks } = ContextQualitySchema.parse(response.json())
+    expect(weeks).toMatchObject([
+      { steps: 1, without: 0, changed: { files: 1, found: 1 }, given: { steps: 1, used: 2 }, notKnown: 0 },
+    ])
+    expect((await outsider.call('GET', `${CONTEXT}/quality`)).statusCode).toBe(404)
   })
 
   it('comes with the tools for it, unless the project switched it off', async () => {

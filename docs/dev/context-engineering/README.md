@@ -128,3 +128,54 @@ sequenceDiagram
 
 Every member can search and try packages, as in the code browser. A package that somebody tried is deleted after 30 days.
 The one of a step stays as long as its run.
+
+## How good it is
+
+### On changes with a known answer
+
+41 changes that were merged into this repository serve as tasks. The text of the issue is the task. The files that the change
+touched, as far as they were there before, are the answer. Everything is read from Git as it was before the change.
+
+```bash
+cd v2
+npm run context:eval                                # all of them, about 20 seconds, no database
+npm run context:eval -- --compare '{"often": 0}'    # with other numbers for the search
+npm run context:eval -- --embeddings                # also by meaning: sends this repository to the AI provider
+```
+
+Measured on 2026-12-29, for implementing with 8,000 tokens. The same command gives the same numbers again.
+
+| Search | Needed files found (recall) | Of the package needed (precision) | First needed file (1 is best) |
+|---|---|---|---|
+| Plain keyword search | 37.1% | 6.7% | 0.33 |
+| Packages without embeddings | 57.5% | 12.2% | 0.42 |
+| Packages with embeddings | not measured | | |
+
+| Without embeddings | Needed files found | With keywords only |
+|---|---|---|
+| Implementing, 4,000 tokens | 42.1% | 28.3% |
+| Implementing, 8,000 tokens | 57.5% | 37.1% |
+| Implementing, 16,000 tokens | 73.7% | 49.2% |
+| Planning, 8,000 tokens | 63.0% | 41.7% |
+
+- **The goal of 80% is not reached.** With twice the default size it is 73.7%. Many of these changes are large and touch
+  files that nothing in the issue points to. The tools for more context are there for the rest.
+- **The numbers of the search were chosen on the same changes,** so a new repository can see lower ones.
+- **Precision counts the files that had to change.** A file that is only good to know counts as not needed.
+
+A test (`evaluation.test.ts`) measures nine of the changes in every pull request. It fails when the search finds clearly
+fewer files than before.
+
+### In real runs
+
+`GET /projects/:key/context/quality` has the numbers of the last 12 weeks, made from the evidence of the runs:
+
+| Number | From | For which agents |
+|---|---|---|
+| Changed files that were in the package | What Git finds after a step | All |
+| Files in the package that were opened or changed | The tools that the agent reports | Claude Code |
+| Steps that started without a package | The window | All |
+
+An agent that does not tell what it opens counts as *not known*, never as *not used*. So does a run whose recording was
+paused. An agent can also use a piece without opening the file, because the code is in `context.md`. So *not opened* does not
+mean *of no use*.

@@ -4,12 +4,8 @@ import type { Db } from '../db/client.js'
 import { codeBlobs, codeChunks, codeEdges, codeSymbols, repoBlobs, repoFiles } from '../db/schema.js'
 import { EDGE_FIELDS, indexable } from './indexer.js'
 import type { CodeStore, FileHit } from './store.js'
-import { NAME_WEIGHT, OTHER_PIECES, TEXT_WEIGHT } from './store.js'
+import { MIN_SIMILARITY, NAME_WEIGHT, OTHER_PIECES, PIECES_PER_FILE, TEXT_WEIGHT } from './store.js'
 
-/** Less alike than this is not related. */
-const MIN_SIMILARITY = 0.3
-/** Pieces that the search by meaning looks at for each file it is asked for. */
-const PIECES_PER_FILE = 3
 /** One file such as a generated client can have relations with every other. */
 const EDGES_MAX = 20_000
 

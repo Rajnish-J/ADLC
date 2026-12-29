@@ -12,6 +12,7 @@ import {
   type CodeSearchResult,
   type ContextChoiceList,
   type ContextPackageWithTexts,
+  type ContextQuality,
   type ContextSettings,
   type ContextStatus,
   type MakeContextInputSchema,
@@ -52,6 +53,7 @@ import {
   type PackageRow,
 } from './packages.js'
 import { aroundPlace, findCode, symbolsOf } from './search.js'
+import { qualityOfProject, useEventsOf, useOfPiece, usesOf } from './usage.js'
 
 const JOBS_LISTED = 20
 
@@ -209,11 +211,23 @@ export async function getPackage(db: Db, me: Me, key: string, id: string): Promi
         .where(and(eq(contextPackages.id, id), eq(contextPackages.projectId, project.id)))
     : []
   if (!row) throw notFound('There is no such context package.')
-  const [story, texts] = await Promise.all([
+  const [story, texts, events] = await Promise.all([
     row.storyId ? storyKey(db, project, row.storyId) : null,
     textsOf(db, project.id, row),
+    row.runId ? useEventsOf(db, [row.runId]) : [],
   ])
-  return { package: toContextPackage(row, story), texts }
+  const read = { package: toContextPackage(row, story), texts }
+  // Before the window says that the step got it, nothing is known at all.
+  const isGiven = events.some(({ type, stepId }) => type === 'context.given' && stepId === row.stepId)
+  if (!row.runId || !row.stepId || !isGiven) return read
+  const use = usesOf(events)(row.runId, row.stepId)
+  return { ...read, uses: row.pieces.map((piece) => useOfPiece(use, piece)) }
+}
+
+/** How good the packages of real runs were, by week. */
+export async function getQuality(db: Db, me: Me, key: string): Promise<ContextQuality> {
+  const { project } = await loadProjectAccess(db, me, key)
+  return { weeks: await qualityOfProject(db, project.id) }
 }
 
 /** The texts of a stored package, as far as they are still there. */

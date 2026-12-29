@@ -18541,6 +18541,34 @@ The body of POST /projects/:key/context/packages: what somebody would get for a 
 
 </details>
 
+### CONTEXT_USES
+
+What a step did with a file of its package. `not_known`: its agent does not tell what it opens.
+
+Values: `changed`, `opened`, `not_opened`, `not_known`
+
+### ContextUseSchema
+
+Type: `"changed" | "opened" | "not_opened" | "not_known"`
+
+<details>
+<summary>JSON Schema of ContextUseSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "changed",
+    "opened",
+    "not_opened",
+    "not_known"
+  ]
+}
+```
+
+</details>
+
 ### ContextPackageWithTextsSchema
 
 A package with its texts, which are not stored with it.
@@ -18549,6 +18577,7 @@ A package with its texts, which are not stored with it.
 | --- | --- | --- | --- |
 | `package` | `object` | yes |  |
 | `texts` | `(string \| null)[]` | yes | The text of each piece, in the same order. Null when it is gone: an old commit, or a deleted memory. |
+| `uses` | `("changed" \| "opened" \| "not_opened" \| "not_known")[]` | no | What the step did with each piece, in the same order. Left out for a package that no run used yet. |
 
 <details>
 <summary>JSON Schema of ContextPackageWithTextsSchema</summary>
@@ -18837,6 +18866,18 @@ A package with its texts, which are not stored with it.
           "null"
         ]
       }
+    },
+    "uses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "changed",
+          "opened",
+          "not_opened",
+          "not_known"
+        ]
+      }
     }
   },
   "required": [
@@ -18962,6 +19003,217 @@ What the window that has the run says about the package of a step.
     "tokens",
     "changed",
     "missing"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ContextQualityWeekSchema
+
+The numbers of one week. A share is `found` of `files`, and there is none when `files` is 0.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `week` | `string (date)` | yes | Its Monday, in UTC. |
+| `steps` | `integer` | yes | Steps with a package. |
+| `without` | `integer` | yes | Steps that started without one, although they should have had one. |
+| `changed` | `object` | yes | Files that the steps changed and that were there before, and how many of them were in the package. |
+| `given` | `object` | yes | Files in the packages, and how many of them were opened or changed. Only of steps where that is known. |
+| `notKnown` | `integer` | yes | Steps whose agent does not tell what it opens, or whose recording was paused. |
+
+<details>
+<summary>JSON Schema of ContextQualityWeekSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "week": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+    },
+    "steps": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "without": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "changed": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "found": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "files",
+        "found"
+      ],
+      "additionalProperties": false
+    },
+    "given": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "used": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "steps",
+        "files",
+        "used"
+      ],
+      "additionalProperties": false
+    },
+    "notKnown": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "week",
+    "steps",
+    "without",
+    "changed",
+    "given",
+    "notKnown"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ContextQualitySchema
+
+The answer of GET /projects/:key/context/quality: the last weeks, oldest first.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `weeks` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ContextQualitySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "weeks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "without": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "changed": {
+            "type": "object",
+            "properties": {
+              "files": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "found": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "files",
+              "found"
+            ],
+            "additionalProperties": false
+          },
+          "given": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "used": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "steps",
+              "files",
+              "used"
+            ],
+            "additionalProperties": false
+          },
+          "notKnown": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "week",
+          "steps",
+          "without",
+          "changed",
+          "given",
+          "notKnown"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "weeks"
   ],
   "additionalProperties": false
 }
@@ -25725,6 +25977,11 @@ Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
         }
       },
       "required": [
@@ -26424,6 +26681,11 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000
+              },
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
               }
             },
             "required": [

@@ -117,6 +117,8 @@ export const EvidenceItemSchema = z.discriminatedUnion('type', [
     pieces: contextCount,
     tokens: contextCount,
     changed: contextCount,
+    /** Where the open folder is in the repository, such as `web/`. The paths of the other events start there. */
+    folder: text(1_000).optional(),
   }),
   z.strictObject({
     type: z.literal('context.missing'),

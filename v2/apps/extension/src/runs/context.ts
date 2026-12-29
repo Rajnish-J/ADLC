@@ -334,7 +334,16 @@ export class CodeContext implements ContextActions {
     const file = contextFileOf(run.id, assignmentId)
     await ignoreRunsFolder(folder)
     await folder.write(file, render(story ?? 'this step', made, now, prefix))
-    return { file, facts: { packageId, pieces: now.pieces.length, tokens, changed: now.changed } }
+    return {
+      file,
+      facts: {
+        packageId,
+        pieces: now.pieces.length,
+        tokens,
+        changed: now.changed,
+        ...(prefix ? { folder: prefix } : {}),
+      },
+    }
   }
 
   /** The branch in the folder, when the platform can know one with such a name. */

@@ -29,7 +29,7 @@ export interface Ranking {
   weights: Map<string, number>
 }
 
-/** The numbers of the search. evaluate.ts measures what a change of them does. */
+/** The numbers of the search. `npm run context:eval` measures what a change of them does. */
 export interface Tuning {
   /** Files that each search puts forward. */
   candidates: number

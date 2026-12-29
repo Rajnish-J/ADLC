@@ -234,11 +234,18 @@ export const MakeContextInputSchema = z.strictObject({
 })
 export type MakeContextInput = z.input<typeof MakeContextInputSchema>
 
+/** What a step did with a file of its package. `not_known`: its agent does not tell what it opens. */
+export const CONTEXT_USES = ['changed', 'opened', 'not_opened', 'not_known'] as const
+export const ContextUseSchema = z.enum(CONTEXT_USES)
+export type ContextUse = z.infer<typeof ContextUseSchema>
+
 /** A package with its texts, which are not stored with it. */
 export const ContextPackageWithTextsSchema = z.object({
   package: ContextPackageSchema,
   /** The text of each piece, in the same order. Null when it is gone: an old commit, or a deleted memory. */
   texts: z.array(z.string().nullable()),
+  /** What the step did with each piece, in the same order. Left out for a package that no run used yet. */
+  uses: z.array(ContextUseSchema).optional(),
 })
 export type ContextPackageWithTexts = z.infer<typeof ContextPackageWithTextsSchema>
 
@@ -262,6 +269,29 @@ export const StepContextSchema = z.object({
   missing: ContextMissingSchema.nullable(),
 })
 export type StepContext = z.infer<typeof StepContextSchema>
+
+// How good the packages were for real runs.
+
+/** The numbers of one week. A share is `found` of `files`, and there is none when `files` is 0. */
+export const ContextQualityWeekSchema = z.object({
+  /** Its Monday, in UTC. */
+  week: z.iso.date(),
+  /** Steps with a package. */
+  steps: count,
+  /** Steps that started without one, although they should have had one. */
+  without: count,
+  /** Files that the steps changed and that were there before, and how many of them were in the package. */
+  changed: z.object({ files: count, found: count }),
+  /** Files in the packages, and how many of them were opened or changed. Only of steps where that is known. */
+  given: z.object({ steps: count, files: count, used: count }),
+  /** Steps whose agent does not tell what it opens, or whose recording was paused. */
+  notKnown: count,
+})
+export type ContextQualityWeek = z.infer<typeof ContextQualityWeekSchema>
+
+/** The answer of GET /projects/:key/context/quality: the last weeks, oldest first. */
+export const ContextQualitySchema = z.object({ weeks: z.array(ContextQualityWeekSchema) })
+export type ContextQuality = z.infer<typeof ContextQualitySchema>
 
 // Search and relations.
 

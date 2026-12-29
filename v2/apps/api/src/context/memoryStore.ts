@@ -1,6 +1,6 @@
-// The index in memory, for the tests and for measuring how good the search is (evaluate.ts). It ranks as Postgres does.
+// The index in memory, for the tests and for measuring how good the search is (evaluation/). It ranks as Postgres does.
 import type { CodeStore, FileContent, FileHit } from './store.js'
-import { NAME_WEIGHT, OTHER_PIECES, TEXT_WEIGHT } from './store.js'
+import { MIN_SIMILARITY, NAME_WEIGHT, OTHER_PIECES, PIECES_PER_FILE, TEXT_WEIGHT } from './store.js'
 import { readCode } from './reader.js'
 import { isConfigFile, relationsOf, type Edge } from './relations.js'
 import { vectorOf } from './words.js'
@@ -36,7 +36,25 @@ export async function readFile(path: string, sha: string, text: string): Promise
   return { sha, text, symbols, pieces, facts, ranks }
 }
 
-export async function memoryStore(files: ReadonlyMap<string, ReadFile>, history: Edge[] = []): Promise<CodeStore> {
+/** As the operator `<=>` of pgvector, but the other way round: 1 is the same direction. */
+function likeness(a: readonly number[], b: readonly number[]): number {
+  let product = 0
+  let first = 0
+  let second = 0
+  for (let i = 0; i < a.length; i++) {
+    product += a[i]! * b[i]!
+    first += a[i]! ** 2
+    second += b[i]! ** 2
+  }
+  return first === 0 || second === 0 ? 0 : product / Math.sqrt(first * second)
+}
+
+/** @param vectors The vectors of the pieces of each text, by its hash. */
+export async function memoryStore(
+  files: ReadonlyMap<string, ReadFile>,
+  history: Edge[] = [],
+  vectors: ReadonlyMap<string, number[][]> = new Map(),
+): Promise<CodeStore> {
   const paths = [...files.keys()].sort()
   const configs = new Map(paths.filter(isConfigFile).map((path) => [path, files.get(path)!.text]))
   const read = paths.map((path) => ({ path, facts: files.get(path)!.facts, symbols: files.get(path)!.symbols }))
@@ -71,7 +89,21 @@ export async function memoryStore(files: ReadonlyMap<string, ReadFile>, history:
       }
       return hits.sort((a, b) => b.score - a.score).slice(0, limit)
     },
-    byMeaning: async () => [],
+    async byMeaning(vector, limit) {
+      const pieces = unique
+        .flatMap(({ sha }) => (vectors.get(sha) ?? []).map((one) => ({ sha, score: likeness(one, vector) })))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit * PIECES_PER_FILE)
+      const best = new Map<string, number>()
+      for (const { sha, score } of pieces) if (score >= MIN_SIMILARITY && !best.has(sha)) best.set(sha, score)
+      return paths
+        .flatMap((path) => {
+          const score = best.get(files.get(path)!.sha)
+          return score === undefined ? [] : [{ path, score }]
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit)
+    },
     async byNames(names) {
       const wanted = new Set(names)
       return paths.flatMap((path) => {

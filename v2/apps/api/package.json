@@ -13,7 +13,8 @@
     "db:generate": "tsc -b ../../packages/contracts && drizzle-kit generate",
     "db:migrate": "tsx src/db/cli.ts migrate",
     "db:seed": "tsx src/db/cli.ts seed",
-    "memory:reindex": "tsx src/memory/cli.ts"
+    "memory:reindex": "tsx src/memory/cli.ts",
+    "context:eval": "tsx src/context/evaluation/cli.ts"
   },
   "dependencies": {
     "@adlc/contracts": "*",

@@ -341,7 +341,7 @@ describe('a folder inside of the repository', () => {
     const text = await folder.read(`src/${FILE}`)
     expect(text).toContain('### src/service.ts:3-5')
     expect(text).toContain('The open folder is src/ in it.')
-    expect(events[0]).toMatchObject({ changed: 0 })
+    expect(events[0]).toMatchObject({ changed: 0, folder: 'src/' })
   })
 
   it('can ask for a file by its path in the folder', async () => {

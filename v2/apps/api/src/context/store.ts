@@ -40,3 +40,7 @@ export const NAME_WEIGHT = 1
 export const TEXT_WEIGHT = 0.25
 /** A file with several good pieces is better than one with a single one. This is what the others add. */
 export const OTHER_PIECES = 0.15
+/** Less alike than this is not related. */
+export const MIN_SIMILARITY = 0.3
+/** Pieces that the search by meaning looks at for each file it is asked for. */
+export const PIECES_PER_FILE = 3
