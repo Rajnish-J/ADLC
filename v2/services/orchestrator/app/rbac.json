@@ -147,6 +147,13 @@
       "developer": "yes",
       "viewer": "no"
     },
+    "evidence.delete": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "no",
+      "developer": "no",
+      "viewer": "no"
+    },
     "repo.manage": {
       "org_admin": "yes",
       "owner": "yes",

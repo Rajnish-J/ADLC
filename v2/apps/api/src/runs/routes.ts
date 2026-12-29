@@ -3,6 +3,8 @@ import {
   ApproveRunInputSchema,
   CancelRunInputSchema,
   ClaimRunInputSchema,
+  EVIDENCE_BATCH_MAX_BYTES,
+  EvidenceBatchSchema,
   MyRunListQuerySchema,
   NextAssignmentInputSchema,
   RunListQuerySchema,
@@ -12,6 +14,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
+import { addEvidence, deleteEvidence, EvidenceAnnouncer } from './evidence.js'
 import {
   approveRun,
   cancelRun,
@@ -38,6 +41,9 @@ const RUNS = '/projects/:key/runs'
 const RUN = `${RUNS}/:id`
 
 export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<void> {
+  const announcer = new EvidenceAnnouncer(deps.bus)
+  app.addHook('onClose', async () => announcer.stop())
+
   app.get('/me/runs', (request) => listMyRuns(deps.db, request.me!, parse(MyRunListQuerySchema, request.query)))
 
   app.get<ProjectRoute>(RUNS, (request) => {
@@ -81,4 +87,18 @@ export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<vo
       return reply.code(204).send()
     },
   )
+
+  app.post<RunRoute>(
+    `${RUN}/evidence`,
+    { bodyLimit: EVIDENCE_BATCH_MAX_BYTES, config: { limit: 'evidence' } },
+    (request) => {
+      const batch = parse(EvidenceBatchSchema, request.body, 'Send what happened, from the window that has the run.')
+      return addEvidence(deps, announcer, callerOf(request), request.params.key, request.params.id, batch)
+    },
+  )
+
+  app.delete<RunRoute>(`${RUN}/evidence`, async (request, reply) => {
+    await deleteEvidence(deps, callerOf(request), request.params.key, request.params.id)
+    return reply.code(204).send()
+  })
 }

@@ -20,7 +20,11 @@ export const toStep = (row: typeof runSteps.$inferSelect): RunStep => ({
   finishedAt: isoOrNull(row.finishedAt),
 })
 
-export const toEvent = (row: typeof runEvents.$inferSelect): RunEvent => ({ ...row, at: iso(row.at) })
+export const toEvent = (row: typeof runEvents.$inferSelect): RunEvent => {
+  const { evidenceId, ...event } = row
+  void evidenceId // Only the sender needs it.
+  return { ...event, at: iso(row.at) }
+}
 
 export const toEvaluation = (row: typeof runEvaluations.$inferSelect): RunEvaluation => ({
   ...row,

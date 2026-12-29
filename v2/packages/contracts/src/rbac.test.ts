@@ -48,6 +48,7 @@ const EXPECTED: Record<Permission, string> = {
   'memory.write': 'YYYo--',
   'memory.curate': 'YYY---',
   'code.edit': 'YYYY--',
+  'evidence.delete': 'YY----',
   'repo.manage': 'YY----',
   'audit.view': 'YYY---',
 }

@@ -41,11 +41,21 @@ def test_a_bad_request_gets_the_shared_envelope(path: str, body: Any, field: str
 
 SUBMIT = f"{RUN}/assignments/0b6f3c1e-5d0a-4f4e-9a52-2f7c7f0e8a11/submit"
 WINDOW = "/harness-windows/window-1234"
+EVIDENCE = f"{RUN}/evidence"
+EVENT = {"id": "0b6f3c1e-5d0a-4f4e-9a52-2f7c7f0e8a11", "at": "2026-01-01T00:00:00Z", "type": "file.changed"}
+BATCH = {"clientId": "window-1234", "keepDays": 30, "events": [EVENT]}
 
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("PUT", WINDOW), ("DELETE", WINDOW), ("POST", f"{RUN}/next"), ("POST", SUBMIT)],
+    [
+        ("PUT", WINDOW),
+        ("DELETE", WINDOW),
+        ("POST", f"{RUN}/next"),
+        ("POST", SUBMIT),
+        ("POST", EVIDENCE),
+        ("DELETE", EVIDENCE),
+    ],
 )
 def test_only_the_gateway_may_use_the_harness_routes(method: str, path: str) -> None:
     with TestClient(create_app(CONFIG)) as client:
@@ -62,6 +72,10 @@ def test_only_the_gateway_may_use_the_harness_routes(method: str, path: str) -> 
         ("POST", f"{RUN}/next", {"clientId": "window-1234"}, "harness"),
         ("POST", SUBMIT, {"clientId": "window-1234", "toolCalls": -1}, "toolCalls"),
         ("POST", SUBMIT, {"clientId": "window-1234", "secret": "x"}, "secret"),
+        ("POST", EVIDENCE, {**BATCH, "keepDays": 91}, "keepDays"),
+        ("POST", EVIDENCE, {**BATCH, "events": []}, "events"),
+        ("POST", EVIDENCE, {**BATCH, "events": [{**EVENT, "at": "2026-01-01T00:00:00"}]}, "events.0.at"),
+        ("POST", EVIDENCE, {**BATCH, "events": [{**EVENT, "headers": {}}]}, "events.0.headers"),
     ],
 )
 def test_a_bad_harness_request_is_refused(method: str, path: str, body: Any, field: str) -> None:

@@ -42,7 +42,7 @@ export interface RunDeps {
   orchestrator: OrchestratorClient | null
 }
 
-async function findRun(db: Db, { project }: ProjectAccess, runId: string) {
+export async function findRun(db: Db, { project }: ProjectAccess, runId: string) {
   // Anything but a uuid would make the database fail.
   const id = RunSchema.shape.id.safeParse(runId)
   const [run] = id.success
@@ -235,12 +235,12 @@ export async function approveRun(
 }
 
 /** A run whose steps the caller takes: one of their own, if they may still start runs. */
-async function ownRun(db: Db, me: Me, key: string, runId: string) {
+export async function ownRun(db: Db, me: Me, key: string, runId: string) {
   const access = await loadProjectAccess(db, me, key)
   const run = await findRun(db, access, runId)
   if (run.userId !== me.user.id) throw forbidden('This run was started by someone else.')
   assertCan(access.actor, 'run.start', { ownerId: run.userId })
-  return run
+  return { access, run }
 }
 
 // The steps of a run change nothing here: the orchestrator records and reports what comes of them.
@@ -252,7 +252,7 @@ export async function nextAssignment(
   runId: string,
   input: NextAssignmentInput,
 ): Promise<NextAssignment> {
-  const run = await ownRun(deps.db, caller.me, key, runId)
+  const { run } = await ownRun(deps.db, caller.me, key, runId)
   return required(deps).nextAssignment(caller.me.user.id, run.id, input)
 }
 
@@ -264,13 +264,13 @@ export async function submitAssignment(
   assignmentId: string,
   input: SubmitAssignmentInput,
 ): Promise<void> {
-  const run = await ownRun(deps.db, caller.me, key, runId)
+  const { run } = await ownRun(deps.db, caller.me, key, runId)
   // Anything but a uuid would make the orchestrator refuse the request as a whole.
   if (!RunSchema.shape.id.safeParse(assignmentId).success) throw notFound('There is no such assignment.')
   await required(deps).submitAssignment(caller.me.user.id, run.id, assignmentId, input)
 }
 
-function required({ orchestrator }: RunDeps): OrchestratorClient {
+export function required({ orchestrator }: RunDeps): OrchestratorClient {
   if (!orchestrator) throw orchestratorUnavailable()
   return orchestrator
 }

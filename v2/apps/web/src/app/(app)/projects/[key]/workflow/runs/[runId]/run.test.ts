@@ -49,7 +49,7 @@ const step = (values: Partial<RunStep> = {}) =>
     ...values,
   }) as RunStep
 const event = (values: Partial<RunEvent> = {}) =>
-  ({ seq: 0, at: at('09:00:00'), type: 'step.started', summary: 'Plan', ...values }) as RunEvent
+  ({ seq: 0, at: at('09:00:00'), type: 'step.started', summary: 'Plan', data: {}, ...values }) as RunEvent
 const verdict = (values: Partial<RunEvaluation> = {}) =>
   ({
     stepId: 'gate-2',
@@ -59,6 +59,7 @@ const verdict = (values: Partial<RunEvaluation> = {}) =>
     pass: false,
     required: true,
     reason: 'A token is in the log.',
+    data: {},
     ...values,
   }) as RunEvaluation
 const pending: PendingApproval = {
@@ -257,6 +258,24 @@ it('sends the step that is on the screen, and a comment only when there is one',
 it.each(RUN_EVENT_TYPES)('describes %s', (type) => {
   const text = describeEvent(event({ type, summary: null, tool: 'Read', path: 'a.ts' }))
   expect(text).toMatch(/^[A-Z][a-z ]+, Read, a\.ts$/)
+})
+
+it('says how a piece of evidence ended, and what became of its output', () => {
+  const content = { status: 'kept', artifactId: '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33', kind: 'output' }
+  const say = (type: RunEvent['type'], summary: string | null, data: RunEvent['data']) =>
+    describeEvent(event({ type, summary, data }))
+  const failed = (values: object) =>
+    say('command.finished', 'npm test', { exitCode: 1, content: { ...content, truncated: false, ...values } })
+  expect(failed({})).toBe('Command ended, npm test, exit code 1, output recorded')
+  expect(failed({ truncated: true })).toBe('Command ended, npm test, exit code 1, output recorded, cut in the middle')
+  expect(failed({ truncated: true, status: 'expired' })).toBe(
+    'Command ended, npm test, exit code 1, output deleted at its end date',
+  )
+  expect(failed({ artifactId: null, status: 'withheld' })).toContain('left out, because it could hold secrets')
+  expect(say('command.finished', null, { exitCode: null })).toBe('Command ended, stopped before it ended')
+  expect(say('test.finished', 'adds', { result: 'failed' })).toBe('Test ended, adds, failed')
+  expect(say('browser.request', 'GET /a', { status: 500 })).toBe('Browser request failed, GET /a, status 500')
+  expect(say('evidence.deleted', null, {})).toBe('The evidence of this run was deleted')
 })
 
 it('groups verdicts by step, and keeps a gate that has none', () => {

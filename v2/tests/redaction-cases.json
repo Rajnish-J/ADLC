@@ -1,0 +1,88 @@
+{
+  "about": "Text with secrets and what must be left of it. The API and the extension are both tested with this list. A text in pieces is joined: whole, the secret scan of this repository would find it.",
+  "cases": [
+    { "name": "a GitHub token", "text": ["failed with ghp_", "abc123 here"], "expected": "failed with *** here" },
+    { "name": "a fine-grained GitHub token", "text": ["github_pat_", "11ABC_def"], "expected": "***" },
+    { "name": "an access token of this platform", "text": ["use sdlc_pat_", "abcdefgh1234"], "expected": "use ***" },
+    { "name": "a GitLab token", "text": ["glpat-", "abcdefgh12345678"], "expected": "***" },
+    { "name": "an npm token", "text": ["npm_", "aaaaaaaaaabbbbbbbbbbccccccccccdddddd"], "expected": "***" },
+    { "name": "a Slack token", "text": ["xoxb-", "1234567890-abcdef"], "expected": "***" },
+    { "name": "a Stripe key", "text": ["sk_", "live_", "abcdefgh12345678"], "expected": "***" },
+    { "name": "a key of an AI provider", "text": ["key sk-", "ant-aaaabbbbccccdddd"], "expected": "key ***" },
+    { "name": "an AWS access key", "text": ["AKIA", "ABCDEFGHIJKLMNOP is"], "expected": "*** is" },
+    { "name": "a Google key", "text": ["AIza", "aaaaaaaaaabbbbbbbbbbccccccccccddddd"], "expected": "***" },
+    { "name": "a JSON Web Token", "text": ["got eyJ", "hbGci.eyJ", "zdWIi.c2ln now"], "expected": "got *** now" },
+    { "name": "a basic header", "text": "Authorization: Basic eC1hY2Nlc3M=", "expected": "Authorization: Basic ***" },
+    {
+      "name": "a bearer header of curl",
+      "text": ["curl -H 'Authorization: ", "Bearer abc.def-ghi' /me"],
+      "expected": "curl -H 'Authorization: Bearer ***' /me"
+    },
+    { "name": "a header without a scheme", "text": "authorization=abcdef", "expected": "authorization=***" },
+    {
+      "name": "cookies",
+      "text": "Set-Cookie: session=abc; Path=/\nok",
+      "expected": "Set-Cookie: ***\nok"
+    },
+    {
+      "name": "credentials in the address of a repository",
+      "text": "{\"url\":\"https://x-access-token:abc@github.com/o/r.git\",\"n\":1}",
+      "expected": "{\"url\":\"https://github.com/o/r.git\",\"n\":1}"
+    },
+    {
+      "name": "credentials in the address of a database",
+      "text": ["connect postgres://ada:", "hunter2@db.example.com:5432/app"],
+      "expected": "connect postgres://db.example.com:5432/app"
+    },
+    { "name": "a variable", "text": "DB_PASSWORD=hunter2 npm test", "expected": "DB_PASSWORD=*** npm test" },
+    {
+      "name": "a line of YAML",
+      "text": "client-secret: hunter2\nport: 80",
+      "expected": "client-secret: ***\nport: 80"
+    },
+    {
+      "name": "a field of JSON",
+      "text": "{\"apiKey\": \"hunter 2\", \"tokensIn\": 5}",
+      "expected": "{\"apiKey\": \"***\", \"tokensIn\": 5}"
+    },
+    {
+      "name": "a field of JSON inside a string",
+      "text": "{\"msg\":\"{\\\"password\\\":\\\"hunter2\\\"}\"}",
+      "expected": "{\"msg\":\"{\\\"password\\\":\\\"***\\\"}\"}"
+    },
+    {
+      "name": "the query of an address",
+      "text": "GET /callback?access_token=hunter2&page=2",
+      "expected": "GET /callback?access_token=***&page=2"
+    },
+    {
+      "name": "an option of a command",
+      "text": ["login --user ada --pass", "word hunter2"],
+      "expected": "login --user ada --password ***"
+    },
+    {
+      "name": "a private key",
+      "text": ["a\n-----BEGIN RSA ", "PRIVATE KEY-----\nabc\ndef\n-----END RSA ", "PRIVATE KEY-----\nb"],
+      "expected": "a\n***\nb"
+    },
+    { "name": "a private key that was cut", "text": ["-----BEGIN ", "PRIVATE KEY-----\nabc"], "expected": "***" },
+    {
+      "name": "a secret with the colours of a terminal in it",
+      "text": "\u001b[32mAPI_TOKEN\u001b[0m=\u001b[1mhunter2\u001b[0m",
+      "expected": "API_TOKEN=***"
+    },
+    {
+      "name": "text without a secret",
+      "text": "3 passed, 1 failed in src/token.test.ts:12\nSyntaxError: Unexpected token: '}' (tokens=4, max_tokens=9)",
+      "expected": "3 passed, 1 failed in src/token.test.ts:12\nSyntaxError: Unexpected token: '}' (tokens=4, max_tokens=9)"
+    },
+    {
+      "name": "text that was redacted already",
+      "text": "PASSWORD=*** --token ***",
+      "expected": "PASSWORD=*** --token ***"
+    }
+  ],
+  "unreadable": ["PASSWORD\u0000=hunter2", "half \ud800 of a pair"],
+  "secretFiles": [".env", "app/.env.production", "certs/server.pem", "id_rsa", "k/store.p12", "win\\folder\\.npmrc"],
+  "otherFiles": [".env.example", "src/index.ts", "docs/secrets.md"]
+}

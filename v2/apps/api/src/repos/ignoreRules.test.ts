@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gitignoreDir, IgnoreRules, looksSecret } from './ignoreRules.js'
+import { gitignoreDir, IgnoreRules } from './ignoreRules.js'
 
 const rules = new IgnoreRules(
   new Map([
@@ -39,9 +39,5 @@ describe('IgnoreRules', () => {
     expect(gitignoreDir('.gitignore')).toBe('')
     expect(gitignoreDir('a/b/.gitignore')).toBe('a/b')
     expect(gitignoreDir('a/.gitignored')).toBeNull()
-  })
-
-  it.each(['id_rsa', 'secrets.yaml', '.npmrc', 'credentials.json', 'k/store.p12'])('%s looks secret', (path) => {
-    expect(looksSecret(path)).toBe(true)
   })
 })

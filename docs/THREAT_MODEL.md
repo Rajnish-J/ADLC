@@ -20,7 +20,7 @@ of the server is out of scope.
 | `ORCHESTRATOR_TOKEN` | Environment of the API and the orchestrator | Full control of runs |
 | Sessions and personal access tokens | Browser cookie, VS Code secret storage; hashes in the database | Acting as that person |
 | Source code, stories, memory, chat | Database | Loss of confidential work |
-| Evidence of runs: commands, test output, logs (planned, [ADR 0011](adr/0011-evidence-of-a-run.md)) | Database, after redaction | Confidential work, and secrets that redaction missed |
+| Evidence of runs: commands, test output, logs ([ADR 0011](adr/0011-evidence-of-a-run.md)) | Database, after redaction | Confidential work, and secrets that redaction missed |
 | Audit log | Database, append-only | Nobody can tell what happened |
 
 ## Who might attack
@@ -88,6 +88,8 @@ flowchart LR
 | An encrypted token is moved to another row | Needs write access to the database; the table and row id are authenticated with the value, so it does not decrypt there ([#136](https://github.com/Rajnish-J/ADLC/issues/136)) | None known |
 | A repository address or its content attacks the server | Only `https://github.com`; git runs without a shell, over https only, without the platform's secrets | git itself must be kept up to date |
 | Credentials in logs | GitHub tokens are passed to git in its environment, never as an argument, and are redacted from messages and logs | Matching is by shape |
+| A secret in the output of a command is stored | Redacted on the computer and again by the API, with the same rules; content of files that usually hold secrets is dropped; output is recorded only after an owner switched it on, and deleted after 30 days or what the project chose ([ADR 0011](adr/0011-evidence-of-a-run.md)) | A secret without a known shape that is in no `.env` file. An owner can delete the evidence of a run |
+| Made-up evidence for the run of someone else | Only the person who started the run, from the window that claimed it, while they may still run workflows, and up to an hour after its end | The person can make up evidence for their own run: it comes from their computer |
 | Forged webhooks | HMAC signature over the exact body, compared in constant time | A replayed webhook only syncs again, or marks an uninstalled connection as revoked again |
 | Flooding, and cost through the AI provider | Size limits on requests, time limits on calls, and [limits on how often](DEPLOYMENT.md#request-limits) per person and, for bad tokens and webhooks, per address | Sign-in is limited only by the [reverse proxy](DEPLOYMENT.md#reverse-proxy), which each deployment has to set up. There is no budget for the AI provider: set one there |
 | Covering one's tracks | A database trigger refuses to change or delete audit entries | The owner of the database can remove the trigger |

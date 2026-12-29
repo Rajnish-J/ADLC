@@ -42,7 +42,7 @@ describe('migrations', () => {
       ...['oauth_identities', 'organization_email_domains', 'organizations', 'personal_access_tokens'],
       ...['project_agents', 'project_boards', 'project_members', 'project_repositories', 'projects'],
       ...['repo_blobs', 'repo_branches', 'repo_file_drafts', 'repo_files', 'repo_syncs'],
-      ...['run_changes', 'run_evaluations', 'run_events', 'run_feedback', 'run_steps', 'runs'],
+      ...['run_artifacts', 'run_changes', 'run_evaluations', 'run_events', 'run_feedback', 'run_steps', 'runs'],
       ...['sessions', 'skills', 'step_assignments', 'stories', 'story_activity', 'story_external_links', 'story_tasks'],
       ...['users', 'workflows'],
     ])

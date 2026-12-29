@@ -3,7 +3,7 @@
 //   - credential helpers and prompts switched off, so nothing can pop up or hang;
 //   - only the https transport (file for tests), a timeout, and credentials redacted from every message.
 import { spawn } from 'node:child_process'
-import { redactSecrets } from './redact.js'
+import { redactSecrets } from '@adlc/core'
 
 export class GitError extends Error {
   constructor(

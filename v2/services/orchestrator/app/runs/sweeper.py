@@ -1,5 +1,5 @@
 """Upkeep: expires requests that nobody picked up, puts runs right whose process died, resends results that a run did
-not get, and fails steps whose VS Code window went away.
+not get, fails steps whose VS Code window went away, and deletes captured content past its end date.
 
 The first pass is the recovery after a restart. The passes after it find what another process left behind.
 """
@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable
 
 from app.harness.assignments import fail_offline_steps, resend_results
 from app.harness.windows import forget_windows
+from app.runs.evidence import expire_artifacts
 from app.runs.runner import Runner
 from app.runs.store import active_runs, leftover_threads, stale_requests
 
@@ -33,6 +34,8 @@ async def sweep(runner: Runner) -> None:
         await fail_offline_steps(runner)
         async with runner.engine.begin() as connection:
             await forget_windows(connection)
+        async with runner.engine.begin() as connection:
+            await expire_artifacts(connection)
         # Only now, because recovering a run can end it.
         async with runner.engine.connect() as connection:
             leftover = await leftover_threads(connection)

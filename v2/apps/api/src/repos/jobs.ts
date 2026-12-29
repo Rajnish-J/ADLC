@@ -1,6 +1,7 @@
 // The queue of repository syncs. It runs inside the API, one instance, with its state in repo_syncs: the history is
 // kept, and a job a restart interrupted runs again. One job at a time per repository.
 import type { AuditClient, RepoSyncTrigger } from '@adlc/contracts'
+import { redactSecrets } from '@adlc/core'
 import { and, asc, eq, isNull, notInArray } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { recordAudit } from '../audit/record.js'
@@ -10,7 +11,6 @@ import { describeFailure, HttpError, notFound } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
 import { importRepositoryCatalog } from './catalogImport.js'
 import { GitError } from './git.js'
-import { redactSecrets } from './redact.js'
 import { runSync, type SyncDeps, type SyncJob } from './sync.js'
 import type { UserAuthSettings } from './userTokens.js'
 

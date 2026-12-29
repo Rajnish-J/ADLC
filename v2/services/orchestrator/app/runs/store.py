@@ -262,10 +262,15 @@ def _event(type: str, step_id: str, summary: str, **data: Any) -> dict[str, Any]
     return {"type": type, "step_id": step_id, "summary": summary, "data": data}
 
 
+async def next_seq(connection: AsyncConnection, run_id: str) -> int:
+    """The number of the next event. The row of the run must be locked, or two writers could take the same one."""
+    query = select(func.coalesce(func.max(run_events.c.seq), -1)).where(run_events.c.run_id == run_id)
+    last: int = (await connection.execute(query)).scalar_one()
+    return last + 1
+
+
 async def _add_events(connection: AsyncConnection, run_id: str, events: list[dict[str, Any]]) -> None:
-    """The row of the run must be locked, or two writers could take the same number."""
     if events:
-        query = select(func.coalesce(func.max(run_events.c.seq), -1)).where(run_events.c.run_id == run_id)
-        last: int = (await connection.execute(query)).scalar_one()
-        rows = [{**event, "run_id": run_id, "seq": last + 1 + i, "at": func.now()} for i, event in enumerate(events)]
+        first = await next_seq(connection, run_id)
+        rows = [{**event, "run_id": run_id, "seq": seq, "at": func.now()} for seq, event in enumerate(events, first)]
         await connection.execute(insert(run_events).values(rows))
