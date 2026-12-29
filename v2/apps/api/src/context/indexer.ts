@@ -375,7 +375,7 @@ async function historyOf(deps: IndexerDeps, repository: RepositoryRow, branch: s
   }
 }
 
-const EDGE_FIELDS = {
+export const EDGE_FIELDS = {
   kind: codeEdges.kind,
   fromPath: codeEdges.fromPath,
   fromSymbol: codeEdges.fromSymbol,

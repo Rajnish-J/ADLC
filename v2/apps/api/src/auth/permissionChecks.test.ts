@@ -19,6 +19,7 @@ const EXEMPT = [
   'chat/store.ts',
   'context/indexer.ts',
   'context/jobs.ts',
+  'context/packages.ts',
   'db/seed.ts',
   'memory/reindex.ts',
   'notifications/service.ts',

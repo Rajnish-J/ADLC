@@ -71,7 +71,8 @@ could never refuse anyone.
   person either: a signature made with `GITHUB_WEBHOOK_SECRET` proves the sender, and all they can do is queue a sync
   or mark an uninstalled connection revoked. The code index (`context/indexer.ts` and `context/jobs.ts`) follows the
   syncs in the same way, with no signed-in person, and holds only what it read in their files. Whatever calls
-  `CodeIndexRunner.enqueue()` has to check the caller first ([#165](https://github.com/Rajnish-J/ADLC/issues/165)). The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
+  `CodeIndexRunner.enqueue()` has to check the caller first ([#165](https://github.com/Rajnish-J/ADLC/issues/165)). `makePackage()` (`context/packages.ts`) stores
+  what a search found. It is part of reading the code, so whatever calls it has to check that the caller may do that. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
   checked. The test looks at whole files, so a second unchecked function in a file that has a check still needs a
   reviewer.
 - Every service that changes something also calls `recordAudit()` in the same transaction
@@ -80,8 +81,8 @@ could never refuse anyone.
   person wrote, and chats: keeping a conversation is not a change to platform data. What an assistant changes is audited
   by the service that makes the change. Notifications (`notifications/service.ts`) are an exception too: one is written
   in the transaction of the audited change that causes it, such as a new access token, and marking them seen changes
-  only the person's own. The code index (`context/indexer.ts`) is one as well: it is made from the files by the platform and
-  can be made again. That a person asked for it is recorded.
+  only the person's own. The code index (`context/indexer.ts`) and the context packages (`context/packages.ts`)
+  are exceptions as well: the platform makes them from the files, and can make them again. That a person asked for a new index is recorded.
 - #20 must also keep the last owner of a project from being removed. The matrix does not cover that.
 - `loadProjectAccess()` does not find archived projects. Restoring one needs its own query.
 - The Python orchestrator checks catalog changes with the same rules ([#31](https://github.com/Rajnish-J/ADLC/issues/31)). They are

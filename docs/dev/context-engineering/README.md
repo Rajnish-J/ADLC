@@ -51,3 +51,36 @@ Measured on 2026-12-29 with this repository in the cloud container, without a da
 | Fetching the history from GitHub | 0.7 s |
 
 Writing to Postgres comes on top and was not measured.
+
+## From a task to a package
+
+```mermaid
+flowchart LR
+  T[Task] --> W[By words]
+  T --> P[By path]
+  T --> N[By names in the task]
+  T --> M[By meaning, if on]
+  W & P & N & M --> F[One ranking of files]
+  F --> E[Follow relations,<br/>one or two steps]
+  E --> K[Fill the budget]
+  D[Pinned places<br/>and memory] --> K
+  K --> G[Package with reasons]
+```
+
+1. **Words.** The words of a task and of the code are cut in the same way: `retryFailedPayments` has *retry*, *fail* and
+   *payment*. A word that is rare in the repository counts more than one that is everywhere.
+2. **One ranking.** Each search gives a list. A file near the top of several lists comes first. Text such as a README
+   counts less than code, and a file that often changed counts more.
+3. **Relations.** The best 30 files pass a part of their score on to what they call, use, or are tested by.
+4. **The budget.** First comes what people pinned, then the signatures of many files, then the code of the best places.
+   Planning gets more places, implementing more code, and a review starts with the changed files. A place that is too long
+   gives its best part.
+5. **Reasons.** They are made from how a piece was found, such as *called by PaymentService.retryLater*. No model writes
+   them. *Probably* stands before a relation that is a good guess.
+
+The same task on the same commit gives the same package. Only the places and the reasons are stored, not the code.
+
+The search asks its questions through one small interface (`context/store.ts`). In the platform, Postgres answers. The
+tests and the measurements answer from memory with the same rules, so they need no database.
+
+With 10,000 files, ranking and filling took about 0.2 s without the time in Postgres, which was not measured.
