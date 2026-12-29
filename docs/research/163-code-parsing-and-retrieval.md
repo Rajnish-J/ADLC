@@ -155,7 +155,7 @@ filters by project after it asked the index, so without this setting a small pro
 
 **Words:** `tsvector` with the configuration `simple`, because stemming and stop words are made for prose: `for`, `is` and
 `not` are names in code. A `tsvector` must stay below 1 MB and a word below 2 KB [5], which pieces of this size never
-reach. Names of symbols get a trigram index for the search box.
+reach. Names of symbols get an index for the whole name and for its beginning.
 
 ## 7. Does a graph help?
 

@@ -21,7 +21,7 @@ it, and everything else calls `can()`.
 | --- | --- | --- | --- | --- | --- |
 | `org.manage`, `project.create` | yes | no | no | no | no |
 | `project.update`, `evidence.delete`, `repo.manage` | yes | yes | no | no | no |
-| `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `debug.configure`, `memory.curate`, `audit.view` | yes | yes | yes | no | no |
+| `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `debug.configure`, `context.manage`, `memory.curate`, `audit.view` | yes | yes | yes | no | no |
 | `story.pickup`, `code.edit`, `evidence.read` | yes | yes | yes | yes | no |
 | `story.edit`, `story.transition`, `run.start`, `run.cancel`, `work.report`, `debug.run`, `memory.write` | yes | yes | yes | own | no |
 | `project.view` | yes | yes | yes | yes | yes |
