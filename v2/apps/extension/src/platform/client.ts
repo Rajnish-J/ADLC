@@ -9,6 +9,9 @@ import {
   CatalogSyncResultSchema,
   ChatSessionSchema,
   ChatStreamEventSchema,
+  CodeNeighboursSchema,
+  CodeSearchResultSchema,
+  ContextPackageWithTextsSchema,
   DebugSessionDetailSchema,
   SimilarFailuresSchema,
   type SimilarFailures,
@@ -38,6 +41,10 @@ import {
   type CatalogSyncResult,
   type ChatSession,
   type ChatStreamEvent,
+  type CodeNeighbours,
+  type CodeNeighboursQuery,
+  type CodeSearchResult,
+  type ContextPackageWithTexts,
   type CreateChatSessionInput,
   type CreateMemoryInput,
   type DebugSessionDetail,
@@ -46,6 +53,7 @@ import {
   type EvidenceDetail,
   type EvidenceReceipt,
   type Me,
+  type MakeContextInput,
   type MemoryItem,
   type MemorySearch,
   type MyRunList,
@@ -61,6 +69,7 @@ import {
   type SkillList,
   type StartDebugSessionInput,
   type StartRunInput,
+  type StepContextInput,
   type StoryDetails,
   type StoryList,
   type SubmitAssignmentInput,
@@ -251,6 +260,30 @@ export class PlatformClient {
 
   async addMemory(projectKey: string, input: CreateMemoryInput): Promise<MemoryItem> {
     return this.send('POST', `${projectPath(projectKey)}/memory`, input, MemoryItemSchema)
+  }
+
+  /** The context package of a step that this window has. */
+  async contextForStep(projectKey: string, runId: string, input: StepContextInput): Promise<ContextPackageWithTexts> {
+    return this.send('POST', `${runPath(projectKey, runId)}/context`, input, ContextPackageWithTextsSchema)
+  }
+
+  /** The code and the knowledge that matter for a task. */
+  async makeContext(projectKey: string, input: MakeContextInput): Promise<ContextPackageWithTexts> {
+    return this.send('POST', `${projectPath(projectKey)}/context/packages`, input, ContextPackageWithTextsSchema)
+  }
+
+  async searchCode(
+    projectKey: string,
+    { q, limit, branch }: { q: string; limit: number; branch?: string },
+  ): Promise<CodeSearchResult> {
+    const query = new URLSearchParams({ q, limit: String(limit), ...(branch ? { branch } : {}) })
+    return this.read(`${projectPath(projectKey)}/context/search?${query}`, CodeSearchResultSchema)
+  }
+
+  /** What a file or a symbol is related with. */
+  async neighbours(projectKey: string, { path, symbol, branch }: CodeNeighboursQuery): Promise<CodeNeighbours> {
+    const query = new URLSearchParams({ path, ...(symbol ? { symbol } : {}), ...(branch ? { branch } : {}) })
+    return this.read(`${projectPath(projectKey)}/context/neighbours?${query}`, CodeNeighboursSchema)
   }
 
   async startChat(input: CreateChatSessionInput): Promise<ChatSession> {

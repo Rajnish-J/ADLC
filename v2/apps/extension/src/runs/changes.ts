@@ -76,6 +76,16 @@ export class ChangeTracker {
     }, null)
   }
 
+  /** The files that changed since the start of the run and are still there. Null when git does not know. */
+  paths(): Promise<string[] | null> {
+    return this.inTurn(async () => {
+      const base = await this.known()
+      const now = base && (await this.now())
+      const files = now ? await this.between(base.start, now) : null
+      return files && files.filter(({ status }) => status !== 'deleted').map(({ path }) => path)
+    }, null)
+  }
+
   /** Everything since the start of the run. Null when git does not know. */
   report(clientId: string, withPatch: boolean): Promise<ReportChangesInput | null> {
     return this.inTurn(async () => {

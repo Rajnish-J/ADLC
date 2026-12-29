@@ -1,6 +1,13 @@
 // The tools a harness gets over MCP. Each belongs to one harness of one run, so none of them takes a run or a harness.
 // They come in groups, because every tool costs a harness context: a step gets the groups it needs.
-import { DEFAULT_TOOL_GROUPS, MEMORY_KINDS, TOOL_GROUPS, type MemoryKind, type ToolGroup } from '@adlc/contracts'
+import {
+  CONTEXT_BUDGET_MIN,
+  DEFAULT_TOOL_GROUPS,
+  MEMORY_KINDS,
+  TOOL_GROUPS,
+  type MemoryKind,
+  type ToolGroup,
+} from '@adlc/contracts'
 import { PLATFORM_NAME } from '@adlc/core'
 import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
@@ -16,6 +23,9 @@ export const TOOLS = {
   diagnoseFailure: 'adlc_diagnose_failure',
   failureTimeline: 'adlc_get_failure_timeline',
   getEvidence: 'adlc_get_evidence',
+  getContext: 'adlc_get_context',
+  findCode: 'adlc_find_code',
+  getDependencies: 'adlc_get_dependencies',
 } as const
 
 /** What the platform takes for a plan or an output. */
@@ -25,6 +35,8 @@ export const TEXT_MAX = 200_000
  * characters into a file. A step itself is never cut: the harness needs all of it.
  */
 export const ANSWER_MAX = 30_000
+/** The largest package of code that fits in an answer, with a token of three characters. */
+export const ANSWER_TOKENS_MAX = ANSWER_MAX / 3
 
 export interface CompletedStep {
   assignmentId: string
@@ -56,8 +68,21 @@ export interface DebugActions {
   latestDiagnosis(): Promise<string | null>
 }
 
+export interface ContextRequest {
+  task: string
+  /** In tokens. */
+  budget: number
+}
+
+/** What the tools for the code do. The platform knows the last sync, so each answer says what is another on the disk. */
+export interface ContextActions {
+  getContext(request: ContextRequest): Promise<string>
+  findCode(query: string, limit: number): Promise<string>
+  getDependencies(path: string, symbol: string | undefined): Promise<string>
+}
+
 /** What the tools do. Each answers with a text for the harness. */
-export interface ToolActions extends Omit<DebugActions, 'latestDiagnosis'> {
+export interface ToolActions extends Omit<DebugActions, 'latestDiagnosis'>, ContextActions {
   /** Waits a while for a step when there is none. */
   nextStep(signal: AbortSignal): Promise<string>
   submitPlan(assignmentId: string, plan: string): Promise<string>
@@ -207,7 +232,64 @@ const addDebugTools: AddGroup = (server, actions, answer) => {
   )
 }
 
-const GROUPS: Record<ToolGroup, AddGroup> = { run: addRunTools, memory: addMemoryTools, debug: addDebugTools }
+const addContextTools: AddGroup = (server, actions, answer) => {
+  const annotations = { readOnlyHint: true }
+  server.registerTool(
+    TOOLS.getContext,
+    {
+      title: 'Get context',
+      description:
+        'Finds the code, tests and decisions of this project that matter for a task or a question, each with the ' +
+        'reason. Your step may come with such a file already: use this for a part of the task that it does not cover.',
+      inputSchema: z.object({
+        task: text.max(4_000).describe('The task or question in a sentence or two. Name symbols and files you know.'),
+        budget: z
+          .int()
+          .min(CONTEXT_BUDGET_MIN)
+          .max(ANSWER_TOKENS_MAX)
+          .default(4_000)
+          .describe('How long the answer may be, in tokens.'),
+      }),
+      annotations,
+    },
+    (input) => answer(actions.getContext(input)),
+  )
+  server.registerTool(
+    TOOLS.findCode,
+    {
+      title: 'Find code',
+      description: 'Finds functions, classes, types, tables and files by name, by words or by what they are about.',
+      inputSchema: z.object({ query: text.max(1_000), limit: z.int().min(1).max(50).default(10) }),
+      annotations,
+    },
+    ({ query, limit }) => answer(actions.findCode(query, limit)),
+  )
+  server.registerTool(
+    TOOLS.getDependencies,
+    {
+      title: 'Get dependencies',
+      description:
+        'Tells what uses a file or a symbol, what it uses, which tests cover it and what often changes with it. Call ' +
+        'it before you change something that other code may use.',
+      inputSchema: z.object({
+        path: text.max(1_000).describe('The file, relative to the root of the repository.'),
+        symbol: text
+          .max(500)
+          .optional()
+          .describe('A name in it, with its class: PaymentService.charge. Without it, the whole file.'),
+      }),
+      annotations,
+    },
+    ({ path, symbol }) => answer(actions.getDependencies(path, symbol)),
+  )
+}
+
+const GROUPS: Record<ToolGroup, AddGroup> = {
+  run: addRunTools,
+  memory: addMemoryTools,
+  debug: addDebugTools,
+  context: addContextTools,
+}
 
 /** @param explain The text for a harness about something that went wrong. */
 export function toolServer(

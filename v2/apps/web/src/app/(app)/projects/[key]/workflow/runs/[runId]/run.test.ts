@@ -1,5 +1,6 @@
 import {
   ApproveRunInputSchema,
+  CONTEXT_MISSING,
   RUN_EVENT_TYPES,
   type Actor,
   type Member,
@@ -16,7 +17,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { duration } from '../../../../../../../lib/format.ts'
 import { decisionOn } from './ApprovalCard.tsx'
-import { describeChange, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
+import { describeChange, describeContext, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
 import { RunView } from './RunView.tsx'
 
 vi.mock('next/navigation.js', () => ({ useRouter: () => ({ refresh: () => {} }) }))
@@ -109,6 +110,7 @@ const view = (detail: Partial<RunDetail> = {}, role: Actor['projectRole'] = 'lea
         eventsTruncated: false,
         evaluations: [],
         changes: null,
+        contexts: [],
         ...detail,
       },
     }),
@@ -216,12 +218,37 @@ it('links the story, and names people who left', () => {
       story: { key: 'DEMO-4', number: 4, title: 'Login' },
       debugSessions: [],
       members: [],
-      detail: { run: run(), steps: [], events: [], eventsTruncated: false, evaluations: [], changes: null },
+      detail: {
+        run: run(),
+        steps: [],
+        events: [],
+        eventsTruncated: false,
+        evaluations: [],
+        changes: null,
+        contexts: [],
+      },
     }),
   )
   expect(html).toContain('href="/projects/DEMO/stories/4"')
   expect(html).toContain('someone who is not a member now')
   expect(view({ run: run({ userId: null, workflowId: null }) })).toContain('a removed user')
+})
+
+it('says what a step got as its context, or why it had none', () => {
+  const given = { stepId: 'work-1', purpose: 'implement', packageId: 'p1', pieces: 12, tokens: 7900 } as const
+  expect(describeContext({ ...given, changed: 2, missing: null })).toBe(
+    'Context to do it: 12 pieces, about 7900 tokens. 2 of them had changed on the computer.',
+  )
+  const none = { stepId: 'work-1', purpose: 'plan', packageId: null, pieces: 0, tokens: 0, changed: 0 } as const
+  const reasons = CONTEXT_MISSING.map((missing) => describeContext({ ...none, missing }))
+  expect(reasons[0]).toBe('Started to plan without context, because the code of the project is not in the index yet.')
+  expect(new Set(reasons).size).toBe(CONTEXT_MISSING.length)
+  const html = view({ steps: [step()], contexts: [{ ...given, stepId: step().stepId, changed: 0, missing: null }] })
+  expect(html).toContain('Context to do it: 12 pieces')
+  expect(html).toContain('href="/projects/DEMO/context?package=p1')
+  expect(view({ steps: [step()], contexts: [{ ...given, stepId: 'other', changed: 0, missing: null }] })).not.toContain(
+    'Context to do it',
+  )
 })
 
 it('has one place for what Insights knows about the run', () => {

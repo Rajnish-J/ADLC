@@ -9,6 +9,7 @@ import type { PlatformClient } from '../platform/client.js'
 import { openingPrompt, stepFile } from './brief.js'
 import { StepFiles } from './checkpoints.js'
 import { ChangeTracker } from './changes.js'
+import { CodeContext } from './context.js'
 import type { WorkFolder } from './folder.js'
 import type { GitFiles } from './git.js'
 import { harnessWith, type Harness } from './harnesses.js'
@@ -133,6 +134,16 @@ export class ActiveRun implements SessionHost {
       materials: new Materials(call, folder, projectKey, runId),
       host: this,
       debug: debugActions({ call, runTests }, { projectKey, runId, stepId: () => this.session.stepId }),
+      context: new CodeContext({
+        call,
+        folder,
+        projectKey,
+        run,
+        clientId,
+        git,
+        changed: () => this.changes.paths(),
+        record: (event) => this.recorder.add(event),
+      }),
       treeHash: async () => this.treeHash ?? (await git.stateIn(folder)).treeHash,
       onStepStarted: async (stepId) => void (await within(this.changes.beginStep(stepId), FOLDER_WAIT_MS)),
       onStepEnded: (stepId) => this.stepEnded(stepId),

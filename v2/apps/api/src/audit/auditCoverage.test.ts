@@ -22,8 +22,16 @@ const WRITES = /\.(insert|update|delete)\(\s*[a-z]\w*\s*\)/i
 /**
  * The seed and the reindex run without a caller. Chats are a person's own notes, not changes to platform data. A
  * notification is written in the audited change that causes it, and marking it seen changes nothing but the person's own.
+ * The code index and the context packages are made from the files of the repository, and can be made again.
  */
-const EXEMPT = ['chat/store.ts', 'db/seed.ts', 'memory/reindex.ts', 'notifications/service.ts']
+const EXEMPT = [
+  'chat/store.ts',
+  'context/indexer.ts',
+  'context/packages.ts',
+  'db/seed.ts',
+  'memory/reindex.ts',
+  'notifications/service.ts',
+]
 
 it('every file that writes also records it, or is a known exception', () => {
   expect(filesWhere((source) => WRITES.test(source) && !/\brecordAudit\(/.test(source))).toEqual(EXEMPT)

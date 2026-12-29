@@ -25,6 +25,8 @@ export interface RunnerDeps extends SyncDeps {
   orchestrator?: OrchestratorClient | null | undefined
   /** For commits and branches, which are made as the user. */
   userAuth?: UserAuthSettings | null | undefined
+  /** Called after each sync that succeeded, for work of its own. The sync does not wait, and does not fail with it. */
+  onSynced?: ((repositoryId: string) => Promise<void>) | undefined
 }
 
 export interface EnqueueOptions {
@@ -182,6 +184,12 @@ export class RepoSyncRunner {
     await this.announce(job, outcome).catch((error) =>
       this.log?.error({ failure: describeFailure(error) }, 'The end of a repository sync was not announced'),
     )
+    if (outcome !== 'synced') return
+    void this.deps
+      .onSynced?.(job.repositoryId)
+      .catch((error) =>
+        this.log?.error({ failure: describeFailure(error) }, 'The code index was not told about a sync'),
+      )
   }
 
   /** A sync stands on its own: when the import fails, the next sync tries again. */

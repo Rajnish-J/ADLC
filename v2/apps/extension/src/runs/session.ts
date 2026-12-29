@@ -17,6 +17,7 @@ import {
   limited,
   toolGroupsOf,
   type CompletedStep,
+  type ContextActions,
   type DebugActions,
   type MemoryNote,
   type ToolActions,
@@ -116,6 +117,11 @@ export interface SessionOptions {
   activityOf?: (harness: string) => ActivityLog | undefined
   /** What a harness can do about the tests of the project. Null without a folder to run them in. */
   debug?: DebugActions
+  /** The code that matters for a step, and the tools to find more. */
+  context?: ContextActions & {
+    /** Writes the file for a step, and gives its path. Null when there is none. It does not fail, nor take long. */
+    forStep(assignment: HarnessAssignment): Promise<string | null>
+  }
   /** Stands for every file as it is now. Null when that is not known. */
   treeHash?: () => Promise<string | null>
   /** A step begins. The harness gets it after this. */
@@ -219,13 +225,14 @@ export class RunSession {
         if (answer.status !== 'wait') this.waits = 0
         if (answer.status === 'assignment') {
           const { assignment } = answer
-          const [material] = await Promise.all([
+          const [material, contextFile = null] = await Promise.all([
             this.options.materials.prepare(assignment),
+            this.options.context?.forStep(assignment),
             this.options.onStepStarted?.(assignment.stepId).catch(() => {}),
           ])
           this.turn = harness
           this.give(assignment)
-          return { kind: 'step', assignment, material }
+          return { kind: 'step', assignment, material, contextFile }
         }
         if (answer.status === 'handoff') {
           await this.passTo(answer.harness)
@@ -333,6 +340,9 @@ export class RunSession {
       diagnoseFailure: (sessionId, signal) => this.tests(harness).diagnoseFailure(sessionId, signal),
       failureTimeline: (sessionId) => this.tests(harness).failureTimeline(sessionId),
       getEvidence: (number, sessionId) => this.tests(harness).getEvidence(number, sessionId),
+      getContext: (request) => this.code(harness).getContext(request),
+      findCode: (query, limit) => this.code(harness).findCode(query, limit),
+      getDependencies: (path, symbol) => this.code(harness).getDependencies(path, symbol),
     }
   }
 
@@ -342,6 +352,17 @@ export class RunSession {
     const { debug } = this.options
     if (!debug) throw new StepRefused('Tests cannot be run in this window.')
     return debug
+  }
+
+  private code(harness: string): ContextActions {
+    this.heard(harness)
+    const { context } = this.options
+    if (!context) throw new StepRefused('Code cannot be searched in this window.')
+    // Most harnesses show the tools of every group, also in a step that is meant to work without them.
+    if (!this.toolGroupsFor(harness).includes('context')) {
+      throw new StepRefused('This step works without the tools for code. Search the files yourself.')
+    }
+    return context
   }
 
   private async findMemory(query: string, limit: number, howToGetMore: string): Promise<string | null> {

@@ -18,6 +18,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [catalog](#catalog)
 - [catalogSync](#catalogsync)
 - [chat](#chat)
+- [codeContext](#codecontext)
 - [debug](#debug)
 - [errors](#errors)
 - [events](#events)
@@ -3211,6 +3212,23 @@ Whether a project uses an agent.
                           }
                         ]
                       },
+                      "context": {
+                        "default": "auto",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "off"
+                            ]
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1000,
+                            "maximum": 32000
+                          }
+                        ]
+                      },
                       "outputVar": {
                         "default": null,
                         "anyOf": [
@@ -3231,6 +3249,7 @@ Whether a project uses an agent.
                       "harness",
                       "requirePlanApproval",
                       "sdlcStep",
+                      "context",
                       "outputVar"
                     ],
                     "additionalProperties": false
@@ -4272,6 +4291,23 @@ The body of POST /projects/:key/workflows. The name and description are those of
                           }
                         ]
                       },
+                      "context": {
+                        "default": "auto",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "off"
+                            ]
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1000,
+                            "maximum": 32000
+                          }
+                        ]
+                      },
                       "outputVar": {
                         "default": null,
                         "anyOf": [
@@ -4292,6 +4328,7 @@ The body of POST /projects/:key/workflows. The name and description are those of
                       "harness",
                       "requirePlanApproval",
                       "sdlcStep",
+                      "context",
                       "outputVar"
                     ],
                     "additionalProperties": false
@@ -4959,6 +4996,23 @@ The body of PATCH /projects/:key/workflows/:id.
                           }
                         ]
                       },
+                      "context": {
+                        "default": "auto",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "off"
+                            ]
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1000,
+                            "maximum": 32000
+                          }
+                        ]
+                      },
                       "outputVar": {
                         "default": null,
                         "anyOf": [
@@ -4979,6 +5033,7 @@ The body of PATCH /projects/:key/workflows/:id.
                       "harness",
                       "requirePlanApproval",
                       "sdlcStep",
+                      "context",
                       "outputVar"
                     ],
                     "additionalProperties": false
@@ -6114,6 +6169,23 @@ A workflow as a project sees it: the answer of GET /projects/:key/workflows/:id.
                           }
                         ]
                       },
+                      "context": {
+                        "default": "auto",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "off"
+                            ]
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1000,
+                            "maximum": 32000
+                          }
+                        ]
+                      },
                       "outputVar": {
                         "default": null,
                         "anyOf": [
@@ -6134,6 +6206,7 @@ A workflow as a project sees it: the answer of GET /projects/:key/workflows/:id.
                       "harness",
                       "requirePlanApproval",
                       "sdlcStep",
+                      "context",
                       "outputVar"
                     ],
                     "additionalProperties": false
@@ -8080,6 +8153,87 @@ What the data of a draft must look like before it can be submitted.
                                       },
                                       "type": "default"
                                     },
+                                    "context": {
+                                      "def": {
+                                        "type": "default",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "union",
+                                            "options": [
+                                              {
+                                                "def": {
+                                                  "type": "enum",
+                                                  "entries": {
+                                                    "auto": "auto",
+                                                    "off": "off"
+                                                  }
+                                                },
+                                                "type": "enum",
+                                                "enum": {
+                                                  "auto": "auto",
+                                                  "off": "off"
+                                                },
+                                                "options": [
+                                                  "auto",
+                                                  "off"
+                                                ]
+                                              },
+                                              {
+                                                "def": {
+                                                  "type": "number",
+                                                  "check": "number_format",
+                                                  "abort": false,
+                                                  "format": "safeint",
+                                                  "checks": [
+                                                    {},
+                                                    {}
+                                                  ]
+                                                },
+                                                "type": "number",
+                                                "isFinite": true
+                                              }
+                                            ]
+                                          },
+                                          "type": "union",
+                                          "options": [
+                                            {
+                                              "def": {
+                                                "type": "enum",
+                                                "entries": {
+                                                  "auto": "auto",
+                                                  "off": "off"
+                                                }
+                                              },
+                                              "type": "enum",
+                                              "enum": {
+                                                "auto": "auto",
+                                                "off": "off"
+                                              },
+                                              "options": [
+                                                "auto",
+                                                "off"
+                                              ]
+                                            },
+                                            {
+                                              "def": {
+                                                "type": "number",
+                                                "check": "number_format",
+                                                "abort": false,
+                                                "format": "safeint",
+                                                "checks": [
+                                                  {},
+                                                  {}
+                                                ]
+                                              },
+                                              "type": "number",
+                                              "isFinite": true
+                                            }
+                                          ]
+                                        },
+                                        "defaultValue": "auto"
+                                      },
+                                      "type": "default"
+                                    },
                                     "outputVar": {
                                       "def": {
                                         "type": "default",
@@ -9159,6 +9313,87 @@ What the data of a draft must look like before it can be submitted.
                                         "type": "nullable"
                                       },
                                       "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  },
+                                  "context": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "union",
+                                          "options": [
+                                            {
+                                              "def": {
+                                                "type": "enum",
+                                                "entries": {
+                                                  "auto": "auto",
+                                                  "off": "off"
+                                                }
+                                              },
+                                              "type": "enum",
+                                              "enum": {
+                                                "auto": "auto",
+                                                "off": "off"
+                                              },
+                                              "options": [
+                                                "auto",
+                                                "off"
+                                              ]
+                                            },
+                                            {
+                                              "def": {
+                                                "type": "number",
+                                                "check": "number_format",
+                                                "abort": false,
+                                                "format": "safeint",
+                                                "checks": [
+                                                  {},
+                                                  {}
+                                                ]
+                                              },
+                                              "type": "number",
+                                              "isFinite": true
+                                            }
+                                          ]
+                                        },
+                                        "type": "union",
+                                        "options": [
+                                          {
+                                            "def": {
+                                              "type": "enum",
+                                              "entries": {
+                                                "auto": "auto",
+                                                "off": "off"
+                                              }
+                                            },
+                                            "type": "enum",
+                                            "enum": {
+                                              "auto": "auto",
+                                              "off": "off"
+                                            },
+                                            "options": [
+                                              "auto",
+                                              "off"
+                                            ]
+                                          },
+                                          {
+                                            "def": {
+                                              "type": "number",
+                                              "check": "number_format",
+                                              "abort": false,
+                                              "format": "safeint",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "number",
+                                            "isFinite": true
+                                          }
+                                        ]
+                                      },
+                                      "defaultValue": "auto"
                                     },
                                     "type": "default"
                                   },
@@ -10246,6 +10481,87 @@ What the data of a draft must look like before it can be submitted.
                                     },
                                     "type": "default"
                                   },
+                                  "context": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "union",
+                                          "options": [
+                                            {
+                                              "def": {
+                                                "type": "enum",
+                                                "entries": {
+                                                  "auto": "auto",
+                                                  "off": "off"
+                                                }
+                                              },
+                                              "type": "enum",
+                                              "enum": {
+                                                "auto": "auto",
+                                                "off": "off"
+                                              },
+                                              "options": [
+                                                "auto",
+                                                "off"
+                                              ]
+                                            },
+                                            {
+                                              "def": {
+                                                "type": "number",
+                                                "check": "number_format",
+                                                "abort": false,
+                                                "format": "safeint",
+                                                "checks": [
+                                                  {},
+                                                  {}
+                                                ]
+                                              },
+                                              "type": "number",
+                                              "isFinite": true
+                                            }
+                                          ]
+                                        },
+                                        "type": "union",
+                                        "options": [
+                                          {
+                                            "def": {
+                                              "type": "enum",
+                                              "entries": {
+                                                "auto": "auto",
+                                                "off": "off"
+                                              }
+                                            },
+                                            "type": "enum",
+                                            "enum": {
+                                              "auto": "auto",
+                                              "off": "off"
+                                            },
+                                            "options": [
+                                              "auto",
+                                              "off"
+                                            ]
+                                          },
+                                          {
+                                            "def": {
+                                              "type": "number",
+                                              "check": "number_format",
+                                              "abort": false,
+                                              "format": "safeint",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "number",
+                                            "isFinite": true
+                                          }
+                                        ]
+                                      },
+                                      "defaultValue": "auto"
+                                    },
+                                    "type": "default"
+                                  },
                                   "outputVar": {
                                     "def": {
                                       "type": "default",
@@ -11325,6 +11641,87 @@ What the data of a draft must look like before it can be submitted.
                                       "type": "nullable"
                                     },
                                     "defaultValue": null
+                                  },
+                                  "type": "default"
+                                },
+                                "context": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "union",
+                                        "options": [
+                                          {
+                                            "def": {
+                                              "type": "enum",
+                                              "entries": {
+                                                "auto": "auto",
+                                                "off": "off"
+                                              }
+                                            },
+                                            "type": "enum",
+                                            "enum": {
+                                              "auto": "auto",
+                                              "off": "off"
+                                            },
+                                            "options": [
+                                              "auto",
+                                              "off"
+                                            ]
+                                          },
+                                          {
+                                            "def": {
+                                              "type": "number",
+                                              "check": "number_format",
+                                              "abort": false,
+                                              "format": "safeint",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "number",
+                                            "isFinite": true
+                                          }
+                                        ]
+                                      },
+                                      "type": "union",
+                                      "options": [
+                                        {
+                                          "def": {
+                                            "type": "enum",
+                                            "entries": {
+                                              "auto": "auto",
+                                              "off": "off"
+                                            }
+                                          },
+                                          "type": "enum",
+                                          "enum": {
+                                            "auto": "auto",
+                                            "off": "off"
+                                          },
+                                          "options": [
+                                            "auto",
+                                            "off"
+                                          ]
+                                        },
+                                        {
+                                          "def": {
+                                            "type": "number",
+                                            "check": "number_format",
+                                            "abort": false,
+                                            "format": "safeint",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      ]
+                                    },
+                                    "defaultValue": "auto"
                                   },
                                   "type": "default"
                                 },
@@ -16378,6 +16775,3534 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
 
 </details>
 
+## codeContext
+
+Source: [`codeContext.ts`](../../v2/packages/contracts/src/codeContext.ts)
+
+### CODE_LANGUAGES
+
+What is known about a language. Files in others are found by their words and by meaning only.
+
+Values: `typescript`, `javascript`, `python`, `sql`
+
+### CodeLanguageSchema
+
+Type: `"typescript" | "javascript" | "python" | "sql"`
+
+<details>
+<summary>JSON Schema of CodeLanguageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "typescript",
+    "javascript",
+    "python",
+    "sql"
+  ]
+}
+```
+
+</details>
+
+### CODE_SYMBOL_KINDS
+
+Values: `function`, `class`, `method`, `constant`, `type`, `component`, `table`
+
+### CodeSymbolKindSchema
+
+Type: `"function" | "class" | "method" | "constant" | "type" | "component" | "table"`
+
+<details>
+<summary>JSON Schema of CodeSymbolKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "function",
+    "class",
+    "method",
+    "constant",
+    "type",
+    "component",
+    "table"
+  ]
+}
+```
+
+</details>
+
+### CODE_EDGE_KINDS
+
+How two places are related, read from left to right: `a` imports `b`, a test tests its subject, a route leads to its handler, code uses a table, and two files often changed in the same commit.
+
+Values: `imports`, `calls`, `tests`, `routes_to`, `uses_table`, `changes_with`
+
+### CodeEdgeKindSchema
+
+Type: `"imports" | "calls" | "tests" | "routes_to" | "uses_table" | "changes_with"`
+
+<details>
+<summary>JSON Schema of CodeEdgeKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "imports",
+    "calls",
+    "tests",
+    "routes_to",
+    "uses_table",
+    "changes_with"
+  ]
+}
+```
+
+</details>
+
+### CODE_CERTAINTIES
+
+`likely` is a guess with a good reason, such as a method whose class is only known from the imports.
+
+Values: `certain`, `likely`
+
+### CodeCertaintySchema
+
+Type: `"certain" | "likely"`
+
+<details>
+<summary>JSON Schema of CodeCertaintySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "certain",
+    "likely"
+  ]
+}
+```
+
+</details>
+
+### CODE_PARSE_MAX_BYTES
+
+Larger files are found by their words, but not read as code.
+
+```json
+262144
+```
+
+### CODE_PROBLEMS
+
+Why a file is not in the index as it should be.
+
+Values: `too_large`, `syntax_error`, `failed`
+
+### CodeProblemSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | yes |  |
+| `problem` | `"too_large" \| "syntax_error" \| "failed"` | yes |  |
+
+<details>
+<summary>JSON Schema of CodeProblemSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "problem": {
+      "type": "string",
+      "enum": [
+        "too_large",
+        "syntax_error",
+        "failed"
+      ]
+    }
+  },
+  "required": [
+    "path",
+    "problem"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CODE_PROBLEMS_MAX
+
+How many problems a job keeps. Its counts have all of them.
+
+```json
+100
+```
+
+### CODE_INDEX_STATUSES
+
+Values: `queued`, `running`, `succeeded`, `failed`
+
+### CodeIndexStatusSchema
+
+Type: `"queued" | "running" | "succeeded" | "failed"`
+
+<details>
+<summary>JSON Schema of CodeIndexStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "queued",
+    "running",
+    "succeeded",
+    "failed"
+  ]
+}
+```
+
+</details>
+
+### CODE_INDEX_TRIGGERS
+
+Why the index was built: after a sync, because someone asked, or because the settings changed.
+
+Values: `sync`, `rebuild`, `settings`
+
+### CodeIndexTriggerSchema
+
+Type: `"sync" | "rebuild" | "settings"`
+
+<details>
+<summary>JSON Schema of CodeIndexTriggerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "sync",
+    "rebuild",
+    "settings"
+  ]
+}
+```
+
+</details>
+
+### CodeIndexStatsSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `files` | `integer` | yes | Files of the branch that are in the index. |
+| `excluded` | `integer` | yes | Files left out because of a folder in the settings. |
+| `parsed` | `integer` | yes | How many of the files had to be read. The others were known from before. |
+| `languages` | `record<string, integer>` | yes |  |
+| `symbols` | `integer` | yes |  |
+| `chunks` | `integer` | yes |  |
+| `edges` | `integer` | yes |  |
+| `embedded` | `integer` | yes | Pieces that were sent to the AI provider in this job. |
+| `problems` | `integer` | yes |  |
+| `durationMs` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of CodeIndexStatsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "excluded": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "parsed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "languages": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "typescript",
+          "javascript",
+          "python",
+          "sql"
+        ]
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "symbols": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "chunks": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "edges": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "embedded": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "problems": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "durationMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "files",
+    "excluded",
+    "parsed",
+    "languages",
+    "symbols",
+    "chunks",
+    "edges",
+    "embedded",
+    "problems",
+    "durationMs"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CodeIndexJobSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `branch` | `string` | yes |  |
+| `trigger` | `"sync" \| "rebuild" \| "settings"` | yes |  |
+| `status` | `"queued" \| "running" \| "succeeded" \| "failed"` | yes |  |
+| `commitSha` | `string \| null` | yes | The commit that was indexed. Null until the job starts. |
+| `stats` | `object \| null` | yes |  |
+| `problems` | `object[]` | yes |  |
+| `error` | `string \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `startedAt` | `string (date-time) \| null` | yes |  |
+| `finishedAt` | `string (date-time) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of CodeIndexJobSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "trigger": {
+      "type": "string",
+      "enum": [
+        "sync",
+        "rebuild",
+        "settings"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "running",
+        "succeeded",
+        "failed"
+      ]
+    },
+    "commitSha": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stats": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "excluded": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "parsed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "languages": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "typescript",
+                  "javascript",
+                  "python",
+                  "sql"
+                ]
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "symbols": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "chunks": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "edges": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "embedded": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "problems": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "files",
+            "excluded",
+            "parsed",
+            "languages",
+            "symbols",
+            "chunks",
+            "edges",
+            "embedded",
+            "problems",
+            "durationMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "problems": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "problem": {
+            "type": "string",
+            "enum": [
+              "too_large",
+              "syntax_error",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "problem"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "startedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "finishedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "branch",
+    "trigger",
+    "status",
+    "commitSha",
+    "stats",
+    "problems",
+    "error",
+    "createdAt",
+    "startedAt",
+    "finishedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CodePlaceSchema
+
+A place in the code of one commit. Lines count from 1, and both are part of it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | yes |  |
+| `startLine` | `integer` | yes |  |
+| `endLine` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of CodePlaceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "startLine": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "endLine": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "path",
+    "startLine",
+    "endLine"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CodeSymbolSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | yes |  |
+| `startLine` | `integer` | yes |  |
+| `endLine` | `integer` | yes |  |
+| `name` | `string` | yes |  |
+| `container` | `string \| null` | yes | The class of a method. |
+| `kind` | `"function" \| "class" \| "method" \| "constant" \| "type" \| "component" \| "table"` | yes |  |
+| `signature` | `string` | yes | The first line or lines, without the body. |
+| `exported` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of CodeSymbolSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "startLine": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "endLine": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "container": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "function",
+        "class",
+        "method",
+        "constant",
+        "type",
+        "component",
+        "table"
+      ]
+    },
+    "signature": {
+      "type": "string"
+    },
+    "exported": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "path",
+    "startLine",
+    "endLine",
+    "name",
+    "container",
+    "kind",
+    "signature",
+    "exported"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CONTEXT_PURPOSES
+
+What the step is about to do. Each gets another mix of pieces.
+
+Values: `plan`, `implement`, `review`
+
+### ContextPurposeSchema
+
+Type: `"plan" | "implement" | "review"`
+
+<details>
+<summary>JSON Schema of ContextPurposeSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "plan",
+    "implement",
+    "review"
+  ]
+}
+```
+
+</details>
+
+### CONTEXT_GROUPS
+
+Where a piece belongs: most likely changed, good to know, tests, or knowledge from the memory of the project.
+
+Values: `change`, `know`, `tests`, `decisions`
+
+### ContextGroupSchema
+
+Type: `"change" | "know" | "tests" | "decisions"`
+
+<details>
+<summary>JSON Schema of ContextGroupSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "change",
+    "know",
+    "tests",
+    "decisions"
+  ]
+}
+```
+
+</details>
+
+### CONTEXT_BUDGET_DEFAULT
+
+```json
+8000
+```
+
+### CONTEXT_BUDGET_MIN
+
+```json
+1000
+```
+
+### CONTEXT_BUDGET_MAX
+
+```json
+32000
+```
+
+### ContextBudgetSchema
+
+In tokens, as estimated by the platform.
+
+Type: `integer`
+
+<details>
+<summary>JSON Schema of ContextBudgetSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "integer",
+  "minimum": 1000,
+  "maximum": 32000
+}
+```
+
+</details>
+
+### CodePieceSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | yes |  |
+| `startLine` | `integer` | yes |  |
+| `endLine` | `integer` | yes |  |
+| `type` | `"code"` | yes |  |
+| `group` | `"change" \| "know" \| "tests" \| "decisions"` | yes |  |
+| `reasons` | `string[]` | yes |  |
+| `score` | `number` | yes |  |
+| `tokens` | `integer` | yes |  |
+| `pinned` | `boolean` | yes |  |
+| `blobSha` | `string` | yes | The text of the file it is from, to tell whether the file changed since. |
+| `symbol` | `string \| null` | yes | With its class, such as PaymentService.charge. Null for code outside of one. |
+| `signatureOnly` | `boolean` | yes | Only the signature is in the package. The lines are those of the whole symbol. |
+| `certainty` | `"certain" \| "likely"` | yes |  |
+
+<details>
+<summary>JSON Schema of CodePieceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "startLine": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "endLine": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "type": {
+      "type": "string",
+      "const": "code"
+    },
+    "group": {
+      "type": "string",
+      "enum": [
+        "change",
+        "know",
+        "tests",
+        "decisions"
+      ]
+    },
+    "reasons": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "pinned": {
+      "type": "boolean"
+    },
+    "blobSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "symbol": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "signatureOnly": {
+      "type": "boolean"
+    },
+    "certainty": {
+      "type": "string",
+      "enum": [
+        "certain",
+        "likely"
+      ]
+    }
+  },
+  "required": [
+    "path",
+    "startLine",
+    "endLine",
+    "type",
+    "group",
+    "reasons",
+    "score",
+    "tokens",
+    "pinned",
+    "blobSha",
+    "symbol",
+    "signatureOnly",
+    "certainty"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MemoryPieceSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `"memory"` | yes |  |
+| `group` | `"change" \| "know" \| "tests" \| "decisions"` | yes |  |
+| `reasons` | `string[]` | yes |  |
+| `score` | `number` | yes |  |
+| `tokens` | `integer` | yes |  |
+| `pinned` | `boolean` | yes |  |
+| `memoryId` | `string (uuid)` | yes |  |
+| `title` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of MemoryPieceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "memory"
+    },
+    "group": {
+      "type": "string",
+      "enum": [
+        "change",
+        "know",
+        "tests",
+        "decisions"
+      ]
+    },
+    "reasons": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "pinned": {
+      "type": "boolean"
+    },
+    "memoryId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "group",
+    "reasons",
+    "score",
+    "tokens",
+    "pinned",
+    "memoryId",
+    "title"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ContextPieceSchema
+
+Type: `{ type: "code" } | { type: "memory" }`
+
+<details>
+<summary>JSON Schema of ContextPieceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "startLine": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "endLine": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "type": {
+          "type": "string",
+          "const": "code"
+        },
+        "group": {
+          "type": "string",
+          "enum": [
+            "change",
+            "know",
+            "tests",
+            "decisions"
+          ]
+        },
+        "reasons": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "blobSha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+        },
+        "symbol": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "signatureOnly": {
+          "type": "boolean"
+        },
+        "certainty": {
+          "type": "string",
+          "enum": [
+            "certain",
+            "likely"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "startLine",
+        "endLine",
+        "type",
+        "group",
+        "reasons",
+        "score",
+        "tokens",
+        "pinned",
+        "blobSha",
+        "symbol",
+        "signatureOnly",
+        "certainty"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "memory"
+        },
+        "group": {
+          "type": "string",
+          "enum": [
+            "change",
+            "know",
+            "tests",
+            "decisions"
+          ]
+        },
+        "reasons": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "group",
+        "reasons",
+        "score",
+        "tokens",
+        "pinned",
+        "memoryId",
+        "title"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### CONTEXT_SEARCHES
+
+How the search went: also by meaning, or by words and relations only.
+
+Values: `hybrid`, `words`
+
+### ContextSearchSchema
+
+Type: `"hybrid" | "words"`
+
+<details>
+<summary>JSON Schema of ContextSearchSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "hybrid",
+    "words"
+  ]
+}
+```
+
+</details>
+
+### CONTEXT_TASK_MAX
+
+```json
+20000
+```
+
+### ContextPackageSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `runId` | `string (uuid) \| null` | yes | The step that got it. Null when a person tried it out. |
+| `stepId` | `string \| null` | yes |  |
+| `story` | `string \| null` | yes | The key of the story, such as DEMO-7. |
+| `purpose` | `"plan" \| "implement" \| "review"` | yes |  |
+| `task` | `string` | yes |  |
+| `branch` | `string` | yes |  |
+| `commitSha` | `string` | yes | The commit whose files are in it. |
+| `search` | `"hybrid" \| "words"` | yes |  |
+| `budget` | `integer` | yes |  |
+| `tokens` | `integer` | yes | Never more than the budget. |
+| `pieces` | `({ type: "code" } \| { type: "memory" })[]` | yes |  |
+| `leftOut` | `object` | yes | What was found, but did not fit. |
+| `createdAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of ContextPackageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "runId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stepId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "story": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "plan",
+        "implement",
+        "review"
+      ]
+    },
+    "task": {
+      "type": "string",
+      "maxLength": 20000
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "commitSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "search": {
+      "type": "string",
+      "enum": [
+        "hybrid",
+        "words"
+      ]
+    },
+    "budget": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 32000
+    },
+    "tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "pieces": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "startLine": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "endLine": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "type": "string",
+                "const": "code"
+              },
+              "group": {
+                "type": "string",
+                "enum": [
+                  "change",
+                  "know",
+                  "tests",
+                  "decisions"
+                ]
+              },
+              "reasons": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "tokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "blobSha": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+              },
+              "symbol": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "signatureOnly": {
+                "type": "boolean"
+              },
+              "certainty": {
+                "type": "string",
+                "enum": [
+                  "certain",
+                  "likely"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "startLine",
+              "endLine",
+              "type",
+              "group",
+              "reasons",
+              "score",
+              "tokens",
+              "pinned",
+              "blobSha",
+              "symbol",
+              "signatureOnly",
+              "certainty"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "memory"
+              },
+              "group": {
+                "type": "string",
+                "enum": [
+                  "change",
+                  "know",
+                  "tests",
+                  "decisions"
+                ]
+              },
+              "reasons": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "tokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "memoryId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "group",
+              "reasons",
+              "score",
+              "tokens",
+              "pinned",
+              "memoryId",
+              "title"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "leftOut": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "places": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "count",
+        "places"
+      ],
+      "additionalProperties": false
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "runId",
+    "stepId",
+    "story",
+    "purpose",
+    "task",
+    "branch",
+    "commitSha",
+    "search",
+    "budget",
+    "tokens",
+    "pieces",
+    "leftOut",
+    "createdAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CONTEXT_CHOICES
+
+A person wants a piece in every package of a story, or never in one.
+
+Values: `pin`, `remove`
+
+### ContextChoiceKindSchema
+
+Type: `"pin" | "remove"`
+
+<details>
+<summary>JSON Schema of ContextChoiceKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "pin",
+    "remove"
+  ]
+}
+```
+
+</details>
+
+### ContextChoiceSchema
+
+One choice for a story.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | yes |  |
+| `symbol` | `string` | yes | With its class. Empty for the whole file. |
+| `choice` | `"pin" \| "remove"` | yes |  |
+
+<details>
+<summary>JSON Schema of ContextChoiceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "symbol": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "choice": {
+      "type": "string",
+      "enum": [
+        "pin",
+        "remove"
+      ]
+    }
+  },
+  "required": [
+    "path",
+    "symbol",
+    "choice"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ContextChoiceListSchema
+
+The answer of GET /projects/:key/context/choices?storyId=
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `choices` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ContextChoiceListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "choices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "choice": {
+            "type": "string",
+            "enum": [
+              "pin",
+              "remove"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "symbol",
+          "choice"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "choices"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ContextChoiceListQuerySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `storyId` | `string (uuid)` | yes |  |
+
+<details>
+<summary>JSON Schema of ContextChoiceListQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "storyId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "storyId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SetContextChoiceInputSchema
+
+The body of PUT /projects/:key/context/choices.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `storyId` | `string (uuid)` | yes |  |
+| `path` | `string` | yes |  |
+| `symbol` | `string` | yes |  |
+| `choice` | `"pin" \| "remove" \| null` | yes | Null takes the choice back. |
+
+<details>
+<summary>JSON Schema of SetContextChoiceInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "storyId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "symbol": {
+      "default": "",
+      "type": "string",
+      "maxLength": 500
+    },
+    "choice": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "pin",
+            "remove"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "storyId",
+    "path",
+    "symbol",
+    "choice"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MakeContextInputSchema
+
+The body of POST /projects/:key/context/packages: what somebody would get for a task.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `task` | `string` | yes |  |
+| `purpose` | `"plan" \| "implement" \| "review"` | yes |  |
+| `branch` | `string` | no | The default branch when it is left out, or when its files are not in the index. |
+| `budget` | `integer` | no | Without it, the budget of the project. |
+| `storyId` | `string (uuid)` | no | With a story, what people pinned or removed for it counts. |
+| `changed` | `string[]` | no |  |
+
+<details>
+<summary>JSON Schema of MakeContextInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "task": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "purpose": {
+      "default": "implement",
+      "type": "string",
+      "enum": [
+        "plan",
+        "implement",
+        "review"
+      ]
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "budget": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 32000
+    },
+    "storyId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "changed": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      }
+    }
+  },
+  "required": [
+    "task",
+    "purpose"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CONTEXT_USES
+
+What a step did with a file of its package. `not_known`: its agent does not tell what it opens.
+
+Values: `changed`, `opened`, `not_opened`, `not_known`
+
+### ContextUseSchema
+
+Type: `"changed" | "opened" | "not_opened" | "not_known"`
+
+<details>
+<summary>JSON Schema of ContextUseSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "changed",
+    "opened",
+    "not_opened",
+    "not_known"
+  ]
+}
+```
+
+</details>
+
+### ContextPackageWithTextsSchema
+
+A package with its texts, which are not stored with it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `package` | `object` | yes |  |
+| `texts` | `(string \| null)[]` | yes | The text of each piece, in the same order. Null when it is gone: an old commit, or a deleted memory. |
+| `uses` | `("changed" \| "opened" \| "not_opened" \| "not_known")[]` | no | What the step did with each piece, in the same order. Left out for a package that no run used yet. |
+
+<details>
+<summary>JSON Schema of ContextPackageWithTextsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "package": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "runId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stepId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "story": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "plan",
+            "implement",
+            "review"
+          ]
+        },
+        "task": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "commitSha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+        },
+        "search": {
+          "type": "string",
+          "enum": [
+            "hybrid",
+            "words"
+          ]
+        },
+        "budget": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 32000
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "startLine": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "endLine": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "code"
+                  },
+                  "group": {
+                    "type": "string",
+                    "enum": [
+                      "change",
+                      "know",
+                      "tests",
+                      "decisions"
+                    ]
+                  },
+                  "reasons": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "score": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "blobSha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+                  },
+                  "symbol": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "signatureOnly": {
+                    "type": "boolean"
+                  },
+                  "certainty": {
+                    "type": "string",
+                    "enum": [
+                      "certain",
+                      "likely"
+                    ]
+                  }
+                },
+                "required": [
+                  "path",
+                  "startLine",
+                  "endLine",
+                  "type",
+                  "group",
+                  "reasons",
+                  "score",
+                  "tokens",
+                  "pinned",
+                  "blobSha",
+                  "symbol",
+                  "signatureOnly",
+                  "certainty"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "memory"
+                  },
+                  "group": {
+                    "type": "string",
+                    "enum": [
+                      "change",
+                      "know",
+                      "tests",
+                      "decisions"
+                    ]
+                  },
+                  "reasons": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "score": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "memoryId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "group",
+                  "reasons",
+                  "score",
+                  "tokens",
+                  "pinned",
+                  "memoryId",
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "leftOut": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "places": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "count",
+            "places"
+          ],
+          "additionalProperties": false
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": [
+        "id",
+        "runId",
+        "stepId",
+        "story",
+        "purpose",
+        "task",
+        "branch",
+        "commitSha",
+        "search",
+        "budget",
+        "tokens",
+        "pieces",
+        "leftOut",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "texts": {
+      "type": "array",
+      "items": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "uses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "changed",
+          "opened",
+          "not_opened",
+          "not_known"
+        ]
+      }
+    }
+  },
+  "required": [
+    "package",
+    "texts"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CONTEXT_MISSING
+
+Why a step started without its package.
+
+Values: `not_indexed`, `too_slow`, `unreachable`, `failed`
+
+### ContextMissingSchema
+
+Type: `"not_indexed" | "too_slow" | "unreachable" | "failed"`
+
+<details>
+<summary>JSON Schema of ContextMissingSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "not_indexed",
+    "too_slow",
+    "unreachable",
+    "failed"
+  ]
+}
+```
+
+</details>
+
+### StepContextSchema
+
+What the window that has the run says about the package of a step.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `stepId` | `string` | yes |  |
+| `purpose` | `"plan" \| "implement" \| "review"` | yes |  |
+| `packageId` | `string (uuid) \| null` | yes | Null when the step started without one. |
+| `pieces` | `integer` | yes |  |
+| `tokens` | `integer` | yes |  |
+| `changed` | `integer` | yes | Pieces whose file was another one on the computer of the developer. |
+| `missing` | `"not_indexed" \| "too_slow" \| "unreachable" \| "failed" \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of StepContextSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "stepId": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "plan",
+        "implement",
+        "review"
+      ]
+    },
+    "packageId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pieces": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "changed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "missing": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "not_indexed",
+            "too_slow",
+            "unreachable",
+            "failed"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "stepId",
+    "purpose",
+    "packageId",
+    "pieces",
+    "tokens",
+    "changed",
+    "missing"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ContextQualityWeekSchema
+
+The numbers of one week. A share is `found` of `files`, and there is none when `files` is 0.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `week` | `string (date)` | yes | Its Monday, in UTC. |
+| `steps` | `integer` | yes | Steps with a package. |
+| `without` | `integer` | yes | Steps that started without one, although they should have had one. |
+| `changed` | `object` | yes | Files that the steps changed and that were there before, and how many of them were in the package. |
+| `given` | `object` | yes | Files in the packages, and how many of them were opened or changed. Only of steps where that is known. |
+| `notKnown` | `integer` | yes | Steps whose agent does not tell what it opens, or whose recording was paused. |
+
+<details>
+<summary>JSON Schema of ContextQualityWeekSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "week": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+    },
+    "steps": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "without": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "changed": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "found": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "files",
+        "found"
+      ],
+      "additionalProperties": false
+    },
+    "given": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "used": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "steps",
+        "files",
+        "used"
+      ],
+      "additionalProperties": false
+    },
+    "notKnown": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "week",
+    "steps",
+    "without",
+    "changed",
+    "given",
+    "notKnown"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ContextQualitySchema
+
+The answer of GET /projects/:key/context/quality: the last weeks, oldest first.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `weeks` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ContextQualitySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "weeks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "without": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "changed": {
+            "type": "object",
+            "properties": {
+              "files": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "found": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "files",
+              "found"
+            ],
+            "additionalProperties": false
+          },
+          "given": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "used": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "steps",
+              "files",
+              "used"
+            ],
+            "additionalProperties": false
+          },
+          "notKnown": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "week",
+          "steps",
+          "without",
+          "changed",
+          "given",
+          "notKnown"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "weeks"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CODE_SEARCH_LIMIT_MAX
+
+```json
+50
+```
+
+### CodeSearchQuerySchema
+
+The query of GET /projects/:key/context/search.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | `string` | yes |  |
+| `branch` | `string` | no |  |
+| `limit` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of CodeSearchQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "q": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "limit": {
+      "default": 20,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    }
+  },
+  "required": [
+    "q",
+    "limit"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CodeSearchHitSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | yes |  |
+| `startLine` | `integer` | yes |  |
+| `endLine` | `integer` | yes |  |
+| `blobSha` | `string` | yes |  |
+| `symbol` | `string \| null` | yes | With its class. Null for code outside of one. |
+| `kind` | `"function" \| "class" \| "method" \| "constant" \| "type" \| "component" \| "table" \| null` | yes |  |
+| `signature` | `string` | yes | The signature, or the first line that says something. |
+| `reasons` | `string[]` | yes |  |
+| `certainty` | `"certain" \| "likely"` | yes |  |
+
+<details>
+<summary>JSON Schema of CodeSearchHitSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "startLine": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "endLine": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "blobSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "symbol": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "function",
+            "class",
+            "method",
+            "constant",
+            "type",
+            "component",
+            "table"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "signature": {
+      "type": "string"
+    },
+    "reasons": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "certainty": {
+      "type": "string",
+      "enum": [
+        "certain",
+        "likely"
+      ]
+    }
+  },
+  "required": [
+    "path",
+    "startLine",
+    "endLine",
+    "blobSha",
+    "symbol",
+    "kind",
+    "signature",
+    "reasons",
+    "certainty"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CodeSearchResultSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branch` | `string` | yes |  |
+| `commitSha` | `string` | yes |  |
+| `search` | `"hybrid" \| "words"` | yes |  |
+| `hits` | `object[]` | yes | Best first. |
+
+<details>
+<summary>JSON Schema of CodeSearchResultSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "commitSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "search": {
+      "type": "string",
+      "enum": [
+        "hybrid",
+        "words"
+      ]
+    },
+    "hits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "startLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "endLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "blobSha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "function",
+                  "class",
+                  "method",
+                  "constant",
+                  "type",
+                  "component",
+                  "table"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signature": {
+            "type": "string"
+          },
+          "reasons": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "certainty": {
+            "type": "string",
+            "enum": [
+              "certain",
+              "likely"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "startLine",
+          "endLine",
+          "blobSha",
+          "symbol",
+          "kind",
+          "signature",
+          "reasons",
+          "certainty"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "branch",
+    "commitSha",
+    "search",
+    "hits"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CodeNeighboursQuerySchema
+
+The query of GET /projects/:key/context/neighbours.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | yes |  |
+| `symbol` | `string` | no | With its class, such as PaymentService.charge. Without it, the whole file. |
+| `branch` | `string` | no |  |
+
+<details>
+<summary>JSON Schema of CodeNeighboursQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "symbol": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    }
+  },
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CodeNeighbourSchema
+
+One relation of a file or a symbol with another place.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"imports" \| "calls" \| "tests" \| "routes_to" \| "uses_table" \| "changes_with"` | yes |  |
+| `direction` | `"in" \| "out"` | yes | `out`: what was asked for imports, calls, tests or uses the other place. `in`: the other way round. |
+| `path` | `string` | yes |  |
+| `blobSha` | `string` | yes |  |
+| `symbol` | `string \| null` | yes | With its class, or a route such as `GET /users`. Null for the whole file. |
+| `lines` | `object \| null` | yes | The lines of the symbol. Null when it is not known where it is. |
+| `of` | `string \| null` | yes | The symbol of the asked file that the relation is about. |
+| `certainty` | `"certain" \| "likely"` | yes |  |
+| `times` | `integer` | yes | For `changes_with`: in how many commits. |
+
+<details>
+<summary>JSON Schema of CodeNeighbourSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "imports",
+        "calls",
+        "tests",
+        "routes_to",
+        "uses_table",
+        "changes_with"
+      ]
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "in",
+        "out"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "blobSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "symbol": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lines": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "end": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "of": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "certainty": {
+      "type": "string",
+      "enum": [
+        "certain",
+        "likely"
+      ]
+    },
+    "times": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "kind",
+    "direction",
+    "path",
+    "blobSha",
+    "symbol",
+    "lines",
+    "of",
+    "certainty",
+    "times"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CodeNeighboursSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branch` | `string` | yes |  |
+| `commitSha` | `string` | yes |  |
+| `path` | `string` | yes |  |
+| `blobSha` | `string` | yes |  |
+| `symbol` | `string \| null` | yes |  |
+| `symbols` | `object[]` | yes |  |
+| `neighbours` | `object[]` | yes |  |
+| `truncated` | `boolean` | yes | True when there are more than are listed. |
+
+<details>
+<summary>JSON Schema of CodeNeighboursSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "commitSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "blobSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "symbol": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "symbols": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "startLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "endLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "container": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "function",
+              "class",
+              "method",
+              "constant",
+              "type",
+              "component",
+              "table"
+            ]
+          },
+          "signature": {
+            "type": "string"
+          },
+          "exported": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "startLine",
+          "endLine",
+          "name",
+          "container",
+          "kind",
+          "signature",
+          "exported"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "neighbours": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "imports",
+              "calls",
+              "tests",
+              "routes_to",
+              "uses_table",
+              "changes_with"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "in",
+              "out"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "blobSha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "end": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "start",
+                  "end"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "of": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "certainty": {
+            "type": "string",
+            "enum": [
+              "certain",
+              "likely"
+            ]
+          },
+          "times": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "kind",
+          "direction",
+          "path",
+          "blobSha",
+          "symbol",
+          "lines",
+          "of",
+          "certainty",
+          "times"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "branch",
+    "commitSha",
+    "path",
+    "blobSha",
+    "symbol",
+    "symbols",
+    "neighbours",
+    "truncated"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ContextSettingsSchema
+
+The setting `context` of a project.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | yes | Whether agent steps get a package. The index is there either way, for the page and the search. |
+| `embeddings` | `boolean` | yes | Whether code goes to the AI provider to be found by meaning. It then leaves the platform. |
+| `budget` | `integer` | yes |  |
+| `exclude` | `string[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ContextSettingsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "default": true,
+      "type": "boolean"
+    },
+    "embeddings": {
+      "default": false,
+      "type": "boolean"
+    },
+    "budget": {
+      "default": 8000,
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 32000
+    },
+    "exclude": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      }
+    }
+  },
+  "required": [
+    "enabled",
+    "embeddings",
+    "budget",
+    "exclude"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### contextSettingsOf()
+
+What the settings of a project say about context. A part that cannot be read counts as not set, so embeddings are off.
+
+A helper function. See the source for its signature.
+
+### ContextStatusSchema
+
+The answer of GET /projects/:key/context: how the index is, and what is set.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `linked` | `boolean` | yes | False when no repository is linked. Everything else is then empty. |
+| `settings` | `object` | yes |  |
+| `embeddings` | `object` | yes |  |
+| `branches` | `object[]` | yes | Those with files on the platform, the default one first. |
+| `jobs` | `object[]` | yes | The latest jobs, the newest first. |
+
+<details>
+<summary>JSON Schema of ContextStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "linked": {
+      "type": "boolean"
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "embeddings": {
+          "default": false,
+          "type": "boolean"
+        },
+        "budget": {
+          "default": 8000,
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 32000
+        },
+        "exclude": {
+          "default": [],
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        }
+      },
+      "required": [
+        "enabled",
+        "embeddings",
+        "budget",
+        "exclude"
+      ],
+      "additionalProperties": false
+    },
+    "embeddings": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "pieces": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "embedded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "available",
+        "pieces",
+        "embedded"
+      ],
+      "additionalProperties": false
+    },
+    "branches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "syncedSha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+          },
+          "syncedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "indexedSha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "isDefault",
+          "syncedSha",
+          "syncedAt",
+          "indexedSha"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "jobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "sync",
+              "rebuild",
+              "settings"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "commitSha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "excluded": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "parsed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "languages": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "typescript",
+                        "javascript",
+                        "python",
+                        "sql"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "symbols": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "chunks": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "edges": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "embedded": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "problems": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "durationMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "files",
+                  "excluded",
+                  "parsed",
+                  "languages",
+                  "symbols",
+                  "chunks",
+                  "edges",
+                  "embedded",
+                  "problems",
+                  "durationMs"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "problem": {
+                  "type": "string",
+                  "enum": [
+                    "too_large",
+                    "syntax_error",
+                    "failed"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "problem"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "branch",
+          "trigger",
+          "status",
+          "commitSha",
+          "stats",
+          "problems",
+          "error",
+          "createdAt",
+          "startedAt",
+          "finishedAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "linked",
+    "settings",
+    "embeddings",
+    "branches",
+    "jobs"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## debug
 
 Source: [`debug.ts`](../../v2/packages/contracts/src/debug.ts)
@@ -20871,13 +24796,13 @@ One step of a run changed.
 
 ### RepoChangedEventSchema
 
-The repository of a project was linked or unlinked, or a sync of it ended.
+The repository of a project was linked or unlinked, or a sync of it or a job of its code index ended.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `type` | `"repo.changed"` | yes |  |
 | `projectKey` | `string` | yes |  |
-| `action` | `string` | yes | What happened: linked, unlinked, synced or sync_failed. |
+| `action` | `string` | yes | What happened: linked, unlinked, synced, sync_failed, code_indexed or code_index_failed. |
 | `actorId` | `string (uuid) \| null` | yes | Null when the platform did it. |
 
 <details>
@@ -21459,7 +25384,7 @@ Type: `"passed" | "failed" | "skipped"`
 
 One fact about a run. There is no field for the input of a tool, a header, or the body of a request.
 
-Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed" } | { type: "command.finished" } | { type: "test.finished" } | { type: "log.captured" } | { type: "browser.console" } | { type: "browser.request" } | { type: "capture.paused" } | { type: "capture.resumed" }`
+Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed" } | { type: "command.finished" } | { type: "test.finished" } | { type: "log.captured" } | { type: "browser.console" } | { type: "browser.request" } | { type: "capture.paused" } | { type: "capture.resumed" } | { type: "context.given" } | { type: "context.missing" }`
 
 <details>
 <summary>JSON Schema of EvidenceItemSchema</summary>
@@ -21997,6 +25922,133 @@ Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed
         "at"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "context.given"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "stepId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "plan",
+            "implement",
+            "review"
+          ]
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "pieces": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "changed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "at",
+        "purpose",
+        "packageId",
+        "pieces",
+        "tokens",
+        "changed"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "context.missing"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "stepId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "plan",
+            "implement",
+            "review"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "not_indexed",
+            "too_slow",
+            "unreachable",
+            "failed"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "at",
+        "purpose",
+        "reason"
+      ],
+      "additionalProperties": false
     }
   ]
 }
@@ -22025,7 +26077,7 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `clientId` | `string` | yes |  |
-| `items` | `({ type: "tool.called" } \| { type: "tool.failed" } \| { type: "file.changed" } \| { type: "command.finished" } \| { type: "test.finished" } \| { type: "log.captured" } \| { type: "browser.console" } \| { type: "browser.request" } \| { type: "capture.paused" } \| { type: "capture.resumed" })[]` | yes | In the order in which they happened. |
+| `items` | `({ type: "tool.called" } \| { type: "tool.failed" } \| { type: "file.changed" } \| { type: "command.finished" } \| { type: "test.finished" } \| { type: "log.captured" } \| { type: "browser.console" } \| { type: "browser.request" } \| { type: "capture.paused" } \| { type: "capture.resumed" } \| { type: "context.given" } \| { type: "context.missing" })[]` | yes | In the order in which they happened. |
 
 <details>
 <summary>JSON Schema of EvidenceBatchSchema</summary>
@@ -22572,6 +26624,133 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
               "type",
               "id",
               "at"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "context.given"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "stepId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "agentName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "purpose": {
+                "type": "string",
+                "enum": [
+                  "plan",
+                  "implement",
+                  "review"
+                ]
+              },
+              "packageId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "pieces": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "tokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "changed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "folder": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "at",
+              "purpose",
+              "packageId",
+              "pieces",
+              "tokens",
+              "changed"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "context.missing"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "stepId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "agentName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "purpose": {
+                "type": "string",
+                "enum": [
+                  "plan",
+                  "implement",
+                  "review"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not_indexed",
+                  "too_slow",
+                  "unreachable",
+                  "failed"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "at",
+              "purpose",
+              "reason"
             ],
             "additionalProperties": false
           }
@@ -25539,7 +29718,7 @@ The answer of GET /me and PATCH /me.
 | --- | --- | --- | --- |
 | `user` | `object` | yes |  |
 | `organization` | `object` | yes |  |
-| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.read" \| "evidence.delete" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
+| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.read" \| "evidence.delete" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
 | `preferences` | `record<string, any>` | yes | Whatever the clients saved for this person. |
 
 <details>
@@ -25647,6 +29826,7 @@ The answer of GET /me and PATCH /me.
           "work.report",
           "debug.run",
           "debug.configure",
+          "context.manage",
           "memory.write",
           "memory.curate",
           "code.edit",
@@ -26558,6 +30738,13 @@ Every permission, and what each role may do. The only place that says so.
     "developer": "no",
     "viewer": "no"
   },
+  "context.manage": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
   "memory.write": {
     "org_admin": "yes",
     "owner": "yes",
@@ -26612,7 +30799,7 @@ Every permission, and what each role may do. The only place that says so.
 
 ### PERMISSIONS
 
-Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `memory.write`, `memory.curate`, `code.edit`, `evidence.read`, `evidence.delete`, `repo.manage`, `audit.view`
+Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `evidence.read`, `evidence.delete`, `repo.manage`, `audit.view`
 
 ### actorFor()
 
@@ -29475,11 +33662,11 @@ Source: [`runEvents.ts`](../../v2/packages/contracts/src/runEvents.ts)
 
 ### RUN_EVENT_TYPES
 
-Values: `session.started`, `harness.opened`, `step.started`, `plan.submitted`, `approval.requested`, `approval.decided`, `step.completed`, `agent.started`, `agent.stopped`, `skill.used`, `tool.called`, `tool.failed`, `file.changed`, `memory.read`, `memory.written`, `gate.evaluated`, `turn.stopped`, `nudge`, `usage`, `command.finished`, `test.finished`, `log.captured`, `browser.console`, `browser.request`, `capture.paused`, `capture.resumed`, `evidence.deleted`
+Values: `session.started`, `harness.opened`, `step.started`, `plan.submitted`, `approval.requested`, `approval.decided`, `step.completed`, `agent.started`, `agent.stopped`, `skill.used`, `tool.called`, `tool.failed`, `file.changed`, `memory.read`, `memory.written`, `gate.evaluated`, `turn.stopped`, `nudge`, `usage`, `command.finished`, `test.finished`, `log.captured`, `browser.console`, `browser.request`, `capture.paused`, `capture.resumed`, `evidence.deleted`, `context.given`, `context.missing`
 
 ### RunEventTypeSchema
 
-Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" | "approval.requested" | "approval.decided" | "step.completed" | "agent.started" | "agent.stopped" | "skill.used" | "tool.called" | "tool.failed" | "file.changed" | "memory.read" | "memory.written" | "gate.evaluated" | "turn.stopped" | "nudge" | "usage" | "command.finished" | "test.finished" | "log.captured" | "browser.console" | "browser.request" | "capture.paused" | "capture.resumed" | "evidence.deleted"`
+Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" | "approval.requested" | "approval.decided" | "step.completed" | "agent.started" | "agent.stopped" | "skill.used" | "tool.called" | "tool.failed" | "file.changed" | "memory.read" | "memory.written" | "gate.evaluated" | "turn.stopped" | "nudge" | "usage" | "command.finished" | "test.finished" | "log.captured" | "browser.console" | "browser.request" | "capture.paused" | "capture.resumed" | "evidence.deleted" | "context.given" | "context.missing"`
 
 <details>
 <summary>JSON Schema of RunEventTypeSchema</summary>
@@ -29515,7 +33702,9 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
     "browser.request",
     "capture.paused",
     "capture.resumed",
-    "evidence.deleted"
+    "evidence.deleted",
+    "context.given",
+    "context.missing"
   ]
 }
 ```
@@ -29529,7 +33718,7 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
 | `runId` | `string (uuid)` | yes |  |
 | `seq` | `integer` | yes | The position in the log. Reporting the same number twice has no effect. |
 | `at` | `string (date-time)` | yes |  |
-| `type` | `"session.started" \| "harness.opened" \| "step.started" \| "plan.submitted" \| "approval.requested" \| "approval.decided" \| "step.completed" \| "agent.started" \| "agent.stopped" \| "skill.used" \| "tool.called" \| "tool.failed" \| "file.changed" \| "memory.read" \| "memory.written" \| "gate.evaluated" \| "turn.stopped" \| "nudge" \| "usage" \| "command.finished" \| "test.finished" \| "log.captured" \| "browser.console" \| "browser.request" \| "capture.paused" \| "capture.resumed" \| "evidence.deleted"` | yes |  |
+| `type` | `"session.started" \| "harness.opened" \| "step.started" \| "plan.submitted" \| "approval.requested" \| "approval.decided" \| "step.completed" \| "agent.started" \| "agent.stopped" \| "skill.used" \| "tool.called" \| "tool.failed" \| "file.changed" \| "memory.read" \| "memory.written" \| "gate.evaluated" \| "turn.stopped" \| "nudge" \| "usage" \| "command.finished" \| "test.finished" \| "log.captured" \| "browser.console" \| "browser.request" \| "capture.paused" \| "capture.resumed" \| "evidence.deleted" \| "context.given" \| "context.missing"` | yes |  |
 | `stepId` | `string \| null` | yes |  |
 | `agentName` | `string \| null` | yes |  |
 | `skill` | `string \| null` | yes |  |
@@ -29590,7 +33779,9 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
         "browser.request",
         "capture.paused",
         "capture.resumed",
-        "evidence.deleted"
+        "evidence.deleted",
+        "context.given",
+        "context.missing"
       ]
     },
     "stepId": {
@@ -30129,6 +34320,23 @@ What a paused run waits for.
                           }
                         ]
                       },
+                      "context": {
+                        "default": "auto",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "off"
+                            ]
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1000,
+                            "maximum": 32000
+                          }
+                        ]
+                      },
                       "outputVar": {
                         "default": null,
                         "anyOf": [
@@ -30149,6 +34357,7 @@ What a paused run waits for.
                       "harness",
                       "requirePlanApproval",
                       "sdlcStep",
+                      "context",
                       "outputVar"
                     ],
                     "additionalProperties": false
@@ -32256,9 +36465,9 @@ The body of POST /projects/:key/runs/:id/next: the harness that asks, in the win
 
 ### TOOL_GROUPS
 
-The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested.
+The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested. `context` finds code. A step gets it with its context package.
 
-Values: `run`, `memory`, `debug`
+Values: `run`, `memory`, `debug`, `context`
 
 ### DEFAULT_TOOL_GROUPS
 
@@ -32283,6 +36492,7 @@ One phase of a step, as a harness gets it.
 | `approvedPlan` | `string \| null` | yes | The plan that was approved. Null for a plan, and for a step that needs no approval. |
 | `findings` | `string` | no | Set when a gate sent the run back because of the tests: why, and the diagnosis. It quotes evidence, so it is written when the step is given out and not kept with it. |
 | `toolGroups` | `string[]` | no | The groups of tools the step needs, as in TOOL_GROUPS. Left out, it gets the default ones. A client ignores a name it does not know, so that an older extension can still do the step. |
+| `context` | `object` | no | There is a context package for this step. The window asks for it with POST /projects/:key/runs/:id/context. Left out when the step, or the project, does not want one, or when no repository is linked. |
 
 <details>
 <summary>JSON Schema of HarnessAssignmentSchema</summary>
@@ -32343,6 +36553,36 @@ One phase of a step, as a harness gets it.
         "minLength": 1,
         "maxLength": 40
       }
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "plan",
+            "implement",
+            "review"
+          ]
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 32000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "purpose",
+        "budget"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -32436,6 +36676,36 @@ Type: `{ status: "assignment" } | { status: "handoff" } | { status: "wait" } | {
                 "minLength": 1,
                 "maxLength": 40
               }
+            },
+            "context": {
+              "type": "object",
+              "properties": {
+                "purpose": {
+                  "type": "string",
+                  "enum": [
+                    "plan",
+                    "implement",
+                    "review"
+                  ]
+                },
+                "budget": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000,
+                      "maximum": 32000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "purpose",
+                "budget"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -32531,6 +36801,59 @@ Type: `{ status: "assignment" } | { status: "handoff" } | { status: "wait" } | {
       "additionalProperties": false
     }
   ]
+}
+```
+
+</details>
+
+### StepContextInputSchema
+
+The body of POST /projects/:key/runs/:id/context, from the window that has the run.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `clientId` | `string` | yes |  |
+| `assignmentId` | `string (uuid)` | yes |  |
+| `branch` | `string` | no | The branch in the folder of the developer. |
+| `changed` | `string[]` | no | What the run changed so far, for a review. |
+
+<details>
+<summary>JSON Schema of StepContextInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "clientId": {
+      "type": "string",
+      "pattern": "^[\\w-]{8,64}$"
+    },
+    "assignmentId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "changed": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      }
+    }
+  },
+  "required": [
+    "clientId",
+    "assignmentId"
+  ],
+  "additionalProperties": false
 }
 ```
 
@@ -32955,6 +37278,23 @@ The answer of GET /projects/:key/runs.
                                 }
                               ]
                             },
+                            "context": {
+                              "default": "auto",
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "auto",
+                                    "off"
+                                  ]
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 1000,
+                                  "maximum": 32000
+                                }
+                              ]
+                            },
                             "outputVar": {
                               "default": null,
                               "anyOf": [
@@ -32975,6 +37315,7 @@ The answer of GET /projects/:key/runs.
                             "harness",
                             "requirePlanApproval",
                             "sdlcStep",
+                            "context",
                             "outputVar"
                           ],
                           "additionalProperties": false
@@ -33955,6 +38296,23 @@ The answer of GET /me/runs.
                                     }
                                   ]
                                 },
+                                "context": {
+                                  "default": "auto",
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "auto",
+                                        "off"
+                                      ]
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 1000,
+                                      "maximum": 32000
+                                    }
+                                  ]
+                                },
                                 "outputVar": {
                                   "default": null,
                                   "anyOf": [
@@ -33975,6 +38333,7 @@ The answer of GET /me/runs.
                                 "harness",
                                 "requirePlanApproval",
                                 "sdlcStep",
+                                "context",
                                 "outputVar"
                               ],
                               "additionalProperties": false
@@ -34718,6 +39077,7 @@ The answer of GET /projects/:key/runs/:id.
 | `eventsTruncated` | `boolean` | yes |  |
 | `evaluations` | `object[]` | yes |  |
 | `changes` | `object \| null` | yes | Null until the run reports what it changed. |
+| `contexts` | `object[]` | yes | The context packages of its steps, as far as they were recorded. |
 
 <details>
 <summary>JSON Schema of RunDetailSchema</summary>
@@ -34946,6 +39306,23 @@ The answer of GET /projects/:key/runs/:id.
                               }
                             ]
                           },
+                          "context": {
+                            "default": "auto",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "auto",
+                                  "off"
+                                ]
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 1000,
+                                "maximum": 32000
+                              }
+                            ]
+                          },
                           "outputVar": {
                             "default": null,
                             "anyOf": [
@@ -34966,6 +39343,7 @@ The answer of GET /projects/:key/runs/:id.
                           "harness",
                           "requirePlanApproval",
                           "sdlcStep",
+                          "context",
                           "outputVar"
                         ],
                         "additionalProperties": false
@@ -35967,7 +40345,9 @@ The answer of GET /projects/:key/runs/:id.
               "browser.request",
               "capture.paused",
               "capture.resumed",
-              "evidence.deleted"
+              "evidence.deleted",
+              "context.given",
+              "context.missing"
             ]
           },
           "stepId": {
@@ -36313,6 +40693,79 @@ The answer of GET /projects/:key/runs/:id.
           "type": "null"
         }
       ]
+    },
+    "contexts": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "stepId": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "implement",
+              "review"
+            ]
+          },
+          "packageId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pieces": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_indexed",
+                  "too_slow",
+                  "unreachable",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stepId",
+          "purpose",
+          "packageId",
+          "pieces",
+          "tokens",
+          "changed",
+          "missing"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
@@ -36321,7 +40774,8 @@ The answer of GET /projects/:key/runs/:id.
     "events",
     "eventsTruncated",
     "evaluations",
-    "changes"
+    "changes",
+    "contexts"
   ],
   "additionalProperties": false
 }
@@ -39476,6 +43930,37 @@ Type: `"required" | "advisory" | "only"`
 
 </details>
 
+### StepContextSettingSchema
+
+Whether an agent step gets a context package. `auto`: with the budget of the project. A number is a budget of its own, in tokens. With `off`, the step does not get the tools for it either, so that runs with and without can be compared.
+
+Type: `"auto" | "off" | integer`
+
+<details>
+<summary>JSON Schema of StepContextSettingSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "string",
+      "enum": [
+        "auto",
+        "off"
+      ]
+    },
+    {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 32000
+    }
+  ]
+}
+```
+
+</details>
+
 ### CONDITION_BRANCHES
 
 Values: `IF`, `ELSE_IF`, `ELSE`
@@ -39626,6 +44111,23 @@ Type: `{ kind: "trigger" } | { kind: "agent" } | { kind: "gate" } | { kind: "app
                 }
               ]
             },
+            "context": {
+              "default": "auto",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1000,
+                  "maximum": 32000
+                }
+              ]
+            },
             "outputVar": {
               "default": null,
               "anyOf": [
@@ -39646,6 +44148,7 @@ Type: `{ kind: "trigger" } | { kind: "agent" } | { kind: "gate" } | { kind: "app
             "harness",
             "requirePlanApproval",
             "sdlcStep",
+            "context",
             "outputVar"
           ],
           "additionalProperties": false
@@ -40360,6 +44863,23 @@ Limits that stop a run that loops or hangs.
                       }
                     ]
                   },
+                  "context": {
+                    "default": "auto",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1000,
+                        "maximum": 32000
+                      }
+                    ]
+                  },
                   "outputVar": {
                     "default": null,
                     "anyOf": [
@@ -40380,6 +44900,7 @@ Limits that stop a run that loops or hangs.
                   "harness",
                   "requirePlanApproval",
                   "sdlcStep",
+                  "context",
                   "outputVar"
                 ],
                 "additionalProperties": false

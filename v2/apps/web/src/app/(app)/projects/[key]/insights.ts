@@ -31,7 +31,7 @@ export const INSIGHTS = [
     icon: BrainCircuit,
     question: 'What does an agent know before it starts?',
     about:
-      'This page will show which code, decisions and memory an agent gets for a step, and why each was chosen. ' +
+      'This page shows which code, decisions and memory an agent gets for a step, and why each was chosen. ' +
       'Link a repository on the Code tab to give it something to work with.',
     ofRun: 'What the agent was given',
   },

@@ -5,6 +5,7 @@ import {
   CommitConflictSchema,
   CommitInputSchema,
   CreateBranchInputSchema,
+  GitShaSchema,
   LinkRepositoryInputSchema,
   RepoBranchSchema,
   RepoPathSchema,
@@ -51,20 +52,54 @@ export interface CodeLocation {
   path: string | null
   /** Whether the changes are shown instead of the file. */
   changes: boolean
+  /** The lines to show. */
+  lines: { start: number; end: number } | null
+  /** The version of the file those lines are from. */
+  seen: { blob: string; commit: string } | null
+}
+
+/** Such as 20-88, or 20. */
+function linesOf(text: unknown): CodeLocation['lines'] {
+  const [, start, end = start] = /^([1-9]\d{0,6})(?:-([1-9]\d{0,6}))?$/.exec(String(text)) ?? []
+  return start && Number(start) <= Number(end) ? { start: Number(start), end: Number(end) } : null
 }
 
 /** What cannot be a branch or a file counts as not given. */
 export function locationOf(params: Record<string, string | string[] | undefined>): CodeLocation {
   const path = RepoPathSchema.safeParse(params.path).data ?? null
+  const seen = z.object({ blob: GitShaSchema, commit: GitShaSchema }).safeParse(params).data ?? null
   return {
     branch: BranchNameSchema.safeParse(params.branch).data ?? null,
     path,
     changes: path !== null && params.view === 'changes',
+    lines: path === null ? null : linesOf(params.lines),
+    seen: path === null ? null : seen,
   }
 }
 
-export const codeHref = (projectKey: string, { branch, path, changes }: Partial<CodeLocation>) =>
-  `/projects/${projectKey}/code${queryOf({ branch: branch ?? null, path: path ?? null, view: changes ? 'changes' : null })}`
+export const codeHref = (projectKey: string, { branch, path, changes, lines, seen }: Partial<CodeLocation>) =>
+  `/projects/${projectKey}/code${queryOf({
+    branch: branch ?? null,
+    path: path ?? null,
+    view: changes ? 'changes' : null,
+    lines: lines ? linesText(lines) : null,
+    blob: seen?.blob ?? null,
+    commit: seen?.commit ?? null,
+  })}`
+
+export const linesText = ({ start, end }: NonNullable<CodeLocation['lines']>) =>
+  start === end ? String(start) : `${start}-${end}`
+
+/** A file on GitHub, as it was in one commit. */
+export function gitHubHref(
+  { owner, name }: { owner: string; name: string },
+  commit: string,
+  path: string,
+  lines: CodeLocation['lines'],
+): string {
+  const at = lines ? `#L${lines.start}${lines.end === lines.start ? '' : `-L${lines.end}`}` : ''
+  return `https://github.com/${owner}/${name}/blob/${commit}/${path.split('/').map(encodeURIComponent).join('/')}${at}`
+}
 
 /** The branch to show. Null when the one in the address is not there, or when there is none at all. */
 export const branchToShow = (branches: readonly Branch[], asked: string | null, defaultBranch: string | null) =>

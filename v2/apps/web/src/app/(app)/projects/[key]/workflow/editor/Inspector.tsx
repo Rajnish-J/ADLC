@@ -2,6 +2,9 @@
 // The settings of what is selected: a step, a connection, or with neither, the workflow itself.
 import {
   CONDITION_BRANCHES,
+  CONTEXT_BUDGET_DEFAULT,
+  CONTEXT_BUDGET_MAX,
+  CONTEXT_BUDGET_MIN,
   SDLC_STEPS,
   type SdlcStep,
   type SkillList,
@@ -181,7 +184,7 @@ function NodeSettings({ node, spec, catalog, errorOf, onData }: NodeSettingsProp
     case 'end':
       return <Note>The run is complete when it gets here.</Note>
     case 'agent': {
-      const { agentSlug, harness, skills, requirePlanApproval, sdlcStep, outputVar } = node.data
+      const { agentSlug, harness, skills, requirePlanApproval, sdlcStep, context, outputVar } = node.data
       return (
         <>
           <ChoiceField
@@ -212,6 +215,26 @@ function NodeSettings({ node, spec, catalog, errorOf, onData }: NodeSettingsProp
             A person approves the plan first
           </Label>
           {stage(sdlcStep, 'None')}
+          <ChoiceField
+            label="Context"
+            value={typeof context === 'number' ? 'own' : context}
+            choices={[
+              { value: 'auto', label: 'Automatic' },
+              { value: 'own', label: 'With a size of its own' },
+              { value: 'off', label: 'Off' },
+            ]}
+            hint="The code, tests and decisions that fit the task, given to the agent with the step."
+            onChange={(next) => onData({ context: next === 'own' ? CONTEXT_BUDGET_DEFAULT : next }, 'context')}
+          />
+          {typeof context === 'number' && (
+            <NumberField
+              label="Size of the context in tokens"
+              value={context}
+              error={errorOf('context')}
+              hint={`From ${CONTEXT_BUDGET_MIN} to ${CONTEXT_BUDGET_MAX}.`}
+              onChange={(value) => onData({ context: value ?? NaN }, 'context')}
+            />
+          )}
           {output(outputVar)}
         </>
       )

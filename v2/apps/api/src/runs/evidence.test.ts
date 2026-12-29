@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import list from '../../../../tests/redaction-cases.json' with { type: 'json' }
 import { EventBus, type BusItem } from '../events/bus.js'
 import { assertCaptured, EvidenceAnnouncer, toStoredChanges, toStoredEvent } from './evidence.js'
+import { toContexts } from './present.js'
 
 const about = { id: '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33', at: '2026-12-22T09:00:00.000Z' }
 const command = (values: object = {}) =>
@@ -24,6 +25,22 @@ it.each(list.cases)('takes $name out before storing, also when the sender did no
     summary: expected,
     content: { kind: 'output', text: expected, truncated: false },
   })
+})
+
+it('stores what a step got as its context, or why it had none', () => {
+  const step = { ...about, stepId: 'work-1', purpose: 'implement' as const }
+  const facts = { packageId: about.id, pieces: 12, tokens: 7900, changed: 2 }
+  const given = toStoredEvent({ ...step, type: 'context.given', ...facts })
+  expect(given).toMatchObject({ content: null, data: { purpose: 'implement', ...facts } })
+  const missing = toStoredEvent({ ...step, type: 'context.missing', reason: 'too_slow' })
+  expect(missing).toMatchObject({ content: null, data: { purpose: 'implement', reason: 'too_slow' } })
+  const row = (event: typeof given, stepId = 'work-1') => ({ type: event.type, stepId, data: event.data })
+  expect(toContexts([row(missing), row(given), row(missing, 'work-2')])).toEqual([
+    { stepId: 'work-1', purpose: 'implement', ...facts, missing: null },
+    { stepId: 'work-2', purpose: 'implement', packageId: null, pieces: 0, tokens: 0, changed: 0, missing: 'too_slow' },
+  ])
+  // From a newer version of the extension.
+  expect(toContexts([{ type: 'context.given', stepId: 'work-1', data: { purpose: 'other' } }])).toEqual([])
 })
 
 it('stores that content was left out, and why the event has none', () => {

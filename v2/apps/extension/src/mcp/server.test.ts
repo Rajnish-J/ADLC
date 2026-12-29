@@ -17,6 +17,9 @@ const actions = () =>
     diagnoseFailure: vi.fn(async () => 'the cause'),
     failureTimeline: vi.fn(async () => 'in order'),
     getEvidence: vi.fn(async () => 'in full'),
+    getContext: vi.fn(async () => 'the code'),
+    findCode: vi.fn(async () => 'a place'),
+    getDependencies: vi.fn(async () => 'who uses it'),
   }) satisfies ToolActions
 const explain = (error: unknown) => `Explained: ${(error as Error).message}`
 
@@ -204,6 +207,23 @@ describe('the groups of tools', () => {
     expect(tools.getEvidence).toHaveBeenCalledWith(2, undefined)
     const bad = await rpc(door, 'tools/call', { name: TOOLS.getEvidence, arguments: { number: 0 } })
     expect(bad.error ?? bad.result?.isError).toBeTruthy()
+  })
+
+  it('has the tools for code in a step with context', async () => {
+    const tools = actions()
+    const door = await server.open({ mcpServer: () => toolServer(tools, '1.0.0', explain, ['run', 'context']) })
+    doors.push(door)
+    const call = async (name: string, input: Record<string, unknown>) => (await callTool(door, name, input)).text
+    expect(await call(TOOLS.getContext, { task: 'Retry payments' })).toBe('the code')
+    expect(tools.getContext).toHaveBeenCalledWith({ task: 'Retry payments', budget: 4_000 })
+    expect(await call(TOOLS.findCode, { query: 'charge' })).toBe('a place')
+    expect(tools.findCode).toHaveBeenCalledWith('charge', 10)
+    expect(await call(TOOLS.getDependencies, { path: 'a.ts', symbol: 'A.b' })).toBe('who uses it')
+    expect(tools.getDependencies).toHaveBeenCalledWith('a.ts', 'A.b')
+    for (const budget of [999, 10_001]) {
+      const bad = await rpc(door, 'tools/call', { name: TOOLS.getContext, arguments: { task: 'x', budget } })
+      expect(bad.error ?? bad.result?.isError).toBeTruthy()
+    }
   })
 
   it('always has the run, and leaves out what it does not know', () => {

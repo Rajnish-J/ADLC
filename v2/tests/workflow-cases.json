@@ -160,12 +160,13 @@
             "kind": "agent",
             "label": "Plan",
             "data": {
+              "agentSlug": "planner",
               "skills": [],
               "harness": null,
               "requirePlanApproval": true,
               "sdlcStep": null,
-              "outputVar": null,
-              "agentSlug": "planner"
+              "context": "auto",
+              "outputVar": null
             }
           },
           {
@@ -178,6 +179,7 @@
               "harness": "claude-code",
               "requirePlanApproval": false,
               "sdlcStep": "implement",
+              "context": "auto",
               "outputVar": "Local.Change"
             }
           },
@@ -346,6 +348,50 @@
           "timeoutMs": 300000,
           "maxTokens": null
         }
+      },
+      "parsed": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "plan",
+            "kind": "agent",
+            "label": "",
+            "data": {
+              "agentSlug": null,
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
       }
     },
     {
@@ -447,6 +493,50 @@
               "sdlcStep": null,
               "outputVar": null,
               "agentSlug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      },
+      "parsed": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "plan",
+            "kind": "agent",
+            "label": "Plan",
+            "data": {
+              "agentSlug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "skills": [],
+              "harness": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null
             }
           },
           {
@@ -688,6 +778,7 @@
               "harness": null,
               "requirePlanApproval": true,
               "sdlcStep": null,
+              "context": "auto",
               "outputVar": null
             }
           },
@@ -738,6 +829,7 @@
               "harness": null,
               "requirePlanApproval": false,
               "sdlcStep": null,
+              "context": "auto",
               "outputVar": null
             }
           },
@@ -768,6 +860,7 @@
               "harness": null,
               "requirePlanApproval": false,
               "sdlcStep": null,
+              "context": "auto",
               "outputVar": null
             }
           },
@@ -827,6 +920,194 @@
         "budget": {
           "maxSteps": 50,
           "timeoutMs": 3600000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an agent step without a context package",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": "off"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      },
+      "parsed": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "off",
+              "outputVar": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an agent step with a context budget of its own",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": 4000
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      },
+      "parsed": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": 4000,
+              "outputVar": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
           "maxTokens": null
         }
       }
@@ -2552,6 +2833,282 @@
         "edges": [
           {
             "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an unknown setting of the context",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": "sometimes"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a context budget that is too small",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": 999
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a context budget that is too large",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": 32001
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a context budget that is text",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": "4000"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a context that is null",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a context that is a yes",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": true
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
             "target": "done"
           }
         ],

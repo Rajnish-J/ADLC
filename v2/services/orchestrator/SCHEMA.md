@@ -56,6 +56,13 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `repo_files` | None | API | |
 | `repo_file_drafts` | None | API | |
 | `repo_syncs` | None | API | |
+| `code_blobs` | None | API | |
+| `code_symbols` | None | API | |
+| `code_chunks` | None | API | |
+| `code_edges` | None | API | |
+| `code_index_jobs` | None | API | |
+| `context_packages` | None | API | |
+| `context_choices` | None | API | |
 
 `db:seed` in the API also writes the built-in agents and the workflow templates.
 
@@ -84,7 +91,8 @@ all, those of catalog changes included.
 `memory_items.embedding` is a `vector(1536)`. The size is `EMBEDDING_DIMENSIONS` in
 [`packages/contracts/src/memory.ts`](../../packages/contracts/src/memory.ts), and the model in `AI_EMBEDDING_MODEL` must
 return vectors of exactly that length. To change it, change the constant, generate and commit a migration, and embed
-every memory item again. A Python mirror must use the same size.
+every memory item again. `code_chunks.embedding` is a `halfvec` of the same size, and is filled again by a rebuild of the
+code index. A Python mirror must use the same size.
 
 ## The `orchestrator` schema
 

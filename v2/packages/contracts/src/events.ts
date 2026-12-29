@@ -69,11 +69,11 @@ export const StepChangedEventSchema = z.object({
   actorId: z.uuid().nullable(),
 })
 
-/** The repository of a project was linked or unlinked, or a sync of it ended. */
+/** The repository of a project was linked or unlinked, or a sync of it or a job of its code index ended. */
 export const RepoChangedEventSchema = z.object({
   type: z.literal('repo.changed'),
   projectKey: z.string().regex(PROJECT_KEY_PATTERN),
-  /** What happened: linked, unlinked, synced or sync_failed. */
+  /** What happened: linked, unlinked, synced, sync_failed, code_indexed or code_index_failed. */
   action: z.string().min(1),
   /** Null when the platform did it. */
   actorId: z.uuid().nullable(),

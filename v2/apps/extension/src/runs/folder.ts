@@ -20,6 +20,9 @@ async function renameSoon(from: string, to: string): Promise<void> {
   }
 }
 
+/** Where a file is written before it takes the place of the old one. */
+export const partialOf = (path: string) => `${path}.adlc-tmp`
+
 export class WorkFolder {
   private lastWrite: Promise<void> = Promise.resolve()
 
@@ -78,7 +81,7 @@ export class WorkFolder {
   private async replace(path: string, text: string): Promise<void> {
     const full = await this.locate(path)
     // Always the same name, so that one a crash left is used again.
-    const partial = await this.locate(`${path}.adlc-tmp`)
+    const partial = await this.locate(partialOf(path))
     await mkdir(dirname(full), { recursive: true })
     try {
       await writeFile(partial, text, 'utf8')

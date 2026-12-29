@@ -23,9 +23,19 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 export interface TestApiOptions extends Pick<AppOptions, 'ai' | 'githubWebhookSecret' | 'trustedProxies'> {
   /** The repository syncs, on the database and event bus of the test. */
   repoSync?: (db: Db, bus: EventBus) => AppOptions['repoSync']
+  /** The code index, in the same way. */
+  codeIndex?: (db: Db, bus: EventBus) => AppOptions['codeIndex']
+  orchestrator?: AppOptions['orchestrator']
 }
 
-export async function openTestApi({ ai, githubWebhookSecret, repoSync, trustedProxies }: TestApiOptions = {}) {
+export async function openTestApi({
+  ai,
+  githubWebhookSecret,
+  repoSync,
+  codeIndex,
+  orchestrator,
+  trustedProxies,
+}: TestApiOptions = {}) {
   const database = await createTestDatabase()
   const connection = openDb(database.url)
   const { db } = connection
@@ -36,6 +46,7 @@ export async function openTestApi({ ai, githubWebhookSecret, repoSync, trustedPr
   const events: BusItem[] = []
   bus.subscribe((item) => events.push(item))
   const sync = repoSync?.(db, bus)
+  const index = codeIndex?.(db, bus)
   const app = buildApp(
     { db, publicKeys: [], issuer: 'http://localhost:3000' },
     {
@@ -44,6 +55,8 @@ export async function openTestApi({ ai, githubWebhookSecret, repoSync, trustedPr
       githubWebhookSecret: githubWebhookSecret ?? null,
       trustedProxies: trustedProxies ?? null,
       ...(sync ? { repoSync: sync } : {}),
+      ...(index ? { codeIndex: index } : {}),
+      ...(orchestrator ? { orchestrator } : {}),
     },
   )
   let people = 0

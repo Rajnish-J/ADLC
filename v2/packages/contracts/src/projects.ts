@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ContextSettingsSchema } from './codeContext.js'
 import { TestSettingsSchema } from './debug.js'
 import { EVIDENCE_DAYS_MAX, EvidenceSettingsSchema, type EvidenceSettings } from './evidence.js'
 import { UserSchema } from './identity.js'
@@ -91,6 +92,9 @@ export const UpdateProjectInputSchema = z
         }
         for (const issue of TestSettingsSchema.safeParse(settings.testing ?? {}).error?.issues ?? []) {
           context.addIssue({ code: 'custom', path: ['testing', ...issue.path], message: issue.message })
+        }
+        for (const issue of ContextSettingsSchema.safeParse(settings.context ?? {}).error?.issues ?? []) {
+          context.addIssue({ code: 'custom', path: ['context', ...issue.path], message: issue.message })
         }
       })
       .optional(),
