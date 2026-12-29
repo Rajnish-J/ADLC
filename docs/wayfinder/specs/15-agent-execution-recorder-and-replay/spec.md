@@ -118,6 +118,7 @@ Members see recordings as #149 [Common] Decide what evidence is captured, redact
 
 ## Acceptance criteria
 
+- [ ] The page is there in every project, also in one that was just created.
 - [ ] The order of tool calls, edits, tests and approvals in a recording is the order in which they happened.
 - [ ] The run page shows what a run changed. Today that part is always empty.
 - [ ] A recording says what its agent does not report.

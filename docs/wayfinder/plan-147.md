@@ -18,7 +18,9 @@ blocking: []
 
 v2 can already hand a story to a coding agent and govern what happens next. This plan adds the layer that makes those coding agents **better at the work**: they get the right context, their work is tested and diagnosed, everything they did can be looked back at, and their quality can be measured and governed.
 
-These are features of the existing ADLC application, not separate products. Each one has its own page in a project, and all of them connect to the same thing: a governed run of a workflow.
+These are features of the existing ADLC application, not separate products. All of them connect to the same thing: a governed run of a workflow.
+
+**Every project has them.** Each feature is a page inside a project, next to Stories, Workflow, Agents and Code. A project that exists already and a project that somebody creates tomorrow both have all of them, without installing anything or switching the feature on. No feature creates a project or needs one of its own. `KEY` in the addresses below is the key of whatever project is open.
 
 ## The five features
 
@@ -78,6 +80,7 @@ One example, from start to end:
 - **The work happens on the developer's computer.** Commands and tests run there, through the VS Code extension, in a trusted folder. The platform stores evidence and thinks about it. It does not run a customer's code.
 - **Evidence before opinion.** Whatever an AI model concludes names the evidence it used. Without AI configured, each feature still does the part that needs no model.
 - **Secrets never leave.** #149 [Common] Decide what evidence is captured, redacted and kept settles what may be captured. No feature captures more before that is decided.
+- **Ready in a new project.** Each page works from the first minute: it says what it is for and how to get the first data. The defaults are safe ones. Only extra capturing and sending code to an AI provider wait for the yes of the project's owner.
 - **Say what is not known.** Coding agents report different things (Claude Code much, step-file agents little). Pages show "not reported", never a zero or a guess.
 - **Same building blocks.** Contracts in `packages/contracts`, permissions in the RBAC matrix, schema owned by Drizzle, AI through the one OpenAI-compatible client, pages in the existing design system.
 

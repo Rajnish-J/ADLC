@@ -64,7 +64,7 @@ Everything here is about a run. Evidence belongs to a run and, where known, to a
 - [ ] An ADR says what is captured, what is redacted, who may see it and when it is deleted.
 - [ ] Evidence sent by the extension can be read back in order, and sending it twice changes nothing.
 - [ ] A step gets only the tool groups it needs.
-- [ ] Each of the five pages has a place in the navigation that works on a phone.
+- [ ] Each of the five pages has a place in the navigation of every project, old or new, that works on a phone.
 
 ## Tasks
 

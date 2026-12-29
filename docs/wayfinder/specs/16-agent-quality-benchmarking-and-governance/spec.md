@@ -140,6 +140,7 @@ An exception has a reason, a person, an end date, and an entry in the audit log.
 
 ## Acceptance criteria
 
+- [ ] The page is there in every project, also in one that was just created.
 - [ ] Every number on a scorecard opens the runs it was counted from.
 - [ ] A value that an agent does not report is never shown as zero.
 - [ ] A benchmark of five tasks, two setups and three tries runs to the end and can be stopped and continued.

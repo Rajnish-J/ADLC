@@ -133,6 +133,7 @@ Every member sees sessions. Whoever may work on the run may start one and rate t
 
 ## Acceptance criteria
 
+- [ ] The page is there in every project, also in one that was just created.
 - [ ] A failing test in a run leads to a session without anyone asking for it.
 - [ ] The timeline connects a failed test with its request and its log line.
 - [ ] Every cause shown cites evidence that exists.

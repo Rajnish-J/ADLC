@@ -107,6 +107,7 @@ Members see the page. A person sees and controls only the environments on their 
 
 ## Acceptance criteria
 
+- [ ] The page is there in every project, also in one that was just created.
 - [ ] The owner has confirmed the scope.
 - [ ] A check finds a missing tool, a missing variable, a port in use and a service that does not answer, and says what to do.
 - [ ] No value of a variable is ever sent, stored or shown.

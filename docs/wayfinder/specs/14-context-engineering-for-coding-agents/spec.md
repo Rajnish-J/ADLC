@@ -121,6 +121,7 @@ Whoever may see the project's code may search and see packages. Leads and owners
 
 ## Acceptance criteria
 
+- [ ] The page is there in every project, also in one that was just created.
 - [ ] After a sync, only new content is indexed, and the page says when that was.
 - [ ] A package stays within its budget, and each piece has a reason and a place that is right.
 - [ ] An agent step of a run gets its package without asking.

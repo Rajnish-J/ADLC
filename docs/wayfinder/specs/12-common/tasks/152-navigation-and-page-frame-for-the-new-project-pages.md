@@ -39,11 +39,14 @@ First a rough version of two or three options, for the owner to choose from:
 
 Then the chosen one, for real: the addresses `/projects/KEY/debug`, `/context`, `/recordings`, `/quality` and `/environments`, one shared page frame, and links from the run page.
 
+The pages are part of **every** project. They do not depend on a setting, and creating a project needs no extra step for them.
+
 Only pages that are built are shown. A page that does not exist yet is not in the navigation.
 
 ## Acceptance criteria
 
 - [ ] The owner has chosen an option from a prototype.
+- [ ] A project that was just created shows the same pages as one that is a year old.
 - [ ] Every page has its own address, title and breadcrumb.
 - [ ] The run page has one place for links to the diagnosis, recording, context and policy results of that run.
 - [ ] Empty states say what the page is for and how to get the first data on it.

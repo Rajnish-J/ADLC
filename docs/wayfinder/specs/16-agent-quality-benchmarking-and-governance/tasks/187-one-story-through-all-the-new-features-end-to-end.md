@@ -44,6 +44,7 @@ Also: user guides for the four features in `docs/`, the README, the release note
 
 ## Acceptance criteria
 
+- [ ] The path starts by creating a new project, and every feature is there without setting it up.
 - [ ] The path runs in CI, in the browser and through the API.
 - [ ] Every link between the pages on this path is followed once.
 - [ ] The same path without AI ends well, with rule-based results.

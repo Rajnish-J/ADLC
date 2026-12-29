@@ -43,6 +43,7 @@ As a developer, I want what happens during a run to be stored safely and in orde
 - [ ] Known shapes of secrets are redacted on both sides, with tests that share one list of cases.
 - [ ] Content above the limit is cut and marked as cut.
 - [ ] Expired content is deleted and its event still reads well.
+- [ ] Projects that exist and new projects both have the default setting, without a step by a person.
 - [ ] A project with capture off refuses everything that is not always captured.
 - [ ] The schema parity test and the API reference are up to date.
 
