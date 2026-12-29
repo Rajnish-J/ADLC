@@ -9,7 +9,7 @@ a run is recorded, and can pause it.
 - Issue: [#172](https://github.com/Rajnish-J/ADLC/issues/172), part of spec
   [#170](https://github.com/Rajnish-J/ADLC/issues/170). It comes first because
   [#168](https://github.com/Rajnish-J/ADLC/issues/168) needs it.
-- Branch: `feat/recorder-capture`
+- Branch: `feat/recorder-capture`, pull request [#199](https://github.com/Rajnish-J/ADLC/pull/199)
 - Rules: [ADR 0011](../../adr/0011-evidence-of-a-run.md)
 
 ## What was built
