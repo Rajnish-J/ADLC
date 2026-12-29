@@ -25,9 +25,11 @@ Which facts about a coding agent's work may leave the developer's computer, in w
 
 Today the answer is "almost nothing": the hooks count tools and collect file names, and `RunEvent.summary` must never hold the raw input of a tool. Debugging, recordings and benchmarks need more than that.
 
-## Decision to lock
+## Decision
 
-| Topic | Proposal to react to |
+Decided by the owner on 2026-12-29.
+
+| Topic | Decision |
 |---|---|
 | Always captured | Tool name, start, end and result; file paths; exit codes; test names and results |
 | Captured when the project switches it on | Command lines, output of commands and tests, log lines, console errors, failed requests without bodies |
@@ -36,10 +38,9 @@ Today the answer is "almost nothing": the hooks count tools and collect file nam
 | Who switches it on | The owner of the project. The developer sees in VS Code that it is on and can pause it for a run |
 | Who may see it | Events: every member. Output and logs: developers and above |
 | How long | Events stay with the run. Long content 30 days, 1 to 90 per project |
-
-- What happens when redaction fails on a piece of content: drop it, never send it.
-- Whether a person can have a run's evidence deleted.
-- Whether evidence may be sent to the AI provider for a diagnosis, and whether that is its own switch.
+| When redaction fails | The content is dropped and never sent |
+| Deleting the evidence of a run | The owner of the project or an org admin, with an entry in the audit log |
+| Sending evidence to the AI provider | A switch of its own in each project, off at first. The owner of the project switches it on |
 
 ## Acceptance criteria
 

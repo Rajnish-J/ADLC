@@ -1,9 +1,8 @@
 # 0011: Evidence of a run: what is captured, redacted and kept
 
 **Status:** proposed, 2026-12-29 ([#149](https://github.com/Rajnish-J/ADLC/issues/149), spec
-[#148](https://github.com/Rajnish-J/ADLC/issues/148)). The repo owner accepted the rules below. Nothing of it is built
-yet: [#150](https://github.com/Rajnish-J/ADLC/issues/150) builds it and accepts this ADR. Two questions are still open,
-see the end.
+[#148](https://github.com/Rajnish-J/ADLC/issues/148)). The repo owner decided the rules below. Nothing of it is built
+yet: [#150](https://github.com/Rajnish-J/ADLC/issues/150) builds it and accepts this ADR.
 
 ## Context
 
@@ -39,18 +38,20 @@ Evidence is one recorded fact about a run, for example a command and how it ende
 - Events: every member of the project. Output and logs: developers and above.
 - Events stay with the run. Long content is deleted after 30 days. A project can choose 1 to 90. The event stays and says
   that the content is gone.
+- The owner of the project or an org admin can delete the evidence of a run. The run stays and says so, and the audit log
+  names who did it.
+
+### The AI provider
+
+Sending evidence to the AI provider is a switch of its own in each project. It is off until the owner of the project
+switches it on, because the data then leaves the platform. Without it, a diagnosis uses only fixed rules.
 
 ## Consequences
 
 - Every feature works in a new project from the start, with less detail until an owner switches on more.
 - Redaction by shape misses secrets without a known shape. This is why extended capture is off by default.
-- The [threat model](../THREAT_MODEL.md) gets captured evidence as something to protect, in the pull request that builds
-  it.
-
-## Still open
-
-- May a person have the evidence of a run deleted, and who?
-- Is sending evidence to the AI provider for a diagnosis a switch of its own?
+- The [threat model](../THREAT_MODEL.md) names captured evidence as something to protect. The pull request that builds it
+  adds the threats and controls.
 
 ## Alternatives considered
 

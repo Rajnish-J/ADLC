@@ -26,6 +26,8 @@ As an owner, I want to see and set the rules for agents in one place so that the
 
 - **Policies:** each rule as one sentence that reads well, with its effect and "prevents" or "detects" for each coding agent. Templates for a start: *Careful*, *Balanced*, *Notes only*.
 - **Try it:** what would this policy have done to the last 20 runs? Before it is saved.
+- **Guidelines:** the text for agents, of the project.
+- **My rules:** the person's own rules and guidelines, with the project's next to them, so that it is clear which one holds.
 - **Problems:** what was found, in which run, and what was decided.
 - **Exceptions:** reason, person, end date, and *End now*.
 - On the run page: the policy results. In the approval card: the rule and its files.

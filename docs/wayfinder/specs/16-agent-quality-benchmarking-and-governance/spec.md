@@ -114,14 +114,22 @@ A policy has a rule, where it applies, and what happens: **note**, **needs appro
 - **Before it happens, where the agent allows it:** Claude Code's hooks can refuse a tool call.
 - **Otherwise after the fact:** the action happened on the developer's computer, and the platform stops the run.
 
-An exception has a reason, a person, an end date, and an entry in the audit log.
+An exception has a reason, a person, an end date, and an entry in the audit log. Blocking secrets has no exception for a whole project, only for one false alarm.
+
+**Whose rules hold.** Three layers, and the stricter one always wins (*block*, then *needs approval*, then *note*):
+
+1. **Everywhere:** secrets are blocked. Nobody can switch that off.
+2. **Project:** set by the owner and the leads. They hold for every run in the project.
+3. **Personal:** set by a person for their own runs. They can add a rule or make one stricter, never loosen one.
+
+**Guidelines** are different from rules. They are text, such as "write the test first" or "use our own date helper", from the project and from the person. The agent gets them with every step and should follow them, but no program can check that. The page says this openly. Whatever has to hold is a rule.
 
 ### Linked with the workflow
 
 - Policies are checked at each step that is handed in. Results are on the run page, next to the gate verdicts.
 - *Needs approval* uses the approvals that exist.
 - A gate can require the policy check, as `policy_clean`.
-- In the start dialog of a run, the scorecard helps to choose the coding agent. It is a hint, not a rule.
+- In the start dialog of a run, the scorecard helps owners and leads to choose the coding agent. It is a hint, not a rule.
 - Numbers come from #170 [Spec] Agent execution recorder and replay and #153 [Spec] Agentic testing and debugging. Benchmarks can compare a setup with and without #162 [Spec] Context engineering for coding agents.
 
 ### The Quality page
@@ -132,10 +140,11 @@ An exception has a reason, a person, an end date, and an entry in the audit log.
 
 | | Owner | Lead | Developer | Viewer |
 |---|---|---|---|---|
-| See scorecards and benchmarks | yes | yes | yes | yes |
+| See scorecards and benchmarks | yes | yes | no | no |
 | Make and start benchmarks | yes | yes | no | no |
 | See policies and problems | yes | yes | yes | yes |
-| Change policies | yes | no | no | no |
+| Change the policies and guidelines of the project | yes | yes | no | no |
+| Set own rules and guidelines, for own runs | yes | yes | yes | no |
 | Grant an exception | yes | yes | no | no |
 
 ## Acceptance criteria
@@ -145,6 +154,8 @@ An exception has a reason, a person, an end date, and an entry in the audit log.
 - [ ] A value that an agent does not report is never shown as zero.
 - [ ] A benchmark of five tasks, two setups and three tries runs to the end and can be stopped and continued.
 - [ ] A change to a protected path stops the run until a lead decides.
+- [ ] A personal rule makes the person's own runs stricter, never looser, and does not touch the runs of others.
+- [ ] An agent gets the guidelines of the project and of the person with every step.
 - [ ] The product says for each rule whether it prevents or only detects.
 - [ ] Changes to policies and all exceptions are in the audit log.
 - [ ] One story goes through all four features in an end-to-end test.

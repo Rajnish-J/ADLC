@@ -19,9 +19,11 @@ blocking:
 
 What does "a good agent" mean for this team, how do we compare fairly, and which rules must hold from the first day?
 
-## Decision to lock
+## Decision
 
-| Topic | Proposal to react to |
+Decided by the owner on 2026-12-29.
+
+| Topic | Decision |
 |---|---|
 | Main measures | Finished at first try, gates passed, tests green at the end, rework, working time |
 | One total score | No |
@@ -30,11 +32,15 @@ What does "a good agent" mean for this team, how do we compare fairly, and which
 | AI judge in a benchmark | Allowed, shown apart from checks, never the only check |
 | First policies | Protected paths, secrets, required checks, allowed agents |
 | Default of a new project | Secrets block; the rest is a note |
-| Who changes policies | The owner. Leads grant exceptions |
+| Rule for the whole organization | Secrets block. No project can switch it off |
+| Rules of a project | Managers set them: the owner and the leads |
+| Personal rules | Everyone who works on runs can set their own, for their own runs only |
+| Guidelines | Text of a project or a person that the agent gets with every step |
+| When rules disagree | The stricter one holds. A personal rule can add, never loosen |
+| Who sees scorecards and benchmarks | The owner, the leads and org admins |
 | When a policy cannot be checked | It fails closed, as gates do |
 
-- Which rules hold for the whole organization, and whether a project may loosen them.
-- Whether benchmark results may be seen by all members.
+Still to be written here: the exact definition of each measure.
 
 ## Acceptance criteria
 

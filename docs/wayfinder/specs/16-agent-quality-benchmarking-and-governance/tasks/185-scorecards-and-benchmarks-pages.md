@@ -35,7 +35,7 @@ As a lead, I want to read quality at a glance and get to the runs behind it so t
 - [ ] "Too few runs" and "not reported" look different from a bad result.
 - [ ] Charts have the same data as a table and do not depend on colour alone.
 - [ ] From a failed try to its recording takes one click.
-- [ ] A developer sees results but no button to start a benchmark.
+- [ ] A developer or viewer sees neither scorecards nor benchmarks, also not through the API. *Quality* opens on Governance for them.
 - [ ] An E2E test covers making a benchmark and reading its result, with a fake agent.
 
 ## Notes

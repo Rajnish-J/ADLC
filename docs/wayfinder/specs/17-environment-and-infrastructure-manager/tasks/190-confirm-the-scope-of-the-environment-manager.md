@@ -20,11 +20,13 @@ blocking:
 
 What should the environment and infrastructure manager do for this team, and where does it stop?
 
-The request named the feature but did not describe it. The spec holds a proposal, and the owner confirms or changes it here.
+The request named the feature but did not describe it. The spec held a proposal, and the owner decided on it here.
 
-## Decision to lock
+## Decision
 
-| Topic | Proposal to react to |
+The owner confirmed the scope on 2026-12-29. #189 [Env] Research environment descriptions and isolation can still change how it is done, but not how far it goes.
+
+| Topic | Decision |
 |---|---|
 | Where environments run | On the developer's computer only |
 | Default driver | Processes. Containers only after a clear yes |
@@ -33,9 +35,7 @@ The request named the feature but did not describe it. The spec holds a proposal
 | Infrastructure | Read-only: CI and deployments from GitHub |
 | Starting a deployment | Not in the first version |
 | Cloud resources | Not at all |
-
-- Is "infrastructure" more than CI and deployments for you, for example cloud accounts or Terraform plans?
-- Is a separate database for each run needed from the start?
+| A database of its own for each run | Not in the first version. Runs share the developer's database, with a warning when two use it at once |
 
 ## Acceptance criteria
 

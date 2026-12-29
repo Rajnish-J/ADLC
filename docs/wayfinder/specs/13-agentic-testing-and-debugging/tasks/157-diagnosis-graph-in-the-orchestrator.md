@@ -28,6 +28,7 @@ As a developer, I want the evidence of a failure connected into a timeline and r
 - Rules for connecting events: request id, time window, file and line in a stack trace, and the changed files of the run.
 - Rule-based causes for frequent cases: server not reachable, missing environment variable, module not found, port in use, database not reachable, timeout, 401 or 403, failed migration.
 - Ranking by the model through the existing AI client, with a structured answer that cites evidence by number. Causes with unknown numbers are dropped.
+- No evidence goes to the model unless the project's owner switched that on. Without it, the rule-based causes are the result.
 - A limit on how much evidence goes to the model, with the closest to the failure first.
 - A set of at least 20 prepared failures with their true cause, and a script that measures the diagnosis against it.
 
@@ -36,7 +37,8 @@ As a developer, I want the evidence of a failure connected into a timeline and r
 - [ ] The timeline is in the right order, also when the clocks of two sources differ a little.
 - [ ] No diagnosis contains a cause without evidence that exists.
 - [ ] Text in a log that gives the model orders does not change the shape or the rules of the answer.
-- [ ] Without an AI provider, or when it fails, the rule-based result is stored and marked.
+- [ ] Without an AI provider, when it fails, or when the project does not allow it, the rule-based result is stored and marked.
+- [ ] With the switch off, no evidence reaches the AI client, with a test.
 - [ ] The measured result on the prepared failures is in the docs. The goal is the right cause in the first three in 80%.
 - [ ] A restart in the middle of a diagnosis does not leave a session open for ever.
 

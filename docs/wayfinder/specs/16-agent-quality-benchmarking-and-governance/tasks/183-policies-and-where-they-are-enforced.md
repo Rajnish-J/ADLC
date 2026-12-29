@@ -27,6 +27,8 @@ As an owner, I want rules that a run cannot get past so that a sentence in a pro
 - A policy engine in the orchestrator that checks when a step is handed in and before a run finishes. It is plain code, without AI.
 - The rules of the ADR for the first version. *Allowed agents* takes over the project setting that exists.
 - Effects: note, needs approval (through the existing approval), block.
+- The layers: secrets everywhere, then the project, then the person who started the run. The stricter effect wins.
+- The guidelines of the project and of the person become part of the task of each step, with a mark that says whose they are.
 - In the extension, for Claude Code: a hook before a tool call that refuses blocked commands and protected paths. For other agents: detected when the step is handed in.
 - Exceptions with a reason and an end.
 - Endpoints, audit entries and a notification to leads when a run waits for them.
@@ -39,6 +41,9 @@ As an owner, I want rules that a run cannot get past so that a sentence in a pro
 - [ ] Changes are read from git by the extension, not from the agent's own list.
 - [ ] Each result says whether the action was prevented or only detected.
 - [ ] An exception ends by itself on its date.
+- [ ] A personal rule that is looser than the project's has no effect, and the answer says why.
+- [ ] No request can switch off the blocking of secrets.
+- [ ] Two people with different guidelines get different tasks for the same step, and both get those of the project.
 - [ ] The threat model names what a person who controls the computer can still do.
 
 ## Notes

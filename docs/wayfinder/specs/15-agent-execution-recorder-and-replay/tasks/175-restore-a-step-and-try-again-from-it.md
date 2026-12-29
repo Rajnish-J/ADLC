@@ -29,7 +29,7 @@ As a developer, I want to start again from the step before things went wrong so 
 - *Restore* in the extension: a worktree with the files of a step, opened in a new window.
 - *Try again from here*: a new run with a link to the first (`parent_run_id`, `from_step_id`), whose earlier steps are taken over as done and marked as taken over.
 - Optional: an instruction for the second attempt, another agent or another model.
-- Cleaning up states and worktrees that are not needed any more. A worktree with changes is never deleted without asking.
+- Cleaning up: states older than 30 days, by the extension, and worktrees that are not needed any more. A worktree with changes is never deleted without asking.
 
 ## Acceptance criteria
 

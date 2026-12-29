@@ -25,7 +25,7 @@ As a developer, I want my agent to work in an environment that is known to be re
 
 Describe once what a project needs to run, check it before a run, start and stop it, and show the state of what is deployed.
 
-**This spec comes last and is not a priority.** It is blocked by the end-to-end test of the other four features on purpose. The request named this feature without details, so the scope below is a **proposal**. #190 [Env] Confirm the scope of the environment manager confirms or changes it before anything is built.
+**This spec comes last and is not a priority.** It is blocked by the end-to-end test of the other four features on purpose. The request named this feature without details. The owner confirmed the scope below in #190 [Env] Confirm the scope of the environment manager.
 
 **The problem today.** An agent starts the server, the port is in use, it picks another one, the tests look at the old one, and twenty minutes go into a problem that is not in the code.
 
@@ -77,7 +77,7 @@ A file `.adlc/environment.yaml` in the repository, which the extension can propo
 
 - **Processes** are the default: services are started as processes on the developer's computer.
 - **Containers** are a second driver that a person has to switch on for each project and computer. The platform never starts Docker by itself. This follows the rule of this repository.
-- **An own environment for a run:** a git worktree, free ports, and, where the project offers a command for it, its own database or schema.
+- **An own environment for a run:** a git worktree and free ports. In the first version it has no database of its own: runs share the developer's database, and ADLC warns when two runs use it at once.
 
 ### Infrastructure
 
@@ -108,7 +108,7 @@ Members see the page. A person sees and controls only the environments on their 
 ## Acceptance criteria
 
 - [ ] The page is there in every project, also in one that was just created.
-- [ ] The owner has confirmed the scope.
+- [ ] Two runs that use the same database at the same time give a warning.
 - [ ] A check finds a missing tool, a missing variable, a port in use and a service that does not answer, and says what to do.
 - [ ] No value of a variable is ever sent, stored or shown.
 - [ ] Two runs at the same time use different ports and folders.

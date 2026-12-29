@@ -28,7 +28,7 @@ As a lead, I want numbers from our own runs so that I choose an agent by results
 - The measures of the ADR, by coding agent, agent, workflow and model, for a time span.
 - The runs behind each number, and the number of runs with it.
 - Before and after a change of an agent's instructions, so that people see whether it helped.
-- A scorecard hint in the dialog that starts a run.
+- A scorecard hint in the dialog that starts a run, for those who may see scorecards.
 - Feedback with thumbs and a comment on the run page.
 
 ## Acceptance criteria

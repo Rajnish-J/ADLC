@@ -34,7 +34,8 @@ As a developer, I want what happens during a run to be stored safely and in orde
 - **Storage:** a `run_artifacts` table for long content, through a Drizzle migration and mirrored in `db/tables.py`.
 - **Redaction:** one shared set of rules in `packages/core`, used by the extension and the API. It starts from the patterns in `repos/redact.ts` and `ignoreRules.ts`.
 - **Deletion:** the sweeper removes artifacts past their end date. The event stays and says that the content is gone.
-- **Project setting:** what the project captures, with the default from the ADR.
+- **Project settings:** what the project captures, and whether evidence may go to the AI provider, with the defaults from the ADR. Both are off at first, and only the owner changes them.
+- **Deleting by a person:** an endpoint that deletes the evidence of a run, for the owner and org admins, with a new permission `evidence.delete` and an audit entry.
 
 ## Acceptance criteria
 
@@ -45,6 +46,7 @@ As a developer, I want what happens during a run to be stored safely and in orde
 - [ ] Expired content is deleted and its event still reads well.
 - [ ] Projects that exist and new projects both have the default setting, without a step by a person.
 - [ ] A project with capture off refuses everything that is not always captured.
+- [ ] An owner deletes the evidence of a run. The run stays, says that its evidence was deleted, and the audit log says by whom. A lead cannot do it.
 - [ ] The schema parity test and the API reference are up to date.
 
 ## Notes

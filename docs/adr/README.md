@@ -23,3 +23,4 @@ replaces it if the design changes.
 | [0009](0009-github-integration.md) | One GitHub App for sign-in and repository access | accepted | [#11](https://github.com/Rajnish-J/ADLC/issues/11) and [#40](https://github.com/Rajnish-J/ADLC/issues/40), from [#49](https://github.com/Rajnish-J/ADLC/issues/49) |
 | [0010](0010-role-based-access-control.md) | Role-based access control | accepted | [#15](https://github.com/Rajnish-J/ADLC/issues/15) |
 | [0011](0011-evidence-of-a-run.md) | Evidence of a run: what is captured, redacted and kept | proposed | [#149](https://github.com/Rajnish-J/ADLC/issues/149), built by [#150](https://github.com/Rajnish-J/ADLC/issues/150) |
+| [0012](0012-replay-of-a-run.md) | Replay of a run: play back, restore, try again | proposed | [#174](https://github.com/Rajnish-J/ADLC/issues/174), built by [#175](https://github.com/Rajnish-J/ADLC/issues/175) |

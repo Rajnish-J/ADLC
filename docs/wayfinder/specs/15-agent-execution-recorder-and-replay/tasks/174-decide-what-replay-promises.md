@@ -20,9 +20,11 @@ blocking:
 
 What exactly do we promise when a person selects *Restore* or *Try again from here*, and what do we say clearly that we do not?
 
-## Decision to lock
+## Decision
 
-| Topic | Proposal to react to |
+Decided by the owner on 2026-12-29.
+
+| Topic | Decision |
 |---|---|
 | Where files are restored | A new git worktree. The person's folder is never touched |
 | What is restored | Tracked files and new files that git does not ignore, as of the start of a step |
@@ -32,9 +34,8 @@ What exactly do we promise when a person selects *Restore* or *Try again from he
 | Earlier approvals | They do not count for the new run |
 | Databases, services, installed packages | Not restored. The page says so before it starts |
 | Recorded answers of services | Not in the first version |
-
-- How long states are kept, and how they are cleaned up.
-- Whether "deterministic replay" is a goal at all.
+| How long states are kept | 30 days. The extension cleans up older ones by itself |
+| The same result again | Not promised. The agent may do something else, and the page says so before it starts |
 
 ## Acceptance criteria
 

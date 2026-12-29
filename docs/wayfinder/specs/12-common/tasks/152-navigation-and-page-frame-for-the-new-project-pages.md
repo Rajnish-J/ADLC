@@ -31,7 +31,7 @@ Where do Debug, Context, Recordings, Quality and Environments live in a project 
 
 ## What to build
 
-First a rough version of two or three options, for the owner to choose from:
+First a rough version of three options, for the owner to choose from. **The owner chose option 1 on 2026-12-29.**
 
 1. One new **Insights** tab with a second row for the five pages.
 2. The five pages as an "Agent tools" group in the sidebar while a project is open.
@@ -41,7 +41,7 @@ Then the chosen one, for real: the addresses `/projects/KEY/debug`, `/context`, 
 
 The pages are part of **every** project. They do not depend on a setting, and creating a project needs no extra step for them.
 
-Only pages that are built are shown. A page that does not exist yet is not in the navigation.
+The owner wants all five pages in the Insights section from the start. A page whose feature is not built yet says so, and what it will be for. The ticket of each feature replaces that text with the real page.
 
 ## Acceptance criteria
 
@@ -49,7 +49,7 @@ Only pages that are built are shown. A page that does not exist yet is not in th
 - [ ] A project that was just created shows the same pages as one that is a year old.
 - [ ] Every page has its own address, title and breadcrumb.
 - [ ] The run page has one place for links to the diagnosis, recording, context and policy results of that run.
-- [ ] Empty states say what the page is for and how to get the first data on it.
+- [ ] Empty states say what the page is for and how to get the first data on it. A page that is not built yet says that.
 - [ ] It works with the keyboard, with a screen reader and at 360 px width.
 
 ## Notes

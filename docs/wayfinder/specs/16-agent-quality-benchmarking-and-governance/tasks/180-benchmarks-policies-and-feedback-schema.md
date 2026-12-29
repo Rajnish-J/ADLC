@@ -27,7 +27,9 @@ As a platform developer, I want tables and contracts for measures, benchmarks an
 - `benchmarks`, `benchmark_tasks` (start commit, text, checks), `benchmark_setups`, and `benchmark_tries` with a link to the run.
 - `policies`: rule, scope, effect, version, who changed it. `policy_results`: run, step, rule, version, result, files or events, and whether it was prevented or detected. `policy_exceptions`: reason, person, end.
 - `purpose` on a run: `work` or `benchmark`.
-- Permissions `benchmark.manage`, `policy.manage` and `policy.except` as in the spec.
+- Rules have a layer: project or person. The rule about secrets is in the code, not in a table.
+- `guidelines`: text of a project or a person, with a version and a limit on its length.
+- Permissions `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal` and `policy.except` as in the spec.
 - Contracts, where every measure can be "not reported" and carries its number of runs.
 - An endpoint for `run_feedback`, which has a table and a contract but nothing that writes it.
 
