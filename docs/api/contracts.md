@@ -26043,6 +26043,18 @@ The body of POST /projects/:key/runs/:id/next: the harness that asks, in the win
 
 </details>
 
+### TOOL_GROUPS
+
+The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has it.
+
+Values: `run`, `memory`
+
+### DEFAULT_TOOL_GROUPS
+
+The groups of a step that names none.
+
+Values: `run`, `memory`
+
 ### HarnessAssignmentSchema
 
 One phase of a step, as a harness gets it.
@@ -26058,6 +26070,7 @@ One phase of a step, as a harness gets it.
 | `skills` | `string[]` | yes |  |
 | `task` | `string` | yes | The output of the agent step before this one, or the task of the run. |
 | `approvedPlan` | `string \| null` | yes | The plan that was approved. Null for a plan, and for a step that needs no approval. |
+| `toolGroups` | `string[]` | no | The groups of tools the step needs, as in TOOL_GROUPS. Left out, it gets the default ones. A client ignores a name it does not know, so that an older extension can still do the step. |
 
 <details>
 <summary>JSON Schema of HarnessAssignmentSchema</summary>
@@ -26106,6 +26119,15 @@ One phase of a step, as a harness gets it.
         "string",
         "null"
       ]
+    },
+    "toolGroups": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40
+      }
     }
   },
   "required": [
@@ -26187,6 +26209,15 @@ Type: `{ status: "assignment" } | { status: "handoff" } | { status: "wait" } | {
                 "string",
                 "null"
               ]
+            },
+            "toolGroups": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
             }
           },
           "required": [

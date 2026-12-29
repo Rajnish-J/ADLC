@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream } from 'node:stream/web'
-import { createMcpHandler, type McpServer } from '@modelcontextprotocol/server'
+import { createMcpHandler, type McpRequestContext, type McpServer } from '@modelcontextprotocol/server'
 
 const HOST = '127.0.0.1'
 export const MCP_PATH = '/mcp'
@@ -22,12 +22,14 @@ export interface Door {
   hooksUrl: string
   /** Sent as `Authorization: Bearer <token>`. */
   token: string
+  /** Tells a harness that listens for it to read the list of tools again. */
+  toolsChanged(): void
   close(): Promise<void>
 }
 
 export interface DoorOptions {
   /** A new server for every request, as the protocol wants it. */
-  mcpServer: () => McpServer
+  mcpServer: (request: Pick<McpRequestContext, 'era'>) => McpServer
   /** Takes what a hook reports. */
   onHook?: (input: unknown) => void
 }
@@ -73,6 +75,7 @@ export class LoopbackServer {
       mcpUrl: `${origin}${MCP_PATH}`,
       hooksUrl: `${origin}${HOOKS_PATH}`,
       token,
+      toolsChanged: () => handler.notify.toolsChanged(),
       close: async () => {
         if (!this.doors.delete(key)) return
         if (this.doors.size === 0) await this.stopListening()

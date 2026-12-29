@@ -3,7 +3,7 @@ import { networkInterfaces } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { callTool, NEW_PROTOCOL, OLD_PROTOCOL, rawStatus, rpc } from '../testing/mcpClient.js'
 import { LoopbackServer, type Door } from './server.js'
-import { TOOLS, toolServer, type ToolActions } from './tools.js'
+import { ANSWER_MAX, limited, TOOLS, toolGroupsOf, toolServer, type ToolActions } from './tools.js'
 
 const ID = '3f0f3c58-6a3c-4e0b-9d5c-0a4d1a6f6f11'
 const actions = () =>
@@ -167,6 +167,75 @@ describe.each([OLD_PROTOCOL, NEW_PROTOCOL])('the tools, with protocol %s', (prot
     await expect(call).rejects.toThrow()
     await vi.waitFor(() => expect(signal!.aborted).toBe(true))
   })
+})
+
+describe('the groups of tools', () => {
+  it('has the tools of the wanted groups and no others', async () => {
+    const door = await server.open({ mcpServer: () => toolServer(actions(), '1.0.0', explain, ['run']) })
+    doors.push(door)
+    const { result } = await rpc(door, 'tools/list')
+    const run = [TOOLS.completeStep, TOOLS.nextStep, TOOLS.submitPlan]
+    expect(result!.tools!.map(({ name }) => name).sort()).toEqual(run)
+    const missing = await rpc(door, 'tools/call', { name: TOOLS.searchMemory, arguments: { query: 'x' } })
+    expect(missing.error ?? missing.result?.isError).toBeTruthy()
+  })
+
+  it('always has the run, and leaves out what it does not know', () => {
+    expect(toolGroupsOf(undefined)).toEqual(['run', 'memory'])
+    expect(toolGroupsOf([])).toEqual(['run'])
+    expect(toolGroupsOf(['memory', 'from-a-newer-platform'])).toEqual(['run', 'memory'])
+  })
+
+  it('tells a harness that listens that the list changed', async () => {
+    const door = await open()
+    const { mcpUrl, token } = door
+    const leave = new AbortController()
+    const response = await fetch(mcpUrl, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': NEW_PROTOCOL,
+        'mcp-method': 'subscriptions/listen',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'subscriptions/listen',
+        params: {
+          notifications: { toolsListChanged: true },
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': NEW_PROTOCOL,
+            'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      }),
+      signal: leave.signal,
+    })
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+    let seen = (await reader.read()).value ?? ''
+    expect(seen).not.toContain('notifications/tools/list_changed')
+    door.toolsChanged()
+    while (!seen.includes('notifications/tools/list_changed')) {
+      const { value, done } = await reader.read()
+      if (done) throw new Error(`The stream ended: ${seen}`)
+      seen += value
+    }
+    leave.abort()
+  })
+})
+
+it('cuts an answer that is too long, and says how to get the rest', () => {
+  expect(limited('short', 'Ask again.')).toBe('short')
+  const cut = limited('x'.repeat(ANSWER_MAX + 1), 'Ask again.')
+  expect(cut).toHaveLength(ANSWER_MAX)
+  expect(cut).toMatch(/x\n\n\[Cut here: the answer has 30001 characters\. Ask again\.\]$/)
+  // Half an emoji is not a character. With the u flag, only a half alone matches.
+  const HALF = /[\uD800-\uDFFF]/u
+  expect(limited('😀'.repeat(100), '', 100)).not.toMatch(HALF)
+  expect(limited(`x${'😀'.repeat(100)}`, '', 100)).not.toMatch(HALF)
 })
 
 describe('hooks', () => {

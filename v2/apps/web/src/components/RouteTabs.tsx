@@ -8,8 +8,16 @@ export interface RouteTab {
   href: string
 }
 
+interface RouteTabsProps {
+  label: string
+  tabs: readonly RouteTab[]
+  current: string
+  /** A second row, below other tabs. */
+  nested?: boolean
+}
+
 /** Tabs that each have their own address. */
-export function RouteTabs({ label, tabs, current }: { label: string; tabs: readonly RouteTab[]; current: string }) {
+export function RouteTabs({ label, tabs, current, nested }: RouteTabsProps) {
   const active = useRef<HTMLAnchorElement>(null)
   // On a phone the current tab can be past the edge.
   useEffect(() => {
@@ -17,7 +25,13 @@ export function RouteTabs({ label, tabs, current }: { label: string; tabs: reado
     void active.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [current])
   return (
-    <nav aria-label={label} className="flex shrink-0 overflow-x-auto border-b px-4 [scrollbar-width:none] md:px-6">
+    <nav
+      aria-label={label}
+      className={cn(
+        'flex shrink-0 overflow-x-auto border-b px-4 [scrollbar-width:none] md:px-6',
+        nested && 'bg-muted/40',
+      )}
+    >
       {tabs.map(({ label, href }) => (
         <Link
           key={href}

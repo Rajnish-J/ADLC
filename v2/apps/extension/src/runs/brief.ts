@@ -1,7 +1,7 @@
 // The texts a harness gets: how to start, what a step asks for, and what to do when there is none.
 import type { HarnessAssignment, RunStatus } from '@adlc/contracts'
 import { PLATFORM_NAME } from '@adlc/core'
-import { TOOLS } from '../mcp/tools.js'
+import { toolGroupsOf, TOOLS } from '../mcp/tools.js'
 import { labelOf } from './harnesses.js'
 import { runFolder, type Material } from './material.js'
 
@@ -14,6 +14,8 @@ export type Turn =
   | { kind: 'done'; runStatus: RunStatus }
 
 export const stepFile = (runId: string, harness: string) => `${runFolder(runId)}/next-${harness}.md`
+/** What the team knows about the task of a step, for a harness that cannot search. */
+export const memoryFile = (runId: string, id: string) => `${runFolder(runId)}/${id}/memory.md`
 export const resultFile = (runId: string, { id, phase }: Pick<HarnessAssignment, 'id' | 'phase'>) =>
   `${runFolder(runId)}/${id}/${phase === 'plan' ? 'plan' : 'done'}.md`
 
@@ -82,11 +84,11 @@ export function toolText(turn: Turn): string {
         : `Call ${TOOLS.completeStep} with the assignment id and a summary: what you did, and what the next step needs ` +
           'to know. Name the skills you followed and the files you changed. If the step cannot be done, call it with ' +
           '`error` instead.'
-    return (
-      `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.\n\n` +
-      `${TOOLS.searchMemory} finds what the team knows about this project, and ${TOOLS.addMemory} writes down what ` +
-      'later work should know.'
-    )
+    const memory = toolGroupsOf(turn.assignment.toolGroups).includes('memory')
+      ? `\n\n${TOOLS.searchMemory} finds what the team knows about this project, and ${TOOLS.addMemory} writes down ` +
+        'what later work should know.'
+      : ''
+    return `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.${memory}`
   }
   if (turn.kind === 'wait' && !turn.isLong) {
     return `${waitingFor(turn.runStatus)} Call ${TOOLS.nextStep} again now. It waits for you.`
@@ -94,8 +96,14 @@ export function toolText(turn: Turn): string {
   return endText(turn)
 }
 
+/** A file that was made ready for a step, and what is in it. */
+export interface PreparedFile {
+  path: string
+  about: string
+}
+
 /** For a harness that works with files. */
-export function fileText(turn: Turn, runId: string, harness: string): string {
+export function fileText(turn: Turn, runId: string, harness: string, prepared: PreparedFile[] = []): string {
   if (turn.kind === 'step') {
     const { assignment } = turn
     const file = resultFile(runId, assignment)
@@ -105,8 +113,9 @@ export function fileText(turn: Turn, runId: string, harness: string): string {
         : `Write a summary to ${file}: what you did, and what the next step needs to know. End it with these lines, ` +
           'as far as they apply:\n\n```text\nSkills used: slug, slug\nChanged files: path, path\n```\n\n' +
           'If the step cannot be done, write only one line, `Failed: ` and the reason.'
+    const ready = prepared.map(({ path, about }) => `- ${path}: ${about}`).join('\n')
     return (
-      `${stepText(turn)}\n\n## When you are ready\n\n${how}\n\nWrite the file once, when it is complete. ` +
+      `${stepText(turn)}${ready && `\n\n## Prepared for you\n\n${ready}`}\n\n## When you are ready\n\n${how}\n\nWrite the file once, when it is complete. ` +
       `Then wait a few seconds and read ${stepFile(runId, harness)} again.\n`
     )
   }

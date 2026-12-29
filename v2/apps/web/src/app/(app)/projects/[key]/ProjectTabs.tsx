@@ -1,5 +1,6 @@
 import { can, type Actor } from '@adlc/contracts'
 import { RouteTabs } from '../../../../components/RouteTabs.tsx'
+import { INSIGHTS } from './insights.ts'
 
 const TABS = [
   { label: 'Stories', path: '' },
@@ -8,6 +9,8 @@ const TABS = [
   { label: 'Code', path: '/code' },
   { label: 'Members', path: '/members' },
   { label: 'Memory', path: '/memory' },
+  // It has no page of its own: it opens the first one below it.
+  { label: 'Insights', path: INSIGHTS[0].path },
   { label: 'Activity', path: '/activity' },
   { label: 'Settings', path: '/settings' },
 ] as const

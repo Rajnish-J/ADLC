@@ -1,7 +1,7 @@
 import { runLinkFor } from '@adlc/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOLS } from '../mcp/tools.js'
-import { callTool } from '../testing/mcpClient.js'
+import { callTool, NEW_PROTOCOL, OLD_PROTOCOL, rpc } from '../testing/mcpClient.js'
 import { ME, storyWith, workflowWith } from '../testing/platform.js'
 import { FakeRun, startedRun, uuid, type FakeStep } from '../testing/runs.js'
 import { openWindow } from '../testing/session.js'
@@ -120,6 +120,31 @@ describe('a run from the web', () => {
     expect(vscode.mcpProviders.get('adlc.run')!.provideMcpServerDefinitions()).toEqual([])
     await expect(callTool(copilot, TOOLS.nextStep)).rejects.toThrow()
   }, 15_000)
+
+  it('shows Claude Code the tools of its step, and all of them to who would not see a change', async () => {
+    requested([
+      { harness: 'claude-code', toolGroups: ['run'] },
+      { harness: 'copilot', toolGroups: ['run'] },
+    ])
+    here.reply('Start DEMO-12 in Claude Code', 'Start')
+    here.start()
+    const claude = await claudeDoor()
+    const sees = async (door: typeof claude, protocol = NEW_PROTOCOL) =>
+      (await rpc(door, 'tools/list', {}, { protocol })).result!.tools!.map(({ name }) => name)
+    expect(await sees(claude)).toContain(TOOLS.searchMemory)
+    const plan = await callTool(claude, TOOLS.nextStep)
+    expect(await sees(claude)).toEqual([TOOLS.nextStep, TOOLS.submitPlan, TOOLS.completeStep])
+    expect(await sees(claude, OLD_PROTOCOL)).toContain(TOOLS.searchMemory)
+
+    await callTool(claude, TOOLS.submitPlan, { assignmentId: idIn(plan.text), plan: 'Plan' })
+    const work = await callTool(claude, TOOLS.nextStep)
+    await callTool(claude, TOOLS.completeStep, { assignmentId: idIn(work.text), summary: 'Done' })
+    await callTool(claude, TOOLS.nextStep)
+    const [server] = vscode.mcpProviders.get('adlc.run')!.provideMcpServerDefinitions()
+    const copilot = { mcpUrl: String(server!.uri), token: server!.headers.Authorization!.replace('Bearer ', '') }
+    await callTool(copilot, TOOLS.nextStep)
+    expect(await sees(copilot)).toContain(TOOLS.searchMemory)
+  })
 
   it('is left alone after a no, and not asked about again', async () => {
     const run = requested()

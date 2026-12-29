@@ -1,5 +1,6 @@
 // The tools a harness gets over MCP. Each belongs to one harness of one run, so none of them takes a run or a harness.
-import { MEMORY_KINDS, type MemoryKind } from '@adlc/contracts'
+// They come in groups, because every tool costs a harness context: a step gets the groups it needs.
+import { DEFAULT_TOOL_GROUPS, MEMORY_KINDS, TOOL_GROUPS, type MemoryKind, type ToolGroup } from '@adlc/contracts'
 import { PLATFORM_NAME } from '@adlc/core'
 import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
@@ -15,6 +16,11 @@ export const TOOLS = {
 
 /** What the platform takes for a plan or an output. */
 export const TEXT_MAX = 200_000
+/**
+ * How long an answer with things to know may be. Claude Code warns above 10,000 tokens, and puts more than 50,000
+ * characters into a file. A step itself is never cut: the harness needs all of it.
+ */
+export const ANSWER_MAX = 30_000
 
 export interface CompletedStep {
   assignmentId: string
@@ -39,21 +45,29 @@ export interface ToolActions {
   addMemory(note: MemoryNote): Promise<string>
 }
 
+/** The groups of a step. Those this version does not know are left out, and `run` is always there. */
+export function toolGroupsOf(names: readonly string[] | undefined): readonly ToolGroup[] {
+  if (names === undefined) return DEFAULT_TOOL_GROUPS
+  return TOOL_GROUPS.filter((group) => group === 'run' || names.includes(group))
+}
+
+/** Cuts an answer that is too long, and says how to get the rest. */
+export function limited(answer: string, howToGetMore: string, max = ANSWER_MAX): string {
+  if (answer.length <= max) return answer
+  const note = `\n\n[Cut here: the answer has ${answer.length} characters. ${howToGetMore}]`
+  // Not in the middle of a character that takes two.
+  const cut = answer.slice(0, max - note.length).replace(/[\uD800-\uDBFF]$/, '')
+  return cut + note
+}
+
 const text = z.string().trim().min(1)
 const assignmentId = z.uuid().describe('The assignment id that came with the step.')
 const list = (what: string, max: number) => z.array(text.max(1_000)).max(max).optional().describe(what)
 
-/** @param explain The text for a harness about something that went wrong. */
-export function toolServer(actions: ToolActions, version: string, explain: (error: unknown) => string): McpServer {
-  const server = new McpServer({ name: SERVER_NAME, title: PLATFORM_NAME, version })
-  const answer = async (work: Promise<string>) => {
-    try {
-      return { content: [{ type: 'text' as const, text: await work }] }
-    } catch (error) {
-      return { content: [{ type: 'text' as const, text: explain(error) }], isError: true }
-    }
-  }
+type Answer = (work: Promise<string>) => Promise<{ content: { type: 'text'; text: string }[]; isError?: true }>
+type AddGroup = (server: McpServer, actions: ToolActions, answer: Answer) => void
 
+const addRunTools: AddGroup = (server, actions, answer) => {
   server.registerTool(
     TOOLS.nextStep,
     {
@@ -95,6 +109,9 @@ export function toolServer(actions: ToolActions, version: string, explain: (erro
     },
     (input) => answer(actions.completeStep(input)),
   )
+}
+
+const addMemoryTools: AddGroup = (server, actions, answer) => {
   server.registerTool(
     TOOLS.searchMemory,
     {
@@ -118,5 +135,25 @@ export function toolServer(actions: ToolActions, version: string, explain: (erro
     },
     (note) => answer(actions.addMemory(note)),
   )
+}
+
+const GROUPS: Record<ToolGroup, AddGroup> = { run: addRunTools, memory: addMemoryTools }
+
+/** @param explain The text for a harness about something that went wrong. */
+export function toolServer(
+  actions: ToolActions,
+  version: string,
+  explain: (error: unknown) => string,
+  groups: readonly ToolGroup[] = DEFAULT_TOOL_GROUPS,
+): McpServer {
+  const server = new McpServer({ name: SERVER_NAME, title: PLATFORM_NAME, version })
+  const answer: Answer = async (work) => {
+    try {
+      return { content: [{ type: 'text', text: await work }] }
+    } catch (error) {
+      return { content: [{ type: 'text', text: explain(error) }], isError: true }
+    }
+  }
+  for (const group of groups) GROUPS[group](server, actions, answer)
   return server
 }

@@ -20,6 +20,7 @@ of the server is out of scope.
 | `ORCHESTRATOR_TOKEN` | Environment of the API and the orchestrator | Full control of runs |
 | Sessions and personal access tokens | Browser cookie, VS Code secret storage; hashes in the database | Acting as that person |
 | Source code, stories, memory, chat | Database | Loss of confidential work |
+| Evidence of runs: commands, test output, logs (planned, [ADR 0011](adr/0011-evidence-of-a-run.md)) | Database, after redaction | Confidential work, and secrets that redaction missed |
 | Audit log | Database, append-only | Nobody can tell what happened |
 
 ## Who might attack

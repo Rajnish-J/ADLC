@@ -12,6 +12,9 @@ export const MCP_JSON = '.mcp.json'
 export const CLAUDE_SETTINGS = '.claude/settings.local.json'
 export const CODEX_CONFIG = '.codex/config.toml'
 
+/** What a harness has to know to get in. */
+export type WiredDoor = Pick<Door, 'mcpUrl' | 'hooksUrl' | 'token'>
+
 /** The harnesses that are told in a file. */
 export type WiredHarness = 'claude-code' | 'codex'
 const FILES: Record<WiredHarness, readonly string[]> = {
@@ -53,7 +56,7 @@ export class Wiring {
   ) {}
 
   /** Throws a WiringProblem, with nothing changed, when the harness has to work with step files. */
-  async add(harness: WiredHarness, door: Door): Promise<void> {
+  async add(harness: WiredHarness, door: WiredDoor): Promise<void> {
     // Left by an earlier start of VS Code. It must not be taken for what the person had.
     if (this.changes.size === 0 && this.store.get().length > 0) await this.remove()
     const paths = FILES[harness]
@@ -112,7 +115,7 @@ export class Wiring {
   }
 }
 
-function withOurs(path: string, before: string | null, door: Door): string {
+function withOurs(path: string, before: string | null, door: WiredDoor): string {
   if (path === CODEX_CONFIG) return withCodexServer(before ?? '', door)
   const settings = parseSettings(path, before)
   if (path === MCP_JSON) addServer(settings, door)
@@ -158,9 +161,9 @@ function objectIn(settings: Json, name: string, path: string): Json {
   return value
 }
 
-const bearer = ({ token }: Door) => ({ Authorization: `Bearer ${token}` })
+const bearer = ({ token }: WiredDoor) => ({ Authorization: `Bearer ${token}` })
 
-function addServer(settings: Json, door: Door): void {
+function addServer(settings: Json, door: WiredDoor): void {
   const servers = objectIn(settings, 'mcpServers', MCP_JSON)
   const present = servers[SERVER_NAME]
   if (present !== undefined && !(isObject(present) && isOurUrl(present.url))) {
@@ -180,7 +183,7 @@ function removeServer(settings: Json): boolean {
 }
 
 /** Lets Claude Code use the server without asking, and has it report what it does. */
-function addClaudeSettings(settings: Json, door: Door): void {
+function addClaudeSettings(settings: Json, door: WiredDoor): void {
   removeClaudeSettings(settings)
   const enabled = (settings.enabledMcpjsonServers ??= [])
   if (!Array.isArray(enabled)) throw new WiringProblem(`enabledMcpjsonServers in ${CLAUDE_SETTINGS} is not a list.`)
@@ -222,7 +225,7 @@ function removeClaudeSettings(settings: Json): boolean {
   return isChanged
 }
 
-function withCodexServer(before: string, door: Door): string {
+function withCodexServer(before: string, door: WiredDoor): string {
   const rest = withoutBlock(before)
   // A second definition of the same table would make the whole file invalid.
   if (/^\s*\[\s*mcp_servers\s*\.\s*["']?adlc["']?\s*[\].]|^\s*mcp_servers\s*(=|\.\s*["']?adlc["']?)/m.test(rest)) {

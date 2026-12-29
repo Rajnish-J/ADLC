@@ -38,8 +38,17 @@ copied, and you paste it.
 | GitHub Copilot, Codex                        | MCP tools         | no                         | what the agent declares |
 | Cline, Roo Code, Kilo Code, Continue, Gemini | step files        | no                         | what the agent declares |
 
-The MCP tools are `adlc_next_step`, `adlc_submit_plan`, `adlc_complete_step`, `adlc_search_memory` and
-`adlc_add_memory`. Agents with step files have no memory tools. No agent reports its model or its tokens.
+No agent reports its model or its tokens.
+
+The MCP tools come in groups. A step gets the groups it needs, because every tool takes some of the agent's attention:
+
+| Group    | Tools                                                      | Agents with step files                                  |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------------- |
+| `run`    | `adlc_next_step`, `adlc_submit_plan`, `adlc_complete_step` | read the step from a file and write the result to one   |
+| `memory` | `adlc_search_memory`, `adlc_add_memory`                    | get what fits the task in `memory.md`, and cannot write |
+
+Only Claude Code is known to read the list of tools again when it changes, and only with the newer MCP protocol. All other
+agents get every group from the start. An answer with more than 30,000 characters is cut, and says how to get the rest.
 
 ### What a run changes on your computer
 
