@@ -10,6 +10,7 @@ import {
   RUN_STATUSES,
   RunCommitSchema,
   runLinkFor,
+  testsLinkFor,
   RunDriverSchema,
   RunEventSchema,
   RunOriginSchema,
@@ -148,9 +149,13 @@ describe('the harness protocol', () => {
   })
 })
 
-it('makes a link that opens a run in the extension', () => {
+it('makes links that open a run in the extension, or run its tests again', () => {
   const link = new URL(runLinkFor('DEMO', event.runId))
   expect([link.protocol, link.host, link.pathname]).toEqual(['vscode:', EXTENSION_ID, '/run'])
   expect(Object.fromEntries(link.searchParams)).toEqual({ project: 'DEMO', run: event.runId })
+  const again = new URL(testsLinkFor('DEMO', event.runId, 'Unit & more'))
+  expect([again.host, again.pathname]).toEqual([EXTENSION_ID, '/tests'])
+  expect(Object.fromEntries(again.searchParams)).toEqual({ project: 'DEMO', run: event.runId, name: 'Unit & more' })
+  expect(new URL(testsLinkFor('DEMO', event.runId)).searchParams.has('name')).toBe(false)
   expect(runLinkFor('A&run=x', '1#2')).toBe('vscode://adlc.adlc-extension/run?project=A%26run%3Dx&run=1%232')
 })

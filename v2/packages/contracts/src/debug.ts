@@ -351,6 +351,10 @@ export type TestReportReceipt = z.infer<typeof TestReportReceiptSchema>
 export const DebugSessionListQuerySchema = z.object({
   runId: z.uuid().optional(),
   status: DebugSessionStatusSchema.optional(),
+  /** The number of a story, for the sessions of its runs. */
+  story: z.coerce.number().int().positive().max(2_147_483_647).optional(),
+  /** Only the sessions of the person's own runs. */
+  mine: z.stringbool().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   /** The id of the last session of the page before. */
   before: z.uuid().optional(),
@@ -360,9 +364,10 @@ export type DebugSessionListQuery = z.infer<typeof DebugSessionListQuerySchema>
 /** What a session is about, for a list and for the top of its page. */
 export const DebugSessionSummarySchema = z.object({
   session: DebugSessionSchema,
-  run: z.object({ workflowName: z.string(), status: RunStatusSchema }),
+  /** `userId`: who started the run. Null once the person is deleted. */
+  run: z.object({ workflowName: z.string(), status: RunStatusSchema, userId: z.uuid().nullable() }),
   /** Null when the run has none. */
-  story: z.object({ key: z.string(), title: z.string() }).nullable(),
+  story: z.object({ key: z.string(), number: z.int().positive(), title: z.string() }).nullable(),
   testRun: TestRunSchema.nullable(),
   /** The first test that failed. */
   failure: z.object({ name: z.string().nullable(), file: z.string().nullable() }).nullable(),

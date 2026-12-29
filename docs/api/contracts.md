@@ -37,6 +37,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [runs](#runs)
 - [stories](#stories)
 - [tasks](#tasks)
+- [testProposals](#testproposals)
 - [workflowSpec](#workflowspec)
 
 ## accessTokens
@@ -18001,6 +18002,8 @@ The query of GET /projects/:key/debug/sessions. The newest come first.
 | --- | --- | --- | --- |
 | `runId` | `string (uuid)` | no |  |
 | `status` | `"collecting" \| "diagnosing" \| "diagnosed" \| "resolved" \| "dismissed"` | no |  |
+| `story` | `integer` | no | The number of a story, for the sessions of its runs. |
+| `mine` | `boolean` | no | Only the sessions of the person's own runs. |
 | `limit` | `integer` | yes |  |
 | `before` | `string (uuid)` | no | The id of the last session of the page before. |
 
@@ -18026,6 +18029,14 @@ The query of GET /projects/:key/debug/sessions. The newest come first.
         "resolved",
         "dismissed"
       ]
+    },
+    "story": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 2147483647
+    },
+    "mine": {
+      "type": "boolean"
     },
     "limit": {
       "default": 50,
@@ -18055,7 +18066,7 @@ What a session is about, for a list and for the top of its page.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `session` | `object` | yes |  |
-| `run` | `object` | yes |  |
+| `run` | `object` | yes | `userId`: who started the run. Null once the person is deleted. |
 | `story` | `object \| null` | yes | Null when the run has none. |
 | `testRun` | `object \| null` | yes |  |
 | `failure` | `object \| null` | yes | The first test that failed. |
@@ -18205,11 +18216,24 @@ What a session is about, for a list and for the top of its page.
             "cancelled",
             "expired"
           ]
+        },
+        "userId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "workflowName",
-        "status"
+        "status",
+        "userId"
       ],
       "additionalProperties": false
     },
@@ -18221,12 +18245,18 @@ What a session is about, for a list and for the top of its page.
             "key": {
               "type": "string"
             },
+            "number": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
             "title": {
               "type": "string"
             }
           },
           "required": [
             "key",
+            "number",
             "title"
           ],
           "additionalProperties": false
@@ -18601,11 +18631,24 @@ What a session is about, for a list and for the top of its page.
                   "cancelled",
                   "expired"
                 ]
+              },
+              "userId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
               "workflowName",
-              "status"
+              "status",
+              "userId"
             ],
             "additionalProperties": false
           },
@@ -18617,12 +18660,18 @@ What a session is about, for a list and for the top of its page.
                   "key": {
                     "type": "string"
                   },
+                  "number": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "title": {
                     "type": "string"
                   }
                 },
                 "required": [
                   "key",
+                  "number",
                   "title"
                 ],
                 "additionalProperties": false
@@ -19391,11 +19440,24 @@ The answer of GET /projects/:key/debug/sessions/:id.
             "cancelled",
             "expired"
           ]
+        },
+        "userId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "workflowName",
-        "status"
+        "status",
+        "userId"
       ],
       "additionalProperties": false
     },
@@ -19407,12 +19469,18 @@ The answer of GET /projects/:key/debug/sessions/:id.
             "key": {
               "type": "string"
             },
+            "number": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
             "title": {
               "type": "string"
             }
           },
           "required": [
             "key",
+            "number",
             "title"
           ],
           "additionalProperties": false
@@ -31479,6 +31547,12 @@ Opens a run that waits for VS Code there. The extension asks the person before i
 
 A helper function. See the source for its signature.
 
+### testsLinkFor()
+
+Runs the tests again for a run that goes on in a window of VS Code. The extension asks the person first.
+
+A helper function. See the source for its signature.
+
 ### RunClientIdSchema
 
 The VS Code window a run is for.
@@ -38857,6 +38931,22 @@ The query of DELETE /projects/:key/stories/:number/links.
 ```
 
 </details>
+
+## testProposals
+
+Source: [`testProposals.ts`](../../v2/packages/contracts/src/testProposals.ts)
+
+### PROPOSAL_FILES
+
+The files that the proposals are read from.
+
+Values: `package.json`, `pyproject.toml`
+
+### proposeTestCommands()
+
+The commands that fit to the files, at most one for each runner.
+
+A helper function. See the source for its signature.
 
 ## workflowSpec
 

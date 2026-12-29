@@ -36,9 +36,9 @@ export function learnedFrom(solved: Solved): Pick<Learned, 'title' | 'content' |
   return {
     title: `Solved: ${about}`.slice(0, TITLE_MAX),
     content: [
-      failure ? `**What failed:** ${about}.${more}` : `**What failed:** a step of the workflow ${workflowName}.`,
-      ...(cause ? [`**Cause:** ${cause}`] : []),
-      `**What solved it:** ${resolution}`,
+      failure ? `What failed: ${about}.${more}` : `What failed: a step of the workflow ${workflowName}.`,
+      ...(cause ? [`Cause: ${cause}`] : []),
+      `What solved it: ${resolution}`,
     ].join('\n\n'),
     fileRefs: place && place.success ? [place.data] : [],
     sourceRefs: [first, ...others],

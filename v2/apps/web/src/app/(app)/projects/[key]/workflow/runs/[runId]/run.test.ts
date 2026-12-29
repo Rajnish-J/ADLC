@@ -99,6 +99,7 @@ const view = (detail: Partial<RunDetail> = {}, role: Actor['projectRole'] = 'lea
       projectKey: 'DEMO',
       actor: actor(role),
       story: null,
+      debugSessions: [],
       members,
       detail: {
         run: run(),
@@ -209,6 +210,7 @@ it('links the story, and names people who left', () => {
       projectKey: 'DEMO',
       actor: actor('viewer'),
       story: { key: 'DEMO-4', number: 4, title: 'Login' },
+      debugSessions: [],
       members: [],
       detail: { run: run(), steps: [], events: [], eventsTruncated: false, evaluations: [], changes: null },
     }),

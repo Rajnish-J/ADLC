@@ -1,4 +1,11 @@
-import { MemberListSchema, RunDetailSchema, StoryListSchema, type Actor, type RunDetail } from '@adlc/contracts'
+import {
+  DebugSessionListSchema,
+  MemberListSchema,
+  RunDetailSchema,
+  StoryListSchema,
+  type Actor,
+  type RunDetail,
+} from '@adlc/contracts'
 import { LiveRefresh } from '../../../../../../../components/LiveRefresh.tsx'
 import { getFromApi } from '../../../../../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../../../../../server/auth/getMe.ts'
@@ -15,8 +22,9 @@ export const generateMetadata = projectMetadata('run')
 async function Run({ projectKey, actor, detail }: { projectKey: string; actor: Actor; detail: RunDetail }) {
   const returnTo = `/projects/${projectKey}/workflow/runs/${detail.run.id}`
   const { storyId } = detail.run
-  const [members, stories] = await Promise.all([
+  const [members, debug, stories] = await Promise.all([
     getFromApi(`/projects/${projectKey}/members`, returnTo),
+    getFromApi(`/projects/${projectKey}/debug/sessions?runId=${detail.run.id}&limit=5`, returnTo),
     // A run knows only the id of its story, and a story is found by its number.
     storyId ? getFromApi(`/projects/${projectKey}/stories`, returnTo) : null,
   ])
@@ -26,6 +34,7 @@ async function Run({ projectKey, actor, detail }: { projectKey: string; actor: A
       actor={actor}
       detail={detail}
       story={stories ? (StoryListSchema.parse(stories).stories.find(({ id }) => id === storyId) ?? null) : null}
+      debugSessions={DebugSessionListSchema.parse(debug).sessions}
       {...MemberListSchema.parse(members)}
     />
   )
@@ -39,7 +48,7 @@ export default async function RunPage({ params }: RunPageProps) {
   const detail = RunDetailSchema.parse(await getFromApi(`/projects/${project.key}/runs/${runId}`, path))
   return (
     <ProjectFrame project={project} actor={actor} tab="Workflow">
-      <LiveRefresh projectKey={project.key} runs={detail.run.id} />
+      <LiveRefresh projectKey={project.key} runs={detail.run.id} debug={detail.run.id} />
       <Run projectKey={project.key} actor={actor} detail={detail} />
     </ProjectFrame>
   )

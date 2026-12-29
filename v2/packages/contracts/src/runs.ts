@@ -254,6 +254,13 @@ export function runLinkFor(projectKey: string, runId: string): string {
   return `vscode://${EXTENSION_ID}/run?project=${encodeURIComponent(projectKey)}&run=${encodeURIComponent(runId)}`
 }
 
+/** Runs the tests again for a run that goes on in a window of VS Code. The extension asks the person first. */
+export function testsLinkFor(projectKey: string, runId: string, name?: string): string {
+  const query = [`project=${encodeURIComponent(projectKey)}`, `run=${encodeURIComponent(runId)}`]
+  if (name) query.push(`name=${encodeURIComponent(name)}`)
+  return `vscode://${EXTENSION_ID}/tests?${query.join('&')}`
+}
+
 /** The VS Code window a run is for. */
 export const RunClientIdSchema = z.string().regex(/^[\w-]{8,64}$/)
 

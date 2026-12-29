@@ -17,8 +17,7 @@ describe('what is learned from a solved failure', () => {
     const learned = learnedFrom(solved)
     expect(learned).toEqual({
       title: 'Solved: pays',
-      content:
-        '**What failed:** pays. 1 more failed with it.\n\n**Cause:** No connection\n\n**What solved it:** Close the pool.',
+      content: 'What failed: pays. 1 more failed with it.\n\nCause: No connection\n\nWhat solved it: Close the pool.',
       fileRefs: [{ path: 'tests/pay.test.ts', startLine: 12 }],
       sourceRefs: ['a1', 'b2'],
     })
@@ -26,7 +25,7 @@ describe('what is learned from a solved failure', () => {
 
   it('has the cause that a person confirmed, and none that a person rejected', () => {
     const cause = (...diagnoses: Solved['diagnoses']) =>
-      /Cause:\*\* (.*)/.exec(learnedFrom({ ...solved, diagnoses }).content)?.[1]
+      /Cause: (.*)/.exec(learnedFrom({ ...solved, diagnoses }).content)?.[1]
     const right = { ...diagnosis, verdict: 'right' as const, rightCause: 1 }
     const wrong = { ...diagnosis, verdict: 'wrong' as const }
     expect(cause(diagnosis, right)).toBe('No server')

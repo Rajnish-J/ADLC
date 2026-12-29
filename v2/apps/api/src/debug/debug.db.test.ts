@@ -27,6 +27,7 @@ import {
   runArtifacts,
   runEvents,
   runs,
+  stories,
   testResults,
   testRuns,
 } from '../db/schema.js'
@@ -285,6 +286,23 @@ describe('debug sessions', () => {
     expect((await list('status=resolved')).sessions).toHaveLength(1)
     expect((await list(`runId=${REPORT_ID}`)).sessions).toEqual([])
     expect((await developer.call('GET', `${SESSIONS}?status=open`)).statusCode).toBe(400)
+  })
+
+  it('come by story, and only those of the own runs', async () => {
+    const [run] = await api.db.select().from(runs).where(eq(runs.id, runId))
+    const values = { projectId: run!.projectId, number: 41, title: 'Pay', createdById: run!.userId }
+    const [story] = await api.db.insert(stories).values(values).returning()
+    await api.db.update(runs).set({ storyId: story!.id }).where(eq(runs.id, runId))
+    const id = await addSession()
+    const list = async (who: Person, query: string) =>
+      DebugSessionListSchema.parse((await who.call('GET', `${SESSIONS}?${query}`)).json()).sessions
+    const [found, ...others] = await list(developer, 'story=41&mine=true')
+    expect(others).toEqual([])
+    expect(found).toMatchObject({ session: { id }, story: { key: 'DEMO-41', number: 41, title: 'Pay' } })
+    expect(found!.run.userId).toBe(run!.userId)
+    expect(await list(developer, 'story=42')).toEqual([])
+    expect(await list(viewer, 'mine=true')).toEqual([])
+    expect(await list(viewer, 'mine=false')).toHaveLength(1)
   })
 
   it('are started, rated and closed by those who may work on the run', async () => {

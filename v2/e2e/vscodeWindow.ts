@@ -12,6 +12,14 @@ const HARNESS = 'claude-code'
 const WORKFLOW = 'Quick fix'
 const STEP_TIMEOUT_MS = 30_000
 
+interface FailedTest {
+  name: string
+  file: string
+  error: string
+  /** What the server wrote meanwhile. */
+  log: string
+}
+
 export class VsCodeWindow {
   private readonly clientId = `e2e-${randomUUID()}`
   private readonly client: PlatformClient
@@ -58,6 +66,40 @@ export class VsCodeWindow {
 
   async submit(runId: string, { id }: HarnessAssignment, result: Omit<SubmitAssignmentInput, 'clientId'>) {
     await this.client.submitAssignment(this.projectKey, runId, id, { clientId: this.clientId, ...result })
+  }
+
+  /** Sends a test run with one failed test, and the log around it, as the test runner of the extension does. */
+  async failTest(runId: string, { stepId }: HarnessAssignment, failure: FailedTest): Promise<string> {
+    const { name, file, error, log } = failure
+    const at = new Date().toISOString()
+    const about = { at, stepId }
+    await this.client.sendEvidence(this.projectKey, runId, {
+      clientId: this.clientId,
+      items: [
+        { id: randomUUID(), type: 'log.captured', ...about, path: 'logs/server.log', content: log },
+        { id: randomUUID(), type: 'test.finished', ...about, name, path: file, result: 'failed', content: error },
+      ],
+    })
+    const { sessionId } = await this.client.addTestRun(this.projectKey, runId, {
+      clientId: this.clientId,
+      id: randomUUID(),
+      stepId,
+      runner: 'vitest',
+      name: 'Unit tests',
+      command: 'npm test',
+      commitSha: null,
+      treeHash: null,
+      counts: { passed: 1, failed: 1, skipped: 0, broken: 0 },
+      exitCode: 1,
+      problem: null,
+      isHealthy: null,
+      isPartial: false,
+      startedAt: at,
+      finishedAt: at,
+      results: [{ name, file, line: 27, status: 'failed', durationMs: 30_000, retries: 0, error }],
+    })
+    if (!sessionId) throw new Error('A failed test opened no debug session.')
+    return sessionId
   }
 
   run(runId: string): Promise<RunDetail> {

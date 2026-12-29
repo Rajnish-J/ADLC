@@ -1,4 +1,4 @@
-import { runLinkFor } from '@adlc/contracts'
+import { runLinkFor, testsLinkFor } from '@adlc/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOLS } from '../mcp/tools.js'
 import { callTool, NEW_PROTOCOL, OLD_PROTOCOL, rpc } from '../testing/mcpClient.js'
@@ -241,6 +241,27 @@ describe('a link', () => {
     await vscode.openLink(bad)
     await here.says('does not lead to a run')
     expect(here.platform.requests.slice(before).filter(({ path }) => path.includes('/runs/'))).toEqual([])
+  })
+
+  it('runs the tests again, but only for the run of this window and after a yes', async () => {
+    const run = requested()
+    const tests = testsLinkFor('DEMO', run.run.id, 'Unit tests')
+    here.start()
+    await here.says('Start DEMO-12')
+    await vscode.openLink(tests)
+    await here.says('not going on in this window')
+
+    here.reply('Start DEMO-12 in Claude Code?', 'Start')
+    await vscode.openLink(link(run))
+    const again = 'Run the tests of DEMO-12'
+    here.reply(again, undefined)
+    await vscode.openLink(tests)
+    expect(here.shown.join('\n')).not.toContain('does not say how it is tested')
+    here.reply(again, 'Run')
+    await vscode.openLink(tests)
+    await here.says('does not say how it is tested')
+    await vscode.openLink(testsLinkFor('DEMO', uuid(99)))
+    expect(here.shown.at(-1)![0]).toContain('not going on in this window')
   })
 
   it('is not followed for anything else', async () => {

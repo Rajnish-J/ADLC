@@ -6,6 +6,7 @@ import { ArchiveProject } from './ArchiveProject.tsx'
 import { EvidenceSettings } from './EvidenceSettings.tsx'
 import { HarnessSettings } from './HarnessSettings.tsx'
 import { ProjectView } from './ProjectView.tsx'
+import { TestSettings } from './TestSettings.tsx'
 
 vi.mock('next/navigation.js', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }))
 
@@ -23,7 +24,8 @@ const actor = (projectRole: Actor['projectRole'], orgRole: Actor['orgRole'] = 'm
   orgRole,
   projectRole,
 })
-type Part = typeof ProjectView | typeof HarnessSettings | typeof ArchiveProject | typeof EvidenceSettings
+type Part =
+  typeof ProjectView | typeof HarnessSettings | typeof ArchiveProject | typeof EvidenceSettings | typeof TestSettings
 const show = (part: Part, who: Actor, settings?: Project['settings']) =>
   renderToStaticMarkup(createElement(part, { project: project(settings), actor: who }))
 const checked = (html: string) => html.match(/aria-checked="true"/g)?.length ?? 0
@@ -82,4 +84,23 @@ it('records only facts, and sends nothing to the AI provider, until an owner say
   expect(show(EvidenceSettings, viewer)).toContain('Nothing that was recorded is sent')
   expect(show(EvidenceSettings, viewer, on)).toContain('kept for 1 day.')
   expect(show(EvidenceSettings, viewer, on)).toContain('may be sent to the AI provider')
+})
+
+it('lets owners and leads say how the project is tested, and shows it to everyone', () => {
+  const testing = {
+    commands: [{ name: 'Unit tests', runner: 'vitest', command: 'npm test' }],
+    healthUrl: 'http://localhost:4000/health',
+  }
+  for (const who of [actor(null, 'org_admin'), actor('owner'), actor('lead')]) {
+    const html = show(TestSettings, who, { testing })
+    expect(html).toContain('Save test settings')
+    expect(html).toContain('value="npm test"')
+  }
+  for (const who of [actor('developer'), actor('viewer')]) {
+    const html = show(TestSettings, who, { testing })
+    expect(html).not.toMatch(/<form|<input|<button/)
+    expect(html).toContain('Unit tests (Vitest)')
+    expect(html).toContain('http://localhost:4000/health')
+    expect(show(TestSettings, who)).toContain('Nobody has said how this project is tested')
+  }
 })

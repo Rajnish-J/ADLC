@@ -62,7 +62,7 @@ export function sessionWith(runId: string, more: Partial<DebugSessionDetail> = {
       createdAt: TIME,
       updatedAt: TIME,
     },
-    run: { workflowName: 'Fix', status: 'running' },
+    run: { workflowName: 'Fix', status: 'running', userId: null },
     story: null,
     testRun: null,
     failure: null,

@@ -65,12 +65,14 @@ agents get every group from the start. An answer with more than 30,000 character
 ## Tests
 
 **ADLC: Run Tests** runs a test command of the project during a run, and sends the results to the run. The commands are in
-the settings of the project. ADLC reads the reports of Vitest, Jest, Playwright and pytest, and JUnit XML of any other.
+the settings of the project, under **Tests** in the web app. ADLC reads the reports of Vitest, Jest, Playwright and pytest, and JUnit XML of any other.
 
 - **You are asked first.** VS Code shows the exact command, and asks again when the command, its folder, the server or
   what is recorded changes. Nothing runs in a folder that you do not trust.
 - **The command runs with your rights,** as if you typed it. ADLC adds only the options for a report, and nothing to your
   files.
+- **The Debug page** of the web app can ask for the tests again. That works in the window that works on the run, and VS
+  Code asks you each time.
 - **Cancel** in the notice ends the command with everything it started. After 15 minutes it is stopped.
 - **When a test fails,** ADLC also reads the new lines of the project's log files, and for Playwright the errors of the
   console and the failed requests. It reads no headers, cookies or bodies, and the trace is deleted.

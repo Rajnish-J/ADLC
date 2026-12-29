@@ -36,6 +36,7 @@ What stays off without its settings:
 | Dashboard, Work items | Your stories, tasks and recent runs, across projects |
 | Projects | A home for each project, with its board, workflows, agents, skills, memory, code, members, activity and settings |
 | Workflows, in a project | Edit a workflow on a canvas, follow its runs, and approve or reject what a run asks |
+| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky. The other pages are still being built |
 | Code | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches |
 | Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it |
 | Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens |
@@ -66,7 +67,7 @@ agent does the work in that folder. The platform decides what comes next.
 1. In the web app, create a story in a project, select **Mark ready**, then **Pick up**.
 2. In the Stories view of VS Code, select the play button of the story, then a workflow. **Quick fix** has no quality gate,
    so it needs no AI provider. **Implement, test and fix** has one that only looks at your tests, so it needs none either,
-   but the project has to say how it is tested.
+   but the project has to say how it is tested, on its **Settings** page under **Tests**.
 3. The coding agent opens with a first message. Send or paste it.
 4. When the plan waits for approval, select **Review in browser** and approve it there. That takes a project lead, a
    project owner or an organization admin.

@@ -108,8 +108,9 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
       vscode.commands.registerCommand(COMMANDS.openRun, openRun),
       vscode.window.registerUriHandler({
         handleUri: async ({ path, query }) => {
-          if (path !== '/run') return
           const parameters = new URLSearchParams(query)
+          if (path === '/tests') return tests.openLink(parameters)
+          if (path !== '/run') return
           await connected()
           await manager.openLink(parameters.get('project'), parameters.get('run'))
         },

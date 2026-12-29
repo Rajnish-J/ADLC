@@ -102,8 +102,8 @@ async function summariesOf(db: Db, access: ProjectAccess, found: Found[]): Promi
     const failure = failures.find(({ testRunId }) => testRunId === testRun?.id)
     return {
       session: toSession(session),
-      run: { workflowName: run.workflowName, status: run.status },
-      story: story && { key: storyKey(access.project.key, story.number), title: story.title },
+      run,
+      story: story && { key: storyKey(access.project.key, story.number), ...story },
       testRun: testRun && toTestRun(testRun),
       failure: failure ? { name: failure.name, file: failure.file } : null,
       cause: cause ? { title: cause.title, confidence: cause.confidence } : null,
@@ -118,7 +118,7 @@ export async function listSessions(
   query: DebugSessionListQuery,
 ): Promise<DebugSessionList> {
   const access = await loadProjectAccess(db, me, key)
-  const { runId, status, limit, before } = query
+  const { runId, status, story, mine, limit, before } = query
   // Compared in the database, which keeps more of a time than JavaScript does.
   const older = before
     ? sql`(${debugSessions.createdAt}, ${debugSessions.id}) < (
@@ -131,6 +131,8 @@ export async function listSessions(
         eq(runs.projectId, access.project.id),
         runId ? eq(debugSessions.runId, runId) : undefined,
         status ? eq(debugSessions.status, status) : undefined,
+        story ? eq(stories.number, story) : undefined,
+        mine ? eq(runs.userId, me.user.id) : undefined,
         older,
       ),
     )
