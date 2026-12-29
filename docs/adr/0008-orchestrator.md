@@ -76,6 +76,34 @@ Paths are below `v2/services/orchestrator/app/`.
   `GATE_POLICY_FILE` can replace. By default a gate **fails closed**: it does not pass when a required evaluator could not
   be checked, for example because AI is not configured.
 
+### Diagnoses
+
+Added with [#157](https://github.com/Rajnish-J/ADLC/issues/157), in `diagnosis/`.
+
+- **A diagnosis is a graph, but not a run.** Its steps are collect, timeline, rules, rank and check. It takes seconds, uses
+  nothing of the budget of the run, and has no thread id because it keeps no checkpoints.
+- **The open session is the memory.** A session in the status `collecting` or `diagnosing` still needs its diagnosis.
+  Whoever makes it holds an advisory lock named after the session. So the sweeper finds what a restart cut off and starts
+  it again from the evidence. After 15 minutes it gives up and stores an empty diagnosis, so no session stays open.
+- **Rules first, the model second.** Fixed rules (`diagnosis/rules.py`) always give an answer. The model of
+  [ADR 0007](0007-ai-provider.md) ranks and explains only when the owner allows evidence to go there
+  ([ADR 0011](0011-evidence-of-a-run.md)). The diagnosis says when it was made without a model, and why.
+- **An answer of the model is checked.** A cause must cite evidence that exists, or it is dropped. When the rules are sure of
+  a cause and the model says nothing about its evidence, that cause stays in the list. A text in a log can therefore make
+  the model say something wrong, but cannot hide such a cause or invent evidence.
+
+**Measured** on 44 prepared failures with a known cause (`tests/measure_diagnosis.py`), with the rules alone:
+
+| Failures | True cause first | Among the first three |
+| --- | --- | --- |
+| All 44 | 77% | 84% |
+| The 12 that were written after the rules, which were not changed for them | 50% | 67% |
+
+The goal of 80% is met for the whole set, which is also what the tests check. The second row is closer to what a new
+project will see, and it is below the goal. The rules miss what they have no pattern for (a removed fixture, a certificate that is
+not trusted) and changes whose effect shows elsewhere. The ranking by a model has not been measured, because that needs a
+provider: `measure_diagnosis.py --ai` does it, and a person compares the answers.
+
 ## Consequences
 
 - Runs survive orchestrator restarts and deploys while they wait. No vendor runtime is needed: only Postgres and the

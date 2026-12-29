@@ -122,6 +122,8 @@ export const TestRunSchema = z.object({
   exitCode: z.int().nullable(),
   /** Why there are no results, for example because the report is missing. Null when there are. */
   problem: z.string().nullable(),
+  /** Whether the health address of the project answered after the tests. Null when nobody asked. */
+  isHealthy: z.boolean().nullable(),
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime(),
 })

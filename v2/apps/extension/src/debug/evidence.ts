@@ -52,6 +52,7 @@ export function evidenceOf(outcome: TestOutcome, stepId?: string): EvidenceItem[
           method: event.method,
           url: event.url,
           status: event.status,
+          durationMs: event.durationMs,
         },
   )
   const logs = outcome.logs.map(({ path, text }): EvidenceItem => ({

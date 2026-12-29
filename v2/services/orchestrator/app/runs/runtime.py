@@ -8,6 +8,7 @@ from contextlib import AsyncExitStack
 from app.ai.client import create_ai_client
 from app.config import Config
 from app.db.engine import get_engine
+from app.diagnosis.service import Diagnoser
 from app.errors import unavailable
 from app.gates.policy import load_policy
 from app.harness.assignments import HarnessHooks
@@ -39,6 +40,7 @@ class Runtime:
         self._ai = create_ai_client(config.ai)
         self._sweep_interval = sweep_interval
         self._runner: Runner | None = None
+        self._diagnoser: Diagnoser | None = None
         self._main: asyncio.Task[None] | None = None
         self._stopping = asyncio.Event()
         self.ready = asyncio.Event()
@@ -48,6 +50,12 @@ class Runtime:
         if self._runner is None:
             raise unavailable("starting", "The run service is starting. Try again in a moment.")
         return self._runner
+
+    @property
+    def diagnoser(self) -> Diagnoser:
+        if self._diagnoser is None:
+            raise unavailable("starting", "The run service is starting. Try again in a moment.")
+        return self._diagnoser
 
     def start(self) -> None:
         self._main = asyncio.create_task(self._keep_running())
@@ -82,18 +90,21 @@ class Runtime:
             engine = get_engine()
             hooks = self._hooks or (lambda run_id: HarnessHooks(engine, run_id, self._policy, self._ai))
             runner = Runner(engine, saver, locks, notifier, hooks)
+            diagnoser = Diagnoser(engine, locks, self._ai)
             background = [
                 asyncio.create_task(notifier.deliver()),
-                asyncio.create_task(sweep_forever(runner, self._sweep_interval)),
+                asyncio.create_task(sweep_forever(runner, self._sweep_interval, diagnoser)),
             ]
             self._runner = runner
+            self._diagnoser = diagnoser
             self.ready.set()
             try:
                 await self._stopping.wait()
             finally:
                 self._runner = None
+                self._diagnoser = None
                 self.ready.clear()
                 background[1].cancel()
-                await runner.close(GRACE_SECONDS)
+                await asyncio.gather(runner.close(GRACE_SECONDS), diagnoser.close())
                 background[0].cancel()
                 await asyncio.gather(*background, return_exceptions=True)

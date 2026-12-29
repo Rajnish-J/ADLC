@@ -14,6 +14,7 @@ from sqlalchemy import delete, exists, func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.db.tables import run_artifacts, run_events
+from app.diagnosis.store import delete_debug_content
 from app.errors import HttpError, conflict, not_found
 from app.runs.store import ENDED, find_run, next_seq
 
@@ -107,6 +108,7 @@ async def delete_evidence(engine: AsyncEngine, run_id: str) -> bool:
         await connection.execute(
             delete(run_events).where(run_events.c.run_id == run_id, run_events.c.evidence_id.is_not(None))
         )
+        await delete_debug_content(connection, run_id)
         event = {"run_id": run_id, "seq": seq, "at": func.now(), "type": DELETED}
         await connection.execute(insert(run_events).values(event))
         return True

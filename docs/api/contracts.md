@@ -16372,6 +16372,7 @@ One run of a test command.
 | `broken` | `integer` | yes | Test files that could not be loaded. Their tests are in no other number. |
 | `exitCode` | `integer \| null` | yes | Null when it was stopped. |
 | `problem` | `string \| null` | yes | Why there are no results, for example because the report is missing. Null when there are. |
+| `isHealthy` | `boolean \| null` | yes | Whether the health address of the project answered after the tests. Null when nobody asked. |
 | `startedAt` | `string (date-time)` | yes |  |
 | `finishedAt` | `string (date-time)` | yes |  |
 
@@ -16468,6 +16469,12 @@ One run of a test command.
         "null"
       ]
     },
+    "isHealthy": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
     "startedAt": {
       "type": "string",
       "format": "date-time",
@@ -16494,6 +16501,7 @@ One run of a test command.
     "broken",
     "exitCode",
     "problem",
+    "isHealthy",
     "startedAt",
     "finishedAt"
   ],
@@ -18661,6 +18669,11 @@ Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed
               "type": "null"
             }
           ]
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
         }
       },
       "required": [
@@ -19158,6 +19171,11 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
                     "type": "null"
                   }
                 ]
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
               }
             },
             "required": [

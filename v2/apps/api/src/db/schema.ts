@@ -801,6 +801,8 @@ export const testRuns = pgTable(
     broken: integer('broken').notNull().default(0),
     exitCode: integer('exit_code'),
     problem: text('problem'),
+    /** Whether the project's health address answered after the tests. */
+    isHealthy: boolean('is_healthy'),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     finishedAt: timestamp('finished_at', { withTimezone: true }).notNull(),
     createdAt,
