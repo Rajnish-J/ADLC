@@ -125,6 +125,58 @@ export async function createMemory(
   return toMemoryItem(await embed(deps, saved.row, options))
 }
 
+export interface Learned extends Pick<CreateMemoryInput, 'title' | 'fileRefs'> {
+  content: string
+  storyId: string | null
+  runId: string
+  /** What it was learned from. The first one names the item. An item for any of them means that it is known already. */
+  sourceRefs: [string, ...string[]]
+}
+
+/**
+ * Proposes what was learned from a solved failure, for a lead to accept. Whoever may close the debug session may do so.
+ * Gives null when the same was proposed before, also when it was rejected then.
+ */
+export async function proposeLearned(
+  deps: MemoryDeps,
+  caller: Caller,
+  access: ProjectAccess,
+  { sourceRefs, storyId, runId, ...learned }: Learned,
+  options?: EmbedOptions,
+): Promise<MemoryItem | null> {
+  const item = parse(CreateMemoryInputSchema, { ...learned, scope: 'project', kind: 'learning' })
+  const saved = await deps.db.transaction(async (tx) => {
+    const ofProject = and(eq(memoryItems.projectId, access.project.id), eq(memoryItems.source, 'debug'))
+    const [known] = await tx
+      .select({ id: memoryItems.id })
+      .from(memoryItems)
+      .where(and(ofProject, inArray(memoryItems.sourceRef, sourceRefs)))
+      .limit(1)
+    if (known) return null
+    const [row] = await tx
+      .insert(memoryItems)
+      .values({
+        ...item,
+        projectId: access.project.id,
+        storyId,
+        runId,
+        status: 'proposed',
+        source: 'debug',
+        sourceRef: sourceRefs[0],
+        createdById: caller.me.user.id,
+      })
+      // Two people can solve it at the same moment.
+      .onConflictDoNothing()
+      .returning()
+    if (!row) return null
+    await record(tx, caller, access, row, 'memory.proposed', null, summary(row))
+    return { access, row, storyNumber: null }
+  })
+  if (!saved) return null
+  announce(deps.bus, caller, saved, 'proposed')
+  return toMemoryItem(await embed(deps, saved.row, options))
+}
+
 export async function updateMemory(
   deps: MemoryDeps,
   caller: Caller,

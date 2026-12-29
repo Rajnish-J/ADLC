@@ -78,6 +78,12 @@ switches it on, because the data then leaves the platform. Without it, a diagnos
   only which tests failed, and that there was a session.
 - **A failure can be compared without its text:** the extension sends the signature of a failure also with basic capture.
   It is a hash of the text without secrets, numbers and paths.
+- **What was learned from a solved failure is memory, not evidence**
+  ([#160](https://github.com/Rajnish-J/ADLC/issues/160)). The proposed item has the name of the test, the title of the
+  cause and the words of the person who solved it. Every member reads it, it has no end date, and it is embedded like any
+  other item. The person can leave it out (`remember: false`). It never holds the evidence for the cause.
+- **A search for failures with a like meaning** sends the failure to the AI provider, so it happens only when the project
+  allows that. The search for the same failure compares signatures in the database, and always works.
 - **What a coding agent gets from its own computer** has no secrets either. The errors in the answer of `adlc_run_tests`
   went through the same redaction as what is sent.
 

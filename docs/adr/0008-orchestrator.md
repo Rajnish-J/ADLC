@@ -110,6 +110,11 @@ Added with [#157](https://github.com/Rajnish-J/ADLC/issues/157), in `diagnosis/`
 - **Who asks** ([#158](https://github.com/Rajnish-J/ADLC/issues/158)): a test run that did not pass opens a session by
   itself. The window sends the evidence first and the results of the tests after it, so that the diagnosis finds
   everything. A person or a coding agent can also ask. The orchestrator tells the gateway when a diagnosis is there.
+- **Next to the causes** ([#160](https://github.com/Rajnish-J/ADLC/issues/160)) the gateway says what is known already, each
+  time somebody looks: sessions of other runs with the same signature, and failed tests that are flaky. A test is flaky
+  when it passed and failed on the same tree, in two runs or through a retry, by the
+  [rule of the research report](../research/154-test-reports-and-evidence-sources.md#7-when-is-a-test-flaky). The numbers
+  go back 90 days. Neither changes the causes or hides the failure.
 - **A coding agent gets the `debug` tools** in the execute phase of a step, when the project says how it is tested. No tool
   waits longer than 45 seconds, because Codex allows a minute: the agent then asks again and hears the same tests.
   An agent with step files finds the latest diagnosis in a file next to its step.

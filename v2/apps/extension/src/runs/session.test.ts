@@ -204,12 +204,10 @@ describe('results', () => {
 })
 
 it('a step that a gate asked for says why, after the plan', async () => {
-  const { session, step } = setUp([{ harness: 'claude-code', toolGroups: ['run', 'debug'] }])
+  const { step } = setUp([{ harness: 'claude-code', toolGroups: ['run', 'debug'] }])
   const assignment = { ...(await step('claude-code')), approvedPlan: 'Plan', findings: 'A gate sent the run back.' }
   const text = toolText({ kind: 'step', assignment, material: { agentFile: null, skills: [] } })
   expect(text).toMatch(/Approved plan\s+Plan\s+## Why you got this step\s+A gate sent the run back\./)
-  // A harness that works with files has it in the step, so it gets no second file about it.
-  expect(await session.diagnosisFor(assignment)).toBeNull()
 })
 
 describe('the code after a step', () => {

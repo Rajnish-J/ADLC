@@ -45,7 +45,7 @@ says how many seconds to wait. The web app passes both on.
 | `evidence` | Person | 60 in a minute | Batches of what a run did, up to 2 MB each |
 | `testRuns` | Person | 60 in 10 minutes | Reports of test runs, up to 2 MB each. A failed one is diagnosed |
 | `diagnosis` | Person | 30 in 10 minutes | Starting a debug session, and diagnosing again |
-| `memory` | Person | 60 in a minute | Searching, adding and changing memory |
+| `memory` | Person | 60 in a minute | Searching, adding and changing memory, and looking for failures with a like meaning |
 | All routes | Person | 600 in a minute | Everything under `/api/v1`, on top of the limits above |
 | Failures | Address | 30 in a minute | Requests to `/api/v1` with a missing or wrong token, and webhooks with a wrong signature |
 

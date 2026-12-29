@@ -75,6 +75,22 @@ export async function searchMemory(
   }
 }
 
+/** The items that were learned from failures with a like meaning. Null when there is no search by meaning. */
+export function searchLearned(
+  db: Db,
+  ai: AiClient | null,
+  projectId: string,
+  q: string,
+  options: MemorySearchOptions = {},
+): Promise<Row[] | null> {
+  const filters = [
+    eq(memoryItems.projectId, projectId),
+    eq(memoryItems.source, 'debug'),
+    inArray(memoryItems.status, [...SEARCHABLE_STATUSES]),
+  ]
+  return semanticSearch(db, ai, q, filters, options)
+}
+
 function keywordSearch(db: Db, q: string, filters: (SQL | undefined)[]): Promise<Row[]> {
   const terms = sql`websearch_to_tsquery('english', ${q})`
   return db

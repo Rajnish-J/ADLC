@@ -67,7 +67,7 @@ describe('migrations', () => {
       'issue_provider: github',
       'memory_kind: note, decision, convention, learning, summary',
       'memory_scope: story, project',
-      'memory_source: manual, run, story_done, promotion, profile',
+      'memory_source: manual, run, story_done, promotion, profile, debug',
       'memory_status: proposed, accepted, rejected, archived',
       'notification_kind: token.created, identity.linked',
       'oauth_provider: google, github',

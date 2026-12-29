@@ -18861,6 +18861,373 @@ What a session is about, for a list and for the top of its page.
 
 </details>
 
+### FLAKY_DAYS
+
+For how many days after its last sign a test is called flaky.
+
+```json
+30
+```
+
+### FlakyTestSchema
+
+A test that both passed and failed on the same code: through a retry, or in two runs of it. The numbers are of the versions of the code on which that happened. The environment can be the reason too, so this never replaces a cause.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `runner` | `"vitest" \| "jest" \| "playwright" \| "pytest" \| "junit"` | yes |  |
+| `file` | `string \| null` | yes |  |
+| `name` | `string` | yes |  |
+| `runs` | `integer` | yes |  |
+| `failed` | `integer` | yes | How many of the runs it failed in, those that passed at another try included. |
+| `since` | `string (date-time)` | yes | When it was first seen to be flaky. |
+| `lastSeen` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of FlakyTestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "runner": {
+      "type": "string",
+      "enum": [
+        "vitest",
+        "jest",
+        "playwright",
+        "pytest",
+        "junit"
+      ]
+    },
+    "file": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "runs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "failed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "lastSeen": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "runner",
+    "file",
+    "name",
+    "runs",
+    "failed",
+    "since",
+    "lastSeen"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### FlakyTestListSchema
+
+The answer of GET /projects/:key/debug/flaky-tests. The latest sign comes first.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `tests` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of FlakyTestListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "runner": {
+            "type": "string",
+            "enum": [
+              "vitest",
+              "jest",
+              "playwright",
+              "pytest",
+              "junit"
+            ]
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "lastSeen": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "runner",
+          "file",
+          "name",
+          "runs",
+          "failed",
+          "since",
+          "lastSeen"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "tests"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SeenBeforeSchema
+
+A session of another run of the project about the same failure.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sessionId` | `string (uuid)` | yes |  |
+| `status` | `"collecting" \| "diagnosing" \| "diagnosed" \| "resolved" \| "dismissed"` | yes |  |
+| `resolution` | `string \| null` | yes | What solved it. |
+| `workflowName` | `string` | yes |  |
+| `story` | `object \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+| `closedAt` | `string (date-time) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of SeenBeforeSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sessionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "collecting",
+        "diagnosing",
+        "diagnosed",
+        "resolved",
+        "dismissed"
+      ]
+    },
+    "resolution": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "workflowName": {
+      "type": "string"
+    },
+    "story": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "title"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "closedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "sessionId",
+    "status",
+    "resolution",
+    "workflowName",
+    "story",
+    "createdAt",
+    "closedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SimilarFailuresSchema
+
+The answer of GET /projects/:key/debug/sessions/:id/similar: what was learned from failures with a like meaning.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `isSearched` | `boolean` | yes | False without an embedding model, or when the project does not send evidence to the AI provider. |
+| `items` | `object[]` | yes | The most alike first. Memory items that were proposed when a failure was solved. |
+
+<details>
+<summary>JSON Schema of SimilarFailuresSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "isSearched": {
+      "type": "boolean"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "memoryId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "isAccepted": {
+            "type": "boolean"
+          },
+          "story": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "memoryId",
+          "title",
+          "content",
+          "isAccepted",
+          "story",
+          "sessionId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "isSearched",
+    "items"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### DebugSessionDetailSchema
 
 The answer of GET /projects/:key/debug/sessions/:id.
@@ -18875,6 +19242,8 @@ The answer of GET /projects/:key/debug/sessions/:id.
 | `cause` | `object \| null` | yes |  |
 | `failures` | `object[]` | yes | At most 100, in the order of the report. |
 | `diagnoses` | `object[]` | yes | The latest one first. Empty while the first is being made, when the evidence was deleted, and for a person who may not read output: a diagnosis quotes it. |
+| `seenBefore` | `object[]` | yes | The same failure in other runs. The solved ones first, then the newest. |
+| `flaky` | `object[]` | yes | The failed tests that are known to be flaky. |
 | `canReadOutput` | `boolean` | yes | Whether the person may read output, logs and what quotes them. |
 | `canWork` | `boolean` | yes | Whether the person may ask again, rate and close. |
 
@@ -19565,6 +19934,145 @@ The answer of GET /projects/:key/debug/sessions/:id.
         "additionalProperties": false
       }
     },
+    "seenBefore": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "collecting",
+              "diagnosing",
+              "diagnosed",
+              "resolved",
+              "dismissed"
+            ]
+          },
+          "resolution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflowName": {
+            "type": "string"
+          },
+          "story": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "closedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sessionId",
+          "status",
+          "resolution",
+          "workflowName",
+          "story",
+          "createdAt",
+          "closedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flaky": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "runner": {
+            "type": "string",
+            "enum": [
+              "vitest",
+              "jest",
+              "playwright",
+              "pytest",
+              "junit"
+            ]
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "lastSeen": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "runner",
+          "file",
+          "name",
+          "runs",
+          "failed",
+          "since",
+          "lastSeen"
+        ],
+        "additionalProperties": false
+      }
+    },
     "canReadOutput": {
       "type": "boolean"
     },
@@ -19581,6 +20089,8 @@ The answer of GET /projects/:key/debug/sessions/:id.
     "cause",
     "failures",
     "diagnoses",
+    "seenBefore",
+    "flaky",
     "canReadOutput",
     "canWork"
   ],
@@ -19704,6 +20214,7 @@ The body of POST /projects/:key/debug/sessions/:id/close.
 | --- | --- | --- | --- |
 | `status` | `"resolved" \| "dismissed"` | yes |  |
 | `resolution` | `string` | no | What solved it. |
+| `remember` | `boolean` | yes | Whether to propose the cause and the solution for the memory of the project, which every member reads. Only when it is resolved and there is a resolution. The same failure is proposed once. |
 
 <details>
 <summary>JSON Schema of CloseDebugSessionInputSchema</summary>
@@ -19724,10 +20235,15 @@ The body of POST /projects/:key/debug/sessions/:id/close.
       "type": "string",
       "minLength": 1,
       "maxLength": 2000
+    },
+    "remember": {
+      "default": true,
+      "type": "boolean"
     }
   },
   "required": [
-    "status"
+    "status",
+    "remember"
   ],
   "additionalProperties": false
 }
@@ -22461,13 +22977,13 @@ Type: `"proposed" | "accepted" | "rejected" | "archived"`
 
 ### MEMORY_SOURCES
 
-Where an item came from: written by a person, captured from an agent run, the summary written when a story is done, promoted from a story item, or the project profile.
+Where an item came from: written by a person, captured from an agent run, the summary written when a story is done, promoted from a story item, the project profile, or learned when a failure was solved.
 
-Values: `manual`, `run`, `story_done`, `promotion`, `profile`
+Values: `manual`, `run`, `story_done`, `promotion`, `profile`, `debug`
 
 ### MemorySourceSchema
 
-Type: `"manual" | "run" | "story_done" | "promotion" | "profile"`
+Type: `"manual" | "run" | "story_done" | "promotion" | "profile" | "debug"`
 
 <details>
 <summary>JSON Schema of MemorySourceSchema</summary>
@@ -22481,7 +22997,8 @@ Type: `"manual" | "run" | "story_done" | "promotion" | "profile"`
     "run",
     "story_done",
     "promotion",
-    "profile"
+    "profile",
+    "debug"
   ]
 }
 ```
@@ -22566,7 +23083,7 @@ A place in the repository that an item is about.
 | `tags` | `string[]` | yes |  |
 | `pinned` | `boolean` | yes | A pinned project item is always given to agents. |
 | `fileRefs` | `object[]` | yes |  |
-| `source` | `"manual" \| "run" \| "story_done" \| "promotion" \| "profile"` | yes |  |
+| `source` | `"manual" \| "run" \| "story_done" \| "promotion" \| "profile" \| "debug"` | yes |  |
 | `sourceRef` | `string \| null` | yes | What a captured item was captured from, so that the same thing is never captured twice. |
 | `promotedFromId` | `string (uuid) \| null` | yes | The story item this project item was promoted from. |
 | `runId` | `string (uuid) \| null` | yes | The agent run that wrote the item. |
@@ -22684,7 +23201,8 @@ A place in the repository that an item is about.
         "run",
         "story_done",
         "promotion",
-        "profile"
+        "profile",
+        "debug"
       ]
     },
     "sourceRef": {
@@ -23412,7 +23930,8 @@ The query of GET /projects/:key/memory/search. A query string holds text only, s
             "run",
             "story_done",
             "promotion",
-            "profile"
+            "profile",
+            "debug"
           ]
         },
         "sourceRef": {
@@ -23695,7 +24214,8 @@ The query of GET /projects/:key/memory/search. A query string holds text only, s
                   "run",
                   "story_done",
                   "promotion",
-                  "profile"
+                  "profile",
+                  "debug"
                 ]
               },
               "sourceRef": {

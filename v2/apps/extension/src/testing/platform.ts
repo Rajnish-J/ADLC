@@ -270,6 +270,7 @@ function workspaceAnswer(
   if (route.startsWith('GET') && inProject === '/debug/sessions') {
     return { sessions: platform.debugSessions.slice(0, 1), nextCursor: null }
   }
+  if (/^\/debug\/sessions\/[\w-]+\/similar$/.test(inProject)) return { isSearched: false, items: [] }
   const sessionId = /^\/debug\/sessions\/([\w-]+)$/.exec(inProject)?.[1]
   if (sessionId) return platform.debugSessions.find(({ session }) => session.id === sessionId)
   const [, runId, action = '', assignmentId = ''] =

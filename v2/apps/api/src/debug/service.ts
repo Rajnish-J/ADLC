@@ -4,6 +4,7 @@ import {
   can,
   DebugSessionSchema,
   EvidenceContentSchema,
+  evidenceSettingsOf,
   storyKey,
   type CloseDebugSessionInput,
   type DebugSessionDetail,
@@ -11,11 +12,15 @@ import {
   type DebugSessionListQuery,
   type DebugSessionSummary,
   type EvidenceDetail,
+  type FlakyTestList,
   type Me,
   type RateDiagnosisInput,
+  type SeenBefore,
+  type SimilarFailures,
   type StartDebugSessionInput,
 } from '@adlc/contracts'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, inArray, ne, sql } from 'drizzle-orm'
+import type { AiClient } from '../ai/client.js'
 import { assertCan, loadProjectAccess, type ProjectAccess } from '../auth/access.js'
 import type { Db } from '../db/client.js'
 import {
@@ -29,12 +34,27 @@ import {
   testRuns,
 } from '../db/schema.js'
 import { notFound } from '../errors.js'
+import { searchLearned, type MemorySearchOptions } from '../memory/search.js'
+import { proposeLearned, type EmbedOptions } from '../memory/service.js'
 import type { Caller } from '../projects/service.js'
 import { findRun, required, type RunDeps } from '../runs/service.js'
 import { announceDebug } from './announce.js'
+import { flakyAmong, flakyTestsOf } from './flaky.js'
+import { learnedFrom } from './learn.js'
 import { toDiagnosis, toSession, toTestCase, toTestRun } from './present.js'
 
+export interface DebugDeps extends RunDeps {
+  /** Finds failures with a like meaning. Null without an AI provider. */
+  ai: AiClient | null
+}
+
+export interface LearnOptions extends EmbedOptions {
+  /** Called when what was learned could not be proposed, for the log. */
+  onLearnFailure?: (error: unknown) => void
+}
+
 const FAILURES_MAX = 100
+const SEEN_BEFORE_MAX = 5
 
 /** Sessions with what they belong to. Runs of other projects are never in it. */
 const sessionsOf = (db: Db) =>
@@ -134,6 +154,49 @@ async function findSession(db: Db, { project }: ProjectAccess, sessionId: string
   return found
 }
 
+/** The sessions of other runs in which a test failed in the same way. */
+async function seenBefore(db: Db, { project }: ProjectAccess, { session }: Found, signatures: string[]) {
+  if (signatures.length === 0) return []
+  const same = db
+    .select({ one: sql`1` })
+    .from(testResults)
+    .where(
+      and(
+        eq(testResults.testRunId, debugSessions.testRunId),
+        eq(testResults.status, 'failed'),
+        inArray(testResults.signature, signatures),
+      ),
+    )
+  const rows = await sessionsOf(db)
+    .where(and(eq(runs.projectId, project.id), ne(debugSessions.runId, session.runId), exists(same)))
+    .orderBy(desc(sql`${debugSessions.status} = 'resolved'`), desc(debugSessions.createdAt), desc(debugSessions.id))
+    .limit(SEEN_BEFORE_MAX)
+  return rows.map(({ session, run, story }): SeenBefore => {
+    const { status, resolution, createdAt, closedAt } = toSession(session)
+    return {
+      sessionId: session.id,
+      status,
+      resolution,
+      workflowName: run.workflowName,
+      story: story && { key: storyKey(project.key, story.number), title: story.title },
+      createdAt,
+      closedAt,
+    }
+  })
+}
+
+const signaturesOf = (failures: { signature: string | null }[]) => [
+  ...new Set(failures.flatMap(({ signature }) => (signature ? [signature] : []))),
+]
+
+const failuresOf = (db: Db, testRunId: string) =>
+  db
+    .select()
+    .from(testResults)
+    .where(and(eq(testResults.testRunId, testRunId), eq(testResults.status, 'failed')))
+    .orderBy(asc(testResults.seq))
+    .limit(FAILURES_MAX)
+
 export async function getSession(db: Db, me: Me, key: string, sessionId: string): Promise<DebugSessionDetail> {
   const access = await loadProjectAccess(db, me, key)
   const found = await findSession(db, access, sessionId)
@@ -141,25 +204,88 @@ export async function getSession(db: Db, me: Me, key: string, sessionId: string)
   const { session, run, testRun } = found
   const [[summary], failures, made] = await Promise.all([
     summariesOf(db, access, [found]),
-    testRun
-      ? db
-          .select()
-          .from(testResults)
-          .where(and(eq(testResults.testRunId, testRun.id), eq(testResults.status, 'failed')))
-          .orderBy(asc(testResults.seq))
-          .limit(FAILURES_MAX)
-      : [],
-    mayRead
-      ? db.select().from(diagnoses).where(eq(diagnoses.sessionId, session.id)).orderBy(desc(diagnoses.version))
-      : [],
+    testRun ? failuresOf(db, testRun.id) : [],
+    mayRead ? diagnosesOf(db, session.id) : [],
+  ])
+  const [before, flaky] = await Promise.all([
+    seenBefore(db, access, found, signaturesOf(failures)),
+    testRun ? flakyAmong(db, access.project.id, testRun.runner, failures) : [],
   ])
   return {
     ...summary!,
+    seenBefore: before,
+    flaky,
     failures: failures.map((row) => toTestCase(row, mayRead)),
     diagnoses: made.map(toDiagnosis),
     canReadOutput: mayRead,
     canWork: can(access.actor, 'debug.run', { ownerId: run.userId }),
   }
+}
+
+/**
+ * What was learned from failures with a like meaning. The failure goes to the AI provider for that, so only when the
+ * project allows it. The same failure is in the session itself, and needs none.
+ */
+export async function similarFailures(
+  { db, ai }: Pick<DebugDeps, 'db' | 'ai'>,
+  me: Me,
+  key: string,
+  sessionId: string,
+  options?: MemorySearchOptions,
+): Promise<SimilarFailures> {
+  const access = await loadProjectAccess(db, me, key)
+  const found = await findSession(db, access, sessionId)
+  assertCan(access.actor, 'evidence.read')
+  const nothing = { isSearched: false, items: [] }
+  const { project } = access
+  if (!evidenceSettingsOf(project.settings).evidenceToAi || !ai?.embeddingsAvailable || !found.testRun) return nothing
+  const failures = await failuresOf(db, found.testRun.id)
+  const [failure] = failures
+  if (!failure) return nothing
+  const [diagnosis] = await diagnosesOf(db, found.session.id).limit(1)
+  const text = [failure.name, failure.file, failure.error, diagnosis?.causes[0]?.title].filter(Boolean).join('\n')
+  const rows = await searchLearned(db, ai, project.id, text, options)
+  if (!rows) return nothing
+  const same = signaturesOf(failures)
+  const items = rows.filter(({ sourceRef }) => !sourceRef || !same.includes(sourceRef)).slice(0, SEEN_BEFORE_MAX)
+  if (items.length === 0) return { isSearched: true, items: [] }
+  const [ofStories, solved] = await Promise.all([
+    db
+      .select({ id: stories.id, number: stories.number, title: stories.title })
+      .from(stories)
+      .where(inArray(stories.id, idsOf(items.map(({ storyId }) => storyId)))),
+    db
+      .select({ id: debugSessions.id, runId: debugSessions.runId })
+      .from(debugSessions)
+      .where(
+        and(eq(debugSessions.status, 'resolved'), inArray(debugSessions.runId, idsOf(items.map(({ runId }) => runId)))),
+      )
+      .orderBy(desc(debugSessions.closedAt)),
+  ])
+  return {
+    isSearched: true,
+    items: items.map(({ id, title, content, status, storyId, runId }) => {
+      const story = ofStories.find((one) => one.id === storyId)
+      return {
+        memoryId: id,
+        title,
+        content,
+        isAccepted: status === 'accepted',
+        story: story ? { key: storyKey(project.key, story.number), title: story.title } : null,
+        sessionId: solved.find((one) => one.runId === runId)?.id ?? null,
+      }
+    }),
+  }
+}
+
+const idsOf = (ids: (string | null)[]) => ids.filter((id) => id !== null)
+
+const diagnosesOf = (db: Db, sessionId: string) =>
+  db.select().from(diagnoses).where(eq(diagnoses.sessionId, sessionId)).orderBy(desc(diagnoses.version)).$dynamic()
+
+export async function listFlakyTests(db: Db, me: Me, key: string): Promise<FlakyTestList> {
+  const { project } = await loadProjectAccess(db, me, key)
+  return { tests: await flakyTestsOf(db, project.id) }
 }
 
 /** One piece of evidence of a diagnosis in full. */
@@ -219,8 +345,38 @@ export async function startSession(
   return getSession(deps.db, caller.me, key, id)
 }
 
+const closing = ({ remember, ...input }: CloseDebugSessionInput) => {
+  void remember
+  return input
+}
+
+/** Proposes the cause and the solution for the memory of the project. */
+async function learn(
+  deps: DebugDeps,
+  caller: Caller,
+  access: ProjectAccess,
+  session: Found['session'],
+  resolution: string,
+  options?: EmbedOptions,
+): Promise<void> {
+  const { db } = deps
+  const [failures, made, [run]] = await Promise.all([
+    session.testRunId ? failuresOf(db, session.testRunId) : [],
+    diagnosesOf(db, session.id),
+    db.select({ storyId: runs.storyId, workflowName: runs.workflowName }).from(runs).where(eq(runs.id, session.runId)),
+  ])
+  const learned = learnedFrom({
+    sessionId: session.id,
+    workflowName: run!.workflowName,
+    failures,
+    diagnoses: made,
+    resolution,
+  })
+  await proposeLearned(deps, caller, access, { ...learned, storyId: run!.storyId, runId: session.runId }, options)
+}
+
 export async function changeSession(
-  deps: RunDeps,
+  deps: DebugDeps,
   caller: Caller,
   key: string,
   sessionId: string,
@@ -228,12 +384,23 @@ export async function changeSession(
     | { action: 'diagnose' }
     | { action: 'rating'; input: RateDiagnosisInput }
     | { action: 'close'; input: CloseDebugSessionInput },
+  options?: LearnOptions,
 ): Promise<DebugSessionDetail> {
   const { access, session } = await workOn(deps, caller, key, sessionId)
   const userId = caller.me.user.id
-  const body = 'input' in change ? change.input : {}
+  // Only the memory of the project needs to know whether to remember it.
+  const body = change.action === 'close' ? closing(change.input) : 'input' in change ? change.input : {}
   await required(deps).debugAction(userId, session.id, change.action, body)
   const did = change.action === 'close' ? change.input.status : change.action === 'rating' ? 'rated' : 'reopened'
   announceDebug(deps.bus, access.project, session, did, userId)
+  if (change.action === 'close') {
+    const { status, resolution, remember } = change.input
+    if (status === 'resolved' && resolution && remember) {
+      // The session is closed by now, so nothing that goes wrong here fails the request.
+      await learn(deps, caller, access, session, resolution, options).catch((error: unknown) =>
+        options?.onLearnFailure?.(error),
+      )
+    }
+  }
   return getSession(deps.db, caller.me, key, session.id)
 }

@@ -140,6 +140,7 @@ it('limits the expensive routes', async () => {
     `git: POST ${REPOSITORY}/branches`,
     `git: POST ${REPOSITORY}/branches/index`,
     `git: POST ${REPOSITORY}/commits`,
+    'memory: GET /api/v1/projects/:key/debug/sessions/:id/similar',
     'memory: GET /api/v1/projects/:key/memory/search',
     'memory: PATCH /api/v1/projects/:key/memory/:id',
     'memory: POST /api/v1/projects/:key/memory',

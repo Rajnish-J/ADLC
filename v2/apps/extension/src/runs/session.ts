@@ -295,15 +295,9 @@ export class RunSession {
     return this.findMemory(query, PREPARED_ITEMS, 'The web app has the rest, on the Memory page of the project.')
   }
 
-  /**
-   * Why something failed in this run, for a harness without tools. Null when nothing did, when it is solved, or when the
-   * step says it already.
-   */
-  async diagnosisFor({
-    toolGroups,
-    findings,
-  }: Pick<HarnessAssignment, 'toolGroups' | 'findings'>): Promise<string | null> {
-    if (findings || !toolGroupsOf(toolGroups).includes('debug')) return null
+  /** Why something failed in this run, for a harness without tools. Null when nothing did, or when it is solved. */
+  async diagnosisFor({ toolGroups }: Pick<HarnessAssignment, 'toolGroups'>): Promise<string | null> {
+    if (!toolGroupsOf(toolGroups).includes('debug')) return null
     return (await this.options.debug?.latestDiagnosis()) ?? null
   }
 

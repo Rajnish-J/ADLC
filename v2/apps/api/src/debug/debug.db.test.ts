@@ -7,6 +7,8 @@ import {
   DebugSessionDetailSchema,
   DebugSessionListSchema,
   EvidenceDetailSchema,
+  FlakyTestListSchema,
+  SimilarFailuresSchema,
   TestReportReceiptSchema,
   testSettingsOf,
   type EvidenceRef,
@@ -20,6 +22,7 @@ import { WORKFLOW_TEMPLATES } from '../db/catalog.js'
 import {
   debugSessions,
   diagnoses,
+  memoryItems,
   projects,
   runArtifacts,
   runEvents,
@@ -309,7 +312,7 @@ describe('debug sessions', () => {
       [`/debug-sessions/${id}/close`, { status: 'resolved', resolution: 'Fixed.' }],
     ])
     const common = { type: 'debug.changed', projectKey: 'DEMO', runId, sessionId: id }
-    expect(events).toEqual([
+    expect(events.filter(({ type }) => type === 'debug.changed')).toEqual([
       { ...common, action: 'rated', actorId: developer.id },
       { ...common, action: 'resolved', actorId: lead.id },
     ])
@@ -346,6 +349,121 @@ describe('debug sessions', () => {
     expect(events).toEqual([
       { type: 'debug.changed', projectKey: 'DEMO', runId, sessionId, action: 'diagnosed', actorId: null },
     ])
+  })
+})
+
+/** Another run of the project, with one test that failed or passed on a version of the code. */
+async function addTested(status: 'passed' | 'failed', treeHash: string | null, more: object = {}) {
+  const [source] = await api.db.select().from(runs).where(eq(runs.id, runId))
+  const { id, ...values } = source!
+  void id
+  const [run] = await api.db.insert(runs).values(values).returning()
+  const testRunId = randomUUID()
+  const failed = status === 'failed' ? 1 : 0
+  const times = { startedAt: new Date(), finishedAt: new Date() }
+  const about = { ...facts, ...times, failed, passed: 1 - failed, exitCode: failed, treeHash }
+  await api.db.insert(testRuns).values({ ...about, id: testRunId, runId: run!.id })
+  const signature = failed ? '0123456789abcdef' : null
+  const result = { testRunId, seq: 0, file: 'a.test.ts', name: 'pays', status, signature }
+  await api.db.insert(testResults).values({ ...result, ...more })
+  return { runId: run!.id, testRunId }
+}
+
+describe('a failure that was there before', () => {
+  const detailOf = async (id: string) =>
+    DebugSessionDetailSchema.parse((await developer.call('GET', `${SESSIONS}/${id}`)).json())
+
+  it('is found by its signature, the solved one first, and never in another project', async () => {
+    const solved = await addSession({
+      ...(await addTested('failed', null)),
+      status: 'resolved',
+      resolution: 'Closed the pool.',
+    })
+    const open = await addSession(await addTested('failed', null))
+    await addSession(await addTested('failed', null, { signature: 'fedcba9876543210' }))
+    const elsewhere = await addTested('failed', null)
+    await addSession(elsewhere)
+    const other = await api.addProject('OTHER')
+    await api.db.update(runs).set({ projectId: other.id }).where(eq(runs.id, elsewhere.runId))
+
+    const { seenBefore } = await detailOf(await addDiagnosed())
+    expect(seenBefore.map(({ sessionId, resolution }) => [sessionId, resolution])).toEqual([
+      [solved, 'Closed the pool.'],
+      [open, null],
+    ])
+  })
+
+  it('is proposed for the memory once when it is solved, and only if the person wants that', async () => {
+    const id = await addDiagnosed()
+    const close = (body: object) => developer.call('POST', `${SESSIONS}/${id}/close`, body)
+    const again = () => api.db.update(debugSessions).set({ status: 'diagnosed' }).where(eq(debugSessions.id, id))
+    for (const body of [
+      { status: 'dismissed', resolution: 'Not a problem.' },
+      { status: 'resolved' },
+      { status: 'resolved', resolution: 'x', remember: false },
+    ]) {
+      expect((await close(body)).statusCode).toBe(200)
+      await again()
+    }
+    expect(await api.db.select().from(memoryItems)).toEqual([])
+    expect(calls.at(-1)!.body).toEqual({ status: 'resolved', resolution: 'x' })
+
+    for (const resolution of ['Closed the pool.', 'Another way.']) {
+      expect((await close({ status: 'resolved', resolution })).statusCode).toBe(200)
+      await again()
+    }
+    const items = await api.db.select().from(memoryItems)
+    expect(items).toMatchObject([
+      { status: 'proposed', source: 'debug', sourceRef: '0123456789abcdef', scope: 'project', kind: 'learning', runId },
+    ])
+    expect(items[0]!.content).toMatch(/No connection[^]*Closed the pool\./)
+    expect(items[0]!.content).not.toMatch(/secret words|pool is empty/)
+    expect((await api.audit()).filter(({ action }) => action === 'memory.proposed')).toHaveLength(1)
+  })
+
+  it('needs no embedding model, and a search by meaning is for those who may read output', async () => {
+    const id = await addDiagnosed()
+    const similar = (who: Person) => who.call('GET', `${SESSIONS}/${id}/similar`)
+    expect(SimilarFailuresSchema.parse((await similar(developer)).json())).toEqual({ isSearched: false, items: [] })
+    expect((await similar(viewer)).statusCode).toBe(403)
+    expect((await similar(outsider)).statusCode).toBe(404)
+  })
+})
+
+describe('flaky tests', () => {
+  const list = async () =>
+    FlakyTestListSchema.parse((await viewer.call('GET', '/projects/DEMO/debug/flaky-tests')).json()).tests
+
+  it('passed and failed on the same code, in two runs or through a retry', async () => {
+    await addTested('passed', 'a')
+    await addTested('failed', 'a')
+    await addTested('passed', 'a')
+    await addTested('passed', 'b', { name: 'ships', retries: 1 })
+    expect((await list()).map(({ name, runs, failed }) => [name, runs, failed]).sort()).toEqual([
+      ['pays', 3, 1],
+      ['ships', 1, 1],
+    ])
+    const { flaky } = DebugSessionDetailSchema.parse(
+      (await developer.call('GET', `${SESSIONS}/${await addSession(await addTested('failed', 'c'))}`)).json(),
+    )
+    expect(flaky).toMatchObject([{ name: 'pays', file: 'a.test.ts', runs: 3, failed: 1 }])
+  })
+
+  it('are not those that were fixed, of unknown code, or of a run that was stopped', async () => {
+    await addTested('failed', 'a')
+    await addTested('passed', 'b')
+    await addTested('failed', null, { name: 'unknown' })
+    await addTested('passed', null, { name: 'unknown' })
+    const stopped = await addTested('failed', 'c', { name: 'stopped' })
+    await api.db.update(testRuns).set({ exitCode: null }).where(eq(testRuns.id, stopped.testRunId))
+    await addTested('passed', 'c', { name: 'stopped' })
+    // The same name twice in one run, as with two browsers.
+    const twice = await addTested('failed', 'd', { name: 'twice' })
+    await api.db
+      .insert(testResults)
+      .values({ testRunId: twice.testRunId, seq: 1, file: 'a.test.ts', name: 'twice', status: 'passed' })
+    expect(await list()).toEqual([])
+    expect((await outsider.call('GET', '/projects/DEMO/debug/flaky-tests')).statusCode).toBe(404)
   })
 })
 

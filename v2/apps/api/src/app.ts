@@ -111,7 +111,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(storyRoutes, routeOptions)
       v1.register(memoryRoutes, { db: auth.db, bus, ai })
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
-      v1.register(debugRoutes, { db: auth.db, bus, orchestrator })
+      v1.register(debugRoutes, { db: auth.db, bus, orchestrator, ai })
       v1.register(harnessRoutes, { orchestrator })
       v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })

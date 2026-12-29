@@ -12,6 +12,7 @@ const SOURCES: Record<MemorySource, string> = {
   manual: 'written by hand',
   run: 'captured from a run',
   story_done: 'written when its story was done',
+  debug: 'learned when a failure was solved',
   promotion: 'promoted from a story',
   profile: 'from the project profile',
 }

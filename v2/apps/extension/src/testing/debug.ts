@@ -68,6 +68,8 @@ export function sessionWith(runId: string, more: Partial<DebugSessionDetail> = {
     failure: null,
     cause: null,
     failures: [],
+    seenBefore: [],
+    flaky: [],
     diagnoses: [diagnosisWith()],
     canReadOutput: true,
     canWork: true,

@@ -10,10 +10,19 @@ import {
 } from '@adlc/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { parse } from '../errors.js'
+import { describeFailure, parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
-import type { RunDeps } from '../runs/service.js'
-import { changeSession, getEvidence, getSession, listSessions, startSession } from './service.js'
+import {
+  changeSession,
+  getEvidence,
+  getSession,
+  listFlakyTests,
+  listSessions,
+  similarFailures,
+  startSession,
+  type DebugDeps,
+  type LearnOptions,
+} from './service.js'
 import { getTestSettings, updateTestSettings } from './settings.js'
 import { addTestRun } from './testRuns.js'
 
@@ -29,9 +38,13 @@ const callerOf = ({ me, authMethod, auditClient }: FastifyRequest): Caller => ({
 const SESSIONS = '/projects/:key/debug/sessions'
 const SESSION = `${SESSIONS}/:id`
 const SETTINGS = '/projects/:key/test-settings'
+const learnOptions = ({ log }: FastifyRequest): LearnOptions => ({
+  onEmbedFailure: (error) => log.warn({ failure: describeFailure(error) }, 'Memory item saved without a vector'),
+  onLearnFailure: (error) => log.error({ failure: describeFailure(error) }, 'A solved failure was not proposed'),
+})
 const EvidenceQuerySchema = z.object({ diagnosisId: z.uuid().optional() })
 
-export async function debugRoutes(app: FastifyInstance, deps: RunDeps): Promise<void> {
+export async function debugRoutes(app: FastifyInstance, deps: DebugDeps): Promise<void> {
   const { db, bus } = deps
 
   app.post<ItemRoute>(
@@ -72,8 +85,19 @@ export async function debugRoutes(app: FastifyInstance, deps: RunDeps): Promise<
 
   app.post<ItemRoute>(`${SESSION}/close`, (request) => {
     const input = parse(CloseDebugSessionInputSchema, request.body, 'Say whether it is resolved or dismissed.')
-    return changeSession(deps, callerOf(request), request.params.key, request.params.id, { action: 'close', input })
+    const { key, id } = request.params
+    return changeSession(deps, callerOf(request), key, id, { action: 'close', input }, learnOptions(request))
   })
+
+  app.get<ItemRoute>(`${SESSION}/similar`, { config: { limit: 'memory' } }, (request) =>
+    similarFailures(deps, request.me!, request.params.key, request.params.id, {
+      onFallback: (error) => request.log.warn({ failure: describeFailure(error) }, 'Like failures were not looked for'),
+    }),
+  )
+
+  app.get<ProjectRoute>('/projects/:key/debug/flaky-tests', (request) =>
+    listFlakyTests(db, request.me!, request.params.key),
+  )
 
   app.get<ProjectRoute>(SETTINGS, (request) => getTestSettings(db, request.me!, request.params.key))
 

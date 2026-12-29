@@ -17,9 +17,9 @@ export type MemoryStatus = z.infer<typeof MemoryStatusSchema>
 
 /**
  * Where an item came from: written by a person, captured from an agent run, the summary written when a story is
- * done, promoted from a story item, or the project profile.
+ * done, promoted from a story item, the project profile, or learned when a failure was solved.
  */
-export const MEMORY_SOURCES = ['manual', 'run', 'story_done', 'promotion', 'profile'] as const
+export const MEMORY_SOURCES = ['manual', 'run', 'story_done', 'promotion', 'profile', 'debug'] as const
 export const MemorySourceSchema = z.enum(MEMORY_SOURCES)
 export type MemorySource = z.infer<typeof MemorySourceSchema>
 

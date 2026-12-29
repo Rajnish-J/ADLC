@@ -10,6 +10,8 @@ import {
   ChatSessionSchema,
   ChatStreamEventSchema,
   DebugSessionDetailSchema,
+  SimilarFailuresSchema,
+  type SimilarFailures,
   DebugSessionListSchema,
   EvidenceDetailSchema,
   EvidenceReceiptSchema,
@@ -187,6 +189,11 @@ export class PlatformClient {
   /** One piece of evidence of the latest diagnosis, in full. */
   async debugEvidence(projectKey: string, sessionId: string, number: number): Promise<EvidenceDetail> {
     return this.read(`${sessionPath(projectKey, sessionId)}/evidence/${number}`, EvidenceDetailSchema)
+  }
+
+  /** What was learned from failures with a like meaning. */
+  async similarFailures(projectKey: string, sessionId: string): Promise<SimilarFailures> {
+    return this.read(`${sessionPath(projectKey, sessionId)}/similar`, SimilarFailuresSchema)
   }
 
   /** Says that a window is open, and which harnesses it has. */

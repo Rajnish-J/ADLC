@@ -378,6 +378,63 @@ export const DebugSessionListSchema = z.object({
 })
 export type DebugSessionList = z.infer<typeof DebugSessionListSchema>
 
+/** For how many days after its last sign a test is called flaky. */
+export const FLAKY_DAYS = 30
+
+/**
+ * A test that both passed and failed on the same code: through a retry, or in two runs of it. The numbers are of the
+ * versions of the code on which that happened. The environment can be the reason too, so this never replaces a cause.
+ */
+export const FlakyTestSchema = z.object({
+  runner: TestRunnerSchema,
+  file: z.string().nullable(),
+  name: z.string(),
+  runs: amount,
+  /** How many of the runs it failed in, those that passed at another try included. */
+  failed: amount,
+  /** When it was first seen to be flaky. */
+  since: z.iso.datetime(),
+  lastSeen: z.iso.datetime(),
+})
+export type FlakyTest = z.infer<typeof FlakyTestSchema>
+
+/** The answer of GET /projects/:key/debug/flaky-tests. The latest sign comes first. */
+export const FlakyTestListSchema = z.object({ tests: z.array(FlakyTestSchema) })
+export type FlakyTestList = z.infer<typeof FlakyTestListSchema>
+
+/** A session of another run of the project about the same failure. */
+export const SeenBeforeSchema = z.object({
+  sessionId: z.uuid(),
+  status: DebugSessionStatusSchema,
+  /** What solved it. */
+  resolution: z.string().nullable(),
+  workflowName: z.string(),
+  story: z.object({ key: z.string(), title: z.string() }).nullable(),
+  createdAt: z.iso.datetime(),
+  closedAt: z.iso.datetime().nullable(),
+})
+export type SeenBefore = z.infer<typeof SeenBeforeSchema>
+
+/** The answer of GET /projects/:key/debug/sessions/:id/similar: what was learned from failures with a like meaning. */
+export const SimilarFailuresSchema = z.object({
+  /** False without an embedding model, or when the project does not send evidence to the AI provider. */
+  isSearched: z.boolean(),
+  /** The most alike first. Memory items that were proposed when a failure was solved. */
+  items: z.array(
+    z.object({
+      memoryId: z.uuid(),
+      title: z.string(),
+      content: z.string(),
+      /** Whether a lead accepted it. */
+      isAccepted: z.boolean(),
+      story: z.object({ key: z.string(), title: z.string() }).nullable(),
+      /** The session that was solved, while it exists. */
+      sessionId: z.uuid().nullable(),
+    }),
+  ),
+})
+export type SimilarFailures = z.infer<typeof SimilarFailuresSchema>
+
 /** The answer of GET /projects/:key/debug/sessions/:id. */
 export const DebugSessionDetailSchema = DebugSessionSummarySchema.extend({
   /** At most 100, in the order of the report. */
@@ -387,6 +444,10 @@ export const DebugSessionDetailSchema = DebugSessionSummarySchema.extend({
    * read output: a diagnosis quotes it.
    */
   diagnoses: z.array(DiagnosisSchema),
+  /** The same failure in other runs. The solved ones first, then the newest. */
+  seenBefore: z.array(SeenBeforeSchema),
+  /** The failed tests that are known to be flaky. */
+  flaky: z.array(FlakyTestSchema),
   /** Whether the person may read output, logs and what quotes them. */
   canReadOutput: z.boolean(),
   /** Whether the person may ask again, rate and close. */
@@ -425,6 +486,11 @@ export const CloseDebugSessionInputSchema = z.strictObject({
   status: z.enum(['resolved', 'dismissed']),
   /** What solved it. */
   resolution: plain(2_000).trim().min(1).optional(),
+  /**
+   * Whether to propose the cause and the solution for the memory of the project, which every member reads. Only when it is
+   * resolved and there is a resolution. The same failure is proposed once.
+   */
+  remember: z.boolean().default(true),
 })
 export type CloseDebugSessionInput = z.infer<typeof CloseDebugSessionInputSchema>
 

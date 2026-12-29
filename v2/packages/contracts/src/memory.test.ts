@@ -26,7 +26,7 @@ describe('value lists', () => {
     expect(MEMORY_SCOPES).toEqual(['story', 'project'])
     expect(MEMORY_KINDS).toEqual(['note', 'decision', 'convention', 'learning', 'summary'])
     expect(MEMORY_STATUSES).toEqual(['proposed', 'accepted', 'rejected', 'archived'])
-    expect(MEMORY_SOURCES).toEqual(['manual', 'run', 'story_done', 'promotion', 'profile'])
+    expect(MEMORY_SOURCES).toEqual(['manual', 'run', 'story_done', 'promotion', 'profile', 'debug'])
   })
 
   it('fix the embedding size the database column has', () => {
