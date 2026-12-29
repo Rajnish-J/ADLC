@@ -103,6 +103,7 @@ flowchart LR
 | A confused API asks for something the person may not do | Catalog changes made for a person check the permission again | For runs, the check of the API is the only one |
 | A person who lost access goes on with a run | The API checks access again for every step and result, and their open runs are cancelled when they lose access ([#134](https://github.com/Rajnish-J/ADLC/issues/134)) | When the orchestrator cannot be reached at that moment, the run stays open, but still cannot go on |
 | Bad work passes a gate because the judge was not there | Gates fail closed by default | `"failClosed": false` in the gate policy switches this off |
+| An agent says that the tests pass, but they did not | A gate can check the results that the extension reports for exactly the code that was handed in | An agent can weaken or delete a test, and the person's own computer runs them. A person still reviews the change |
 | Text in the work talks the judge into a high score | A person approves the steps that the workflow marks for approval | A judge that is a model can be misled. Do not use a gate as the only control for risky work |
 
 ## VS Code extension

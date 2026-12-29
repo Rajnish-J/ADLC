@@ -95,5 +95,53 @@ export const QUICK_FIX = sequence('Quick fix', 'Makes a small change described i
   { id: 'done', kind: 'end', label: 'Done', data: {} },
 ])
 
+const FIXES_MAX = 3
+
+/** The gate looks at real test results, so the loop needs a coding agent with the ADLC tools, and no AI provider. */
+export const TEST_AND_FIX: WorkflowSpec = WorkflowSpecSchema.parse({
+  specVersion: 1,
+  name: 'Implement, test and fix',
+  description:
+    'Makes a change and checks it with the tests of the project. When they fail, the coding agent gets the diagnosis ' +
+    `and fixes it, at most ${FIXES_MAX} times. Set how the project is tested first.`,
+  nodes: [
+    { id: 'start', kind: 'trigger', label: 'Start', data: {} },
+    agentNode('implement', 'Implement', 'implementer'),
+    { id: 'tests', kind: 'gate', label: 'Tests', data: { tests: 'only', outputVar: 'Local.Tests' } },
+    { id: 'passed', kind: 'condition', label: 'Passed', data: { branch: 'IF', predicate: 'Local.Tests.pass' } },
+    {
+      id: 'failed',
+      kind: 'condition',
+      label: 'Failed',
+      data: { branch: 'ELSE_IF', predicate: `Local.Tests.attempt <= ${FIXES_MAX}` },
+    },
+    { id: 'given-up', kind: 'condition', label: 'Still failing', data: { branch: 'ELSE', predicate: null } },
+    agentNode('fix', 'Fix', 'implementer', WITHOUT_PLAN),
+    { id: 'test-again', kind: 'goto', label: 'Test again', data: { targetId: 'tests' } },
+    {
+      id: 'go-on',
+      kind: 'approval',
+      label: 'Go on anyway?',
+      data: { question: `The tests still do not pass after ${FIXES_MAX} fixes. Go on anyway?` },
+    },
+    agentNode('review', 'Review', 'reviewer', WITHOUT_PLAN),
+    { id: 'done', kind: 'end', label: 'Done', data: {} },
+  ],
+  edges: [
+    ['start', 'implement'],
+    ['implement', 'tests'],
+    ['tests', 'passed'],
+    ['tests', 'failed'],
+    ['tests', 'given-up'],
+    ['passed', 'review'],
+    ['failed', 'fix'],
+    ['fix', 'test-again'],
+    ['given-up', 'go-on'],
+    ['go-on', 'review'],
+    ['review', 'done'],
+  ].map(([source, target]) => ({ source, target })),
+  budget: DEFAULT_RUN_BUDGET,
+})
+
 /** The first one is the default workflow of a project. */
-export const WORKFLOW_TEMPLATES = [STORY_DELIVERY, QUICK_FIX]
+export const WORKFLOW_TEMPLATES = [STORY_DELIVERY, QUICK_FIX, TEST_AND_FIX]

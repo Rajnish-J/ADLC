@@ -109,7 +109,7 @@ export function RunView({ projectKey, actor, detail, story, members }: RunViewPr
                   </div>
                   {step.gateReason && <p className="text-sm break-words">{step.gateReason}</p>}
                   <ul className="divide-y divide-border/60 rounded-md border">
-                    {evaluations.map(({ evaluator, score, threshold, pass, required, reason }) => (
+                    {evaluations.map(({ evaluator, score, threshold, pass, required, reason, details }) => (
                       <li key={evaluator} className="flex items-start justify-between gap-3 px-3 py-2 text-sm">
                         <div className="min-w-0">
                           <p>
@@ -117,6 +117,14 @@ export function RunView({ projectKey, actor, detail, story, members }: RunViewPr
                             {!required && <span className="text-muted-foreground"> (advisory)</span>}
                           </p>
                           {reason && <p className="text-xs break-words text-muted-foreground">{reason}</p>}
+                          {typeof details?.sessionId === 'string' && (
+                            <Link
+                              href={`/projects/${projectKey}/debug/${details.sessionId}`}
+                              className="text-xs underline underline-offset-4 hover:no-underline"
+                            >
+                              Why the tests failed
+                            </Link>
+                          )}
                         </div>
                         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums">
                           {score !== null && `${score}${threshold === null ? '' : `, needs ${threshold}`}`}

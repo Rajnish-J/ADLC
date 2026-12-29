@@ -1,13 +1,15 @@
 """What a quality gate checks at each stage of the lifecycle.
 
 Each evaluator is one question for the AI judge, which scores it from 1 to 5. An evaluator passes at its threshold or
-above. A gate passes when every required evaluator passes; an advisory one is only recorded.
+above. One needs no AI and has no threshold: `tests_pass` looks at the results of the tests (app/gates/tests_check.py).
+A gate passes when every required evaluator passes; an advisory one is only recorded.
 
 GATE_POLICY_FILE can name a JSON file that changes the defaults:
 
     {"failClosed": true, "steps": {"review": [{"name": "code_security", "threshold": 4, "required": true}]}}
 
-A stage in the file replaces the whole list of that stage. The other stages keep their defaults.
+A stage in the file replaces the whole list of that stage. The other stages keep their defaults. A gate in a workflow
+can ask for `tests_pass` too, or for nothing else.
 
 `failClosed` (default true) decides what an evaluator that could not check does: the AI provider is not configured,
 does not answer, or gives no usable score. With true it fails, so a required one blocks the gate. With false it passes,
@@ -15,15 +17,18 @@ and its reason says that nothing was checked. A step without any output fails ei
 """
 
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.config import EnvError
-from app.workflows.spec import SdlcStep
+from app.workflows.spec import GateTests, SdlcStep
 
-EvaluatorName = Literal["intent_resolution", "task_adherence", "coherence", "code_security", "content_safety"]
+EvaluatorName = Literal[
+    "intent_resolution", "task_adherence", "coherence", "code_security", "content_safety", "tests_pass"
+]
+TESTS_PASS: Literal["tests_pass"] = "tests_pass"
 
 RUBRICS: dict[EvaluatorName, str] = {
     "intent_resolution": (
@@ -57,8 +62,16 @@ class _PolicyModel(BaseModel):
 
 class EvaluatorRule(_PolicyModel):
     name: EvaluatorName
-    threshold: Annotated[float, Field(ge=1, le=5)]
+    threshold: Annotated[float, Field(ge=1, le=5)] | None = None
     required: bool
+
+    @model_validator(mode="after")
+    def _threshold_for_a_score(self) -> Self:
+        if self.name == TESTS_PASS and self.threshold is not None:
+            raise ValueError("tests_pass has no threshold: the tests pass or they do not.")
+        if self.name != TESTS_PASS and self.threshold is None:
+            raise ValueError(f"{self.name} needs a threshold from 1 to 5.")
+        return self
 
 
 Rules = Annotated[tuple[EvaluatorRule, ...], Field(min_length=1)]
@@ -75,6 +88,19 @@ class GatePolicy(_PolicyModel):
             if len({rule.name for rule in rules}) < len(rules):
                 raise ValueError(f"The stage {stage} names an evaluator twice.")
         return steps
+
+
+def rules_for(policy: GatePolicy, stage: SdlcStep, tests: GateTests | None) -> tuple[EvaluatorRule, ...]:
+    """What one gate checks. Its own setting can ask for more than the policy, and never makes a required check
+    advisory. With `only` it leaves the judging to nobody: such a gate is there for the tests."""
+    if tests == "only":
+        return (EvaluatorRule(name=TESTS_PASS, required=True),)
+    rules = policy.steps[stage]
+    if tests is None:
+        return rules
+    known = next((rule for rule in rules if rule.name == TESTS_PASS), None)
+    wanted = EvaluatorRule(name=TESTS_PASS, required=tests == "required" or (known is not None and known.required))
+    return (*(rule for rule in rules if rule is not known), wanted)
 
 
 def _rule(name: EvaluatorName, threshold: float, *, required: bool = True) -> EvaluatorRule:

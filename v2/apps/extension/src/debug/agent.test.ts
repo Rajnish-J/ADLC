@@ -45,6 +45,7 @@ function outcomeWith(more: Partial<TestOutcome> = {}, secrets: string[] = []): S
     logs: [],
     browser: [],
     isHealthy: null,
+    isPartial: false,
     notes: [],
     commitSha: null,
     treeHash: null,

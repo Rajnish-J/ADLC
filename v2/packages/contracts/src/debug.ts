@@ -125,6 +125,8 @@ export const TestRunSchema = z.object({
   problem: z.string().nullable(),
   /** Whether the health address of the project answered after the tests. Null when nobody asked. */
   isHealthy: z.boolean().nullable(),
+  /** Whether only some of the test files ran. When they pass, that says nothing about the others. */
+  isPartial: z.boolean(),
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime(),
 })
@@ -329,6 +331,8 @@ export const TestReportSchema = z.strictObject({
   exitCode: z.int().min(-2_147_483_648).max(2_147_483_647).nullable(),
   problem: plain(1_000).min(1).nullable(),
   isHealthy: z.boolean().nullable(),
+  /** Whether only some of the test files ran. When they pass, that says nothing about the others. */
+  isPartial: z.boolean(),
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime(),
   results: z.array(ReportedTestSchema).max(TEST_RESULTS_MAX),

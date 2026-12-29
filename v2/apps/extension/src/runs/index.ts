@@ -129,7 +129,7 @@ const windowId = (memento: vscode.Memento) => RunClientIdSchema.safeParse(mement
 
 /** Where a run works: the first open folder. It stays the same object, because it knows what was changed. */
 function placeFinder(folder: () => vscode.WorkspaceFolder | undefined, memento: vscode.Memento) {
-  let found: { root: string; place: Pick<ActiveRunDeps, 'folder' | 'wiring'> & TestPlace } | null = null
+  let found: { root: string; place: Pick<ActiveRunDeps, 'folder' | 'git' | 'wiring'> & TestPlace } | null = null
   return () => {
     const root = folder()?.uri.fsPath
     if (!root || !vscode.workspace.isTrusted) return null

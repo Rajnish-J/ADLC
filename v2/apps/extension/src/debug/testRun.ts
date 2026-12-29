@@ -48,6 +48,8 @@ export interface TestOutcome extends CodeState {
   browser: BrowserEvent[]
   /** Whether the health address answered after the tests. Null when none is set, or when nothing failed. */
   isHealthy: boolean | null
+  /** Only some of the test files were asked for. */
+  isPartial: boolean
   /** What could not be collected. */
   notes: string[]
   startedAt: Date
@@ -171,6 +173,7 @@ async function inScratch(
     logs: logs.filter(({ text }) => text.trim()),
     browser: events,
     isHealthy: healthy,
+    isPartial: files.length > 0,
     notes: [...notes, ...problems],
     startedAt,
     finishedAt,

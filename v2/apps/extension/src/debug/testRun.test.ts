@@ -75,6 +75,7 @@ describe('a run of the tests', () => {
       output: expect.stringContaining('args: --reporter=default --reporter=json'),
       logs: [{ path: 'server.log', text: 'GET /cart 500\n' }],
       isHealthy: null,
+      isPartial: false,
       notes: [],
     })
     expect(outcome.tests[0]!.file).toBe('vitest/broken.test.js')
@@ -130,6 +131,18 @@ describe('no file that git tracks', () => {
     expect(commitSha).toBe(folder.git('rev-parse', 'HEAD').trim())
     // Nothing is changed, so it is the tree of the commit.
     expect(treeHash).toBe(folder.git('rev-parse', 'HEAD^{tree}').trim())
+  })
+
+  it('has the same state when the step is handed in, until something changes', async () => {
+    const { treeHash } = await run({ command: `${NODE} -e 0` })
+    const git = new GitFiles(folder.root, async () => 'git')
+    const now = async () => (await git.stateIn(new WorkFolder(folder.root))).treeHash
+    expect(await now()).toBe(treeHash)
+    await folder.write('.adlc/notes.md', 'ignored')
+    expect(await now()).toBe(treeHash)
+    await folder.write('new.ts', 'export {}\n')
+    expect(await now()).not.toBe(treeHash)
+    expect(folder.git('status', '--porcelain')).toBe('?? new.ts\n')
   })
 
   it('has to be committed to count as another state of the code', async () => {

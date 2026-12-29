@@ -17,6 +17,11 @@ export const SDLC_STEPS = ['design', 'implement', 'review', 'release'] as const
 export const SdlcStepSchema = z.enum(SDLC_STEPS)
 export type SdlcStep = z.infer<typeof SdlcStepSchema>
 
+/** What a gate does with the results of the tests. `only`: it looks at nothing else, so it needs no AI. */
+export const GATE_TESTS = ['required', 'advisory', 'only'] as const
+export const GateTestsSchema = z.enum(GATE_TESTS)
+export type GateTests = z.infer<typeof GateTestsSchema>
+
 export const CONDITION_BRANCHES = ['IF', 'ELSE_IF', 'ELSE'] as const
 
 /** A run variable, for example Local.GateResult. */
@@ -60,7 +65,9 @@ const GateNodeSchema = z.strictObject({
   data: z.strictObject({
     /** Null means the stage of the agent step before the gate. */
     sdlcStep: SdlcStepSchema.nullable().default(null),
-    /** The variable that receives the verdict. */
+    /** Null leaves it to the gate policy of the platform, which a gate can make stricter but not weaker. */
+    tests: GateTestsSchema.nullable().default(null),
+    /** The variable that receives the verdict: `pass`, `reason` and `attempt`, which counts from 1. */
     outputVar: VariableSchema.nullable().default(null),
   }),
 })

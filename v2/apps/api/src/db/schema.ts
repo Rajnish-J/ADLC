@@ -803,6 +803,7 @@ export const testRuns = pgTable(
     problem: text('problem'),
     /** Whether the project's health address answered after the tests. */
     isHealthy: boolean('is_healthy'),
+    isPartial: boolean('is_partial').notNull().default(false),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     finishedAt: timestamp('finished_at', { withTimezone: true }).notNull(),
     createdAt,

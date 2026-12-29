@@ -78,7 +78,9 @@ there is no telling which is the judge's own and which it quoted from the work.
 ### Decisions
 
 - **Policy:** defaults in code with an optional JSON override. Settings on each gate node were not chosen, because they
-  would change the workflow contract shared by TypeScript and Python.
+  would change the workflow contract shared by TypeScript and Python. Since
+  [#159](https://github.com/Rajnish-J/ADLC/issues/159) a gate has one such setting, for the check `tests_pass`, which
+  needs no AI ([ADR 0008](../../adr/0008-orchestrator.md)).
 - **Evaluators:** ported from v1 as judge prompts. `tool_call_accuracy` was left out because a step's text output does
   not show its tool calls. `code_security` and `content_safety` replace the Azure-hosted safety evaluators.
 - **Judge tokens:** they count toward the run's totals and its `maxTokens` budget, like harness tokens.

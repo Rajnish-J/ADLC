@@ -116,6 +116,8 @@ export interface SessionOptions {
   activityOf?: (harness: string) => ActivityLog | undefined
   /** What a harness can do about the tests of the project. Null without a folder to run them in. */
   debug?: DebugActions
+  /** Stands for every file as it is now. Null when that is not known. */
+  treeHash?: () => Promise<string | null>
   times?: Partial<SessionTimes>
   /** The step of the harness needs other groups of tools than before. */
   onToolsChanged?: (harness: string) => void
@@ -265,11 +267,20 @@ export class RunSession {
       throw new StepRefused('This step needs a plan first. Hand in the plan, then ask for the next step.')
     }
     const log = this.options.activityOf?.(harness)
+    const treeHash = summary === undefined ? null : await this.codeAfter(assignment)
     await this.submit(assignment, {
       ...(summary === undefined ? { error: error! } : { output: summary }),
+      ...(treeHash ? { treeHash } : {}),
       ...workOf(step, log),
     })
     log?.reset()
+  }
+
+  /** What a gate compares with the tests that ran. Without it the gate says that it could not check them. */
+  private async codeAfter({ toolGroups }: HarnessAssignment): Promise<string | null> {
+    // Only a project that says how it is tested has the tools for it. For any other this would be time lost.
+    if (!toolGroupsOf(toolGroups).includes('debug')) return null
+    return (await this.options.treeHash?.().catch(() => null)) ?? null
   }
 
   /** The groups of tools for the step of a harness. The default ones before it has a step. */
@@ -284,9 +295,15 @@ export class RunSession {
     return this.findMemory(query, PREPARED_ITEMS, 'The web app has the rest, on the Memory page of the project.')
   }
 
-  /** Why something failed in this run, for a harness without tools. Null when nothing did, or when it is solved. */
-  async diagnosisFor({ toolGroups }: Pick<HarnessAssignment, 'toolGroups'>): Promise<string | null> {
-    if (!toolGroupsOf(toolGroups).includes('debug')) return null
+  /**
+   * Why something failed in this run, for a harness without tools. Null when nothing did, when it is solved, or when the
+   * step says it already.
+   */
+  async diagnosisFor({
+    toolGroups,
+    findings,
+  }: Pick<HarnessAssignment, 'toolGroups' | 'findings'>): Promise<string | null> {
+    if (findings || !toolGroupsOf(toolGroups).includes('debug')) return null
     return (await this.options.debug?.latestDiagnosis()) ?? null
   }
 

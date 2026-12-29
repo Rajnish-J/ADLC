@@ -1,9 +1,13 @@
 // What git knows about a file of the folder, and the list of files it leaves alone on this computer only.
 import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { delimiter, dirname, join, resolve } from 'node:path'
+import { RUNS_FOLDER } from '../mcp/hooks.js'
 import { withBlock, withoutBlock } from './block.js'
+import type { WorkFolder } from './folder.js'
+import { ignoreRunsFolder } from './material.js'
 
 const TIMEOUT_MS = 10_000
 /** A large repository with many changes takes longer. */
@@ -83,6 +87,19 @@ export class GitFiles {
     const added = await this.runWith(env, STATE_TIMEOUT_MS, 'add', '--all', '--', ':/')
     const tree = added.code === 0 ? await this.runWith(env, STATE_TIMEOUT_MS, 'write-tree') : null
     return { commitSha, treeHash: tree?.code === 0 ? tree.output : null }
+  }
+
+  /** What the code is now, with nothing left behind. Null for what is not known. */
+  async stateIn(folder: WorkFolder): Promise<CodeState> {
+    await ignoreRunsFolder(folder)
+    const scratch = `${RUNS_FOLDER}/state-${randomUUID()}`
+    const own = await folder.locate(scratch)
+    await mkdir(own, { recursive: true })
+    try {
+      return await this.state(own)
+    } finally {
+      await folder.remove(scratch).catch(() => {})
+    }
   }
 
   private async excludeFile(): Promise<string | null> {

@@ -170,6 +170,10 @@ export const RunEvaluationSchema = z.object({
   reason: z.string().nullable(),
   tokensIn: tokens.nullable(),
   tokensOut: tokens.nullable(),
+  /**
+   * More about it. For `tests_pass`: `checked`, false when there was nothing to go by, and `sessionId`, the debug session
+   * about the failure or null.
+   */
   details: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.iso.datetime(),
 })
@@ -333,6 +337,11 @@ export const HarnessAssignmentSchema = z.object({
   /** The plan that was approved. Null for a plan, and for a step that needs no approval. */
   approvedPlan: z.string().nullable(),
   /**
+   * Set when a gate sent the run back because of the tests: why, and the diagnosis. It quotes evidence, so it is written
+   * when the step is given out and not kept with it.
+   */
+  findings: z.string().optional(),
+  /**
    * The groups of tools the step needs, as in TOOL_GROUPS. Left out, it gets the default ones. A client ignores a name it
    * does not know, so that an older extension can still do the step.
    */
@@ -366,6 +375,11 @@ export const SubmitAssignmentInputSchema = z
     model: z.string().min(1).max(120).optional(),
     skillsUsed: z.array(SkillUseSchema).max(100).optional(),
     changedFiles: z.array(z.string().max(1_000)).max(2_000).optional(),
+    /** Stands for every file as it is after the step, as in a test run. A gate compares the two. */
+    treeHash: z
+      .string()
+      .regex(/^[0-9a-f]{40,64}$/)
+      .optional(),
     toolCalls: count.optional(),
     tokensIn: count.optional(),
     tokensOut: count.optional(),

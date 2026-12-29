@@ -187,6 +187,7 @@
             "label": "Check",
             "data": {
               "sdlcStep": null,
+              "tests": null,
               "outputVar": "Local.GateResult"
             }
           },
@@ -498,6 +499,335 @@
           "maxSteps": 50,
           "timeoutMs": 300000,
           "maxTokens": 9007199254740991
+        }
+      }
+    },
+    {
+      "name": "the template that tests and fixes",
+      "spec": {
+        "specVersion": 1,
+        "name": "Implement, test and fix",
+        "description": "Makes a change and checks it with the tests of the project. When they fail, the coding agent gets the diagnosis and fixes it, at most 3 times. Set how the project is tested first.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Start",
+            "kind": "trigger",
+            "data": {}
+          },
+          {
+            "id": "implement",
+            "label": "Implement",
+            "kind": "agent",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "outputVar": null
+            }
+          },
+          {
+            "id": "tests",
+            "label": "Tests",
+            "kind": "gate",
+            "data": {
+              "sdlcStep": null,
+              "tests": "only",
+              "outputVar": "Local.Tests"
+            }
+          },
+          {
+            "id": "passed",
+            "label": "Passed",
+            "kind": "condition",
+            "data": {
+              "branch": "IF",
+              "predicate": "Local.Tests.pass"
+            }
+          },
+          {
+            "id": "failed",
+            "label": "Failed",
+            "kind": "condition",
+            "data": {
+              "branch": "ELSE_IF",
+              "predicate": "Local.Tests.attempt <= 3"
+            }
+          },
+          {
+            "id": "given-up",
+            "label": "Still failing",
+            "kind": "condition",
+            "data": {
+              "branch": "ELSE",
+              "predicate": null
+            }
+          },
+          {
+            "id": "fix",
+            "label": "Fix",
+            "kind": "agent",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": false,
+              "sdlcStep": null,
+              "outputVar": null
+            }
+          },
+          {
+            "id": "test-again",
+            "label": "Test again",
+            "kind": "goto",
+            "data": {
+              "targetId": "tests"
+            }
+          },
+          {
+            "id": "go-on",
+            "label": "Go on anyway?",
+            "kind": "approval",
+            "data": {
+              "question": "The tests still do not pass after 3 fixes. Go on anyway?",
+              "outputVar": null
+            }
+          },
+          {
+            "id": "review",
+            "label": "Review",
+            "kind": "agent",
+            "data": {
+              "agentSlug": "reviewer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": false,
+              "sdlcStep": null,
+              "outputVar": null
+            }
+          },
+          {
+            "id": "done",
+            "label": "Done",
+            "kind": "end",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "implement"
+          },
+          {
+            "source": "implement",
+            "target": "tests"
+          },
+          {
+            "source": "tests",
+            "target": "passed"
+          },
+          {
+            "source": "tests",
+            "target": "failed"
+          },
+          {
+            "source": "tests",
+            "target": "given-up"
+          },
+          {
+            "source": "passed",
+            "target": "review"
+          },
+          {
+            "source": "failed",
+            "target": "fix"
+          },
+          {
+            "source": "fix",
+            "target": "test-again"
+          },
+          {
+            "source": "given-up",
+            "target": "go-on"
+          },
+          {
+            "source": "go-on",
+            "target": "review"
+          },
+          {
+            "source": "review",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 3600000,
+          "maxTokens": null
+        }
+      },
+      "parsed": {
+        "specVersion": 1,
+        "name": "Implement, test and fix",
+        "description": "Makes a change and checks it with the tests of the project. When they fail, the coding agent gets the diagnosis and fixes it, at most 3 times. Set how the project is tested first.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Start",
+            "kind": "trigger",
+            "data": {}
+          },
+          {
+            "id": "implement",
+            "label": "Implement",
+            "kind": "agent",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "outputVar": null
+            }
+          },
+          {
+            "id": "tests",
+            "label": "Tests",
+            "kind": "gate",
+            "data": {
+              "sdlcStep": null,
+              "tests": "only",
+              "outputVar": "Local.Tests"
+            }
+          },
+          {
+            "id": "passed",
+            "label": "Passed",
+            "kind": "condition",
+            "data": {
+              "branch": "IF",
+              "predicate": "Local.Tests.pass"
+            }
+          },
+          {
+            "id": "failed",
+            "label": "Failed",
+            "kind": "condition",
+            "data": {
+              "branch": "ELSE_IF",
+              "predicate": "Local.Tests.attempt <= 3"
+            }
+          },
+          {
+            "id": "given-up",
+            "label": "Still failing",
+            "kind": "condition",
+            "data": {
+              "branch": "ELSE",
+              "predicate": null
+            }
+          },
+          {
+            "id": "fix",
+            "label": "Fix",
+            "kind": "agent",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": false,
+              "sdlcStep": null,
+              "outputVar": null
+            }
+          },
+          {
+            "id": "test-again",
+            "label": "Test again",
+            "kind": "goto",
+            "data": {
+              "targetId": "tests"
+            }
+          },
+          {
+            "id": "go-on",
+            "label": "Go on anyway?",
+            "kind": "approval",
+            "data": {
+              "question": "The tests still do not pass after 3 fixes. Go on anyway?",
+              "outputVar": null
+            }
+          },
+          {
+            "id": "review",
+            "label": "Review",
+            "kind": "agent",
+            "data": {
+              "agentSlug": "reviewer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": false,
+              "sdlcStep": null,
+              "outputVar": null
+            }
+          },
+          {
+            "id": "done",
+            "label": "Done",
+            "kind": "end",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "implement"
+          },
+          {
+            "source": "implement",
+            "target": "tests"
+          },
+          {
+            "source": "tests",
+            "target": "passed"
+          },
+          {
+            "source": "tests",
+            "target": "failed"
+          },
+          {
+            "source": "tests",
+            "target": "given-up"
+          },
+          {
+            "source": "passed",
+            "target": "review"
+          },
+          {
+            "source": "failed",
+            "target": "fix"
+          },
+          {
+            "source": "fix",
+            "target": "test-again"
+          },
+          {
+            "source": "given-up",
+            "target": "go-on"
+          },
+          {
+            "source": "go-on",
+            "target": "review"
+          },
+          {
+            "source": "review",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 3600000,
+          "maxTokens": null
         }
       }
     }
@@ -2176,6 +2506,47 @@
             "kind": "end",
             "label": "Done",
             "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an unknown answer about the tests",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          },
+          {
+            "id": "check",
+            "kind": "gate",
+            "label": "Check",
+            "data": {
+              "tests": "sometimes"
+            }
           }
         ],
         "edges": [

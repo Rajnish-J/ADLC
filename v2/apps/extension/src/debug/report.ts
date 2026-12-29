@@ -33,7 +33,8 @@ const failedFirst = (tests: readonly ReportedTest[]) => {
  * @param root The folder of the project, which is another one on every computer.
  */
 export function reportOf(outcome: TestOutcome, secrets: readonly string[], root: string, stepId?: string): CleanReport {
-  const { id, runner, name, commitSha, treeHash, exitCode, counts, isHealthy, startedAt, finishedAt } = outcome
+  const { id, runner, name, commitSha, treeHash, exitCode, counts, isHealthy, isPartial, startedAt, finishedAt } =
+    outcome
   // Cut first and again after it, because what stands for a secret can be longer than the secret.
   const clean = (text: string | null, max: number) => cut(redactText(cut(text ?? '', max), secrets) ?? '', max)
   const cleanName = (text: string | null) => (text === null ? null : clean(text, 1_000) || HIDDEN)
@@ -76,6 +77,7 @@ export function reportOf(outcome: TestOutcome, secrets: readonly string[], root:
     exitCode,
     problem: clean(outcome.problem, 1_000) || null,
     isHealthy,
+    isPartial,
     startedAt: startedAt.toISOString(),
     finishedAt: finishedAt.toISOString(),
     results,

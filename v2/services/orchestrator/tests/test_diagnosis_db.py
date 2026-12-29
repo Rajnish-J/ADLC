@@ -372,6 +372,7 @@ def report_of(run_id: str, time: datetime, **values: Any) -> TestReport:
         "exit_code": 1,
         "problem": None,
         "is_healthy": None,
+        "is_partial": False,
         "started_at": time,
         "finished_at": time,
     }

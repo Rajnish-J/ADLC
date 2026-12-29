@@ -40,7 +40,7 @@ const ENDINGS: Partial<Record<RunStatus, string>> = {
 
 /** The step of a turn, or why there is none, without how to go on. */
 export function stepText({ assignment, material }: Extract<Turn, { kind: 'step' }>): string {
-  const { phase, task, approvedPlan, agentSlug, id } = assignment
+  const { phase, task, approvedPlan, findings, agentSlug, id } = assignment
   const isPlan = phase === 'plan'
   const { agentFile, skills } = material
   const found = skills.filter(({ file }) => file !== null)
@@ -74,6 +74,7 @@ export function stepText({ assignment, material }: Extract<Turn, { kind: 'step' 
         ]),
     section('Task', task),
     ...(approvedPlan === null ? [] : [section('Approved plan', approvedPlan)]),
+    ...(findings ? [section('Why you got this step', findings)] : []),
   ].join('\n\n')
 }
 
@@ -92,7 +93,8 @@ export function toolText(turn: Turn): string {
         'what later work should know.'
       : ''
     const tests = groups.includes('debug')
-      ? `\n\n${TOOLS.runTests} runs the tests of the project. Use it before you hand in work that changes code. When ` +
+      ? `\n\n${TOOLS.runTests} runs the tests of the project. Use it before you hand in work that changes code, and ` +
+        `once more after your last change: a gate only counts tests of the code you hand in. When ` +
         `tests fail, ${TOOLS.diagnoseFailure} tells the likely cause with its evidence: ask it before you change code.`
       : ''
     return `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.${memory}${tests}`

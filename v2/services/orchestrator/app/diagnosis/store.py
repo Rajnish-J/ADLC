@@ -26,6 +26,7 @@ from app.db.tables import (
 from app.diagnosis.model import Failure, Log, Material, Note, Piece, Report, Request
 from app.diagnosis.reading import first_line
 from app.errors import conflict
+from app.gates.tests_check import all_passed
 
 OPEN: tuple[str, ...] = ("collecting", "diagnosing")
 """A session that still waits for its diagnosis."""
@@ -166,14 +167,8 @@ class TestReport:
 
     @property
     def passed(self) -> bool:
-        """As `testsPassed` in packages/contracts/src/debug.ts: "nothing failed" is not enough."""
         run = self.values
-        return bool(
-            run["passed"] > 0
-            and run["failed"] == run["broken"] == 0
-            and run["exit_code"] == 0
-            and run["problem"] is None
-        )
+        return all_passed(run["passed"], run["failed"], run["broken"], run["exit_code"], run["problem"])
 
     @property
     def has_text(self) -> bool:

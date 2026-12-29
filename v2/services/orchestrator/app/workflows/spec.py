@@ -14,6 +14,7 @@ from pydantic.alias_generators import to_camel
 Slug = Annotated[str, StringConstraints(max_length=100, pattern=r"^[a-z0-9][a-z0-9-]*$")]
 HarnessId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
 SdlcStep = Literal["design", "implement", "review", "release"]
+GateTests = Literal["required", "advisory", "only"]
 Branch = Literal["IF", "ELSE_IF", "ELSE"]
 Variable = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 NodeId = Annotated[str, StringConstraints(min_length=1, max_length=200)]
@@ -70,6 +71,8 @@ class AgentNode(NodeFields):
 class GateData(SpecModel):
     sdlc_step: SdlcStep | None = None
     """None means the stage of the agent step before the gate."""
+    tests: GateTests | None = None
+    """Whether the gate looks at the tests of the project. None leaves it to the policy."""
     output_var: Variable | None = None
 
 

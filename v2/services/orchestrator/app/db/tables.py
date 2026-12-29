@@ -387,6 +387,7 @@ test_runs = Table(
     Column("exit_code", Integer),
     Column("problem", Text),
     Column("is_healthy", Boolean),
+    Column("is_partial", Boolean, nullable=False, server_default=text("false")),
     Column("started_at", DateTime(timezone=True), nullable=False),
     Column("finished_at", DateTime(timezone=True), nullable=False),
     _created_at(),

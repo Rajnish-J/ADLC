@@ -89,6 +89,14 @@ it('says what each node does', () => {
   })
 })
 
+it('says what a gate looks at', () => {
+  const detail = (data: Partial<Extract<WorkflowNode, { kind: 'gate' }>['data']>) =>
+    detailOf({ id: 'g', kind: 'gate', label: 'G', data: { sdlcStep: null, tests: null, outputVar: null, ...data } })
+  expect(detail({ sdlcStep: 'review', tests: 'required' })).toBe('Checks review and the tests')
+  expect(detail({ tests: 'advisory' })).toBe('Checks the step before and the tests')
+  expect(detail({ sdlcStep: 'review', tests: 'only' })).toBe('Checks the tests')
+})
+
 it('shows the kind, label and status of a node', () => {
   for (const one of every.nodes) {
     const html = renderToStaticMarkup(createElement(NodeCard, { node: one, status: 'waiting' }))

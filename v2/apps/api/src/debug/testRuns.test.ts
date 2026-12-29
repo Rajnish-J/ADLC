@@ -23,6 +23,7 @@ const REPORT: TestReport = {
   exitCode: 1,
   problem: null,
   isHealthy: null,
+  isPartial: false,
   startedAt: '2026-12-22T09:00:00.000Z',
   finishedAt: '2026-12-22T09:00:05.000Z',
   results: [RESULT],

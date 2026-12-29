@@ -3295,6 +3295,22 @@ Whether a project uses an agent.
                           }
                         ]
                       },
+                      "tests": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "advisory",
+                              "only"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "outputVar": {
                         "default": null,
                         "anyOf": [
@@ -3311,6 +3327,7 @@ Whether a project uses an agent.
                     },
                     "required": [
                       "sdlcStep",
+                      "tests",
                       "outputVar"
                     ],
                     "additionalProperties": false
@@ -4339,6 +4356,22 @@ The body of POST /projects/:key/workflows. The name and description are those of
                           }
                         ]
                       },
+                      "tests": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "advisory",
+                              "only"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "outputVar": {
                         "default": null,
                         "anyOf": [
@@ -4355,6 +4388,7 @@ The body of POST /projects/:key/workflows. The name and description are those of
                     },
                     "required": [
                       "sdlcStep",
+                      "tests",
                       "outputVar"
                     ],
                     "additionalProperties": false
@@ -5009,6 +5043,22 @@ The body of PATCH /projects/:key/workflows/:id.
                           }
                         ]
                       },
+                      "tests": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "advisory",
+                              "only"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "outputVar": {
                         "default": null,
                         "anyOf": [
@@ -5025,6 +5075,7 @@ The body of PATCH /projects/:key/workflows/:id.
                     },
                     "required": [
                       "sdlcStep",
+                      "tests",
                       "outputVar"
                     ],
                     "additionalProperties": false
@@ -6147,6 +6198,22 @@ A workflow as a project sees it: the answer of GET /projects/:key/workflows/:id.
                           }
                         ]
                       },
+                      "tests": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "advisory",
+                              "only"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "outputVar": {
                         "default": null,
                         "anyOf": [
@@ -6163,6 +6230,7 @@ A workflow as a project sees it: the answer of GET /projects/:key/workflows/:id.
                     },
                     "required": [
                       "sdlcStep",
+                      "tests",
                       "outputVar"
                     ],
                     "additionalProperties": false
@@ -8164,6 +8232,40 @@ What the data of a draft must look like before it can be submitted.
                                       },
                                       "type": "default"
                                     },
+                                    "tests": {
+                                      "def": {
+                                        "type": "default",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "nullable",
+                                            "innerType": {
+                                              "def": {
+                                                "type": "enum",
+                                                "entries": {
+                                                  "required": "required",
+                                                  "advisory": "advisory",
+                                                  "only": "only"
+                                                }
+                                              },
+                                              "type": "enum",
+                                              "enum": {
+                                                "required": "required",
+                                                "advisory": "advisory",
+                                                "only": "only"
+                                              },
+                                              "options": [
+                                                "required",
+                                                "advisory",
+                                                "only"
+                                              ]
+                                            }
+                                          },
+                                          "type": "nullable"
+                                        },
+                                        "defaultValue": null
+                                      },
+                                      "type": "default"
+                                    },
                                     "outputVar": {
                                       "def": {
                                         "type": "default",
@@ -9203,6 +9305,40 @@ What the data of a draft must look like before it can be submitted.
                                               "implement",
                                               "review",
                                               "release"
+                                            ]
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  },
+                                  "tests": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "enum",
+                                              "entries": {
+                                                "required": "required",
+                                                "advisory": "advisory",
+                                                "only": "only"
+                                              }
+                                            },
+                                            "type": "enum",
+                                            "enum": {
+                                              "required": "required",
+                                              "advisory": "advisory",
+                                              "only": "only"
+                                            },
+                                            "options": [
+                                              "required",
+                                              "advisory",
+                                              "only"
                                             ]
                                           }
                                         },
@@ -10262,6 +10398,40 @@ What the data of a draft must look like before it can be submitted.
                                     },
                                     "type": "default"
                                   },
+                                  "tests": {
+                                    "def": {
+                                      "type": "default",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "enum",
+                                              "entries": {
+                                                "required": "required",
+                                                "advisory": "advisory",
+                                                "only": "only"
+                                              }
+                                            },
+                                            "type": "enum",
+                                            "enum": {
+                                              "required": "required",
+                                              "advisory": "advisory",
+                                              "only": "only"
+                                            },
+                                            "options": [
+                                              "required",
+                                              "advisory",
+                                              "only"
+                                            ]
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "defaultValue": null
+                                    },
+                                    "type": "default"
+                                  },
                                   "outputVar": {
                                     "def": {
                                       "type": "default",
@@ -11301,6 +11471,40 @@ What the data of a draft must look like before it can be submitted.
                                             "implement",
                                             "review",
                                             "release"
+                                          ]
+                                        }
+                                      },
+                                      "type": "nullable"
+                                    },
+                                    "defaultValue": null
+                                  },
+                                  "type": "default"
+                                },
+                                "tests": {
+                                  "def": {
+                                    "type": "default",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "nullable",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "enum",
+                                            "entries": {
+                                              "required": "required",
+                                              "advisory": "advisory",
+                                              "only": "only"
+                                            }
+                                          },
+                                          "type": "enum",
+                                          "enum": {
+                                            "required": "required",
+                                            "advisory": "advisory",
+                                            "only": "only"
+                                          },
+                                          "options": [
+                                            "required",
+                                            "advisory",
+                                            "only"
                                           ]
                                         }
                                       },
@@ -16373,6 +16577,7 @@ One run of a test command.
 | `exitCode` | `integer \| null` | yes | Null when it was stopped. |
 | `problem` | `string \| null` | yes | Why there are no results, for example because the report is missing. Null when there are. |
 | `isHealthy` | `boolean \| null` | yes | Whether the health address of the project answered after the tests. Null when nobody asked. |
+| `isPartial` | `boolean` | yes | Whether only some of the test files ran. When they pass, that says nothing about the others. |
 | `startedAt` | `string (date-time)` | yes |  |
 | `finishedAt` | `string (date-time)` | yes |  |
 
@@ -16475,6 +16680,9 @@ One run of a test command.
         "null"
       ]
     },
+    "isPartial": {
+      "type": "boolean"
+    },
     "startedAt": {
       "type": "string",
       "format": "date-time",
@@ -16502,6 +16710,7 @@ One run of a test command.
     "exitCode",
     "problem",
     "isHealthy",
+    "isPartial",
     "startedAt",
     "finishedAt"
   ],
@@ -17356,6 +17565,7 @@ The body of POST /projects/:key/runs/:id/test-runs, from the window that claimed
 | `exitCode` | `integer \| null` | yes |  |
 | `problem` | `string \| null` | yes |  |
 | `isHealthy` | `boolean \| null` | yes |  |
+| `isPartial` | `boolean` | yes | Whether only some of the test files ran. When they pass, that says nothing about the others. |
 | `startedAt` | `string (date-time)` | yes |  |
 | `finishedAt` | `string (date-time)` | yes |  |
 | `results` | `object[]` | yes |  |
@@ -17486,6 +17696,9 @@ The body of POST /projects/:key/runs/:id/test-runs, from the window that claimed
         "null"
       ]
     },
+    "isPartial": {
+      "type": "boolean"
+    },
     "startedAt": {
       "type": "string",
       "format": "date-time",
@@ -17599,6 +17812,7 @@ The body of POST /projects/:key/runs/:id/test-runs, from the window that claimed
     "exitCode",
     "problem",
     "isHealthy",
+    "isPartial",
     "startedAt",
     "finishedAt",
     "results"
@@ -17720,6 +17934,9 @@ The answer of POST /projects/:key/runs/:id/test-runs.
             "null"
           ]
         },
+        "isPartial": {
+          "type": "boolean"
+        },
         "startedAt": {
           "type": "string",
           "format": "date-time",
@@ -17747,6 +17964,7 @@ The answer of POST /projects/:key/runs/:id/test-runs.
         "exitCode",
         "problem",
         "isHealthy",
+        "isPartial",
         "startedAt",
         "finishedAt"
       ],
@@ -18114,6 +18332,9 @@ What a session is about, for a list and for the top of its page.
                 "null"
               ]
             },
+            "isPartial": {
+              "type": "boolean"
+            },
             "startedAt": {
               "type": "string",
               "format": "date-time",
@@ -18141,6 +18362,7 @@ What a session is about, for a list and for the top of its page.
             "exitCode",
             "problem",
             "isHealthy",
+            "isPartial",
             "startedAt",
             "finishedAt"
           ],
@@ -18506,6 +18728,9 @@ What a session is about, for a list and for the top of its page.
                       "null"
                     ]
                   },
+                  "isPartial": {
+                    "type": "boolean"
+                  },
                   "startedAt": {
                     "type": "string",
                     "format": "date-time",
@@ -18533,6 +18758,7 @@ What a session is about, for a list and for the top of its page.
                   "exitCode",
                   "problem",
                   "isHealthy",
+                  "isPartial",
                   "startedAt",
                   "finishedAt"
                 ],
@@ -18923,6 +19149,9 @@ The answer of GET /projects/:key/debug/sessions/:id.
                 "null"
               ]
             },
+            "isPartial": {
+              "type": "boolean"
+            },
             "startedAt": {
               "type": "string",
               "format": "date-time",
@@ -18950,6 +19179,7 @@ The answer of GET /projects/:key/debug/sessions/:id.
             "exitCode",
             "problem",
             "isHealthy",
+            "isPartial",
             "startedAt",
             "finishedAt"
           ],
@@ -29004,6 +29234,22 @@ What a paused run waits for.
                           }
                         ]
                       },
+                      "tests": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "advisory",
+                              "only"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "outputVar": {
                         "default": null,
                         "anyOf": [
@@ -29020,6 +29266,7 @@ What a paused run waits for.
                     },
                     "required": [
                       "sdlcStep",
+                      "tests",
                       "outputVar"
                     ],
                     "additionalProperties": false
@@ -30152,7 +30399,7 @@ One evaluator's verdict on a gate step.
 | `reason` | `string \| null` | yes |  |
 | `tokensIn` | `integer \| null` | yes |  |
 | `tokensOut` | `integer \| null` | yes |  |
-| `details` | `record<string, any> \| null` | yes |  |
+| `details` | `record<string, any> \| null` | yes | More about it. For `tests_pass`: `checked`, false when there was nothing to go by, and `sessionId`, the debug session about the failure or null. |
 | `createdAt` | `string (date-time)` | yes |  |
 
 <details>
@@ -31029,6 +31276,7 @@ One phase of a step, as a harness gets it.
 | `skills` | `string[]` | yes |  |
 | `task` | `string` | yes | The output of the agent step before this one, or the task of the run. |
 | `approvedPlan` | `string \| null` | yes | The plan that was approved. Null for a plan, and for a step that needs no approval. |
+| `findings` | `string` | no | Set when a gate sent the run back because of the tests: why, and the diagnosis. It quotes evidence, so it is written when the step is given out and not kept with it. |
 | `toolGroups` | `string[]` | no | The groups of tools the step needs, as in TOOL_GROUPS. Left out, it gets the default ones. A client ignores a name it does not know, so that an older extension can still do the step. |
 
 <details>
@@ -31078,6 +31326,9 @@ One phase of a step, as a harness gets it.
         "string",
         "null"
       ]
+    },
+    "findings": {
+      "type": "string"
     },
     "toolGroups": {
       "maxItems": 20,
@@ -31168,6 +31419,9 @@ Type: `{ status: "assignment" } | { status: "handoff" } | { status: "wait" } | {
                 "string",
                 "null"
               ]
+            },
+            "findings": {
+              "type": "string"
             },
             "toolGroups": {
               "maxItems": 20,
@@ -31289,6 +31543,7 @@ The body of POST /projects/:key/runs/:id/assignments/:assignmentId/submit. A pla
 | `model` | `string` | no |  |
 | `skillsUsed` | `object[]` | no |  |
 | `changedFiles` | `string[]` | no |  |
+| `treeHash` | `string` | no | Stands for every file as it is after the step, as in a test run. A gate compares the two. |
 | `toolCalls` | `integer` | no |  |
 | `tokensIn` | `integer` | no |  |
 | `tokensOut` | `integer` | no |  |
@@ -31352,6 +31607,10 @@ The body of POST /projects/:key/runs/:id/assignments/:assignmentId/submit. A pla
         "type": "string",
         "maxLength": 1000
       }
+    },
+    "treeHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40,64}$"
     },
     "toolCalls": {
       "type": "integer",
@@ -31776,6 +32035,22 @@ The answer of GET /projects/:key/runs.
                                 }
                               ]
                             },
+                            "tests": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "required",
+                                    "advisory",
+                                    "only"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "outputVar": {
                               "default": null,
                               "anyOf": [
@@ -31792,6 +32067,7 @@ The answer of GET /projects/:key/runs.
                           },
                           "required": [
                             "sdlcStep",
+                            "tests",
                             "outputVar"
                           ],
                           "additionalProperties": false
@@ -32759,6 +33035,22 @@ The answer of GET /me/runs.
                                     }
                                   ]
                                 },
+                                "tests": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "required",
+                                        "advisory",
+                                        "only"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "outputVar": {
                                   "default": null,
                                   "anyOf": [
@@ -32775,6 +33067,7 @@ The answer of GET /me/runs.
                               },
                               "required": [
                                 "sdlcStep",
+                                "tests",
                                 "outputVar"
                               ],
                               "additionalProperties": false
@@ -33733,6 +34026,22 @@ The answer of GET /projects/:key/runs/:id.
                               }
                             ]
                           },
+                          "tests": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "required",
+                                  "advisory",
+                                  "only"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "outputVar": {
                             "default": null,
                             "anyOf": [
@@ -33749,6 +34058,7 @@ The answer of GET /projects/:key/runs/:id.
                         },
                         "required": [
                           "sdlcStep",
+                          "tests",
                           "outputVar"
                         ],
                         "additionalProperties": false
@@ -38099,6 +38409,33 @@ Type: `"design" | "implement" | "review" | "release"`
 
 </details>
 
+### GATE_TESTS
+
+What a gate does with the results of the tests. `only`: it looks at nothing else, so it needs no AI.
+
+Values: `required`, `advisory`, `only`
+
+### GateTestsSchema
+
+Type: `"required" | "advisory" | "only"`
+
+<details>
+<summary>JSON Schema of GateTestsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "required",
+    "advisory",
+    "only"
+  ]
+}
+```
+
+</details>
+
 ### CONDITION_BRANCHES
 
 Values: `IF`, `ELSE_IF`, `ELSE`
@@ -38334,6 +38671,22 @@ Type: `{ kind: "trigger" } | { kind: "agent" } | { kind: "gate" } | { kind: "app
                 }
               ]
             },
+            "tests": {
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "required",
+                    "advisory",
+                    "only"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "outputVar": {
               "default": null,
               "anyOf": [
@@ -38350,6 +38703,7 @@ Type: `{ kind: "trigger" } | { kind: "agent" } | { kind: "gate" } | { kind: "app
           },
           "required": [
             "sdlcStep",
+            "tests",
             "outputVar"
           ],
           "additionalProperties": false
@@ -39051,6 +39405,22 @@ Limits that stop a run that loops or hangs.
                       }
                     ]
                   },
+                  "tests": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "required",
+                          "advisory",
+                          "only"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "outputVar": {
                     "default": null,
                     "anyOf": [
@@ -39067,6 +39437,7 @@ Limits that stop a run that loops or hangs.
                 },
                 "required": [
                   "sdlcStep",
+                  "tests",
                   "outputVar"
                 ],
                 "additionalProperties": false

@@ -81,10 +81,12 @@ it('creates the workflow templates and copies them into the demo project', async
       .map(({ name, isDefault }) => [name, isDefault])
       .sort()
   expect(list(false)).toEqual([
+    ['Implement, test and fix', false],
     ['Quick fix', false],
     ['Story delivery', false],
   ])
   expect(list(true)).toEqual([
+    ['Implement, test and fix', false],
     ['Quick fix', false],
     ['Story delivery', true],
   ])

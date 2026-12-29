@@ -205,6 +205,7 @@ const report = (more: object = {}) => ({
   exitCode: 1,
   problem: null,
   isHealthy: null,
+  isPartial: false,
   startedAt: AT.toISOString(),
   finishedAt: AT.toISOString(),
   results: [],

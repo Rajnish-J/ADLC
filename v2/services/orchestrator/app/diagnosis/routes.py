@@ -58,6 +58,7 @@ class TestRunBody(_Body):
     exit_code: Annotated[int, Field(ge=-(2**31), le=2**31 - 1, strict=True)] | None
     problem: Short | None
     is_healthy: Annotated[bool, Field(strict=True)] | None
+    is_partial: Annotated[bool, Field(strict=True)]
     started_at: AwareDatetime
     finished_at: AwareDatetime
     results: Annotated[list[ResultBody], Field(max_length=2_000)]

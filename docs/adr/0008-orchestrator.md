@@ -75,6 +75,21 @@ Paths are below `v2/services/orchestrator/app/`.
   evaluators and thresholds of each stage have defaults in code (`gates/policy.py`), which the JSON file named in
   `GATE_POLICY_FILE` can replace. By default a gate **fails closed**: it does not pass when a required evaluator could not
   be checked, for example because AI is not configured.
+- **One check of a gate needs no AI** ([#159](https://github.com/Rajnish-J/ADLC/issues/159)): `tests_pass`
+  (`gates/tests_check.py`) looks at the tests that ran, not at what the agent says about them.
+  - The window sends a hash of all files, the Git tree, with each test run and with each result of a step. Only test runs
+    on the tree of the latest result count. So tests from before the last change never pass a gate.
+  - The latest run of every test command on that tree has to pass. A run of some test files only can fail the check, but
+    not pass it. A command that did not run is named in the reason.
+  - Without test runs, without test settings or without Git, the answer is "not checked", which fails closed as above.
+  - The gate policy can ask for it. A gate can too, with its field `tests`: `required`, `advisory`, or `only`, which leaves
+    out the AI judge. A gate cannot make a check of the policy weaker. No default asks for it, so nothing changes for the
+    workflows that exist.
+- **The way back.** When the check fails and the workflow goes on, the next agent step gets the reason and the diagnosis
+  in `findings`, until it is done. The run keeps only the reason and the id of the session. The text is read when the step
+  is given out, so it goes when the evidence is deleted. A gate waits up to 30 seconds for the diagnosis.
+- **A loop ends by a condition.** The variable of a gate counts its `attempt`, from 1. The template "Implement, test and
+  fix" uses it: after three fixes a person decides. `maxSteps` still ends every loop.
 
 ### Diagnoses
 
