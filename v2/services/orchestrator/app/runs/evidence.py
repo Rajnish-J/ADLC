@@ -10,10 +10,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, exists, func, insert, select, text
+from sqlalchemy import delete, exists, func, insert, select, text, update
+from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from app.db.tables import run_artifacts, run_events
+from app.db.tables import run_artifacts, run_changes, run_events
 from app.diagnosis.store import delete_debug_content
 from app.errors import HttpError, conflict, not_found
 from app.runs.store import ENDED, find_run, next_seq
@@ -100,6 +101,18 @@ async def add_evidence(
         return len(new)
 
 
+async def save_changes(
+    engine: AsyncEngine, user_id: str, run_id: str, client_id: str, keep_days: int, changes: dict[str, Any]
+) -> None:
+    """Keeps what the run changed, in place of what was reported before. Only the patch has an end date."""
+    async with engine.begin() as connection:
+        now = await lock_for_evidence(connection, user_id, run_id, client_id)
+        expires_at = now + timedelta(days=keep_days) if changes["patch"] is not None else None
+        values = {**changes, "patch_expires_at": expires_at, "updated_at": now}
+        statement = upsert(run_changes).values(run_id=run_id, **values)
+        await connection.execute(statement.on_conflict_do_update(index_elements=["run_id"], set_=values))
+
+
 async def delete_evidence(engine: AsyncEngine, run_id: str) -> bool:
     """Deletes what was captured of a run, and leaves an event that says so. Gives False when that was done before."""
     async with engine.begin() as connection:
@@ -113,6 +126,7 @@ async def delete_evidence(engine: AsyncEngine, run_id: str) -> bool:
         await connection.execute(
             delete(run_events).where(run_events.c.run_id == run_id, run_events.c.evidence_id.is_not(None))
         )
+        await connection.execute(delete(run_changes).where(run_changes.c.run_id == run_id))
         await delete_debug_content(connection, run_id)
         event = {"run_id": run_id, "seq": seq, "at": func.now(), "type": DELETED}
         await connection.execute(insert(run_events).values(event))
@@ -133,6 +147,19 @@ async def expire_artifacts(connection: AsyncConnection) -> int:
         FROM gone WHERE run_events.run_id = gone.run_id AND run_events.seq = gone.seq
     """)
     return (await connection.execute(statement, {"limit": EXPIRED_AT_ONCE})).rowcount
+
+
+async def expire_patches(connection: AsyncConnection) -> int:
+    """Deletes patches past their end date. What was changed stays, with the date."""
+    old = (
+        select(run_changes.c.run_id)
+        .where(run_changes.c.patch.is_not(None), run_changes.c.patch_expires_at < func.now())
+        .order_by(run_changes.c.patch_expires_at)
+        .limit(EXPIRED_AT_ONCE)
+        .with_for_update(skip_locked=True)
+    )
+    statement = update(run_changes).where(run_changes.c.run_id.in_(old)).values(patch=None)
+    return (await connection.execute(statement)).rowcount
 
 
 async def was_deleted(connection: AsyncConnection, run_id: str) -> bool:

@@ -40,6 +40,10 @@ export interface DeskDeps {
   call: CallPlatform<Pick<PlatformClient, 'projects' | 'sendEvidence' | 'addTestRun'>>
   clientId: () => string
   activeRun: () => (ActiveRunInfo & { stepId?: string }) | null
+  /** Whether the person paused the recording. Then only the results are sent. */
+  isPaused?: () => boolean
+  /** Sends what happened before the tests, so that it is in order. */
+  beforeTests?: () => Promise<void>
   /** Null without a trusted folder on this computer. */
   place: () => TestPlace | null
   /** True when the person agrees. */
@@ -117,6 +121,7 @@ export class TestDesk {
     // Again: a question can stay open for long.
     const place = this.trusted()
     if (stop.aborted) throw new CommandProblem('The tests were not started.')
+    await this.deps.beforeTests?.()
     const tested = await runTests(place, { settings, command, files, signal: stop, ...(times ? { times } : {}) })
     const secrets = await secretValuesIn(place.folder.root)
     const outcome: SentOutcome = {
@@ -133,7 +138,7 @@ export class TestDesk {
         projectKey: run.projectKey,
         runId: run.runId,
         clientId: clientId(),
-        capture,
+        capture: this.deps.isPaused?.() ? ('basic' as const) : capture,
         signal: this.closed.signal,
         ...(retryMs ? { retryMs } : {}),
       }

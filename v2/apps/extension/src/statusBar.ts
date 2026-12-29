@@ -1,8 +1,9 @@
-// The connection state in the status bar.
+// The status bar: the connection, and whether a run is recorded.
 import { PLATFORM_NAME } from '@adlc/core'
 import * as vscode from 'vscode'
 import { COMMANDS } from './commands.js'
 import type { ConnectionState } from './platform/connection.js'
+import type { Recording } from './runs/activeRun.js'
 
 export interface StatusBarContent {
   text: string
@@ -57,6 +58,37 @@ export function showState(item: vscode.StatusBarItem, state: ConnectionState): v
   item.text = text
   item.tooltip = tooltip
   item.command = command
+  item.backgroundColor = isWarning ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined
+  item.show()
+}
+
+const STILL_SENT = 'Results of steps and tests, with the files that the agent names, are still sent.'
+
+export function recordingContent({ name, isPaused, isExtended }: Recording): Omit<StatusBarContent, 'command'> {
+  if (isPaused) {
+    return {
+      text: '$(debug-pause) Recording paused',
+      tooltip: `What the coding agent does for ${name} is not recorded now. ${STILL_SENT}\nClick to go on`,
+      isWarning: true,
+    }
+  }
+  const what = isExtended
+    ? 'its tools and files, and also commands, their output and what changed in the files'
+    : 'the names of its tools and files, and how commands ended. No commands, no output and no content of files'
+  return {
+    text: `$(record) Recording ${name}`,
+    tooltip: `${PLATFORM_NAME} records what the coding agent does for ${name}: ${what}.\nClick to pause`,
+    isWarning: false,
+  }
+}
+
+/** Null when no run is recorded. */
+export function showRecording(item: vscode.StatusBarItem, recording: Recording | null): void {
+  if (!recording) return item.hide()
+  const { text, tooltip, isWarning } = recordingContent(recording)
+  item.text = text
+  item.tooltip = tooltip
+  item.command = COMMANDS.toggleRecording
   item.backgroundColor = isWarning ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined
   item.show()
 }

@@ -86,7 +86,7 @@ async function orchestrate({ method, path, headers, body }: Call): Promise<objec
       .returning()
     return { runId: run!.id }
   }
-  if (path.startsWith('/harness-windows/') || path.endsWith('/submit')) return {}
+  if (path.startsWith('/harness-windows/') || path.endsWith('/submit') || path.endsWith('/changes')) return {}
   if (path.endsWith('/evidence')) {
     return method === 'DELETE' ? { deleted: true } : { added: (body.events as unknown[]).length }
   }
@@ -634,6 +634,47 @@ it('takes only facts from a project that never set anything', async () => {
   expect((await developer.call('POST', path, batch(FACT))).statusCode).toBe(200)
   expect(calls[0]!.body.keepDays).toBe(30)
   expect((await developer.call('POST', path, batch({ ...FACT, headers: {} }))).statusCode).toBe(400)
+})
+
+const CHANGES = {
+  clientId: 'window-1234',
+  branch: 'main',
+  baseSha: null,
+  headSha: null,
+  files: [{ path: 'a.ts', oldPath: null, status: 'added', additions: 1, deletions: 0, binary: false, excluded: false }],
+  filesTruncated: false,
+  additions: 1,
+  deletions: 0,
+  commits: [],
+  patchTruncated: false,
+}
+const PATCH = 'diff --git a/a.ts b/a.ts\n@@ -0,0 +1 @@\n+one\n'
+
+it('takes what a run changed, and the content only when the project captures it', async () => {
+  const run = await addRun()
+  const path = `${RUNS}/${run.id}/changes`
+  const refused = await developer.call('POST', path, { ...CHANGES, patch: PATCH })
+  expect([refused.statusCode, code(refused)]).toEqual([409, 'capture_off'])
+  for (const who of [lead, other, viewer]) expect((await who.call('POST', path, CHANGES)).statusCode).toBe(403)
+  expect(calls).toEqual([])
+  expect((await developer.call('POST', path, CHANGES)).statusCode).toBe(204)
+  expect(calls).toMatchObject([
+    { method: 'PUT', path: `/runs/${run.id}/changes`, body: { ...CHANGES, patch: null, keepDays: 30 } },
+  ])
+
+  await api.db.update(projects).set({ settings: { evidenceCapture: 'extended' } })
+  expect((await developer.call('POST', path, { ...CHANGES, patch: PATCH })).statusCode).toBe(204)
+  expect(calls[1]!.body.patch).toBe(PATCH)
+  expect(await runActions()).toEqual([])
+})
+
+it('shows the content of changes only to who may read output', async () => {
+  const run = await addRun()
+  const patchExpiresAt = new Date('2026-12-30T00:00:00.000Z')
+  await api.db.insert(runChanges).values({ runId: run.id, patch: PATCH, patchExpiresAt })
+  const seen = async (who: Person) => RunDetailSchema.parse((await who.call('GET', `${RUNS}/${run.id}`)).json()).changes
+  expect(await seen(developer)).toMatchObject({ patch: PATCH, patchExpiresAt: patchExpiresAt.toISOString() })
+  expect(await seen(viewer)).toMatchObject({ patch: null, patchExpiresAt: patchExpiresAt.toISOString() })
 })
 
 it('takes no evidence from others, or from someone who lost access', async () => {

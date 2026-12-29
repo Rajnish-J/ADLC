@@ -21459,7 +21459,7 @@ Type: `"passed" | "failed" | "skipped"`
 
 One fact about a run. There is no field for the input of a tool, a header, or the body of a request.
 
-Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed" } | { type: "command.finished" } | { type: "test.finished" } | { type: "log.captured" } | { type: "browser.console" } | { type: "browser.request" }`
+Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed" } | { type: "command.finished" } | { type: "test.finished" } | { type: "log.captured" } | { type: "browser.console" } | { type: "browser.request" } | { type: "capture.paused" } | { type: "capture.resumed" }`
 
 <details>
 <summary>JSON Schema of EvidenceItemSchema</summary>
@@ -21662,6 +21662,11 @@ Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed
               "type": "null"
             }
           ]
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
         },
         "durationMs": {
           "type": "integer",
@@ -21922,6 +21927,76 @@ Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed
         "status"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "capture.paused"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "stepId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "capture.resumed"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "stepId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "at"
+      ],
+      "additionalProperties": false
     }
   ]
 }
@@ -21950,7 +22025,7 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `clientId` | `string` | yes |  |
-| `items` | `({ type: "tool.called" } \| { type: "tool.failed" } \| { type: "file.changed" } \| { type: "command.finished" } \| { type: "test.finished" } \| { type: "log.captured" } \| { type: "browser.console" } \| { type: "browser.request" })[]` | yes | In the order in which they happened. |
+| `items` | `({ type: "tool.called" } \| { type: "tool.failed" } \| { type: "file.changed" } \| { type: "command.finished" } \| { type: "test.finished" } \| { type: "log.captured" } \| { type: "browser.console" } \| { type: "browser.request" } \| { type: "capture.paused" } \| { type: "capture.resumed" })[]` | yes | In the order in which they happened. |
 
 <details>
 <summary>JSON Schema of EvidenceBatchSchema</summary>
@@ -22164,6 +22239,11 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
                     "type": "null"
                   }
                 ]
+              },
+              "tool": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
               },
               "durationMs": {
                 "type": "integer",
@@ -22424,6 +22504,76 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
               "status"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "capture.paused"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "stepId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "agentName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "capture.resumed"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "stepId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "agentName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "at"
+            ],
+            "additionalProperties": false
           }
         ]
       }
@@ -22479,6 +22629,12 @@ A helper function. See the source for its signature.
 ### redactEvidence()
 
 The item as it may be sent or stored. The extension calls it before sending, with the values of the `.env` files of the folder, and the API before storing.
+
+A helper function. See the source for its signature.
+
+### cutMiddle()
+
+The start and the end of a text that is too long, which say more than the middle.
 
 A helper function. See the source for its signature.
 
@@ -22665,6 +22821,238 @@ What an event says about its content, as `content` in its data. `withheld`: it c
 ```
 
 </details>
+
+### CHANGED_FILES_MAX
+
+How many files and commits a report can name.
+
+```json
+2000
+```
+
+### RUN_COMMITS_MAX
+
+```json
+100
+```
+
+### PATCH_MAX_LENGTH
+
+A longer patch is cut at the end of a file.
+
+```json
+500000
+```
+
+### ReportChangesInputSchema
+
+The body of POST /projects/:key/runs/:id/changes, from the window that claimed the run: everything that changed in the folder since the run began there. Each report replaces the one before.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `clientId` | `string` | yes |  |
+| `branch` | `string \| null` | yes | Null when no branch is checked out. |
+| `baseSha` | `string \| null` | yes |  |
+| `headSha` | `string \| null` | yes |  |
+| `files` | `object[]` | yes |  |
+| `filesTruncated` | `boolean` | yes | Whether more files changed than the report names. |
+| `additions` | `integer` | yes | Of all files, also of those that are not named. |
+| `deletions` | `integer` | yes |  |
+| `commits` | `object[]` | yes |  |
+| `patch` | `string` | no | Only with extended capture. It never holds a file that usually holds secrets. |
+| `patchTruncated` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of ReportChangesInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "clientId": {
+      "type": "string",
+      "pattern": "^[\\w-]{8,64}$"
+    },
+    "branch": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "baseSha": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "headSha": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "files": {
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "oldPath": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "added",
+              "modified",
+              "deleted",
+              "renamed",
+              "copied",
+              "untracked",
+              "type_changed",
+              "unknown"
+            ]
+          },
+          "additions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "deletions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "binary": {
+            "type": "boolean"
+          },
+          "excluded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "oldPath",
+          "status",
+          "additions",
+          "deletions",
+          "binary",
+          "excluded"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "filesTruncated": {
+      "type": "boolean"
+    },
+    "additions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "deletions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "commits": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,64}$"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "committedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sha",
+          "message",
+          "committedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "patch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500000
+    },
+    "patchTruncated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "clientId",
+    "branch",
+    "baseSha",
+    "headSha",
+    "files",
+    "filesTruncated",
+    "additions",
+    "deletions",
+    "commits",
+    "patchTruncated"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### withoutSecretFiles()
+
+The patch without the files that usually hold secrets. Their names are looked for in what comes before the content.
+
+A helper function. See the source for its signature.
+
+### cutPatch()
+
+The files of a patch that fit, each as a whole.
+
+A helper function. See the source for its signature.
 
 ## health
 
@@ -29087,11 +29475,11 @@ Source: [`runEvents.ts`](../../v2/packages/contracts/src/runEvents.ts)
 
 ### RUN_EVENT_TYPES
 
-Values: `session.started`, `harness.opened`, `step.started`, `plan.submitted`, `approval.requested`, `approval.decided`, `step.completed`, `agent.started`, `agent.stopped`, `skill.used`, `tool.called`, `tool.failed`, `file.changed`, `memory.read`, `memory.written`, `gate.evaluated`, `turn.stopped`, `nudge`, `usage`, `command.finished`, `test.finished`, `log.captured`, `browser.console`, `browser.request`, `evidence.deleted`
+Values: `session.started`, `harness.opened`, `step.started`, `plan.submitted`, `approval.requested`, `approval.decided`, `step.completed`, `agent.started`, `agent.stopped`, `skill.used`, `tool.called`, `tool.failed`, `file.changed`, `memory.read`, `memory.written`, `gate.evaluated`, `turn.stopped`, `nudge`, `usage`, `command.finished`, `test.finished`, `log.captured`, `browser.console`, `browser.request`, `capture.paused`, `capture.resumed`, `evidence.deleted`
 
 ### RunEventTypeSchema
 
-Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" | "approval.requested" | "approval.decided" | "step.completed" | "agent.started" | "agent.stopped" | "skill.used" | "tool.called" | "tool.failed" | "file.changed" | "memory.read" | "memory.written" | "gate.evaluated" | "turn.stopped" | "nudge" | "usage" | "command.finished" | "test.finished" | "log.captured" | "browser.console" | "browser.request" | "evidence.deleted"`
+Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" | "approval.requested" | "approval.decided" | "step.completed" | "agent.started" | "agent.stopped" | "skill.used" | "tool.called" | "tool.failed" | "file.changed" | "memory.read" | "memory.written" | "gate.evaluated" | "turn.stopped" | "nudge" | "usage" | "command.finished" | "test.finished" | "log.captured" | "browser.console" | "browser.request" | "capture.paused" | "capture.resumed" | "evidence.deleted"`
 
 <details>
 <summary>JSON Schema of RunEventTypeSchema</summary>
@@ -29125,6 +29513,8 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
     "log.captured",
     "browser.console",
     "browser.request",
+    "capture.paused",
+    "capture.resumed",
     "evidence.deleted"
   ]
 }
@@ -29139,7 +29529,7 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
 | `runId` | `string (uuid)` | yes |  |
 | `seq` | `integer` | yes | The position in the log. Reporting the same number twice has no effect. |
 | `at` | `string (date-time)` | yes |  |
-| `type` | `"session.started" \| "harness.opened" \| "step.started" \| "plan.submitted" \| "approval.requested" \| "approval.decided" \| "step.completed" \| "agent.started" \| "agent.stopped" \| "skill.used" \| "tool.called" \| "tool.failed" \| "file.changed" \| "memory.read" \| "memory.written" \| "gate.evaluated" \| "turn.stopped" \| "nudge" \| "usage" \| "command.finished" \| "test.finished" \| "log.captured" \| "browser.console" \| "browser.request" \| "evidence.deleted"` | yes |  |
+| `type` | `"session.started" \| "harness.opened" \| "step.started" \| "plan.submitted" \| "approval.requested" \| "approval.decided" \| "step.completed" \| "agent.started" \| "agent.stopped" \| "skill.used" \| "tool.called" \| "tool.failed" \| "file.changed" \| "memory.read" \| "memory.written" \| "gate.evaluated" \| "turn.stopped" \| "nudge" \| "usage" \| "command.finished" \| "test.finished" \| "log.captured" \| "browser.console" \| "browser.request" \| "capture.paused" \| "capture.resumed" \| "evidence.deleted"` | yes |  |
 | `stepId` | `string \| null` | yes |  |
 | `agentName` | `string \| null` | yes |  |
 | `skill` | `string \| null` | yes |  |
@@ -29198,6 +29588,8 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
         "log.captured",
         "browser.console",
         "browser.request",
+        "capture.paused",
+        "capture.resumed",
         "evidence.deleted"
       ]
     },
@@ -31251,7 +31643,7 @@ Type: `"added" | "modified" | "deleted" | "renamed" | "copied" | "untracked" | "
 
 ### RunChangesSchema
 
-Everything a run changed since the commit it started from.
+Everything that changed in the folder of a run since it began there, whoever changed it.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -31260,11 +31652,13 @@ Everything a run changed since the commit it started from.
 | `baseSha` | `string \| null` | yes |  |
 | `headSha` | `string \| null` | yes |  |
 | `files` | `object[]` | yes |  |
+| `filesTruncated` | `boolean` | yes | True when more files changed than are listed. |
 | `additions` | `integer` | yes |  |
 | `deletions` | `integer` | yes |  |
 | `commits` | `object[]` | yes |  |
-| `patch` | `string \| null` | yes |  |
+| `patch` | `string \| null` | yes | Null without extended capture, after its end date, and for a person who may not read output. |
 | `patchTruncated` | `boolean` | yes | True when the patch was too large and was cut. |
+| `patchExpiresAt` | `string (date-time) \| null` | yes | When the patch is or was deleted. Null when there never was one. |
 | `updatedAt` | `string (date-time)` | yes |  |
 
 <details>
@@ -31355,6 +31749,9 @@ Everything a run changed since the commit it started from.
         "additionalProperties": false
       }
     },
+    "filesTruncated": {
+      "type": "boolean"
+    },
     "additions": {
       "type": "integer",
       "minimum": 0,
@@ -31407,6 +31804,18 @@ Everything a run changed since the commit it started from.
     "patchTruncated": {
       "type": "boolean"
     },
+    "patchExpiresAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "updatedAt": {
       "type": "string",
       "format": "date-time",
@@ -31419,11 +31828,13 @@ Everything a run changed since the commit it started from.
     "baseSha",
     "headSha",
     "files",
+    "filesTruncated",
     "additions",
     "deletions",
     "commits",
     "patch",
     "patchTruncated",
+    "patchExpiresAt",
     "updatedAt"
   ],
   "additionalProperties": false
@@ -35554,6 +35965,8 @@ The answer of GET /projects/:key/runs/:id.
               "log.captured",
               "browser.console",
               "browser.request",
+              "capture.paused",
+              "capture.resumed",
               "evidence.deleted"
             ]
           },
@@ -35806,6 +36219,9 @@ The answer of GET /projects/:key/runs/:id.
                 "additionalProperties": false
               }
             },
+            "filesTruncated": {
+              "type": "boolean"
+            },
             "additions": {
               "type": "integer",
               "minimum": 0,
@@ -35858,6 +36274,18 @@ The answer of GET /projects/:key/runs/:id.
             "patchTruncated": {
               "type": "boolean"
             },
+            "patchExpiresAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "updatedAt": {
               "type": "string",
               "format": "date-time",
@@ -35870,11 +36298,13 @@ The answer of GET /projects/:key/runs/:id.
             "baseSha",
             "headSha",
             "files",
+            "filesTruncated",
             "additions",
             "deletions",
             "commits",
             "patch",
             "patchTruncated",
+            "patchExpiresAt",
             "updatedAt"
           ],
           "additionalProperties": false

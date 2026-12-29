@@ -68,7 +68,9 @@ function setUp(steps: FakeStep[], lateMs = 60_000) {
   const onLate = vi.fn()
   const files = new StepFiles(session, 'cline', new WorkFolder(folder.root), onLate, 10, lateMs)
   open.push(session, files)
-  const nextSays = (text: string) => vi.waitFor(async () => expect(await folder.read(NEXT)).toContain(text))
+  // Windows can hold up the replacing of a file for longer than the second that is the default.
+  const nextSays = (text: string) =>
+    vi.waitFor(async () => expect(await folder.read(NEXT)).toContain(text), { timeout: 5_000 })
   return { fake, files, onLate, problem, nextSays, found, searched, failed }
 }
 

@@ -6,7 +6,9 @@ import { PlatformError } from '../platform/client.js'
 import type { ConnectionState } from '../platform/connection.js'
 import { ActiveRun, type ActiveRunDeps, type ActiveRunInfo, type RunUi } from './activeRun.js'
 import { labelOf } from './harnesses.js'
+import { gitFolder } from './changes.js'
 import { runFolder } from './material.js'
+import { Recorder } from './recorder.js'
 import { ENDED } from './session.js'
 import type { HarnessWindow } from './window.js'
 
@@ -15,6 +17,8 @@ const ACTIVE_KEY = 'adlc.activeRun'
 export const WINDOW_KEY = 'adlc.window'
 /** The runs whose files are still in the folder. */
 const FOLDERS_KEY = 'adlc.runFolders'
+/** How long the rest of a run that ended meanwhile may take. */
+const REST_MS = 30_000
 
 const StoredRunSchema = z.object({
   projectKey: z.string().regex(PROJECT_KEY_PATTERN),
@@ -86,6 +90,22 @@ export class RunManager {
     return this.active?.session.stepId ?? null
   }
 
+  /** Whether the person paused the recording of the run. */
+  get isPaused(): boolean {
+    return this.active?.isPaused ?? false
+  }
+
+  /** Pauses the recording of the run, or goes on with it. */
+  async toggleRecording(): Promise<void> {
+    if (!this.active) return this.deps.ui.inform('No run is going on in this window, so nothing is recorded.')
+    await this.active.toggleRecording()
+  }
+
+  /** Call it before the tests of the run start. */
+  async beforeTests(): Promise<void> {
+    await this.active?.beforeTests()
+  }
+
   /** Call it whenever the connection changes. */
   update(state: ConnectionState): void {
     const { window } = this.deps
@@ -101,6 +121,7 @@ export class RunManager {
 
   onEvent(event: PlatformEvent): void {
     if (event.type === 'ready') {
+      this.active?.connected()
       void this.active?.session.refresh()
       void this.look()
     } else if (event.type === 'run.changed' || event.type === 'step.changed') {
@@ -271,7 +292,7 @@ export class RunManager {
     )
     this.active = active
     if (!isResumed) await this.cleanFolders(info.runId, place)
-    await active.session.start()
+    await active.start()
   }
 
   /** Goes on with the run this window had before a restart. */
@@ -286,7 +307,10 @@ export class RunManager {
         const { run } = await this.deps.call((client) => client.run(stored.projectKey, stored.runId))
         const isMine = run.clientId === this.deps.window.id && run.userId === this.signedIn()
         if (isMine && !ENDED.has(run.status)) await this.begin(run, stored, true)
-        else await this.deps.memento.update(ACTIVE_KEY, undefined)
+        else {
+          await this.deps.memento.update(ACTIVE_KEY, undefined)
+          void this.sendRest(stored, place).catch(() => {})
+        }
       } catch (error) {
         // Tried again when the platform is back.
         if (error instanceof PlatformError && error.failure !== 'unexpected') throw error
@@ -294,6 +318,19 @@ export class RunManager {
       }
     }
     this.isResumed = true
+  }
+
+  /** Sends what was recorded of a run that ended while this window was closed. */
+  private async sendRest(
+    { projectKey, runId }: ActiveRunInfo,
+    { folder }: Pick<ActiveRunDeps, 'folder'>,
+  ): Promise<void> {
+    const { call, window, recorderTimes } = this.deps
+    const times = recorderTimes ? { times: recorderTimes } : {}
+    const recorder = new Recorder({ call, folder, projectKey, runId, clientId: window.id, ...times })
+    await recorder.load()
+    await recorder.close(REST_MS)
+    await folder.remove(gitFolder(runId))
   }
 
   private forget(run: ActiveRun): void {

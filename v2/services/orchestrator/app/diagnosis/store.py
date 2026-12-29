@@ -272,7 +272,7 @@ async def load_material(connection: AsyncConnection, session: RowMapping) -> Mat
         query = select(test_runs).where(test_runs.c.id == session["test_run_id"])
         test_run = (await connection.execute(query)).mappings().one_or_none()
     started_at, finished_at = await _window(connection, session, test_run)
-    events = await _events(connection, run_id, started_at, finished_at)
+    events = await _events(connection, run_id, started_at, finished_at, of_tests=test_run is not None)
     commands = [event for event in events if event["type"] == "command.finished" and event["data"].get("exitCode") != 0]
     failed = [event for event in events if event["type"] == "test.finished"]
     command = commands[-1] if commands else None
@@ -322,9 +322,13 @@ async def _window(
 
 
 async def _events(
-    connection: AsyncConnection, run_id: str, started_at: datetime, finished_at: datetime
+    connection: AsyncConnection, run_id: str, started_at: datetime, finished_at: datetime, *, of_tests: bool
 ) -> list[RowMapping]:
-    """What was seen in that time, with its content. The latest, when there is more than anyone can read."""
+    """What was seen in that time, with its content. The latest, when there is more than anyone can read.
+
+    For tests, a command that the coding agent ran itself is left out: a search that found nothing also fails, and says
+    nothing about them.
+    """
     in_time = (
         run_events.c.run_id == run_id,
         run_events.c.at >= started_at - AROUND,
@@ -335,7 +339,7 @@ async def _events(
     for types, limit, chars, more in (
         (("test.finished",), FAILURES_MAX, CONSOLE_CHARS, run_events.c.data["result"].astext == "failed"),
         (("browser.console", "browser.request"), BROWSER_MAX, CONSOLE_CHARS, true()),
-        (("log.captured", "command.finished"), LOGS_MAX, 100_100, true()),
+        (("log.captured", "command.finished"), LOGS_MAX, 100_100, run_events.c.tool.is_(None) if of_tests else true()),
     ):
         query = (
             select(

@@ -8,12 +8,14 @@ import {
   EvidenceBatchSchema,
   evidenceSettingsOf,
   isExtendedEvidence,
+  ReportChangesInputSchema,
   TestReportSchema,
   type ChatStreamEvent,
   type DebugSessionDetail,
   type EvidenceBatch,
   type PlatformEvent,
   type ProjectRole,
+  type ReportChangesInput,
   type StartRunInput,
   type Story,
   type SubmitAssignmentInput,
@@ -128,6 +130,8 @@ export async function startPlatform() {
     chats: [] as { projectId: string | null }[],
     /** Each batch of evidence that was taken. */
     evidence: [] as EvidenceBatch[],
+    /** Each report of what a run changed. */
+    changes: [] as ReportChangesInput[],
     /** Each test run that was taken. */
     testRuns: [] as TestReport[],
     debugSessions: [] as DebugSessionDetail[],
@@ -199,6 +203,7 @@ type FakePlatform = Pick<
   | 'onChat'
   | 'chats'
   | 'evidence'
+  | 'changes'
   | 'testRuns'
   | 'debugSessions'
   | 'projects'
@@ -274,7 +279,9 @@ function workspaceAnswer(
   const sessionId = /^\/debug\/sessions\/([\w-]+)$/.exec(inProject)?.[1]
   if (sessionId) return platform.debugSessions.find(({ session }) => session.id === sessionId)
   const [, runId, action = '', assignmentId = ''] =
-    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments|evidence|test-runs)(?:\/([\w-]+)\/submit)?)?$/.exec(inProject) ?? []
+    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments|evidence|changes|test-runs)(?:\/([\w-]+)\/submit)?)?$/.exec(
+      inProject,
+    ) ?? []
   const run = runs.find((one) => one.run.id === runId)
   if (!run) return undefined
   const { clientId = '', harness = '' } = body as { clientId?: string; harness?: string }
@@ -288,6 +295,15 @@ function workspaceAnswer(
     }
     platform.evidence.push(batch)
     return { added: batch.items.length }
+  }
+  if (action === 'changes') {
+    const report = ReportChangesInputSchema.parse(body)
+    const settings = platform.projects.find(({ project }) => project.key === run.projectKey)!.project.settings
+    if (evidenceSettingsOf(settings).evidenceCapture === 'basic' && report.patch !== undefined) {
+      throw new PlatformError('unexpected', 'This project does not record this.', 'capture_off')
+    }
+    platform.changes.push(report)
+    return null
   }
   if (action === 'test-runs') {
     const report = TestReportSchema.parse(body)

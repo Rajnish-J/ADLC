@@ -1,8 +1,11 @@
 // What Claude Code's hooks tell about the work on a step: how many tools it used, which files it changed and which
-// skills it read. Only these are kept. What a tool was given is looked at and forgotten.
+// skills it read, and for the recording of the run each tool with its result (ADR 0011). A command and its output go
+// along, and the recorder leaves them out when the project does not record them. Anything else that a tool was given or
+// answered is looked at and forgotten.
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { SlugSchema } from '@adlc/contracts'
 import { z } from 'zod'
+import type { Seen } from '../runs/recorder.js'
 import { SERVER_NAME } from './tools.js'
 
 export const HOOK_EVENTS = ['PostToolUse', 'PostToolUseFailure', 'Stop'] as const
@@ -14,11 +17,25 @@ const HookInputSchema = z.object({
   hook_event_name: z.enum(HOOK_EVENTS),
   tool_name: z.string().optional(),
   tool_input: z.record(z.string(), z.unknown()).optional().catch(undefined),
+  tool_response: z.unknown().optional(),
+  /** Why a tool failed. */
+  error: z.string().optional().catch(undefined),
+  is_interrupt: z.boolean().optional().catch(undefined),
+  duration_ms: z.number().nonnegative().optional().catch(undefined),
+  /** Set in a subagent. */
+  agent_type: z.string().optional().catch(undefined),
 })
+type HookInput = z.infer<typeof HookInputSchema>
 
 const OWN_TOOL = `mcp__${SERVER_NAME}__`
 const EDITING_TOOLS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit'])
+const COMMAND_TOOLS = new Set(['Bash', 'PowerShell'])
 const FILES_MAX = 2_000
+const NAME_MAX = 200
+const PATH_MAX = 1_000
+const COMMAND_MAX = 10_000
+/** How Claude Code begins the text about a command that failed. */
+const EXIT_CODE = /^Exit code (\d{1,10})\b/
 const SKILL_FILE = /^\.adlc\/runs\/[^/]+\/skills\/([^/]+)\/SKILL\.md$/
 
 export interface Activity {
@@ -37,6 +54,44 @@ export function pathInFolder(folder: string, path: string): string | null {
   return inside.split(sep).join('/')
 }
 
+const commandResponse = z.object({
+  stdout: z.string().catch(''),
+  stderr: z.string().catch(''),
+  interrupted: z.boolean().catch(false),
+})
+
+/** What the recording of a run keeps of one tool that was used. */
+function seenOf(input: HookInput, path: string | null): Seen {
+  const { tool_name: name = '', hook_event_name: event, tool_input: given, error, duration_ms: took } = input
+  const hasFailed = event === 'PostToolUseFailure'
+  const about = {
+    tool: name.slice(0, NAME_MAX) || 'unknown',
+    ...(took === undefined ? {} : { durationMs: Math.round(took) }),
+    ...(input.agent_type ? { agentName: input.agent_type.slice(0, NAME_MAX) } : {}),
+  }
+  const command = textIn(given, 'command')
+  const response = commandResponse.safeParse(input.tool_response).data
+  const code = EXIT_CODE.exec(error ?? '')?.[1]
+  const wasStopped = input.is_interrupt === true || response?.interrupted === true
+  // One in the background has no end yet, and one that could not start has none at all.
+  const hasEnded = given?.run_in_background !== true && (hasFailed ? code !== undefined || wasStopped : true)
+  if (COMMAND_TOOLS.has(name) && command && hasEnded) {
+    const output = hasFailed ? error : [response?.stdout, response?.stderr].filter(Boolean).join('\n')
+    return {
+      type: 'command.finished',
+      ...about,
+      exitCode: wasStopped ? null : hasFailed ? Number(code) : 0,
+      command: command.slice(0, COMMAND_MAX),
+      ...(output?.trim() ? { content: output } : {}),
+    }
+  }
+  return {
+    type: hasFailed ? 'tool.failed' : 'tool.called',
+    ...about,
+    ...(path && path.length <= PATH_MAX ? { path } : {}),
+  }
+}
+
 export class HookActivity {
   /** The Claude session that works on the run. Others in the same folder have nothing to do with it. */
   private session: string | null = null
@@ -48,6 +103,8 @@ export class HookActivity {
     private readonly folder: string,
     /** The harness ended its turn. */
     private readonly onStop: () => void,
+    /** A tool was used, for the recording of the run. */
+    private readonly onSeen: (seen: Seen) => void = () => {},
   ) {}
 
   report(raw: unknown): void {
@@ -61,9 +118,11 @@ export class HookActivity {
     if (session !== this.session) return
     if (event === 'Stop') return this.onStop()
     this.toolCalls++
-    if (event === 'PostToolUseFailure') return
     const file = textIn(input, 'file_path', 'notebook_path')
     const path = file === undefined ? null : pathInFolder(this.folder, file)
+    const place = path ?? (typeof input?.path === 'string' ? pathInFolder(this.folder, input.path) : null)
+    this.onSeen(seenOf(data, place))
+    if (event === 'PostToolUseFailure') return
     if (EDITING_TOOLS.has(tool)) {
       if (path && !path.startsWith(`${RUNS_FOLDER}/`) && this.changedFiles.size < FILES_MAX) this.changedFiles.add(path)
       return

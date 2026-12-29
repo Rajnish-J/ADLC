@@ -13,7 +13,7 @@ from app.diagnosis.service import Diagnoser
 from app.diagnosis.store import expire_debug_content
 from app.harness.assignments import fail_offline_steps, resend_results
 from app.harness.windows import forget_windows
-from app.runs.evidence import expire_artifacts
+from app.runs.evidence import expire_artifacts, expire_patches
 from app.runs.runner import Runner
 from app.runs.store import active_runs, leftover_threads, stale_requests
 
@@ -39,6 +39,8 @@ async def sweep(runner: Runner, diagnoser: Diagnoser | None = None) -> None:
             await forget_windows(connection)
         async with runner.engine.begin() as connection:
             await expire_artifacts(connection)
+        async with runner.engine.begin() as connection:
+            await expire_patches(connection)
         async with runner.engine.begin() as connection:
             await expire_debug_content(connection)
         if diagnoser:

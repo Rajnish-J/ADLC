@@ -1,6 +1,7 @@
 // Runs in VS Code: this window as a place where they can happen, the links to them, and the commands.
 import { randomUUID } from 'node:crypto'
 import { RunClientIdSchema } from '@adlc/contracts'
+import { PLATFORM_NAME } from '@adlc/core'
 import * as vscode from 'vscode'
 import manifest from '../../package.json' with { type: 'json' }
 import { COMMANDS } from '../commands.js'
@@ -43,6 +44,8 @@ export interface Runs {
 export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
   const folder = () => vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file')
   const chatServer = new ChatServer(manifest.version)
+  const recordingItem = vscode.window.createStatusBarItem('adlc.recording', vscode.StatusBarAlignment.Left)
+  recordingItem.name = `${PLATFORM_NAME} recording`
   const place = placeFinder(folder, memento)
   const call = connection.call.bind(connection) as ActiveRunDeps['call']
   const harnesses = () => (place() ? HARNESSES.filter(isInstalled).map(({ id }) => id) : [])
@@ -53,6 +56,7 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
     server: new LoopbackServer(),
     ui: runUi(
       chatServer,
+      recordingItem,
       () => folder()?.name ?? '',
       () => connection.webUrl,
     ),
@@ -70,6 +74,8 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
       const { activeRun, activeStep } = manager
       return activeRun && { ...activeRun, ...(activeStep ? { stepId: activeStep } : {}) }
     },
+    isPaused: () => manager.isPaused,
+    beforeTests: () => manager.beforeTests(),
     place,
     memento,
   })
@@ -103,9 +109,11 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
     disposables: [
       ...tests.disposables,
       chatServer,
+      recordingItem,
       vscode.lm.registerMcpServerDefinitionProvider(MCP_PROVIDER_ID, chatServer),
       vscode.commands.registerCommand(COMMANDS.startRun, (node?: { story?: StoryRef }) => start(node?.story)),
       vscode.commands.registerCommand(COMMANDS.openRun, openRun),
+      vscode.commands.registerCommand(COMMANDS.toggleRecording, () => manager.toggleRecording()),
       vscode.window.registerUriHandler({
         handleUri: async ({ path, query }) => {
           const parameters = new URLSearchParams(query)

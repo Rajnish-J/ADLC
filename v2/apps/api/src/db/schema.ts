@@ -744,22 +744,33 @@ export const runEvaluations = pgTable(
   (t) => [primaryKey({ columns: [t.runId, t.stepId, t.evaluator] })],
 )
 
-/** What a run changed since the commit it started from. Each report replaces the one before. */
-export const runChanges = pgTable('run_changes', {
-  runId: uuid('run_id')
-    .primaryKey()
-    .references(() => runs.id, { onDelete: 'cascade' }),
-  branch: text('branch'),
-  baseSha: text('base_sha'),
-  headSha: text('head_sha'),
-  files: jsonb('files').$type<ChangedFile[]>().notNull().default([]),
-  additions: integer('additions').notNull().default(0),
-  deletions: integer('deletions').notNull().default(0),
-  commits: jsonb('commits').$type<RunCommit[]>().notNull().default([]),
-  patch: text('patch'),
-  patchTruncated: boolean('patch_truncated').notNull().default(false),
-  updatedAt,
-})
+/** What changed in the folder of a run since it began there. Each report replaces the one before. */
+export const runChanges = pgTable(
+  'run_changes',
+  {
+    runId: uuid('run_id')
+      .primaryKey()
+      .references(() => runs.id, { onDelete: 'cascade' }),
+    branch: text('branch'),
+    baseSha: text('base_sha'),
+    headSha: text('head_sha'),
+    files: jsonb('files').$type<ChangedFile[]>().notNull().default([]),
+    filesTruncated: boolean('files_truncated').notNull().default(false),
+    additions: integer('additions').notNull().default(0),
+    deletions: integer('deletions').notNull().default(0),
+    commits: jsonb('commits').$type<RunCommit[]>().notNull().default([]),
+    patch: text('patch'),
+    patchTruncated: boolean('patch_truncated').notNull().default(false),
+    /** The sweeper deletes the patch then, and leaves the date. */
+    patchExpiresAt: timestamp('patch_expires_at', { withTimezone: true }),
+    updatedAt,
+  },
+  (t) => [
+    index('run_changes_patch_expires_at_idx')
+      .on(t.patchExpiresAt)
+      .where(sql`${t.patch} is not null`),
+  ],
+)
 
 export const runFeedback = pgTable(
   'run_feedback',

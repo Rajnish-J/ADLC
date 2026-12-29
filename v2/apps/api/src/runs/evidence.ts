@@ -2,7 +2,8 @@
 // it, takes out secrets a second time, refuses what the project did not switch on and cuts what is too long. The
 // orchestrator puts it in order and stores it.
 import {
-  ARTIFACT_MAX_LENGTH,
+  cutMiddle,
+  cutPatch,
   type ArtifactKind,
   type EvidenceBatch,
   type EvidenceItem,
@@ -11,7 +12,10 @@ import {
   evidenceSettingsOf,
   isExtendedEvidence,
   redactEvidence,
+  type ReportChangesInput,
+  withoutSecretFiles,
 } from '@adlc/contracts'
+import { looksSecret, redactSecrets, redactText } from '@adlc/core'
 import { recordAudit } from '../audit/record.js'
 import { assertCan, loadProjectAccess } from '../auth/access.js'
 import { HttpError } from '../errors.js'
@@ -48,17 +52,6 @@ export class EvidenceAnnouncer {
   }
 }
 
-/** The start and the end of a text that is too long, which say more than the middle. */
-export function cutMiddle(text: string, max = ARTIFACT_MAX_LENGTH): { text: string; truncated: boolean } {
-  if (text.length <= max) return { text, truncated: false }
-  const half = Math.floor(max / 2)
-  // Not between the halves of a surrogate pair.
-  const start = text.slice(0, half).replace(/[\ud800-\udbff]$/, '')
-  const end = text.slice(-half).replace(/^[\udc00-\udfff]/, '')
-  const left = text.length - start.length - end.length
-  return { text: `${start}\n[... ${left} characters left out ...]\n${end}`, truncated: true }
-}
-
 const KINDS: Partial<Record<EvidenceItem['type'], ArtifactKind>> = {
   'command.finished': 'output',
   'test.finished': 'output',
@@ -93,7 +86,7 @@ export function toStoredEvent(sent: EvidenceItem) {
     type,
     stepId,
     agentName,
-    tool: 'tool' in item ? item.tool : null,
+    tool: 'tool' in item ? (item.tool ?? null) : null,
     path: 'path' in item ? (item.path ?? null) : null,
     summary: summaryOf(item),
     data: facts,
@@ -129,6 +122,47 @@ export async function addEvidence(
   const receipt = await required(deps).addEvidence(caller.me.user.id, run.id, body)
   if (receipt.added > 0) announcer.added(access.project, run.id)
   return receipt
+}
+
+/** A report as the orchestrator stores it, without secrets. */
+export function toStoredChanges({ clientId, patch, ...report }: ReportChangesInput) {
+  const clean = patch === undefined ? null : redactText(withoutSecretFiles(patch))
+  const cut = clean ? cutPatch(clean) : null
+  return {
+    ...report,
+    clientId,
+    files: report.files.map((file) => ({
+      ...file,
+      path: redactSecrets(file.path) || '***',
+      oldPath: file.oldPath === null ? null : redactSecrets(file.oldPath),
+      excluded: file.excluded || [file.path, file.oldPath ?? ''].some(looksSecret),
+    })),
+    commits: report.commits.map((commit) => ({ ...commit, message: redactSecrets(commit.message) })),
+    patch: cut?.patch || null,
+    patchTruncated: report.patchTruncated || (cut?.truncated ?? false),
+  }
+}
+
+/** Takes what a run changed, in place of what was reported before. */
+export async function saveChanges(
+  deps: RunDeps,
+  announcer: EvidenceAnnouncer,
+  caller: Caller,
+  key: string,
+  runId: string,
+  report: ReportChangesInput,
+): Promise<void> {
+  const { access, run } = await ownRun(deps.db, caller.me, key, runId)
+  const { evidenceCapture, evidenceDays } = evidenceSettingsOf(access.project.settings)
+  if (report.patch !== undefined && evidenceCapture !== 'extended') {
+    throw new HttpError(
+      409,
+      'capture_off',
+      'This project does not capture what is in the files. Send only their names.',
+    )
+  }
+  await required(deps).saveChanges(caller.me.user.id, run.id, { ...toStoredChanges(report), keepDays: evidenceDays })
+  announcer.added(access.project, run.id)
 }
 
 /** Deletes everything that was captured. The run stays, and takes no more evidence. */

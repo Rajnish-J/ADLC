@@ -8,10 +8,12 @@ import { debugActions, type AgentDeps } from '../debug/agent.js'
 import type { PlatformClient } from '../platform/client.js'
 import { openingPrompt, stepFile } from './brief.js'
 import { StepFiles } from './checkpoints.js'
+import { ChangeTracker } from './changes.js'
 import type { WorkFolder } from './folder.js'
 import type { GitFiles } from './git.js'
 import { harnessWith, type Harness } from './harnesses.js'
 import { ignoreRunsFolder, Materials, type CallPlatform } from './material.js'
+import { Recorder, type RecorderTimes } from './recorder.js'
 import { explainToHarness, RunSession, type SessionHost, type SessionTimes } from './session.js'
 import { WiringProblem, type WiredHarness, type Wiring } from './wiring.js'
 
@@ -20,6 +22,15 @@ export interface ActiveRunInfo {
   runId: string
   /** The story, or the workflow of a run without one. */
   name: string
+}
+
+/** What the person sees of the recording of a run. */
+export interface Recording {
+  /** The story, or the workflow of a run without one. */
+  name: string
+  isPaused: boolean
+  /** Whether commands, their output and the content of changed files are recorded too. */
+  isExtended: boolean
 }
 
 /** What the person sees of a run. */
@@ -34,6 +45,8 @@ export interface RunUi {
   /** True when the person wants the harness to work with step files. */
   offerFiles(run: ActiveRunInfo, harness: Harness): Promise<boolean>
   showEnd(run: ActiveRunInfo, status: RunStatus): void
+  /** Null when nothing is recorded any more. */
+  showRecording(recording: Recording | null): void
   inform(message: string): void
   warn(message: string): void
 }
@@ -50,8 +63,28 @@ export interface ActiveRunDeps {
   runTests: AgentDeps['runTests']
   version: string
   times?: Partial<SessionTimes>
+  recorderTimes?: Partial<RecorderTimes>
   /** How often the result files are looked at. */
   filePollMs?: number
+}
+
+/** How many changed files of one step are events of their own. The list of changes has all of them. */
+const FILE_EVENTS_MAX = 500
+/** How long a harness waits at most until the folder is known. */
+const FOLDER_WAIT_MS = 10_000
+/** How long the tests wait at most until what came before them is sent. */
+const BEFORE_TESTS_MS = 3_000
+/** VS Code waits only a few seconds when it closes. */
+const LAST_SEND_MS = 1_500
+
+const within = async <T>(work: Promise<T>, ms: number): Promise<T | undefined> => {
+  let timer: NodeJS.Timeout | undefined
+  const tooLong = new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), ms)))
+  try {
+    return await Promise.race([work, tooLong])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 const isWired = (id: string): id is WiredHarness => id === 'claude-code' || id === 'codex'
@@ -63,6 +96,12 @@ export class ActiveRun implements SessionHost {
   /** The harnesses that have the tools, but could not be told about them. */
   private readonly withoutTools = new Set<string>()
   private closing: Promise<void> | null = null
+  private readonly recorder: Recorder
+  private readonly changes: ChangeTracker
+  /** The code after the latest step, when that is known. */
+  private treeHash: string | null = null
+  /** Working out what changed, for the platform. */
+  private reporting: Promise<void> = Promise.resolve()
 
   constructor(
     readonly info: ActiveRunInfo,
@@ -72,8 +111,18 @@ export class ActiveRun implements SessionHost {
     private readonly onClosed: () => void,
     isResumed: boolean,
   ) {
-    const { call, clientId, folder, git, times, runTests } = deps
+    const { call, clientId, folder, git, times, recorderTimes, runTests } = deps
     const { projectKey, runId } = info
+    this.changes = new ChangeTracker(git, folder, runId)
+    this.recorder = new Recorder({
+      call,
+      folder,
+      projectKey,
+      runId,
+      clientId,
+      onChanged: () => this.showRecording(),
+      ...(recorderTimes ? { times: recorderTimes } : {}),
+    })
     this.session = new RunSession({
       run,
       projectKey,
@@ -84,11 +133,45 @@ export class ActiveRun implements SessionHost {
       materials: new Materials(call, folder, projectKey, runId),
       host: this,
       debug: debugActions({ call, runTests }, { projectKey, runId, stepId: () => this.session.stepId }),
-      treeHash: async () => (await git.stateIn(folder)).treeHash,
+      treeHash: async () => this.treeHash ?? (await git.stateIn(folder)).treeHash,
+      onStepStarted: async (stepId) => void (await within(this.changes.beginStep(stepId), FOLDER_WAIT_MS)),
+      onStepEnded: (stepId) => this.stepEnded(stepId),
       activityOf: (harness) => (harness === 'claude-code' ? this.doors.get(harness)?.activity : undefined),
       onToolsChanged: (harness) => this.doors.get(harness)?.door.toolsChanged(),
       ...(times ? { times } : {}),
     })
+  }
+
+  async start(): Promise<void> {
+    await this.recorder.load().catch(() => {})
+    this.showRecording()
+    void this.recorder.look()
+    // The first step waits for it.
+    void this.changes.start()
+    await this.session.start()
+  }
+
+  get isPaused(): boolean {
+    return this.recorder.isPaused
+  }
+
+  /** Pauses the recording, or goes on with it. */
+  async toggleRecording(): Promise<void> {
+    if (!this.recorder.isPaused) return this.recorder.pause()
+    // What changed during the pause is not told as if it had just happened.
+    await within(this.changes.look(null), FOLDER_WAIT_MS)
+    await this.recorder.resume()
+  }
+
+  /** The platform is there again. */
+  connected(): void {
+    this.recorder.retry()
+  }
+
+  /** What changed and happened before the tests has to be there when they fail. */
+  async beforeTests(): Promise<void> {
+    await within(this.tellChanges(this.session.stepId), FOLDER_WAIT_MS)
+    await this.recorder.flush(BEFORE_TESTS_MS)
   }
 
   /** Puts everything back as it was before the run. The run itself goes on, on the platform. */
@@ -129,10 +212,50 @@ export class ActiveRun implements SessionHost {
 
   ended(status: RunStatus): void {
     this.deps.ui.showEnd(this.info, status)
+    void this.reportChanges()
   }
 
   closed(): void {
     void this.close()
+  }
+
+  private showRecording(): void {
+    if (this.closing) return
+    const { isPaused, isExtended } = this.recorder
+    this.deps.ui.showRecording({ name: this.info.name, isPaused, isExtended })
+  }
+
+  private async stepEnded(stepId: string): Promise<string[]> {
+    this.treeHash = null
+    const found = await this.tellChanges(stepId)
+    this.treeHash = found?.treeHash ?? null
+    void this.reportChanges()
+    return found && !this.recorder.isPaused ? found.sinceStep.map(({ path }) => path) : []
+  }
+
+  /** Records which files changed since the last look. */
+  private async tellChanges(stepId: string | null) {
+    const found = await this.changes.look(stepId)
+    const files = found?.isNew.slice(0, FILE_EVENTS_MAX) ?? []
+    this.recorder.add(
+      ...files.map(({ path, status }) => ({
+        type: 'file.changed' as const,
+        path,
+        change: status,
+        ...(stepId ? { stepId } : {}),
+      })),
+    )
+    return found
+  }
+
+  private reportChanges(): Promise<void> {
+    return (this.reporting = this.reporting
+      .then(async () => {
+        if (this.recorder.isPaused) return
+        const report = await this.changes.report(this.deps.clientId, await this.recorder.takesPatch())
+        if (report) await this.recorder.report(report)
+      })
+      .catch(() => {}))
   }
 
   private async offer(id: string, ask: (harness: Harness) => Promise<boolean>): Promise<void> {
@@ -147,7 +270,14 @@ export class ActiveRun implements SessionHost {
     const { server, wiring, ui, version, folder } = this.deps
     let opened = this.doors.get(id)
     if (!opened) {
-      const activity = new HookActivity(folder.root, () => this.session.harnessStopped(id))
+      const activity = new HookActivity(
+        folder.root,
+        () => this.session.harnessStopped(id),
+        (seen) => {
+          const { stepId } = this.session
+          this.recorder.add({ ...seen, ...(stepId ? { stepId } : {}) })
+        },
+      )
       const door = await server.open({
         // The older protocol has no way here to say that the list changed.
         mcpServer: ({ era }) => {
@@ -205,7 +335,18 @@ export class ActiveRun implements SessionHost {
     this.session.dispose()
     for (const files of this.files.values()) files.dispose()
     ui.setChatServer(null)
-    await Promise.all([wiring.remove(), ...[...this.doors.values()].map(({ door }) => door.close())])
+    ui.showRecording(null)
+    await Promise.all([
+      this.stopRecording(),
+      wiring.remove(),
+      ...[...this.doors.values()].map(({ door }) => door.close()),
+    ])
     this.onClosed()
+  }
+
+  private async stopRecording(): Promise<void> {
+    await within(this.reporting, LAST_SEND_MS)
+    await this.recorder.close(LAST_SEND_MS)
+    if (this.session.isEnded) await this.changes.dispose()
   }
 }

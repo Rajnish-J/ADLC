@@ -63,6 +63,11 @@
         "category": "ADLC"
       },
       {
+        "command": "adlc.toggleRecording",
+        "title": "Pause or Resume Recording",
+        "category": "ADLC"
+      },
+      {
         "command": "adlc.runTests",
         "title": "Run Tests",
         "category": "ADLC",
@@ -170,6 +175,10 @@
         },
         {
           "command": "adlc.runTests",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.toggleRecording",
           "when": "isWorkspaceTrusted"
         },
         {

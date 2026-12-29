@@ -57,6 +57,7 @@ import {
   type Run,
   type RunDetail,
   type Skill,
+  type ReportChangesInput,
   type SkillList,
   type StartDebugSessionInput,
   type StartRunInput,
@@ -164,6 +165,11 @@ export class PlatformClient {
   /** Sends what a run did, in order. A batch can be sent again. Secrets are taken out first: runs/evidence.ts. */
   async sendEvidence(projectKey: string, runId: string, batch: EvidenceBatch): Promise<EvidenceReceipt> {
     return this.send('POST', `${runPath(projectKey, runId)}/evidence`, batch, EvidenceReceiptSchema)
+  }
+
+  /** Sends what the run changed so far, in place of what was sent before. */
+  async reportChanges(projectKey: string, runId: string, report: ReportChangesInput): Promise<void> {
+    await this.call('POST', `${runPath(projectKey, runId)}/changes`, { body: report })
   }
 
   /** Sends what the tests said, after their evidence. Sent again, it changes nothing. */

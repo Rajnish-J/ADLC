@@ -87,9 +87,20 @@ switches it on, because the data then leaves the platform. Without it, a diagnos
 - **What a coding agent gets from its own computer** has no secrets either. The errors in the answer of `adlc_run_tests`
   went through the same redaction as what is sent.
 
-Still to come: what a coding agent does is not sent yet ([#172](https://github.com/Rajnish-J/ADLC/issues/172), with the
-notice and the pause in VS Code), and only the evidence of a diagnosis can be read in full. The rest of the long content
-follows with [#173](https://github.com/Rajnish-J/ADLC/issues/173).
+- **What a coding agent does** is sent since [#172](https://github.com/Rajnish-J/ADLC/issues/172). Only Claude Code tells
+  its tools and commands. For every other agent there are only the changed files, which git finds. The
+  [notes on the recording](../dev/recorder-capture/README.md#what-each-agent-offers) say what each agent offers.
+- **The content of changed files (the patch)** follows the rules for output: only with extended capture, read by
+  developers and above, deleted at the same end date and with the evidence of the run. A file that usually holds secrets
+  is in the list with its name, and never in the patch.
+- **What git finds is about the folder,** so it includes what the person changes there during the run.
+- **A pause** ends the recording until the person goes on. Results of steps and tests are still sent, without output, and
+  so are the files that the agent names. After a pause the patch is left out for the rest of the run, because it would
+  show what changed meanwhile.
+- **What waits to be sent** is in `.adlc/runs` on the computer, after redaction. Git ignores that folder.
+
+Still to come: only the evidence of a diagnosis and the patch can be read in full. The rest of the long content follows
+with [#173](https://github.com/Rajnish-J/ADLC/issues/173).
 
 ## Consequences
 

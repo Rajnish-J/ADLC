@@ -1,5 +1,5 @@
 // Reads and writes files in the open folder. It never follows a link: a repository can hold one that leads elsewhere.
-import { lstat, mkdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises'
+import { appendFile, lstat, mkdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 
@@ -50,6 +50,17 @@ export class WorkFolder {
   /** Replaces the file at once, so that nobody reads half of it. One write after the other. */
   write(path: string, text: string): Promise<void> {
     const write = this.lastWrite.then(() => this.replace(path, text))
+    this.lastWrite = write.catch(() => {})
+    return write
+  }
+
+  /** Adds to the end of a file, and makes it when it is not there. A crash can leave half of what was added. */
+  append(path: string, text: string): Promise<void> {
+    const write = this.lastWrite.then(async () => {
+      const full = await this.locate(path)
+      await mkdir(dirname(full), { recursive: true })
+      await appendFile(full, text, 'utf8')
+    })
     this.lastWrite = write.catch(() => {})
     return write
   }

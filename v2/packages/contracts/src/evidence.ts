@@ -2,7 +2,7 @@
 // it is kept is decided in docs/adr/0011-evidence-of-a-run.md.
 import { isPlainText, looksSecret, redactText } from '@adlc/core'
 import { z } from 'zod'
-import { FileChangeStatusSchema, RunClientIdSchema } from './runs.js'
+import { ChangedFileSchema, FileChangeStatusSchema, RunClientIdSchema, RunCommitSchema } from './runs.js'
 
 /** `basic`: only facts. `extended`: also command lines, output, logs and what the browser reports. */
 export const EVIDENCE_CAPTURES = ['basic', 'extended'] as const
@@ -75,6 +75,8 @@ export const EvidenceItemSchema = z.discriminatedUnion('type', [
     ...about,
     /** Null when it was stopped before it ended. */
     exitCode: z.int().min(-2_147_483_648).max(4_294_967_295).nullable(),
+    /** The tool of the coding agent that ran it. Left out for a command that ADLC ran, such as the tests. */
+    tool: text(200).optional(),
     durationMs: duration,
     command: text(10_000).optional(),
     ...content,
@@ -100,6 +102,9 @@ export const EvidenceItemSchema = z.discriminatedUnion('type', [
     /** Until the answer. The event is at the moment when it was sent. */
     durationMs: duration,
   }),
+  // The person stopped the recording for a while. What happened in between is not known.
+  z.strictObject({ type: z.literal('capture.paused'), ...about }),
+  z.strictObject({ type: z.literal('capture.resumed'), ...about }),
 ])
 export type EvidenceItem = z.infer<typeof EvidenceItemSchema>
 
@@ -153,6 +158,17 @@ export function redactEvidence(item: EvidenceItem, values: readonly string[] = [
   return clean
 }
 
+/** The start and the end of a text that is too long, which say more than the middle. */
+export function cutMiddle(text: string, max = ARTIFACT_MAX_LENGTH): { text: string; truncated: boolean } {
+  if (text.length <= max) return { text, truncated: false }
+  const half = Math.floor(max / 2)
+  // Not between the halves of a surrogate pair.
+  const start = text.slice(0, half).replace(/[\ud800-\udbff]$/, '')
+  const end = text.slice(-half).replace(/^[\udc00-\udfff]/, '')
+  const left = text.length - start.length - end.length
+  return { text: `${start}\n[... ${left} characters left out ...]\n${end}`, truncated: true }
+}
+
 /** What long content is: the output of a command or test, lines of a log, or the console of a browser. */
 export const ARTIFACT_KINDS = ['output', 'log', 'console'] as const
 export const ArtifactKindSchema = z.enum(ARTIFACT_KINDS)
@@ -192,3 +208,63 @@ export const EvidenceContentSchema = z.object({
   truncated: z.boolean(),
 })
 export type EvidenceContent = z.infer<typeof EvidenceContentSchema>
+
+// What a run changed, as git sees it. It works for every coding agent, because it does not need its help.
+
+/** How many files and commits a report can name. */
+export const CHANGED_FILES_MAX = 2_000
+export const RUN_COMMITS_MAX = 100
+/** A longer patch is cut at the end of a file. */
+export const PATCH_MAX_LENGTH = 500_000
+
+/**
+ * The body of POST /projects/:key/runs/:id/changes, from the window that claimed the run: everything that changed in the
+ * folder since the run began there. Each report replaces the one before.
+ */
+export const ReportChangesInputSchema = z.strictObject({
+  clientId: RunClientIdSchema,
+  /** Null when no branch is checked out. */
+  branch: z.string().min(1).max(255).nullable(),
+  baseSha: z
+    .string()
+    .regex(/^[0-9a-f]{40,64}$/)
+    .nullable(),
+  headSha: z
+    .string()
+    .regex(/^[0-9a-f]{40,64}$/)
+    .nullable(),
+  files: z.array(z.strictObject({ ...ChangedFileSchema.shape, path: text(1_000) })).max(CHANGED_FILES_MAX),
+  /** Whether more files changed than the report names. */
+  filesTruncated: z.boolean(),
+  /** Of all files, also of those that are not named. */
+  additions: z.int().nonnegative().max(2_147_483_647),
+  deletions: z.int().nonnegative().max(2_147_483_647),
+  commits: z.array(z.strictObject({ ...RunCommitSchema.shape, message: z.string().max(1_000) })).max(RUN_COMMITS_MAX),
+  /** Only with extended capture. It never holds a file that usually holds secrets. */
+  patch: z.string().min(1).max(PATCH_MAX_LENGTH).refine(isPlainText, 'Not text.').optional(),
+  patchTruncated: z.boolean(),
+})
+export type ReportChangesInput = z.infer<typeof ReportChangesInputSchema>
+
+/** The parts of a patch, one for each file. In its content no line starts like this, because each has a sign first. */
+const patchFiles = (patch: string) => patch.split(/^(?=diff --git )/m).filter(Boolean)
+
+/** The patch without the files that usually hold secrets. Their names are looked for in what comes before the content. */
+export function withoutSecretFiles(patch: string): string {
+  const namesSecret = (part: string) =>
+    part
+      .split(/^@@ |^GIT binary patch/m)[0]!
+      .split(/[\s"]+/)
+      .some(looksSecret)
+  return patchFiles(patch)
+    .filter((part) => !namesSecret(part))
+    .join('')
+}
+
+/** The files of a patch that fit, each as a whole. */
+export function cutPatch(patch: string, max = PATCH_MAX_LENGTH): { patch: string; truncated: boolean } {
+  if (patch.length <= max) return { patch, truncated: false }
+  let kept = ''
+  for (const part of patchFiles(patch)) if (kept.length + part.length <= max) kept += part
+  return { patch: kept, truncated: true }
+}

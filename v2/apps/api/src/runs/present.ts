@@ -31,7 +31,10 @@ export const toEvaluation = (row: typeof runEvaluations.$inferSelect): RunEvalua
   createdAt: iso(row.createdAt),
 })
 
-export const toChanges = (row: typeof runChanges.$inferSelect): RunChanges => ({
+/** @param canReadOutput Whether the person may read content that was captured, which a patch is. */
+export const toChanges = (row: typeof runChanges.$inferSelect, canReadOutput: boolean): RunChanges => ({
   ...row,
+  patch: canReadOutput ? row.patch : null,
+  patchExpiresAt: isoOrNull(row.patchExpiresAt),
   updatedAt: iso(row.updatedAt),
 })

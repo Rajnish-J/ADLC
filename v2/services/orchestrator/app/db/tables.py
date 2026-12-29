@@ -369,6 +369,24 @@ run_artifacts = Table(
     ForeignKeyConstraint(["run_id", "seq"], ["run_events.run_id", "run_events.seq"], ondelete="CASCADE"),
 )
 
+run_changes = Table(
+    "run_changes",
+    metadata,
+    Column("run_id", postgresql.UUID(as_uuid=False), ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True),
+    Column("branch", Text),
+    Column("base_sha", Text),
+    Column("head_sha", Text),
+    Column("files", _JSON, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("files_truncated", Boolean, nullable=False, server_default=text("false")),
+    Column("additions", Integer, nullable=False, server_default=text("0")),
+    Column("deletions", Integer, nullable=False, server_default=text("0")),
+    Column("commits", _JSON, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("patch", Text),
+    Column("patch_truncated", Boolean, nullable=False, server_default=text("false")),
+    Column("patch_expires_at", DateTime(timezone=True)),
+    _updated_at(),
+)
+
 test_runs = Table(
     "test_runs",
     metadata,

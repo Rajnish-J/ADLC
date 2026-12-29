@@ -118,6 +118,10 @@ export interface SessionOptions {
   debug?: DebugActions
   /** Stands for every file as it is now. Null when that is not known. */
   treeHash?: () => Promise<string | null>
+  /** A step begins. The harness gets it after this. */
+  onStepStarted?: (stepId: string) => Promise<void>
+  /** A step is about to be handed in. Gives the files that changed in it, whoever changed them. */
+  onStepEnded?: (stepId: string) => Promise<string[]>
   times?: Partial<SessionTimes>
   /** The step of the harness needs other groups of tools than before. */
   onToolsChanged?: (harness: string) => void
@@ -215,7 +219,10 @@ export class RunSession {
         if (answer.status !== 'wait') this.waits = 0
         if (answer.status === 'assignment') {
           const { assignment } = answer
-          const material = await this.options.materials.prepare(assignment)
+          const [material] = await Promise.all([
+            this.options.materials.prepare(assignment),
+            this.options.onStepStarted?.(assignment.stepId).catch(() => {}),
+          ])
           this.turn = harness
           this.give(assignment)
           return { kind: 'step', assignment, material }
@@ -267,11 +274,12 @@ export class RunSession {
       throw new StepRefused('This step needs a plan first. Hand in the plan, then ask for the next step.')
     }
     const log = this.options.activityOf?.(harness)
+    const found = (await this.options.onStepEnded?.(assignment.stepId).catch(() => [])) ?? []
     const treeHash = summary === undefined ? null : await this.codeAfter(assignment)
     await this.submit(assignment, {
       ...(summary === undefined ? { error: error! } : { output: summary }),
       ...(treeHash ? { treeHash } : {}),
-      ...workOf(step, log),
+      ...workOf(step, log, found),
     })
     log?.reset()
   }
@@ -491,15 +499,19 @@ export class RunSession {
   }
 }
 
-/** What the harness says it did, together with what was seen. */
-function workOf({ skillsUsed = [], changedFiles = [] }: CompletedStep, log: ActivityLog | undefined) {
+/** What the harness says it did, together with what was seen of it and what git found. */
+function workOf({ skillsUsed = [], changedFiles = [] }: CompletedStep, log: ActivityLog | undefined, found: string[]) {
   const seen = log?.current
   const skills = new Map<string, SkillUse>()
   for (const slug of skillsUsed) {
     if (SlugSchema.safeParse(slug).success) skills.set(slug, { slug, evidence: 'declared' })
   }
   for (const slug of seen?.skills ?? []) skills.set(slug, { slug, evidence: 'observed' })
-  const files = new Set([...(seen?.changedFiles ?? []), ...changedFiles.map((path) => path.replaceAll('\\', '/'))])
+  const files = new Set([
+    ...(seen?.changedFiles ?? []),
+    ...changedFiles.map((path) => path.replaceAll('\\', '/')),
+    ...found,
+  ])
   return {
     skillsUsed: [...skills.values()].slice(0, 100),
     changedFiles: [...files].filter((path) => path.length <= PATH_MAX).slice(0, CHANGED_FILES_MAX),
