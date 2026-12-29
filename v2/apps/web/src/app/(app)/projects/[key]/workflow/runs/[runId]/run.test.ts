@@ -245,6 +245,7 @@ it('says what a step got as its context, or why it had none', () => {
   expect(new Set(reasons).size).toBe(CONTEXT_MISSING.length)
   const html = view({ steps: [step()], contexts: [{ ...given, stepId: step().stepId, changed: 0, missing: null }] })
   expect(html).toContain('Context to do it: 12 pieces')
+  expect(html).toContain('href="/projects/DEMO/context?package=p1')
   expect(view({ steps: [step()], contexts: [{ ...given, stepId: 'other', changed: 0, missing: null }] })).not.toContain(
     'Context to do it',
   )

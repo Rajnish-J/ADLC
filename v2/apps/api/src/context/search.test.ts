@@ -30,6 +30,18 @@ describe('finding code', () => {
     expect(first!.reasons.length).toBeGreaterThan(0)
   })
 
+  it.each(['PaymentService.retryLater', 'PaymentService#retryLater', 'paymentservice.retrylater'])(
+    'has the method first for %s, not its class',
+    async (question) => {
+      const [first] = await find(question)
+      expect(first).toMatchObject({ symbol: 'PaymentService.retryLater', startLine: 11 })
+    },
+  )
+
+  it('takes a single word for a name when there is one', async () => {
+    expect((await find('charge'))[0]!.symbol).toBe('PaymentService.charge')
+  })
+
   it('has one place for each other file, and none that is only related', async () => {
     const hits = await find('failed payments')
     const paths = hits.map(({ path }) => path)

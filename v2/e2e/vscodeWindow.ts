@@ -2,7 +2,13 @@
 // extension. The web app cannot start runs, so the smoke path needs one.
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import type { HarnessAssignment, NextAssignment, RunDetail, SubmitAssignmentInput } from '@adlc/contracts'
+import type {
+  ContextPackageWithTexts,
+  HarnessAssignment,
+  NextAssignment,
+  RunDetail,
+  SubmitAssignmentInput,
+} from '@adlc/contracts'
 import { test as base, expect, type APIRequestContext } from '@playwright/test'
 import { PlatformClient } from '../apps/extension/src/platform/client.js'
 
@@ -66,6 +72,11 @@ export class VsCodeWindow {
 
   async submit(runId: string, { id }: HarnessAssignment, result: Omit<SubmitAssignmentInput, 'clientId'>) {
     await this.client.submitAssignment(this.projectKey, runId, id, { clientId: this.clientId, ...result })
+  }
+
+  /** What the step gets as its context. */
+  context(runId: string, { id }: HarnessAssignment): Promise<ContextPackageWithTexts> {
+    return this.client.contextForStep(this.projectKey, runId, { clientId: this.clientId, assignmentId: id })
   }
 
   /** Sends a test run with one failed test, and the log around it, as the test runner of the extension does. */

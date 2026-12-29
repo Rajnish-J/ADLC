@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { PriorityBadge, StatusBadge } from '../../../../../../components/StoryChips.tsx'
 import { Badge } from '../../../../../../components/ui/badge.tsx'
 import { day } from '../../../../../../lib/format.ts'
+import { ContextLink } from '../../context/ContextLink.tsx'
 import { EditStoryDialog } from '../../StoryFormDialog.tsx'
 import { Assignee } from './Assignee.tsx'
 import { Criteria } from './Criteria.tsx'
@@ -37,6 +38,7 @@ export function StoryView({ projectKey, actor, story, links, tasks, activity, me
           {story.blockedReason && <p className="text-sm text-destructive">Blocked: {story.blockedReason}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <ContextLink projectKey={projectKey} story={story.number} />
           {canEdit && <EditStoryDialog projectKey={projectKey} actor={actor} story={story} />}
           <StoryActions projectKey={projectKey} actor={actor} story={story} />
         </div>

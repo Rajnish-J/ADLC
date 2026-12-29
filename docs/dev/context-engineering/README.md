@@ -129,6 +129,40 @@ sequenceDiagram
 Every member can search and try packages, as in the code browser. A package that somebody tried is deleted after 30 days.
 The one of a step stays as long as its run.
 
+## The page
+
+**Insights → Context** (`/projects/KEY/context`) has four parts. Everything a person looks at is in the address, so it can
+be shared, and Back works.
+
+```mermaid
+flowchart LR
+  S[Story] -- Context --> T[Try it]
+  T -- Show the package --> P[Package]
+  R[Page of a run] -- See what it got --> P
+  P -- Pin, Leave out --> C[(Choices of the story)]
+  C --> P
+  C --> N[Next run]
+  P & F[Search] --> M[Map]
+  P & F & M -- lines and commit --> B[Code browser]
+```
+
+| Part | Shows |
+|---|---|
+| **Try it** | The package for a story or a task. After a piece is pinned or left out, the package is made again |
+| **Search** | Code and memory for one question. A name with its class, such as `PaymentService.charge`, finds exactly that |
+| **Map** | One file or symbol, with what uses it and what it uses. The list below the picture has all of it |
+| **Health** | The last index, languages, what is left out and why, numbers from runs, settings, and *Rebuild* |
+
+- **A link to code names its lines and its version.** When the file has changed since, the code browser does not mark the
+  lines. It says so, and links to the file on GitHub as it was.
+- **What a run got does not change.** A choice made there counts from the next package of the story on.
+- **Before there is an index,** the page explains what will be read and what goes to the AI provider.
+
+| Code | Where |
+|---|---|
+| Address, texts and numbers | `apps/web/src/app/(app)/projects/[key]/context/context.ts` |
+| Browser test | `e2e/context.spec.ts` |
+
 ## How good it is
 
 ### On changes with a known answer
@@ -179,3 +213,14 @@ fewer files than before.
 An agent that does not tell what it opens counts as *not known*, never as *not used*. So does a run whose recording was
 paused. An agent can also use a piece without opening the file, because the code is in `context.md`. So *not opened* does not
 mean *of no use*.
+
+## What was tested, and what was not
+
+| What | How |
+|---|---|
+| Reading code, relations, search, packages, the page | Unit tests, without a database |
+| The same on a real repository | The evaluation above, in every pull request |
+| The page in a browser | By hand on 2026-12-29, with this repository and an API that was stood in for |
+| Tables, jobs, permissions, a step with its package | Database tests (`*.db.test.ts`). **They have not run yet**, because no database could be reached. CI runs them |
+| From a story to the package of a run | `e2e/context.spec.ts`. **It has not run yet**, for the same reason |
+| Search by meaning | Not measured. It needs an AI provider |

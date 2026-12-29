@@ -36,7 +36,7 @@ What stays off without its settings:
 | Dashboard, Work items | Your stories, tasks and recent runs, across projects |
 | Projects | A home for each project, with its board, workflows, agents, skills, memory, code, members, activity and settings |
 | Workflows, in a project | Edit a workflow on a canvas, follow its runs, and approve or reject what a run asks |
-| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky. The other pages are still being built |
+| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky. **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). The other pages are still being built |
 | Code | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches |
 | Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it |
 | Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens |
@@ -76,6 +76,24 @@ agent does the work in that folder. The platform decides what comes next.
 The web app has no button that starts a run, but the **Runs** assistant in its chat can start one. VS Code then asks
 whether to take it, and has two minutes to do so. The [smoke test](SMOKE_TEST.md) has this path in detail, with what to
 expect at each step.
+
+## See what an agent knows
+
+Before a step, a coding agent gets the few pieces of code, tests and decisions that most likely matter for its task. The
+page **Insights → Context** of a project shows them before a run, not after it. It needs a repository linked on the
+**Code** tab, and no AI provider.
+
+| Part | What you can do |
+| --- | --- |
+| Try it | Pick a story, or write a task, and see what an agent would get, in groups and with a reason for each piece. **Pin** a piece to have it in every package of the story, or **Leave out** one that misleads. The page of a story has a button **Context** that leads here |
+| Search | Look for functions, classes, tables, words and memory. Results open the code at the right line |
+| Map | See what uses a file or a function, what it uses, and which tests cover it |
+| Health | See when the code was last read, what is left out and why, and how good the packages of your runs were. Owners and leads change the settings here, and can have all code read again |
+
+On the page of a run, each step links to exactly what it got, and to what it did with it.
+
+Code goes to the AI provider only after an owner switches on **Also find code by its meaning** under **Health**. The page
+says there how many files and pieces that is.
 
 ## Demo data
 

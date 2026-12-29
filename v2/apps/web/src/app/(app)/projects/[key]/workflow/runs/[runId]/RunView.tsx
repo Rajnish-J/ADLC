@@ -18,6 +18,7 @@ import { statusByNode, type NodeStatus } from '../../../../../../../components/w
 import { KINDS } from '../../../../../../../components/workflow/kinds.ts'
 import { WorkflowCanvas } from '../../../../../../../components/workflow/WorkflowCanvas.tsx'
 import { duration, minute, words } from '../../../../../../../lib/format.ts'
+import { contextHref } from '../../../context/context.ts'
 import { INSIGHTS } from '../../../insights.ts'
 import { Part } from '../../../stories/[number]/Part.tsx'
 import { ApprovalCard } from './ApprovalCard.tsx'
@@ -103,6 +104,7 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
                       step={step}
                       status={statusOf(step)}
                       personOf={personOf}
+                      projectKey={projectKey}
                       contexts={contexts.filter(({ stepId }) => stepId === step.stepId)}
                     />
                   </li>
@@ -222,9 +224,10 @@ interface StepProps {
   status: NodeStatus
   personOf: (id: string | null) => string
   contexts: StepContext[]
+  projectKey: string
 }
 
-function Step({ step, status, personOf, contexts }: StepProps) {
+function Step({ step, status, personOf, contexts, projectKey }: StepProps) {
   const { approval, skills, skillsUsed, changedFiles } = step
   const used = new Set(skillsUsed.map(({ slug }) => slug))
   const facts = [
@@ -267,6 +270,17 @@ function Step({ step, status, personOf, contexts }: StepProps) {
       {contexts.map((context) => (
         <p key={context.purpose} className="text-sm break-words text-muted-foreground">
           {describeContext(context)}
+          {context.packageId && (
+            <>
+              {' '}
+              <Link
+                href={contextHref(projectKey, { package: context.packageId, run: step.runId })}
+                className="underline underline-offset-4 hover:text-foreground"
+              >
+                See what it got
+              </Link>
+            </>
+          )}
         </p>
       ))}
       {step.plan && <LongText label="Plan" text={step.plan} />}

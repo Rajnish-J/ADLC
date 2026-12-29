@@ -4,10 +4,17 @@ import { placesOf, reasonsOf, signatureOf, type Place } from './pack.js'
 import { rankFiles } from './rank.js'
 import { nameOf, type Edge } from './relations.js'
 import type { CodeStore, FileContent } from './store.js'
-import { understand } from './task.js'
+import { understand, type TaskWords } from './task.js'
 
 /** More than this is a list that nobody reads. */
 const NEIGHBOURS_MAX = 200
+
+/** What the question says. When it is one name and nothing else, such as `charge` or `Payments.charge`, it is code. */
+function wordsOfQuestion(question: string): TaskWords {
+  const task = understand(question)
+  const name = /^(?:[\w$]+[.#])*([A-Za-z_$][\w$]*)$/.exec(question.trim())?.[1]
+  return name ? { ...task, names: new Set([...task.names, name.toLowerCase()]) } : task
+}
 
 /** The best place of each file that was found, and every place that the question names. Best first. */
 export async function findCode(
@@ -15,7 +22,7 @@ export async function findCode(
   question: string,
   { limit, vector }: { limit: number; vector: number[] | null },
 ): Promise<CodeSearchHit[]> {
-  const task = understand(question)
+  const task = wordsOfQuestion(question)
   const { files, weights } = await rankFiles(store, task, { purpose: 'plan', vector })
   // Only what was found itself. What it leads to is a question of its own.
   const found = files.filter(({ found }) => found.some(({ by }) => by !== 'relation')).slice(0, limit)
@@ -43,7 +50,10 @@ export async function findCode(
       ;(exact.length > 0 ? named : others).push(hit)
     }
   }
-  return [...named, ...others].slice(0, limit)
+  // With its class, it can only be that one.
+  const asked = question.trim().replace('#', '.').toLowerCase()
+  const isAsked = ({ symbol }: CodeSearchHit) => symbol?.toLowerCase() === asked
+  return [...named.filter(isAsked), ...named.filter((hit) => !isAsked(hit)), ...others].slice(0, limit)
 }
 
 export interface Around {
