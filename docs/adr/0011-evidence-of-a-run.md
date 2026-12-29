@@ -73,9 +73,17 @@ switches it on, because the data then leaves the platform. Without it, a diagnos
 - **Test runs** are sent since [#156](https://github.com/Rajnish-J/ADLC/issues/156): the results always, and the output,
   new log lines and browser errors only with extended capture. The question before the first test command says which, and
   comes again when that changes. At most 500 tests of one run are sent as events, and those that failed come first.
+- **Reading output** has a permission of its own since [#158](https://github.com/Rajnish-J/ADLC/issues/158):
+  `evidence.read`, for developers and above. A diagnosis and the error of a test quote output, so a viewer gets neither:
+  only which tests failed, and that there was a session.
+- **A failure can be compared without its text:** the extension sends the signature of a failure also with basic capture.
+  It is a hash of the text without secrets, numbers and paths.
+- **What a coding agent gets from its own computer** has no secrets either. The errors in the answer of `adlc_run_tests`
+  went through the same redaction as what is sent.
 
 Still to come: what a coding agent does is not sent yet ([#172](https://github.com/Rajnish-J/ADLC/issues/172), with the
-notice and the pause in VS Code), no endpoint gives out long content ([#173](https://github.com/Rajnish-J/ADLC/issues/173) adds it, for developers and above).
+notice and the pause in VS Code), and only the evidence of a diagnosis can be read in full. The rest of the long content
+follows with [#173](https://github.com/Rajnish-J/ADLC/issues/173).
 
 ## Consequences
 

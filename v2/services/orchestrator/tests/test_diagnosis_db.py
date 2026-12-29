@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pytest
 from fake_provider import Provider, fake_provider
-from live_runs import Project, process, project_in
+from live_runs import WINDOW, Project, Reports, process, project_in
 from sqlalchemy import insert, select
 from test_evidence_db import SPEC, contents, refusal, send
 from test_gate_evaluator import reply
@@ -23,6 +23,7 @@ from app.diagnosis.model import Material
 from app.diagnosis.service import Diagnoser
 from app.diagnosis.store import (
     NewSession,
+    TestReport,
     database_time,
     find_session,
     load_material,
@@ -48,8 +49,10 @@ def client(provider: Provider) -> AiClient | None:
 
 
 @asynccontextmanager
-async def diagnosing(runner: Runner, ai: AiClient | None = None) -> AsyncIterator[Diagnoser]:
-    found = Diagnoser(runner.engine, runner.locks, ai)
+async def diagnosing(
+    runner: Runner, ai: AiClient | None = None, reports: Reports | None = None
+) -> AsyncIterator[Diagnoser]:
+    found = Diagnoser(runner.engine, runner.locks, ai, reports)
     try:
         yield found
     finally:
@@ -123,7 +126,7 @@ def test_a_failed_test_run_is_collected_and_diagnosed(database: str) -> None:
         async with project_in(database) as project, process(database) as runner, diagnosing(runner) as diagnoser:
             run_id = await project.start(runner, SPEC)
             test_run_id = await failed_tests(project, run_id)
-            asked = NewSession(run_id, "tests_failed", "work", test_run_id, project.user_id)
+            asked = NewSession(run_id, "tests_failed", "work-1", test_run_id, project.user_id)
             session_id = await diagnoser.request(asked)
             await diagnoser.idle()
 
@@ -160,7 +163,7 @@ def test_a_session_without_a_test_run_uses_what_the_step_left(database: str) -> 
             await project.execute("UPDATE run_steps SET started_at = now() - interval '1 minute'")
             await project.execute("UPDATE runs SET started_at = now() - interval '1 minute'")
             await failed_tests(project, run_id)
-            for step_id in ("work", None):
+            for step_id in ("work-1", None):
                 session_id = await diagnoser.request(NewSession(run_id, "person", step_id))
                 await diagnoser.idle()
                 material = await collected(project, session_id)
@@ -350,5 +353,124 @@ def test_a_session_changes_only_from_the_status_that_is_expected(database: str) 
             async with project.engine.begin() as connection:
                 assert await set_status(connection, session_id, "resolved", only_from=("diagnosed",)) is False
                 assert await set_status(connection, session_id, "diagnosed") is True
+
+    asyncio.run(scenario())
+
+
+def report_of(run_id: str, time: datetime, **values: Any) -> TestReport:
+    about = {
+        "step_id": "work-1",
+        "runner": "vitest",
+        "name": "Unit tests",
+        "command": "npm test",
+        "commit_sha": None,
+        "tree_hash": "a" * 40,
+        "passed": 1,
+        "failed": 1,
+        "skipped": 0,
+        "broken": 0,
+        "exit_code": 1,
+        "problem": None,
+        "is_healthy": None,
+        "started_at": time,
+        "finished_at": time,
+    }
+    result = {"name": "pays", "file": "a.test.ts", "line": 3, "status": "failed", "duration_ms": 5, "retries": 0}
+    texts = {"error": f"{POOL}", "stack": None, "signature": "0123456789abcdef"}
+    passed = {**result, "name": "fine", "status": "passed", "error": None, "stack": None, "signature": None}
+    return TestReport(str(uuid4()), run_id, {**about, **values}, [passed, {**result, **texts}])
+
+
+def test_a_failed_test_run_opens_one_session_however_often_it_is_sent(database: str) -> None:
+    async def scenario() -> None:
+        reports = Reports()
+        async with (
+            project_in(database) as project,
+            process(database) as runner,
+            diagnosing(runner, reports=reports) as diagnoser,
+        ):
+            run_id = await project.start(runner, SPEC)
+            async with project.engine.connect() as connection:
+                now = await database_time(connection)
+            report = report_of(run_id, now)
+            session_id = await diagnoser.report(project.user_id, WINDOW, 30, report)
+            await diagnoser.idle()
+            assert session_id is not None
+            assert await diagnoser.report(project.user_id, WINDOW, 30, report) == session_id
+
+            [test_run] = await rows(project, test_runs)
+            assert (test_run["command"], test_run["failed"]) == ("npm test", 1)
+            assert 29 < (test_run["expires_at"] - now).total_seconds() / 86_400 < 31
+            assert [row["seq"] for row in await rows(project, test_results)] == [0, 1]
+            [session] = await rows(project, debug_sessions)
+            assert (session["trigger"], session["step_id"]) == ("tests_failed", "work-1")
+            assert session["status"] == "diagnosed"
+            assert [(change.action, change.debug_session_id) for change in reports.sent if change.debug_session_id] == [
+                ("opened", session_id),
+                ("diagnosed", session_id),
+            ]
+            assert (await rows(project, diagnoses))[0]["causes"][0]["title"] == "The database has no free connection"
+
+            # The same id for another run is a mistake, and another window may not send.
+            other = await project.start(runner, SPEC)
+            moved = TestReport(report.id, other, report.values, [])
+            assert await refusal(diagnoser.report(project.user_id, WINDOW, 30, moved)) == (409, "other_run")
+            again = report_of(run_id, now)
+            assert await refusal(diagnoser.report(project.user_id, "window-5678", 30, again)) == (409, "other_window")
+            await delete_evidence(project.engine, run_id)
+            assert await refusal(diagnoser.report(project.user_id, WINDOW, 30, again)) == (409, "evidence_deleted")
+
+    asyncio.run(scenario())
+
+
+def test_only_tests_that_passed_open_no_session(database: str) -> None:
+    async def scenario() -> None:
+        async with project_in(database) as project, process(database) as runner, diagnosing(runner) as diagnoser:
+            run_id = await project.start(runner, SPEC)
+            async with project.engine.connect() as connection:
+                now = await database_time(connection)
+            good = {"failed": 0, "exit_code": 0, "command": None}
+            fine = TestReport(str(uuid4()), run_id, report_of(run_id, now, **good).values, [])
+            assert await diagnoser.report(project.user_id, WINDOW, 30, fine) is None
+            [test_run] = await rows(project, test_runs)
+            assert test_run["expires_at"] is None
+            for bad in ({"passed": 0}, {"exit_code": 1}, {"broken": 1}, {"problem": "There is no report."}):
+                report = report_of(run_id, now, **{**good, **bad})
+                assert await diagnoser.report(project.user_id, WINDOW, 30, report) is not None
+            await diagnoser.idle()
+
+    asyncio.run(scenario())
+
+
+def test_a_person_rates_and_closes(database: str) -> None:
+    async def scenario() -> None:
+        async with project_in(database) as project, process(database) as runner, diagnosing(runner) as diagnoser:
+            run_id = await project.start(runner, SPEC)
+            test_run_id = await failed_tests(project, run_id)
+            session_id = await diagnoser.request(NewSession(run_id, "person", test_run_id=test_run_id))
+            await diagnoser.idle()
+            [diagnosis] = await rows(project, diagnoses)
+            me = project.user_id
+            await diagnoser.rate(session_id, diagnosis["id"], me, "right", 0)
+            [diagnosis] = await rows(project, diagnoses)
+            assert (diagnosis["verdict"], diagnosis["right_cause"], diagnosis["rated_by"]) == ("right", 0, me)
+            await diagnoser.rate(session_id, diagnosis["id"], me, None, None)
+            [diagnosis] = await rows(project, diagnoses)
+            assert (diagnosis["verdict"], diagnosis["rated_by"], diagnosis["rated_at"]) == (None, None, None)
+            too_many = diagnoser.rate(session_id, diagnosis["id"], me, "right", 99)
+            assert await refusal(too_many) == (400, "invalid_request")
+            assert await refusal(diagnoser.rate(session_id, str(uuid4()), me, "wrong", None)) == (404, "not_found")
+
+            await diagnoser.close_one(session_id, me, "resolved", "Released the client.")
+            [session] = await rows(project, debug_sessions)
+            assert (session["status"], session["closed_by"], session["resolution"]) == (
+                "resolved",
+                me,
+                "Released the client.",
+            )
+            again = diagnoser.close_one(session_id, me, "dismissed", None)
+            assert await refusal(again) == (409, "session_closed")
+            unknown = NewSession(run_id, "person", test_run_id=str(uuid4()))
+            assert await refusal(diagnoser.request(unknown)) == (404, "not_found")
 
     asyncio.run(scenario())

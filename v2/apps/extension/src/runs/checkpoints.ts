@@ -3,7 +3,7 @@
 import type { HarnessAssignment } from '@adlc/contracts'
 import { TEXT_MAX, type CompletedStep } from '../mcp/tools.js'
 import { pause } from '../platform/liveEvents.js'
-import { fileText, memoryFile, resultFile, stepFile, type PreparedFile } from './brief.js'
+import { diagnosisFile, fileText, memoryFile, resultFile, stepFile, type PreparedFile } from './brief.js'
 import type { WorkFolder } from './folder.js'
 import { ignoreRunsFolder } from './material.js'
 import { StepRefused, type RunSession } from './session.js'
@@ -41,7 +41,10 @@ export class StepFiles {
   private readonly stop = new AbortController()
 
   constructor(
-    private readonly session: Pick<RunSession, 'runId' | 'next' | 'submitPlan' | 'complete' | 'memoryFor'>,
+    private readonly session: Pick<
+      RunSession,
+      'runId' | 'next' | 'submitPlan' | 'complete' | 'memoryFor' | 'diagnosisFor'
+    >,
     private readonly harness: string,
     private readonly folder: WorkFolder,
     /** A step came after the harness had probably stopped reading. */
@@ -85,14 +88,28 @@ export class StepFiles {
 
   /** What a harness with tools would ask for. Without an answer of the platform, the step comes without it. */
   private async prepare(assignment: HarnessAssignment): Promise<PreparedFile[]> {
+    const { runId } = this.session
+    const memory = this.prepareFile(
+      this.session.memoryFor(assignment),
+      memoryFile(runId, assignment.id),
+      'what the team wrote down that may matter for this task. Read what fits.',
+    )
+    const diagnosis = this.prepareFile(
+      this.session.diagnosisFor(assignment),
+      diagnosisFile(runId, assignment.id),
+      'why the tests of this run failed the last time, with the evidence. It may be solved already.',
+    )
+    return (await Promise.all([memory, diagnosis])).filter((file) => file !== null)
+  }
+
+  private async prepareFile(asked: Promise<string | null>, path: string, about: string): Promise<PreparedFile | null> {
     try {
-      const memory = await this.session.memoryFor(assignment)
-      if (memory === null || this.stop.signal.aborted) return []
-      const path = memoryFile(this.session.runId, assignment.id)
-      await this.folder.write(path, `${memory}\n`)
-      return [{ path, about: 'what the team wrote down that may matter for this task. Read what fits.' }]
+      const text = await asked
+      if (text === null || this.stop.signal.aborted) return null
+      await this.folder.write(path, `${text}\n`)
+      return { path, about }
     } catch {
-      return []
+      return null
     }
   }
 

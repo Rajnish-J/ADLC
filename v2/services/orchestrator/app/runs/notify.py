@@ -20,11 +20,13 @@ MAX_WAITING = 1_000
 
 @dataclass(frozen=True)
 class Change:
-    """What RunChangedInputSchema in packages/contracts/src/runs.ts holds. With a step id, that step changed."""
+    """What RunChangedInputSchema in packages/contracts/src/runs.ts holds. With a step id, that step changed. With
+    the id of a debug session, that session did."""
 
     run_id: str
     action: str
     step_id: str | None = None
+    debug_session_id: str | None = None
 
 
 class Notifier:
@@ -48,7 +50,11 @@ class Notifier:
         async with httpx2.AsyncClient(timeout=TIMEOUT_SECONDS, headers=self._headers) as client:
             while True:
                 change = await self._waiting.get()
-                body = {"action": change.action, **({"stepId": change.step_id} if change.step_id else {})}
+                body = {"action": change.action}
+                if change.step_id:
+                    body["stepId"] = change.step_id
+                if change.debug_session_id:
+                    body["debugSessionId"] = change.debug_session_id
                 try:
                     response = await client.post(f"{self._url}/internal/runs/{change.run_id}/changed", json=body)
                     if response.status_code != 204:

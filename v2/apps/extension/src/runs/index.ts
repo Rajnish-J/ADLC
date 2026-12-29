@@ -4,7 +4,7 @@ import { RunClientIdSchema } from '@adlc/contracts'
 import * as vscode from 'vscode'
 import manifest from '../../package.json' with { type: 'json' }
 import { COMMANDS } from '../commands.js'
-import { registerTests } from '../debug/index.js'
+import { registerTests, withNotice } from '../debug/index.js'
 import type { TestDesk } from '../debug/desk.js'
 import type { TestPlace } from '../debug/testRun.js'
 import { gitPath } from '../discovery/branch.js'
@@ -57,6 +57,7 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
       () => connection.webUrl,
     ),
     version: manifest.version,
+    runTests: (input) => withNotice(tests.desk, input),
     place,
     isFocused: () => vscode.window.state.focused,
     state: () => connection.state,

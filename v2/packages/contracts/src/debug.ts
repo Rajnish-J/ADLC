@@ -3,7 +3,8 @@
 // deleted at its end date.
 import { isPlainText, looksSecret } from '@adlc/core'
 import { z } from 'zod'
-import { TestResultSchema } from './evidence.js'
+import { ArtifactKindSchema, EvidenceContentSchema, TestResultSchema } from './evidence.js'
+import { RunClientIdSchema, RunStatusSchema } from './runs.js'
 
 // How a project tests itself.
 
@@ -273,3 +274,165 @@ export type Diagnosis = z.infer<typeof DiagnosisSchema>
 export function citesEvidence(cause: Pick<Cause, 'evidence'>, timeline: Pick<EvidenceRef, 'number'>[]): boolean {
   return cause.evidence.length > 0 && cause.evidence.every((cited) => timeline.some(({ number }) => number === cited))
 }
+
+// Requests and answers.
+
+/** How many tests of one run are kept, those that failed first. */
+export const TEST_RESULTS_MAX = 2_000
+const ERROR_MAX = 10_000
+const STACK_MAX = 20_000
+
+const plain = (max: number) => z.string().max(max).refine(isPlainText, 'Not text.')
+const count = z.int().nonnegative().max(2_147_483_647)
+
+const ReportedTestSchema = z.strictObject({
+  name: plain(1_000).nullable(),
+  file: plain(1_000).nullable(),
+  line: z.int().positive().max(2_147_483_647).nullable(),
+  status: TestResultSchema,
+  durationMs: count.nullable(),
+  retries: count,
+  /** Only when the project records output. */
+  error: plain(ERROR_MAX).min(1).optional(),
+  /** Only when the project records output. */
+  stack: plain(STACK_MAX).min(1).optional(),
+  /** From `failureSignature` in @adlc/core. Sent also when the error itself may not be. */
+  signature: z
+    .string()
+    .regex(/^[0-9a-f]{16}$/)
+    .optional(),
+})
+
+/**
+ * The body of POST /projects/:key/runs/:id/test-runs, from the window that claimed the run. Send the evidence of the test
+ * run first: when tests failed, the diagnosis starts at once.
+ */
+export const TestReportSchema = z.strictObject({
+  clientId: RunClientIdSchema,
+  /** Made by the sender. Sent again, it changes nothing. */
+  id: z.uuid(),
+  stepId: plain(200).min(1).optional(),
+  runner: TestRunnerSchema,
+  name: line(100),
+  /** Only when the project records command lines. */
+  command: plain(10_000).min(1).optional(),
+  commitSha: z
+    .string()
+    .regex(/^[0-9a-f]{40,64}$/)
+    .nullable(),
+  treeHash: z
+    .string()
+    .regex(/^[0-9a-f]{40,64}$/)
+    .nullable(),
+  /** Of all tests, also of those that are not in `results`. */
+  counts: z.strictObject({ passed: count, failed: count, skipped: count, broken: count }),
+  exitCode: z.int().min(-2_147_483_648).max(2_147_483_647).nullable(),
+  problem: plain(1_000).min(1).nullable(),
+  isHealthy: z.boolean().nullable(),
+  startedAt: z.iso.datetime(),
+  finishedAt: z.iso.datetime(),
+  results: z.array(ReportedTestSchema).max(TEST_RESULTS_MAX),
+})
+export type TestReport = z.infer<typeof TestReportSchema>
+
+/** The answer of POST /projects/:key/runs/:id/test-runs. */
+export const TestReportReceiptSchema = z.object({
+  testRun: TestRunSchema,
+  /** The session that looks for the cause. Null when the tests passed. */
+  sessionId: z.uuid().nullable(),
+})
+export type TestReportReceipt = z.infer<typeof TestReportReceiptSchema>
+
+/** The query of GET /projects/:key/debug/sessions. The newest come first. */
+export const DebugSessionListQuerySchema = z.object({
+  runId: z.uuid().optional(),
+  status: DebugSessionStatusSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  /** The id of the last session of the page before. */
+  before: z.uuid().optional(),
+})
+export type DebugSessionListQuery = z.infer<typeof DebugSessionListQuerySchema>
+
+/** What a session is about, for a list and for the top of its page. */
+export const DebugSessionSummarySchema = z.object({
+  session: DebugSessionSchema,
+  run: z.object({ workflowName: z.string(), status: RunStatusSchema }),
+  /** Null when the run has none. */
+  story: z.object({ key: z.string(), title: z.string() }).nullable(),
+  testRun: TestRunSchema.nullable(),
+  /** The first test that failed. */
+  failure: z.object({ name: z.string().nullable(), file: z.string().nullable() }).nullable(),
+  /** The most likely cause of the latest diagnosis. Null without one, or when the person may not read output. */
+  cause: CauseSchema.pick({ title: true, confidence: true }).nullable(),
+})
+export type DebugSessionSummary = z.infer<typeof DebugSessionSummarySchema>
+
+export const DebugSessionListSchema = z.object({
+  sessions: z.array(DebugSessionSummarySchema),
+  /** Pass it as `before` for the next page. Null on the last one. */
+  nextCursor: z.uuid().nullable(),
+})
+export type DebugSessionList = z.infer<typeof DebugSessionListSchema>
+
+/** The answer of GET /projects/:key/debug/sessions/:id. */
+export const DebugSessionDetailSchema = DebugSessionSummarySchema.extend({
+  /** At most 100, in the order of the report. */
+  failures: z.array(TestCaseSchema),
+  /**
+   * The latest one first. Empty while the first is being made, when the evidence was deleted, and for a person who may not
+   * read output: a diagnosis quotes it.
+   */
+  diagnoses: z.array(DiagnosisSchema),
+  /** Whether the person may read output, logs and what quotes them. */
+  canReadOutput: z.boolean(),
+  /** Whether the person may ask again, rate and close. */
+  canWork: z.boolean(),
+})
+export type DebugSessionDetail = z.infer<typeof DebugSessionDetailSchema>
+
+/** The body of POST /projects/:key/debug/sessions. */
+export const StartDebugSessionInputSchema = z.strictObject({
+  runId: z.uuid(),
+  stepId: plain(200).min(1).optional(),
+  /** Without it, the evidence of the step or of the whole run is looked at. */
+  testRunId: z.uuid().optional(),
+  /** `agent`: the coding agent asked, not the person. */
+  trigger: z.enum(['person', 'agent']).default('person'),
+})
+export type StartDebugSessionInput = z.infer<typeof StartDebugSessionInputSchema>
+
+/** The body of POST /projects/:key/debug/sessions/:id/rating. */
+export const RateDiagnosisInputSchema = z
+  .strictObject({
+    diagnosisId: z.uuid(),
+    /** Null takes the rating back. */
+    verdict: DiagnosisVerdictSchema.nullable(),
+    /** Which cause it was, counted from 0. */
+    rightCause: amount.max(100).optional(),
+  })
+  .refine(({ verdict, rightCause }) => (verdict === 'right') === (rightCause !== undefined), {
+    path: ['rightCause'],
+    message: 'Say which cause was the right one.',
+  })
+export type RateDiagnosisInput = z.infer<typeof RateDiagnosisInputSchema>
+
+/** The body of POST /projects/:key/debug/sessions/:id/close. */
+export const CloseDebugSessionInputSchema = z.strictObject({
+  status: z.enum(['resolved', 'dismissed']),
+  /** What solved it. */
+  resolution: plain(2_000).trim().min(1).optional(),
+})
+export type CloseDebugSessionInput = z.infer<typeof CloseDebugSessionInputSchema>
+
+/** The answer of GET /projects/:key/debug/sessions/:id/evidence/:number: one piece of evidence in full. */
+export const EvidenceDetailSchema = z.object({
+  evidence: EvidenceRefSchema,
+  /** Null when there is no more than the line in `evidence`, or when it was deleted. */
+  content: z.string().nullable(),
+  kind: ArtifactKindSchema.nullable(),
+  /** What the event says about its content. Null without content. */
+  status: EvidenceContentSchema.shape.status.nullable(),
+  /** Whether the middle was left out when it was recorded. */
+  truncated: z.boolean(),
+})
+export type EvidenceDetail = z.infer<typeof EvidenceDetailSchema>

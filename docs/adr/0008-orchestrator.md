@@ -92,6 +92,13 @@ Added with [#157](https://github.com/Rajnish-J/ADLC/issues/157), in `diagnosis/`
   a cause and the model says nothing about its evidence, that cause stays in the list. A text in a log can therefore make
   the model say something wrong, but cannot hide such a cause or invent evidence.
 
+- **Who asks** ([#158](https://github.com/Rajnish-J/ADLC/issues/158)): a test run that did not pass opens a session by
+  itself. The window sends the evidence first and the results of the tests after it, so that the diagnosis finds
+  everything. A person or a coding agent can also ask. The orchestrator tells the gateway when a diagnosis is there.
+- **A coding agent gets the `debug` tools** in the execute phase of a step, when the project says how it is tested. No tool
+  waits longer than 45 seconds, because Codex allows a minute: the agent then asks again and hears the same tests.
+  An agent with step files finds the latest diagnosis in a file next to its step.
+
 **Measured** on 44 prepared failures with a known cause (`tests/measure_diagnosis.py`), with the rules alone:
 
 | Failures | True cause first | Among the first three |

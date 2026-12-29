@@ -79,6 +79,18 @@ export const RepoChangedEventSchema = z.object({
   actorId: z.uuid().nullable(),
 })
 
+/** A debug session of a run changed: it was opened, diagnosed, rated or closed. */
+export const DebugChangedEventSchema = z.object({
+  type: z.literal('debug.changed'),
+  projectKey: z.string().regex(PROJECT_KEY_PATTERN),
+  runId: z.uuid(),
+  sessionId: z.uuid(),
+  /** What happened, for example diagnosed. */
+  action: z.string().min(1),
+  /** Null when the platform did it. */
+  actorId: z.uuid().nullable(),
+})
+
 /** Everything the stream sends. The tasks that add endpoints add their events here. */
 export const PlatformEventSchema = z.discriminatedUnion('type', [
   ReadyEventSchema,
@@ -88,6 +100,7 @@ export const PlatformEventSchema = z.discriminatedUnion('type', [
   RunChangedEventSchema,
   StepChangedEventSchema,
   RepoChangedEventSchema,
+  DebugChangedEventSchema,
 ])
 export type PlatformEvent = z.infer<typeof PlatformEventSchema>
 

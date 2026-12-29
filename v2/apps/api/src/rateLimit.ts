@@ -22,6 +22,10 @@ export const ROUTE_LIMITS = {
   runs: { max: 30, seconds: 10 * MINUTE },
   /** A batch of evidence is up to 2 MB of text to search for secrets and to store. */
   evidence: { max: 60, seconds: MINUTE },
+  /** A test run has up to 2 MB of errors, and the AI provider may look for the cause of those that failed. */
+  testRuns: { max: 60, seconds: 10 * MINUTE },
+  /** The AI provider looks for the cause of a failure. */
+  diagnosis: { max: 30, seconds: 10 * MINUTE },
   /** The AI provider makes a vector of the text. */
   memory: { max: 60, seconds: MINUTE },
 } as const satisfies Record<string, Limit>

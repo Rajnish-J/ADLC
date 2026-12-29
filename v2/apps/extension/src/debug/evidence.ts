@@ -121,21 +121,29 @@ export interface SendOptions {
   retryMs?: readonly number[]
 }
 
-/** Sends evidence of a run without its secrets. A platform that is away is asked again, and takes nothing twice. */
-export async function sendEvidence(items: readonly EvidenceItem[], options: SendOptions): Promise<void> {
-  const { call, projectKey, runId, clientId, secrets, signal, retryMs = RETRY_MS } = options
-  let { capture } = options
-  const send = async (batch: EvidenceItem[]): Promise<EvidenceReceipt> => {
-    for (let tries = 0; ; tries++) {
-      try {
-        return await call((client) => client.sendEvidence(projectKey, runId, { clientId, items: batch }))
-      } catch (error) {
-        const isAway = error instanceof PlatformError && error.failure === 'unreachable'
-        if (!isAway || tries >= retryMs.length || signal.aborted) throw error
-        await pause(retryMs[tries]!, signal)
-      }
+/** Asks a platform that is away again, a few times. */
+export async function whileAway<T>(
+  ask: () => Promise<T>,
+  signal: AbortSignal,
+  retryMs: readonly number[] = RETRY_MS,
+): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await ask()
+    } catch (error) {
+      const isAway = error instanceof PlatformError && error.failure === 'unreachable'
+      if (!isAway || tries >= retryMs.length || signal.aborted) throw error
+      await pause(retryMs[tries]!, signal)
     }
   }
+}
+
+/** Sends evidence of a run without its secrets. A platform that is away is asked again, and takes nothing twice. */
+export async function sendEvidence(items: readonly EvidenceItem[], options: SendOptions): Promise<void> {
+  const { call, projectKey, runId, clientId, secrets, signal, retryMs } = options
+  let { capture } = options
+  const send = (items: EvidenceItem[]): Promise<EvidenceReceipt> =>
+    whileAway(() => call((client) => client.sendEvidence(projectKey, runId, { clientId, items })), signal, retryMs)
   for (const batch of batches(readyToSend(items, secrets))) {
     const now = [...allowed(batch, capture)]
     if (now.length === 0) continue

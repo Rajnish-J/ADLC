@@ -90,7 +90,7 @@ class Runtime:
             engine = get_engine()
             hooks = self._hooks or (lambda run_id: HarnessHooks(engine, run_id, self._policy, self._ai))
             runner = Runner(engine, saver, locks, notifier, hooks)
-            diagnoser = Diagnoser(engine, locks, self._ai)
+            diagnoser = Diagnoser(engine, locks, self._ai, notifier)
             background = [
                 asyncio.create_task(notifier.deliver()),
                 asyncio.create_task(sweep_forever(runner, self._sweep_interval, diagnoser)),

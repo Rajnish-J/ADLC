@@ -6,6 +6,7 @@ import { FakeRun, uuid, type FakeStep } from '../testing/runs.js'
 import { parseResult, StepFiles } from './checkpoints.js'
 import { WorkFolder } from './folder.js'
 import { RunSession, type SessionClient } from './session.js'
+import type { DebugActions } from '../mcp/tools.js'
 
 const WINDOW = 'window-0001'
 const RUN = `.adlc/runs/${uuid(1)}`
@@ -31,6 +32,7 @@ function setUp(steps: FakeStep[], lateMs = 60_000) {
   const problem = { submit: null as Error | null, memory: null as Error | null }
   const found: { item: { title: string; kind: string; scope: string; content: string } }[] = []
   const searched: string[] = []
+  const failed = { diagnosis: null as string | null }
   const client: Partial<SessionClient> = {
     run: async () => fake.detail(),
     nextAssignment: async (_key, _run, { clientId, harness }) => fake.next(clientId, harness),
@@ -60,13 +62,14 @@ function setUp(steps: FakeStep[], lateMs = 60_000) {
       ended: nothing,
       closed: nothing,
     },
+    debug: { latestDiagnosis: async () => failed.diagnosis } as DebugActions,
     times: { waitMs: 10, pollMs: 5 },
   })
   const onLate = vi.fn()
   const files = new StepFiles(session, 'cline', new WorkFolder(folder.root), onLate, 10, lateMs)
   open.push(session, files)
   const nextSays = (text: string) => vi.waitFor(async () => expect(await folder.read(NEXT)).toContain(text))
-  return { fake, files, onLate, problem, nextSays, found, searched }
+  return { fake, files, onLate, problem, nextSays, found, searched, failed }
 }
 
 it('gives the steps in a file and takes the results from files', async () => {
@@ -101,6 +104,19 @@ it('puts what the team knows next to the step', async () => {
   await nextSays(path)
   expect(await folder.read(path)).toBe('## Cache\n\ndecision, project memory\n\nUse it.\n')
   expect(searched).toEqual(['Fix the login.'])
+})
+
+it('puts the cause of failed tests next to the step, when the step needs it', async () => {
+  const { files, nextSays, failed } = setUp([{ harness: 'cline', toolGroups: ['run', 'debug'] }])
+  failed.diagnosis = '# Why it failed'
+  void files.run()
+  const path = `${RUN}/${uuid(100)}/diagnosis.md`
+  await nextSays(path)
+  expect(await folder.read(path)).toBe('# Why it failed\n')
+  const other = setUp([{ harness: 'cline' }])
+  other.failed.diagnosis = '# Why it failed'
+  void other.files.run()
+  await vi.waitFor(async () => expect(await folder.read(NEXT)).not.toContain('diagnosis.md'))
 })
 
 it.each([

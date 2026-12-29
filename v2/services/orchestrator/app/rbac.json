@@ -161,6 +161,13 @@
       "developer": "yes",
       "viewer": "no"
     },
+    "evidence.read": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "yes",
+      "viewer": "no"
+    },
     "evidence.delete": {
       "org_admin": "yes",
       "owner": "yes",

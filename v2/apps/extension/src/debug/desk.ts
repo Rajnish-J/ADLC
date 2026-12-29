@@ -8,12 +8,14 @@ import {
   type TestCommand,
   type TestSettings,
 } from '@adlc/contracts'
+import { redactText } from '@adlc/core'
 import { PlatformError, type PlatformClient } from '../platform/client.js'
 import type { ActiveRunInfo } from '../runs/activeRun.js'
 import { secretValuesIn } from '../runs/evidence.js'
 import type { CallPlatform } from '../runs/material.js'
 import { CommandProblem } from './command.js'
 import { evidenceOf, sendEvidence } from './evidence.js'
+import { reportOf, sendReport, type CleanReport } from './report.js'
 import { runTests, type TestOutcome, type TestPlace, type TestTimes } from './testRun.js'
 
 /** The commands that the person agreed to, in this workspace. */
@@ -35,7 +37,7 @@ export interface CommandQuestion {
 }
 
 export interface DeskDeps {
-  call: CallPlatform<Pick<PlatformClient, 'projects' | 'sendEvidence'>>
+  call: CallPlatform<Pick<PlatformClient, 'projects' | 'sendEvidence' | 'addTestRun'>>
   clientId: () => string
   activeRun: () => (ActiveRunInfo & { stepId?: string }) | null
   /** Null without a trusted folder on this computer. */
@@ -53,6 +55,15 @@ export interface RunTestsInput {
   /** Only these test files. */
   files?: readonly string[]
   signal?: AbortSignal
+}
+
+/** What came out, and what became of it. */
+export interface SentOutcome extends TestOutcome {
+  /** The same without secrets, for the platform and for a coding agent. */
+  report: CleanReport
+  cleanOutput: string
+  /** The session in which the platform looks for the cause. Null when the tests passed, or when it does not know them. */
+  sessionId: string | null
 }
 
 /** Signs that cannot be seen can make a command look like another one. */
@@ -80,7 +91,7 @@ export class TestDesk {
   }
 
   /** Runs a test command. Throws a CommandProblem or a PlatformError when it could not start. */
-  async run(input: RunTestsInput = {}): Promise<TestOutcome> {
+  async run(input: RunTestsInput = {}): Promise<SentOutcome> {
     if (this.current) throw new CommandProblem('Tests are running here already. Wait until they are done.')
     const work = this.work(input)
     this.current = work
@@ -97,7 +108,7 @@ export class TestDesk {
     await this.current?.catch(() => {})
   }
 
-  private async work({ name, files = [], signal }: RunTestsInput): Promise<TestOutcome> {
+  private async work({ name, files = [], signal }: RunTestsInput): Promise<SentOutcome> {
     const { call, clientId, times, retryMs } = this.deps
     const { settings, capture, run } = await this.settings()
     const command = commandWith(settings, name)
@@ -106,20 +117,28 @@ export class TestDesk {
     // Again: a question can stay open for long.
     const place = this.trusted()
     if (stop.aborted) throw new CommandProblem('The tests were not started.')
-    const outcome = await runTests(place, { settings, command, files, signal: stop, ...(times ? { times } : {}) })
+    const tested = await runTests(place, { settings, command, files, signal: stop, ...(times ? { times } : {}) })
+    const secrets = await secretValuesIn(place.folder.root)
+    const outcome: SentOutcome = {
+      ...tested,
+      report: reportOf(tested, secrets, place.folder.root, run.stepId),
+      cleanOutput: redactText(tested.output, secrets) ?? '',
+      sessionId: null,
+    }
     // The window is closing.
     if (this.closed.signal.aborted) return outcome
     try {
-      await sendEvidence(evidenceOf(outcome, run.stepId), {
+      const options = {
         call,
         projectKey: run.projectKey,
         runId: run.runId,
         clientId: clientId(),
         capture,
-        secrets: await secretValuesIn(place.folder.root),
         signal: this.closed.signal,
         ...(retryMs ? { retryMs } : {}),
-      })
+      }
+      await sendEvidence(evidenceOf(outcome, run.stepId), { ...options, secrets })
+      outcome.sessionId = (await sendReport(outcome.report, options)).sessionId
     } catch (error) {
       const why = error instanceof PlatformError ? ` ${error.message}` : ''
       outcome.notes.push(`The results could not be sent to the platform.${why}`)

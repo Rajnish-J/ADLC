@@ -6,7 +6,7 @@ session with a free lock belongs to a process that died, and the sweeper starts 
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -16,16 +16,25 @@ from app.diagnosis.model import Material, Report
 from app.diagnosis.store import (
     OPEN,
     NewSession,
+    TestReport,
     add_session,
+    add_test_run,
+    close_session,
     database_time,
     find_session,
+    has_test_run,
     load_material,
     open_sessions,
+    rate_diagnosis,
     save_report,
+    session_of_test_run,
     set_status,
 )
-from app.errors import conflict, not_found
+from app.errors import HttpError, conflict, not_found
 from app.runs.checkpoints import Locks
+from app.runs.evidence import lock_for_evidence
+from app.runs.notify import Change, Notifier
+from app.runs.store import find_run
 
 logger = logging.getLogger(__name__)
 
@@ -36,19 +45,61 @@ GIVE_UP_AFTER = timedelta(minutes=15)
 
 
 class Diagnoser:
-    def __init__(self, engine: AsyncEngine, locks: Locks, ai: AiClient | None) -> None:
+    def __init__(
+        self, engine: AsyncEngine, locks: Locks, ai: AiClient | None, notifier: Notifier | None = None
+    ) -> None:
         self.engine = engine
         self._locks = locks
         self._ai = ai
+        self._notifier = notifier
         self._room = asyncio.Semaphore(AT_ONCE)
         self._tasks: dict[str, asyncio.Task[None]] = {}
 
     async def request(self, session: NewSession) -> str:
         """Opens a session and starts on it. Gives its id at once."""
         async with self.engine.begin() as connection:
+            run = await find_run(connection, session.run_id, lock=True)
+            if run is None:
+                raise not_found("There is no such run.")
+            if session.test_run_id and not await has_test_run(connection, session.run_id, session.test_run_id):
+                raise not_found("There is no such test run.")
             session_id = await add_session(connection, session)
         self.start(session_id)
         return session_id
+
+    async def report(self, user_id: str, client_id: str, keep_days: int, report: TestReport) -> str | None:
+        """Keeps a test run. When it did not pass, a session about it starts, and this gives its id."""
+        async with self.engine.begin() as connection:
+            now: datetime = await lock_for_evidence(connection, user_id, report.run_id, client_id)
+            if not await add_test_run(connection, report, now + timedelta(days=keep_days)):
+                return await session_of_test_run(connection, report.id)
+            if report.passed:
+                return None
+            step_id = report.values.get("step_id")
+            session = NewSession(report.run_id, "tests_failed", step_id, report.id, user_id)
+            session_id = await add_session(connection, session)
+        self._tell(report.run_id, session_id, "opened")
+        self.start(session_id)
+        return session_id
+
+    async def close_one(self, session_id: str, user_id: str, status: str, resolution: str | None) -> None:
+        async with self.engine.begin() as connection:
+            if await find_session(connection, session_id, lock=True) is None:
+                raise not_found("There is no such debug session.")
+            if not await close_session(connection, session_id, user_id, status, resolution):
+                raise conflict("session_closed", "This debug session is closed.")
+
+    async def rate(
+        self, session_id: str, diagnosis_id: str, user_id: str, verdict: str | None, right_cause: int | None
+    ) -> None:
+        async with self.engine.begin() as connection:
+            if await find_session(connection, session_id, lock=True) is None:
+                raise not_found("There is no such debug session.")
+            result = await rate_diagnosis(connection, session_id, diagnosis_id, user_id, verdict, right_cause)
+        if result == "no_diagnosis":
+            raise not_found("There is no such diagnosis.")
+        if result == "no_cause":
+            raise HttpError(400, "invalid_request", "This diagnosis has no such cause.")
 
     async def again(self, session_id: str) -> None:
         """Another version, for example when there is more evidence now."""
@@ -117,4 +168,10 @@ class Diagnoser:
 
             report = await diagnose(collect, self._ai)
         async with self.engine.begin() as connection:
-            await save_report(connection, session_id, report)
+            is_saved = await save_report(connection, session_id, report)
+        if is_saved:
+            self._tell(session["run_id"], session_id, "diagnosed")
+
+    def _tell(self, run_id: str, session_id: str, action: str) -> None:
+        if self._notifier:
+            self._notifier.send([Change(run_id, action, debug_session_id=session_id)])

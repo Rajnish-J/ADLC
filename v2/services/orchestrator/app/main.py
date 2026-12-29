@@ -17,6 +17,7 @@ from app.catalog.routes import import_router as catalog_import_routes
 from app.catalog.routes import router as catalog_routes
 from app.config import Config, load_config
 from app.db.engine import dispose_engine, init_engine
+from app.diagnosis.routes import router as diagnosis_routes
 from app.errors import HttpError
 from app.harness.routes import router as harness_routes
 from app.runs.routes import router as run_routes
@@ -64,4 +65,5 @@ def create_app(config: Config | None = None) -> FastAPI:
     app.include_router(catalog_import_routes)
     app.include_router(run_routes)
     app.include_router(harness_routes)
+    app.include_router(diagnosis_routes)
     return app

@@ -13,7 +13,14 @@ import {
   type ToolGroup,
 } from '@adlc/contracts'
 import type { Activity } from '../mcp/hooks.js'
-import { limited, toolGroupsOf, type CompletedStep, type MemoryNote, type ToolActions } from '../mcp/tools.js'
+import {
+  limited,
+  toolGroupsOf,
+  type CompletedStep,
+  type DebugActions,
+  type MemoryNote,
+  type ToolActions,
+} from '../mcp/tools.js'
 import { PlatformError, type PlatformClient } from '../platform/client.js'
 import { pause } from '../platform/liveEvents.js'
 import { toolText, type Turn } from './brief.js'
@@ -107,6 +114,8 @@ export interface SessionOptions {
   host: SessionHost
   /** What was seen of a harness. Only Claude Code reports that. */
   activityOf?: (harness: string) => ActivityLog | undefined
+  /** What a harness can do about the tests of the project. Null without a folder to run them in. */
+  debug?: DebugActions
   times?: Partial<SessionTimes>
   /** The step of the harness needs other groups of tools than before. */
   onToolsChanged?: (harness: string) => void
@@ -275,6 +284,12 @@ export class RunSession {
     return this.findMemory(query, PREPARED_ITEMS, 'The web app has the rest, on the Memory page of the project.')
   }
 
+  /** Why something failed in this run, for a harness without tools. Null when nothing did, or when it is solved. */
+  async diagnosisFor({ toolGroups }: Pick<HarnessAssignment, 'toolGroups'>): Promise<string | null> {
+    if (!toolGroupsOf(toolGroups).includes('debug')) return null
+    return (await this.options.debug?.latestDiagnosis()) ?? null
+  }
+
   /** What the tools of one harness do. */
   toolsFor(harness: string): ToolActions {
     const { projectKey, call, run } = this.options
@@ -295,7 +310,19 @@ export class RunSession {
         await call((client) => client.addMemory(projectKey, memoryOf(note, run)))
         return 'The team will see it after it is checked, if that is needed.'
       },
+      runTests: (input, signal) => this.tests(harness).runTests(input, signal),
+      diagnoseFailure: (sessionId, signal) => this.tests(harness).diagnoseFailure(sessionId, signal),
+      failureTimeline: (sessionId) => this.tests(harness).failureTimeline(sessionId),
+      getEvidence: (number, sessionId) => this.tests(harness).getEvidence(number, sessionId),
     }
+  }
+
+  /** A harness that works with the tests is at work, also when it is long until it hands something in. */
+  private tests(harness: string): DebugActions {
+    this.heard(harness)
+    const { debug } = this.options
+    if (!debug) throw new StepRefused('Tests cannot be run in this window.')
+    return debug
   }
 
   private async findMemory(query: string, limit: number, howToGetMore: string): Promise<string | null> {

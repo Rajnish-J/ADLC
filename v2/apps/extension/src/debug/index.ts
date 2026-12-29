@@ -3,8 +3,8 @@ import * as vscode from 'vscode'
 import { COMMANDS } from '../commands.js'
 import { PlatformError } from '../platform/client.js'
 import { CommandProblem } from './command.js'
-import { TestDesk, type CommandQuestion, type DeskDeps, type RunTestsInput } from './desk.js'
-import type { TestOutcome } from './testRun.js'
+import { TestDesk, type CommandQuestion, type DeskDeps, type RunTestsInput, type SentOutcome } from './desk.js'
+import { summaryOf } from './summary.js'
 
 const RUN = 'Run'
 
@@ -27,26 +27,8 @@ export async function confirmCommand(question: CommandQuestion): Promise<boolean
   return (await vscode.window.showWarningMessage(`Run the tests "${name}"?`, options, RUN)) === RUN
 }
 
-/** One line about a test run. */
-export function summaryOf({
-  name,
-  counts,
-  passed,
-  problem,
-}: Pick<TestOutcome, 'name' | 'counts' | 'passed' | 'problem'>) {
-  const { failed, broken, skipped } = counts
-  const all = counts.passed + failed
-  const parts: string[] = []
-  if (failed > 0) parts.push(`${failed} of ${all} tests failed.`)
-  if (broken > 0) parts.push(`${broken} ${broken === 1 ? 'file' : 'files'} could not be loaded.`)
-  if (problem) parts.push(problem)
-  if (passed) parts.push(`All ${all} tests passed${skipped > 0 ? `, ${skipped} skipped` : ''}.`)
-  // The exit code of a run whose tests failed says nothing more.
-  return `${name}: ${parts.join(' ') || 'The tests did not pass.'}`
-}
-
 /** Runs tests with a notice in which the person can stop them. */
-export function withNotice(desk: TestDesk, input: RunTestsInput = {}): Promise<TestOutcome> {
+export function withNotice(desk: TestDesk, input: RunTestsInput = {}): Promise<SentOutcome> {
   const options = { location: vscode.ProgressLocation.Notification, title: 'Running tests', cancellable: true }
   return Promise.resolve(
     vscode.window.withProgress(options, async (_progress, token) => {

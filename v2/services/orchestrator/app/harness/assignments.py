@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.ai.client import AiClient
-from app.db.tables import harness_windows, run_steps, runs, step_assignments
+from app.db.tables import harness_windows, projects, run_steps, runs, step_assignments
 from app.errors import HttpError, conflict, not_found
 from app.gates.evaluator import GateEvaluator
 from app.gates.policy import DEFAULT_POLICY, GatePolicy
@@ -57,6 +57,7 @@ class HarnessHooks:
                     "skills": list(request.skills),
                     "task": request.task,
                     "approvedPlan": request.approved_plan,
+                    **await _tool_groups(connection, run["project_id"], request.phase),
                 },
             }
             once = ["run_id", "step_id", "phase"]
@@ -67,6 +68,15 @@ class HarnessHooks:
     async def evaluate_gate(self, request: GateRequest) -> Verdict:
         """Has the AI judge the output, by the policy of the stage (app/gates/policy.py)."""
         return await self.gate.evaluate(request)
+
+
+async def _tool_groups(connection: AsyncConnection, project_id: str, phase: str) -> dict[str, list[str]]:
+    """The step gets the tools for tests when the project says how it is tested. Otherwise the default ones do."""
+    query = select(projects.c.settings).where(projects.c.id == project_id)
+    settings = (await connection.execute(query)).scalar_one_or_none()
+    testing = settings.get("testing") if isinstance(settings, dict) else None
+    has_tests = isinstance(testing, dict) and bool(testing.get("commands"))
+    return {"toolGroups": ["run", "memory", "debug"]} if has_tests and phase == "execute" else {}
 
 
 async def _claimed_run(connection: AsyncConnection, user_id: str, run_id: str, client_id: str) -> RowMapping:

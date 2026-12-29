@@ -131,6 +131,8 @@ it('limits the expensive routes', async () => {
   expect(limited.sort()).toEqual([
     'chat: POST /api/v1/chat/sessions/:id/approvals',
     'chat: POST /api/v1/chat/sessions/:id/turns',
+    'diagnosis: POST /api/v1/projects/:key/debug/sessions',
+    'diagnosis: POST /api/v1/projects/:key/debug/sessions/:id/diagnose',
     'evidence: POST /api/v1/projects/:key/runs/:id/evidence',
     'git: POST /api/v1/git-connections',
     'git: POST /api/v1/me/github-authorization',
@@ -144,6 +146,7 @@ it('limits the expensive routes', async () => {
     'runs: POST /api/v1/projects/:key/runs',
     `sync: POST ${REPOSITORY}`,
     `sync: POST ${REPOSITORY}/sync`,
+    'testRuns: POST /api/v1/projects/:key/runs/:id/test-runs',
   ])
   await app.close()
 })

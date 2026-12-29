@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeRun } from '../testing/runs.js'
 import { openWindow } from '../testing/session.js'
 import * as vscode from '../testing/vscode.js'
-import { summaryOf } from './index.js'
+import { summaryOf } from './summary.js'
 
 const NODE = JSON.stringify(process.execPath)
 const REPORT = readFileSync(new URL('../../../../tests/reports/vitest.json', import.meta.url), 'utf8')
@@ -142,6 +142,19 @@ describe('what is sent', () => {
     expect(items.at(-1)).toMatchObject({ exitCode: 1, durationMs: expect.any(Number) })
     expect(JSON.stringify(items)).not.toContain('content')
     expect(here.platform.evidence[0]!.clientId).toBe(run.run.clientId)
+
+    const [report] = here.platform.testRuns
+    expect(report).toMatchObject({
+      clientId: run.run.clientId,
+      name: 'Unit tests',
+      counts: { passed: 2, failed: 2, skipped: 1, broken: 1 },
+      exitCode: 1,
+      problem: null,
+    })
+    expect(report!.results.slice(0, 3).map(({ status }) => status)).toEqual(['failed', 'failed', 'failed'])
+    // Two runs can still be compared, without anybody reading the error.
+    expect(report!.results[0]!.signature).toMatch(/^[0-9a-f]{16}$/)
+    expect(JSON.stringify(report)).not.toMatch(/"(error|stack|command)"/)
   })
 
   it('is everything in a project that records it, without the values of the .env file', async () => {
@@ -154,7 +167,10 @@ describe('what is sent', () => {
       command: COMMAND.command,
       content: expect.stringMatching(/^connected with \*\*\*/),
     })
-    const text = JSON.stringify(sent())
+    const [report] = here.platform.testRuns
+    expect(report).toMatchObject({ command: COMMAND.command })
+    expect(report!.results[0]!.error).toBeTruthy()
+    const text = JSON.stringify([sent(), report])
     expect(text).not.toContain('blue-horse-battery')
     expect(text).not.toContain(here.folder.root)
     expect(text).toContain('expected +0 to be 1')

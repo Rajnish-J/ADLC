@@ -25,6 +25,7 @@ from app.db.tables import (
 )
 from app.diagnosis.model import Failure, Log, Material, Note, Piece, Report, Request
 from app.diagnosis.reading import first_line
+from app.errors import conflict
 
 OPEN: tuple[str, ...] = ("collecting", "diagnosing")
 """A session that still waits for its diagnosis."""
@@ -112,6 +113,100 @@ def _piece_json(piece: Piece) -> dict[str, Any]:
     """As EvidenceRefSchema in packages/contracts/src/debug.ts has it."""
     at = piece.at.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z") if piece.at else None
     return {"number": piece.number, "source": piece.source, "at": at, "text": piece.text, "seq": piece.seq}
+
+
+async def close_session(
+    connection: AsyncConnection, session_id: str, user_id: str, status: str, resolution: str | None
+) -> bool:
+    """Gives False when it is closed already."""
+    statement = (
+        update(debug_sessions)
+        .where(debug_sessions.c.id == session_id, debug_sessions.c.status.in_((*OPEN, "diagnosed")))
+        .values(status=status, resolution=resolution, closed_by=user_id, closed_at=func.now(), updated_at=func.now())
+    )
+    return (await connection.execute(statement)).rowcount > 0
+
+
+async def rate_diagnosis(
+    connection: AsyncConnection,
+    session_id: str,
+    diagnosis_id: str,
+    user_id: str,
+    verdict: str | None,
+    right_cause: int | None,
+) -> Literal["rated", "no_diagnosis", "no_cause"]:
+    query = select(diagnoses.c.causes).where(diagnoses.c.id == diagnosis_id, diagnoses.c.session_id == session_id)
+    row = (await connection.execute(query.with_for_update())).one_or_none()
+    if row is None:
+        return "no_diagnosis"
+    if right_cause is not None and right_cause >= len(row.causes):
+        return "no_cause"
+    rated = {"rated_by": user_id, "rated_at": func.now()} if verdict else {"rated_by": None, "rated_at": None}
+    await connection.execute(
+        update(diagnoses)
+        .where(diagnoses.c.id == diagnosis_id)
+        .values(verdict=verdict, right_cause=right_cause, **rated)
+    )
+    return "rated"
+
+
+# Test runs
+
+
+@dataclass(frozen=True)
+class TestReport:
+    """A test run as the gateway sends it. Without `command`, `error` and `stack` when the project records no output."""
+
+    __test__ = False  # Not a test, whatever pytest thinks.
+
+    id: str
+    run_id: str
+    values: dict[str, Any]
+    results: list[dict[str, Any]]
+
+    @property
+    def passed(self) -> bool:
+        """As `testsPassed` in packages/contracts/src/debug.ts: "nothing failed" is not enough."""
+        run = self.values
+        return bool(
+            run["passed"] > 0
+            and run["failed"] == run["broken"] == 0
+            and run["exit_code"] == 0
+            and run["problem"] is None
+        )
+
+    @property
+    def has_text(self) -> bool:
+        return bool(self.values.get("command")) or any(row.get("error") or row.get("stack") for row in self.results)
+
+
+async def add_test_run(connection: AsyncConnection, report: TestReport, expires_at: datetime) -> bool:
+    """Gives False when it is there already. The run must be locked."""
+    known = select(test_runs.c.run_id).where(test_runs.c.id == report.id)
+    run_id = (await connection.execute(known)).scalar_one_or_none()
+    if run_id is not None:
+        if run_id != report.run_id:
+            raise conflict("other_run", "This test run belongs to another run.")
+        return False
+    values = {"id": report.id, "run_id": report.run_id, "expires_at": expires_at if report.has_text else None}
+    await connection.execute(insert(test_runs).values({**report.values, **values}))
+    if report.results:
+        rows = [{**row, "test_run_id": report.id, "seq": seq} for seq, row in enumerate(report.results)]
+        await connection.execute(insert(test_results), rows)
+    return True
+
+
+async def has_test_run(connection: AsyncConnection, run_id: str, test_run_id: str) -> bool:
+    query = select(test_runs.c.id).where(test_runs.c.id == test_run_id, test_runs.c.run_id == run_id)
+    return (await connection.execute(query)).scalar_one_or_none() is not None
+
+
+async def session_of_test_run(connection: AsyncConnection, test_run_id: str) -> str | None:
+    """The session that was opened when the tests failed."""
+    query = select(debug_sessions.c.id).where(
+        debug_sessions.c.test_run_id == test_run_id, debug_sessions.c.trigger == "tests_failed"
+    )
+    return (await connection.execute(query)).scalars().first()
 
 
 # Deleting

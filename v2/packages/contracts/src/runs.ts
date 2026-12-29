@@ -311,9 +311,9 @@ export type NextAssignmentInput = z.infer<typeof NextAssignmentInputSchema>
 
 /**
  * The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has
- * it.
+ * it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested.
  */
-export const TOOL_GROUPS = ['run', 'memory'] as const
+export const TOOL_GROUPS = ['run', 'memory', 'debug'] as const
 export type ToolGroup = (typeof TOOL_GROUPS)[number]
 
 /** The groups of a step that names none. */
@@ -445,5 +445,7 @@ export const RunChangedInputSchema = z.strictObject({
   /** What happened, for example started or completed. */
   action: z.string().min(1).max(100),
   stepId: z.string().min(1).max(200).optional(),
+  /** The debug session of the run that changed, and not the run itself. */
+  debugSessionId: z.uuid().optional(),
 })
 export type RunChangedInput = z.infer<typeof RunChangedInputSchema>

@@ -11,6 +11,7 @@ import { devAuthRoutes } from './auth/devRoutes.js'
 import { internalAuthRoutes, type InternalAuthOptions } from './auth/routes.js'
 import { tokenRoutes } from './auth/tokenRoutes.js'
 import { catalogRoutes } from './catalog/routes.js'
+import { debugRoutes } from './debug/routes.js'
 import { sendError, sendNotFound } from './errors.js'
 import { EventBus } from './events/bus.js'
 import { eventRoutes } from './events/routes.js'
@@ -110,6 +111,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(storyRoutes, routeOptions)
       v1.register(memoryRoutes, { db: auth.db, bus, ai })
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
+      v1.register(debugRoutes, { db: auth.db, bus, orchestrator })
       v1.register(harnessRoutes, { orchestrator })
       v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })
