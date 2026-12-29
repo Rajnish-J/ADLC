@@ -1,0 +1,108 @@
+{
+  "numTotalTestSuites": 3,
+  "numPassedTestSuites": 0,
+  "numFailedTestSuites": 3,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 5,
+  "numPassedTests": 2,
+  "numFailedTests": 2,
+  "numPendingTests": 1,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1798515646800,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [],
+      "startTime": 1798515646800,
+      "endTime": 1798515646800,
+      "status": "failed",
+      "message": "Cannot find module '../src/missing.js' imported from /project/vitest/broken.test.js",
+      "name": "/project/vitest/broken.test.js"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["cart"],
+          "fullName": "cart adds up the prices",
+          "status": "passed",
+          "title": "adds up the prices",
+          "duration": 1.4956340000000523,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["cart"],
+          "fullName": "cart counts an empty cart as zero",
+          "status": "failed",
+          "title": "counts an empty cart as zero",
+          "duration": 7.650934000000007,
+          "failureMessages": [
+            "AssertionError: expected +0 to be 1 // Object.is equality\n    at /project/vitest/cart.test.js:12:23\n    at file:///project/node_modules/vitest/dist/chunks/run.js:1695:35\n    at file:///project/node_modules/vitest/dist/chunks/run.js:2864:26\n    at file:///project/node_modules/vitest/dist/chunks/run.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///project/node_modules/vitest/dist/chunks/run.js:3397:10)\n    at file:///project/node_modules/vitest/dist/chunks/run.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///project/node_modules/vitest/dist/chunks/run.js:3339:10)\n    at file:///project/node_modules/vitest/dist/chunks/run.js:3989:64"
+          ],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["cart"],
+          "fullName": "cart fails on a missing cart",
+          "status": "failed",
+          "title": "fails on a missing cart",
+          "duration": 0.7619879999999739,
+          "failureMessages": [
+            "TypeError: Cannot read properties of undefined (reading 'reduce')\n    at total (/project/src/total.js:2:16)\n    at /project/vitest/cart.test.js:16:5\n    at file:///project/node_modules/vitest/dist/chunks/run.js:1695:35\n    at file:///project/node_modules/vitest/dist/chunks/run.js:2864:26\n    at file:///project/node_modules/vitest/dist/chunks/run.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///project/node_modules/vitest/dist/chunks/run.js:3397:10)\n    at file:///project/node_modules/vitest/dist/chunks/run.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///project/node_modules/vitest/dist/chunks/run.js:3339:10)"
+          ],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["cart"],
+          "fullName": "cart knows discounts",
+          "status": "skipped",
+          "title": "knows discounts",
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "answers at the second try",
+          "status": "passed",
+          "title": "answers at the second try",
+          "duration": 9.13362699999999,
+          "failureMessages": [
+            "AssertionError: expected 1 to be 2 // Object.is equality\n    at /project/vitest/cart.test.js:24:17\n    at file:///project/node_modules/vitest/dist/chunks/run.js:1695:35\n    at file:///project/node_modules/vitest/dist/chunks/run.js:2864:26\n    at file:///project/node_modules/vitest/dist/chunks/run.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///project/node_modules/vitest/dist/chunks/run.js:3397:10)\n    at file:///project/node_modules/vitest/dist/chunks/run.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///project/node_modules/vitest/dist/chunks/run.js:3339:10)\n    at file:///project/node_modules/vitest/dist/chunks/run.js:3989:64"
+          ],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1798515647121,
+      "endTime": 1798515647140.1335,
+      "status": "failed",
+      "message": "",
+      "name": "/project/vitest/cart.test.js"
+    }
+  ]
+}

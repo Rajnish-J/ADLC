@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="6" failures="3" errors="0" time="0.020618105">
+    <testsuite name="vitest/broken.test.js" timestamp="2026-12-29T03:40:47.201Z" hostname="vm" tests="1" failures="1" errors="0" skipped="0" time="0">
+        <testcase classname="vitest/broken.test.js" name="vitest/broken.test.js" time="0">
+            <failure message="Cannot find module &apos;../src/missing.js&apos; imported from /project/vitest/broken.test.js" type="Error">
+Error: Cannot find module &apos;../src/missing.js&apos; imported from /project/vitest/broken.test.js
+ ❯ vitest/broken.test.js:2:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: &apos;ERR_MODULE_NOT_FOUND&apos; }
+            </failure>
+        </testcase>
+    </testsuite>
+    <testsuite name="vitest/cart.test.js" timestamp="2026-12-29T03:40:47.204Z" hostname="vm" tests="5" failures="2" errors="0" skipped="1" time="0.020618105">
+        <testcase classname="vitest/cart.test.js" name="cart &gt; adds up the prices" time="0.001495634">
+        </testcase>
+        <testcase classname="vitest/cart.test.js" name="cart &gt; counts an empty cart as zero" time="0.007650934">
+            <failure message="expected +0 to be 1 // Object.is equality" type="AssertionError">
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ vitest/cart.test.js:12:23
+            </failure>
+        </testcase>
+        <testcase classname="vitest/cart.test.js" name="cart &gt; fails on a missing cart" time="0.000761988">
+            <failure message="Cannot read properties of undefined (reading &apos;reduce&apos;)" type="TypeError">
+TypeError: Cannot read properties of undefined (reading &apos;reduce&apos;)
+ ❯ total src/total.js:2:16
+ ❯ vitest/cart.test.js:16:5
+            </failure>
+        </testcase>
+        <testcase classname="vitest/cart.test.js" name="cart &gt; knows discounts" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="vitest/cart.test.js" name="answers at the second try" time="0.009133627">
+        </testcase>
+    </testsuite>
+</testsuites>
