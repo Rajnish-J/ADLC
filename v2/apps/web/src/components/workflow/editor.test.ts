@@ -212,6 +212,7 @@ describe('problems', () => {
 describe('settings that cannot be saved', () => {
   it.each([
     ['harness', setData(chain('agent'), 'agent', { harness: 'Claude Code' }), 'agent'],
+    ['context', setData(chain('agent'), 'agent', { context: 10 }), 'agent'],
     ['question', setData(chain('approval'), 'approval', { question: '' }), 'approval'],
     ['variable', setData(chain('set-variable'), 'set-variable', { variable: '' }), 'set-variable'],
     ['targetId', chain('goto'), 'goto'],

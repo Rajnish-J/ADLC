@@ -21,7 +21,7 @@ it, and everything else calls `can()`.
 | --- | --- | --- | --- | --- | --- |
 | `org.manage`, `project.create` | yes | no | no | no | no |
 | `project.update`, `evidence.delete`, `repo.manage` | yes | yes | no | no | no |
-| `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `debug.configure`, `memory.curate`, `audit.view` | yes | yes | yes | no | no |
+| `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `debug.configure`, `context.manage`, `memory.curate`, `audit.view` | yes | yes | yes | no | no |
 | `story.pickup`, `code.edit`, `evidence.read` | yes | yes | yes | yes | no |
 | `story.edit`, `story.transition`, `run.start`, `run.cancel`, `work.report`, `debug.run`, `memory.write` | yes | yes | yes | own | no |
 | `project.view` | yes | yes | yes | yes | yes |
@@ -69,7 +69,10 @@ could never refuse anyone.
   person, and only mirror what GitHub holds. Whatever calls `RepoSyncRunner.enqueue()` has to check the caller first
   ([#26](https://github.com/Rajnish-J/ADLC/issues/26)). GitHub's webhooks (`repos/webhooks.ts`) have no signed-in
   person either: a signature made with `GITHUB_WEBHOOK_SECRET` proves the sender, and all they can do is queue a sync
-  or mark an uninstalled connection revoked. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
+  or mark an uninstalled connection revoked. The code index (`context/indexer.ts` and `context/jobs.ts`) follows the
+  syncs in the same way, with no signed-in person, and holds only what it read in their files. Whatever calls
+  `CodeIndexRunner.enqueue()` has to check the caller first ([#165](https://github.com/Rajnish-J/ADLC/issues/165)). `makePackage()` (`context/packages.ts`) stores
+  what a search found. It is part of reading the code, so whatever calls it has to check that the caller may do that. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
   checked. The test looks at whole files, so a second unchecked function in a file that has a check still needs a
   reviewer.
 - Every service that changes something also calls `recordAudit()` in the same transaction
@@ -78,7 +81,8 @@ could never refuse anyone.
   person wrote, and chats: keeping a conversation is not a change to platform data. What an assistant changes is audited
   by the service that makes the change. Notifications (`notifications/service.ts`) are an exception too: one is written
   in the transaction of the audited change that causes it, such as a new access token, and marking them seen changes
-  only the person's own.
+  only the person's own. The code index (`context/indexer.ts`) and the context packages (`context/packages.ts`)
+  are exceptions as well: the platform makes them from the files, and can make them again. That a person asked for a new index is recorded.
 - #20 must also keep the last owner of a project from being removed. The matrix does not cover that.
 - `loadProjectAccess()` does not find archived projects. Restoring one needs its own query.
 - The Python orchestrator checks catalog changes with the same rules ([#31](https://github.com/Rajnish-J/ADLC/issues/31)). They are

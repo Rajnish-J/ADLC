@@ -38,6 +38,7 @@ from app.workflows.spec import (
     GotoNode,
     SdlcStep,
     SetVariableNode,
+    StepContext,
     TriggerNode,
     WorkflowNode,
     WorkflowSpec,
@@ -69,6 +70,8 @@ class StepRequest:
     approved_plan: str | None
     findings: dict[str, Any] | None = None
     """What the gate before this step found about the tests, as in FINDINGS. The step is there to fix it."""
+    stage: SdlcStep | None = None
+    context: StepContext = "auto"
 
 
 @dataclass(frozen=True)
@@ -359,6 +362,8 @@ class _Compiler:
                 task=str(state["variables"].get(LAST_OUTPUT) or ""),
                 approved_plan=step["plan"],
                 findings=state["variables"].get(FINDINGS),
+                stage=data.sdlc_step,
+                context=data.context,
             )
             try:
                 await self.hooks.request_step(order)

@@ -5,7 +5,7 @@ import type { Door } from '../mcp/server.js'
 import { HOOK_EVENTS } from '../mcp/hooks.js'
 import { SERVER_NAME } from '../mcp/tools.js'
 import { withBlock, withoutBlock } from './block.js'
-import type { WorkFolder } from './folder.js'
+import { partialOf, type WorkFolder } from './folder.js'
 import type { GitFiles } from './git.js'
 
 export const MCP_JSON = '.mcp.json'
@@ -75,7 +75,8 @@ export class Wiring {
       ({ path, before }) => kept.find((file) => file.path === path) ?? { path, existed: before !== null },
     )
     await this.store.set([...known, ...now])
-    await this.git.exclude(this.store.get().map(({ path }) => path))
+    // Also the file that is there for a moment while one is replaced.
+    await this.git.exclude(this.store.get().flatMap(({ path }) => [path, partialOf(path)]))
     try {
       for (const { path, before, written } of texts) {
         await this.folder.write(path, written)

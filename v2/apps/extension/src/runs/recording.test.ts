@@ -1,7 +1,8 @@
 // A run in a window, with what it leaves on the platform.
+import type { ContextPackageWithTexts } from '@adlc/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOLS } from '../mcp/tools.js'
-import { callTool } from '../testing/mcpClient.js'
+import { callTool, OLD_PROTOCOL } from '../testing/mcpClient.js'
 import { FakeRun, uuid, type FakeStep } from '../testing/runs.js'
 import { openWindow } from '../testing/session.js'
 import * as vscode from '../testing/vscode.js'
@@ -131,6 +132,93 @@ describe('the recording of a run', () => {
     }
     // Not the slowest: another process can hold up a single one.
     expect(times.sort((a, b) => a - b)[35]).toBeLessThan(50)
+  })
+})
+
+describe('the context of a step', () => {
+  const context = { purpose: 'plan', budget: null } as const
+  const file = `.adlc/runs/${uuid(1)}/${uuid(100)}/context.md`
+  const packed = (): ContextPackageWithTexts => ({
+    package: {
+      id: uuid(50),
+      runId: uuid(1),
+      stepId: 'step-1',
+      story: 'DEMO-12',
+      purpose: 'plan',
+      task: 'Fix the login.',
+      branch: 'main',
+      commitSha: 'a'.repeat(40),
+      search: 'words',
+      budget: 8_000,
+      tokens: 400,
+      pieces: [
+        {
+          type: 'code',
+          group: 'change',
+          path: 'kept.ts',
+          startLine: 1,
+          endLine: 1,
+          // Not the text on the disk, as after a change that was not pushed.
+          blobSha: 'b'.repeat(40),
+          symbol: null,
+          signatureOnly: false,
+          certainty: 'certain',
+          reasons: ['matches "login"'],
+          score: 1,
+          tokens: 20,
+          pinned: false,
+        },
+      ],
+      leftOut: { count: 0, places: [] },
+      createdAt: '2026-12-01T08:00:00.000Z',
+    },
+    texts: ['old'],
+  })
+
+  it('is a file that the step names, with the lines from the disk', async () => {
+    here.platform.context = packed()
+    await open([{ harness: 'claude-code', context, toolGroups: ['run', 'memory', 'context'] }])
+    const { door } = await claude()
+    const { text } = await callTool(door, TOOLS.nextStep)
+    expect(text).toContain(`Read ${file} before you search`)
+    expect(text).toContain(TOOLS.findCode)
+    expect(await here.folder.read(file)).toMatch(
+      /### kept.ts:1-1\nWhy: matches "login"\nNote: changed on this .*\n```ts\none\n/,
+    )
+    await vi.waitFor(() => expect(types()).toContain('context.given'), SOON)
+    expect(sent().find(({ type }) => type === 'context.given')).toMatchObject({ stepId: 'step-1', changed: 1 })
+  })
+
+  it('does not hold up a step when there is none', async () => {
+    await open([{ harness: 'claude-code', context }])
+    const { door } = await claude()
+    const { text } = await callTool(door, TOOLS.nextStep)
+    expect(text).toContain('Assignment id: ')
+    expect(text).not.toContain('context.md')
+    await vi.waitFor(() => expect(types()).toContain('context.missing'), SOON)
+    expect(sent().find(({ type }) => type === 'context.missing')).toMatchObject({ reason: 'not_indexed' })
+  })
+
+  it('has no tools in a step that is meant to work without', async () => {
+    await open([{ harness: 'claude-code' }])
+    const { door } = await claude()
+    await callTool(door, TOOLS.nextStep)
+    // As a harness that got every tool at the start and does not ask again.
+    const { text } = await callTool(door, TOOLS.findCode, { query: 'login' }, { protocol: OLD_PROTOCOL })
+    expect(text).toContain('works without the tools for code')
+    expect(here.platform.requests.some(({ path }) => path.includes('/context'))).toBe(false)
+  })
+
+  it('is also there for an agent that works with step files', async () => {
+    here.platform.context = packed()
+    vscode.installed.add('saoudrizwan.claude-dev')
+    vscode.otherCommands.set('cline.focusChatInput', () => {})
+    here.platform.runs.unshift(new FakeRun([{ harness: 'cline', context }]))
+    here.reply('Start ', 'Start')
+    here.start()
+    const step = `.adlc/runs/${uuid(1)}/next-cline.md`
+    await vi.waitFor(async () => expect(await here.folder.read(step)).toContain(`Read ${file}`), SOON)
+    expect(await here.folder.read(file)).toContain('kept.ts:1-1')
   })
 })
 

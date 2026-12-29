@@ -13,11 +13,13 @@
     "db:generate": "tsc -b ../../packages/contracts && drizzle-kit generate",
     "db:migrate": "tsx src/db/cli.ts migrate",
     "db:seed": "tsx src/db/cli.ts seed",
-    "memory:reindex": "tsx src/memory/cli.ts"
+    "memory:reindex": "tsx src/memory/cli.ts",
+    "context:eval": "tsx src/context/evaluation/cli.ts"
   },
   "dependencies": {
     "@adlc/contracts": "*",
     "@adlc/core": "*",
+    "@vscode/tree-sitter-wasm": "^0.3.1",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
     "ignore": "^7.0.18",

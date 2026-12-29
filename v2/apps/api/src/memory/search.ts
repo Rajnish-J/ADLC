@@ -20,6 +20,8 @@ const RANK_OFFSET = 60
 
 export interface MemorySearchOptions {
   embedTimeoutMs?: number
+  /** Also finds items with only some of the words. For a whole task, which no item repeats word by word. */
+  anyWord?: boolean
   /** Called when the provider could not be used and the search fell back to keywords, for the log. */
   onFallback?: (error: unknown) => void
 }
@@ -47,7 +49,7 @@ export async function searchMemory(
   ]
 
   const [byWords, byMeaning] = await Promise.all([
-    keywordSearch(db, query.q, filters),
+    keywordSearch(db, query.q, filters, options.anyWord),
     semanticSearch(db, ai, query.q, filters, options),
   ])
 
@@ -91,8 +93,11 @@ export function searchLearned(
   return semanticSearch(db, ai, q, filters, options)
 }
 
-function keywordSearch(db: Db, q: string, filters: (SQL | undefined)[]): Promise<Row[]> {
-  const terms = sql`websearch_to_tsquery('english', ${q})`
+function keywordSearch(db: Db, q: string, filters: (SQL | undefined)[], anyWord = false): Promise<Row[]> {
+  // Between two words there are spaces around the sign. In a word, such as a part of an address, there are none.
+  const terms = anyWord
+    ? sql`replace(plainto_tsquery('english', ${q})::text, ' & ', ' | ')::tsquery`
+    : sql`websearch_to_tsquery('english', ${q})`
   return db
     .select()
     .from(memoryItems)

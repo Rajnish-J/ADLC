@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react'
 import { listen, type LiveScope } from '../lib/liveEvents.ts'
 
 /** Loads the data of the page again when something in the scope changes. While paused, that waits. */
-export function useLiveRefresh({ projectKey, storyNumber, runs, memory, repo }: LiveScope, paused = false): void {
+export function useLiveRefresh(scope: LiveScope, paused = false): void {
+  const { projectKey, storyNumber, runs, memory, debug, repo } = scope
   const router = useRouter()
   const state = useRef({ paused, due: false })
 
@@ -16,10 +17,10 @@ export function useLiveRefresh({ projectKey, storyNumber, runs, memory, repo }: 
 
   useEffect(
     () =>
-      listen({ projectKey, storyNumber, runs, memory, repo }, () => {
+      listen({ projectKey, storyNumber, runs, memory, debug, repo }, () => {
         if (state.current.paused) state.current.due = true
         else router.refresh()
       }),
-    [projectKey, storyNumber, runs, memory, repo, router],
+    [projectKey, storyNumber, runs, memory, debug, repo, router],
   )
 }

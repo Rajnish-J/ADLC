@@ -11,6 +11,8 @@ import { devAuthRoutes } from './auth/devRoutes.js'
 import { internalAuthRoutes, type InternalAuthOptions } from './auth/routes.js'
 import { tokenRoutes } from './auth/tokenRoutes.js'
 import { catalogRoutes } from './catalog/routes.js'
+import { contextRoutes } from './context/routes.js'
+import type { CodeIndexRunner } from './context/jobs.js'
 import { debugRoutes } from './debug/routes.js'
 import { sendError, sendNotFound } from './errors.js'
 import { EventBus } from './events/bus.js'
@@ -44,6 +46,8 @@ export interface AppOptions {
   ai?: AiSettings | null
   /** Runs the repository syncs while the API is up. Without it, linking and syncing answer 503. */
   repoSync?: RepoSyncRunner
+  /** Keeps the code index up to date with the syncs while the API is up. */
+  codeIndex?: CodeIndexRunner
   /** GITHUB_WEBHOOK_SECRET. Without it, or without `repoSync`, there is no webhook route. */
   githubWebhookSecret?: string | null
   /** How often an open event stream gets a sign of life. */
@@ -71,13 +75,17 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
   app.setNotFoundHandler(sendNotFound)
   acceptEmptyJson(app)
 
-  const { repoSync } = options
+  const { repoSync, codeIndex } = options
   const failures = new FailureLimiter()
   if (repoSync) {
     // Not awaited: the API answers while the syncs run.
     app.addHook('onReady', async () => void repoSync.start(app.log))
     // Before the database pool closes.
     app.addHook('preClose', () => repoSync.stop())
+  }
+  if (codeIndex) {
+    app.addHook('onReady', async () => void codeIndex.start(app.log))
+    app.addHook('preClose', () => codeIndex.stop())
   }
 
   app.get('/health', async () => ({ status: 'ok', service: 'adlc-api' }))
@@ -112,6 +120,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(memoryRoutes, { db: auth.db, bus, ai })
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
       v1.register(debugRoutes, { db: auth.db, bus, orchestrator, ai })
+      v1.register(contextRoutes, { db: auth.db, bus, ai, index: codeIndex ?? null })
       v1.register(harnessRoutes, { orchestrator })
       v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })

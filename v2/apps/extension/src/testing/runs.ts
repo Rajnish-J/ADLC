@@ -17,6 +17,7 @@ export interface FakeStep {
   /** Its plan waits for a person. Otherwise the step has only the plan and the work. */
   needsApproval?: boolean
   toolGroups?: string[]
+  context?: HarnessAssignment['context']
 }
 export const uuid = (number: number) => `3f0f3c58-6a3c-4e0b-9d5c-${number.toString(16).padStart(12, '0')}`
 const TIME = '2026-12-01T08:00:00.000Z'
@@ -96,6 +97,7 @@ export class FakeRun {
       task: this.output,
       approvedPlan: this.phase === 'execute' ? this.plan : null,
       ...(step.toolGroups ? { toolGroups: step.toolGroups } : {}),
+      ...(step.context ? { context: step.context } : {}),
     }
   }
 
@@ -152,7 +154,15 @@ export class FakeRun {
   }
 
   detail(): RunDetail {
-    return { run: this.run, steps: [], events: [], eventsTruncated: false, evaluations: [], changes: null }
+    return {
+      run: this.run,
+      steps: [],
+      events: [],
+      eventsTruncated: false,
+      evaluations: [],
+      changes: null,
+      contexts: [],
+    }
   }
 }
 

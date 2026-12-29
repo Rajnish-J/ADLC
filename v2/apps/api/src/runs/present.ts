@@ -1,5 +1,13 @@
 // Rows of the run tables, in the shapes of the contracts.
-import type { Run, RunChanges, RunEvaluation, RunEvent, RunStep } from '@adlc/contracts'
+import {
+  StepContextSchema,
+  type Run,
+  type RunChanges,
+  type RunEvaluation,
+  type RunEvent,
+  type RunStep,
+  type StepContext,
+} from '@adlc/contracts'
 import type { runChanges, runEvaluations, runEvents, runs, runSteps } from '../db/schema.js'
 
 const iso = (date: Date) => date.toISOString()
@@ -30,6 +38,18 @@ export const toEvaluation = (row: typeof runEvaluations.$inferSelect): RunEvalua
   ...row,
   createdAt: iso(row.createdAt),
 })
+
+/** What each step got as its context, from its events in their order. A step that got it twice has the later one. */
+export function toContexts(rows: Pick<typeof runEvents.$inferSelect, 'type' | 'stepId' | 'data'>[]): StepContext[] {
+  const contexts = new Map<string, StepContext>()
+  for (const { type, stepId, data } of rows) {
+    const { purpose, packageId = null, pieces = 0, tokens = 0, changed = 0, reason = null } = data
+    const missing = type === 'context.missing' ? reason : null
+    const context = StepContextSchema.safeParse({ stepId, purpose, packageId, pieces, tokens, changed, missing }).data
+    if (context) contexts.set(`${stepId} ${context.purpose}`, context)
+  }
+  return [...contexts.values()]
+}
 
 /** @param canReadOutput Whether the person may read content that was captured, which a patch is. */
 export const toChanges = (row: typeof runChanges.$inferSelect, canReadOutput: boolean): RunChanges => ({

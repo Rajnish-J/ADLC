@@ -1,5 +1,7 @@
 // Runs: one execution of a workflow, with its steps, assignments, verdicts, changes and feedback.
 import { z } from 'zod'
+import { ContextBudgetSchema, ContextPurposeSchema, StepContextSchema } from './codeContext.js'
+import { BranchNameSchema, RepoPathSchema } from './repositories.js'
 import { RunEventSchema } from './runEvents.js'
 import { HarnessIdSchema, NodeKindSchema, SlugSchema, WorkflowSpecSchema } from './workflowSpec.js'
 
@@ -328,8 +330,9 @@ export type NextAssignmentInput = z.infer<typeof NextAssignmentInputSchema>
 /**
  * The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has
  * it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested.
+ * `context` finds code. A step gets it with its context package.
  */
-export const TOOL_GROUPS = ['run', 'memory', 'debug'] as const
+export const TOOL_GROUPS = ['run', 'memory', 'debug', 'context'] as const
 export type ToolGroup = (typeof TOOL_GROUPS)[number]
 
 /** The groups of a step that names none. */
@@ -358,6 +361,11 @@ export const HarnessAssignmentSchema = z.object({
    * does not know, so that an older extension can still do the step.
    */
   toolGroups: z.array(z.string().min(1).max(40)).max(20).optional(),
+  /**
+   * There is a context package for this step. The window asks for it with POST /projects/:key/runs/:id/context. Left out
+   * when the step, or the project, does not want one, or when no repository is linked.
+   */
+  context: z.object({ purpose: ContextPurposeSchema, budget: ContextBudgetSchema.nullable() }).optional(),
 })
 export type HarnessAssignment = z.infer<typeof HarnessAssignmentSchema>
 
@@ -372,6 +380,17 @@ export const NextAssignmentSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('done'), runStatus: RunStatusSchema }),
 ])
 export type NextAssignment = z.infer<typeof NextAssignmentSchema>
+
+/** The body of POST /projects/:key/runs/:id/context, from the window that has the run. */
+export const StepContextInputSchema = z.strictObject({
+  clientId: RunClientIdSchema,
+  assignmentId: z.uuid(),
+  /** The branch in the folder of the developer. */
+  branch: BranchNameSchema.optional(),
+  /** What the run changed so far, for a review. */
+  changed: z.array(RepoPathSchema).max(500).optional(),
+})
+export type StepContextInput = z.infer<typeof StepContextInputSchema>
 
 const count = z.int().nonnegative().max(2_147_483_647)
 
@@ -460,6 +479,8 @@ export const RunDetailSchema = z.object({
   evaluations: z.array(RunEvaluationSchema),
   /** Null until the run reports what it changed. */
   changes: RunChangesSchema.nullable(),
+  /** The context packages of its steps, as far as they were recorded. */
+  contexts: z.array(StepContextSchema).default([]),
 })
 export type RunDetail = z.infer<typeof RunDetailSchema>
 

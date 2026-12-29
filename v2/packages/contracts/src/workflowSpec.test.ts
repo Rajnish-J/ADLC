@@ -72,6 +72,7 @@ describe('workflow nodes', () => {
       harness: null,
       requirePlanApproval: true,
       sdlcStep: null,
+      context: 'auto',
       outputVar: null,
     })
   })

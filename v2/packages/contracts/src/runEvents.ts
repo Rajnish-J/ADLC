@@ -29,6 +29,8 @@ export const RUN_EVENT_TYPES = [
   'capture.paused',
   'capture.resumed',
   'evidence.deleted',
+  'context.given',
+  'context.missing',
 ] as const
 export const RunEventTypeSchema = z.enum(RUN_EVENT_TYPES)
 export type RunEventType = z.infer<typeof RunEventTypeSchema>

@@ -83,7 +83,7 @@ export function CodeWorkbench(props: CodeWorkbenchProps) {
     )
   }
 
-  const { path, changes } = location
+  const { path, changes, lines, seen } = location
   const ofBranch = drafts.filter((draft) => draft.branch === branch.name)
   const version = `${branch.remoteSha} ${branch.indexedAt}`
   const returnTo = codeHref(projectKey, { branch: branch.name, path })
@@ -198,6 +198,9 @@ export function CodeWorkbench(props: CodeWorkbenchProps) {
               branch={branch.name}
               path={path}
               version={version}
+              repository={repository}
+              lines={lines}
+              seen={seen}
               changes={changes}
               mayEdit={controls.edit}
               draft={ofBranch.find((draft) => draft.path === path)}

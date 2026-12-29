@@ -140,6 +140,13 @@
       "developer": "no",
       "viewer": "no"
     },
+    "context.manage": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "no",
+      "viewer": "no"
+    },
     "memory.write": {
       "org_admin": "yes",
       "owner": "yes",

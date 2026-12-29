@@ -2,6 +2,7 @@
 // These schemas check the shape of each part. Rules about the whole graph, such as dangling edges, belong to the
 // validator in the orchestrator (#28), so an unfinished workflow can still be saved.
 import { z } from 'zod'
+import { ContextBudgetSchema } from './codeContext.js'
 
 /** The slug of an agent or skill, for example pr-author. */
 export const SlugSchema = z
@@ -21,6 +22,13 @@ export type SdlcStep = z.infer<typeof SdlcStepSchema>
 export const GATE_TESTS = ['required', 'advisory', 'only'] as const
 export const GateTestsSchema = z.enum(GATE_TESTS)
 export type GateTests = z.infer<typeof GateTestsSchema>
+
+/**
+ * Whether an agent step gets a context package. `auto`: with the budget of the project. A number is a budget of its own,
+ * in tokens. With `off`, the step does not get the tools for it either, so that runs with and without can be compared.
+ */
+export const StepContextSettingSchema = z.union([z.enum(['auto', 'off']), ContextBudgetSchema])
+export type StepContextSetting = z.infer<typeof StepContextSettingSchema>
 
 export const CONDITION_BRANCHES = ['IF', 'ELSE_IF', 'ELSE'] as const
 
@@ -54,6 +62,7 @@ const AgentNodeSchema = z.strictObject({
     /** Whether a person approves the agent's plan before it executes. */
     requirePlanApproval: z.boolean().default(true),
     sdlcStep: SdlcStepSchema.nullable().default(null),
+    context: StepContextSettingSchema.default('auto'),
     /** The variable that receives the agent's output. */
     outputVar: VariableSchema.nullable().default(null),
   }),

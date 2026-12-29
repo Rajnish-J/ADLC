@@ -61,6 +61,7 @@ class HarnessHooks:
                     "approvedPlan": request.approved_plan,
                     **await _tool_groups(connection, run["project_id"], request.phase),
                     **({"findings": request.findings} if request.findings else {}),
+                    **_context(request),
                 },
             }
             once = ["run_id", "step_id", "phase"]
@@ -71,6 +72,19 @@ class HarnessHooks:
     async def evaluate_gate(self, request: GateRequest) -> Verdict:
         """Checks the work, by the policy of the stage (app/gates/policy.py) and the setting of the gate."""
         return await self.gate.evaluate(request)
+
+
+def _context(request: StepRequest) -> dict[str, Any]:
+    """What the context package of the step is for, and its size. The gateway makes it when the window asks."""
+    if request.context == "off":
+        return {}
+    # The built-in agents say what a step is about when it names no stage.
+    stage = request.stage or {"planner": "design", "reviewer": "review"}.get(request.agent_slug)
+    if stage == "review":
+        purpose = "review"
+    else:
+        purpose = "plan" if stage == "design" or request.phase == "plan" else "implement"
+    return {"context": {"purpose": purpose, "budget": None if request.context == "auto" else request.context}}
 
 
 async def _tool_groups(connection: AsyncConnection, project_id: str, phase: str) -> dict[str, list[str]]:

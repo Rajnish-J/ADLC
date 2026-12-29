@@ -97,6 +97,9 @@ switches it on, because the data then leaves the platform. Without it, a diagnos
 - **A pause** ends the recording until the person goes on. Results of steps and tests are still sent, without output, and
   so are the files that the agent names. After a pause the patch is left out for the rest of the run, because it would
   show what changed meanwhile.
+- **What a step got as its context** is sent in every project since
+  [#167](https://github.com/Rajnish-J/ADLC/issues/167): the id of the package, and how many pieces, tokens and changed
+  files it had. Or why there was none. The code is not part of it.
 - **What waits to be sent** is in `.adlc/runs` on the computer, after redaction. Git ignores that folder.
 
 Still to come: only the evidence of a diagnosis and the patch can be read in full. The rest of the long content follows

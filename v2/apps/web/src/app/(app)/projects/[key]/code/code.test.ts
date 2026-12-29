@@ -10,6 +10,7 @@ import {
   controlsOf,
   editKey,
   foldersOf,
+  gitHubHref,
   hasUnsaved,
   isDirty,
   loadFailure,
@@ -74,7 +75,8 @@ it('does not start a second sync', () => {
 })
 
 it('reads the address and writes it back', () => {
-  const location = { branch: 'fix/login', path: 'src/a b.ts', changes: true }
+  const seen = { blob: 'a'.repeat(40), commit: 'b'.repeat(40) }
+  const location = { branch: 'fix/login', path: 'src/a b.ts', changes: true, lines: { start: 20, end: 88 }, seen }
   const href = codeHref('DEMO', location)
   expect(href).toMatch(/^\/projects\/DEMO\/code\?/)
   expect(locationOf(Object.fromEntries(new URL(href, 'http://localhost').searchParams))).toEqual(location)
@@ -83,8 +85,29 @@ it('reads the address and writes it back', () => {
 
 it('ignores an address that names no file', () => {
   for (const path of ['../secret', '/etc/passwd', '', ['a', 'b']]) {
-    expect(locationOf({ path, branch: 'a b', view: 'changes' })).toEqual({ branch: null, path: null, changes: false })
+    expect(locationOf({ path, branch: 'a b', view: 'changes', lines: '1-2' })).toEqual({
+      branch: null,
+      path: null,
+      changes: false,
+      lines: null,
+      seen: null,
+    })
   }
+})
+
+it('ignores lines that cannot be', () => {
+  const lines = (text: string) => locationOf({ path: 'a.ts', lines: text }).lines
+  expect(lines('7')).toEqual({ start: 7, end: 7 })
+  for (const text of ['0', '9-2', '1-', 'x', '1-2-3', '99999999']) expect(lines(text)).toBeNull()
+})
+
+it('leads to a file on GitHub as it was', () => {
+  const repository = { owner: 'octo', name: 'shop' }
+  expect(gitHubHref(repository, 'abc', 'src/a b#.ts', { start: 20, end: 88 })).toBe(
+    'https://github.com/octo/shop/blob/abc/src/a%20b%23.ts#L20-L88',
+  )
+  expect(gitHubHref(repository, 'abc', 'a.ts', { start: 4, end: 4 })).toMatch(/a\.ts#L4$/)
+  expect(gitHubHref(repository, 'abc', 'a.ts', null)).toMatch(/a\.ts$/)
 })
 
 const branch = (name: string, isDefault = false) => ({ name, isDefault }) as Branch

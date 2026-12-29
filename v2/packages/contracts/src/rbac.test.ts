@@ -47,6 +47,7 @@ const EXPECTED: Record<Permission, string> = {
   'work.report': 'YYYo--',
   'debug.run': 'YYYo--',
   'debug.configure': 'YYY---',
+  'context.manage': 'YYY---',
   'memory.write': 'YYYo--',
   'memory.curate': 'YYY---',
   'code.edit': 'YYYY--',

@@ -2,12 +2,14 @@
 import {
   EvidenceContentSchema,
   type ChangedFile,
+  type ContextMissing,
   type EvidenceContent,
   type RunChanges,
   type RunEvaluation,
   type RunEvent,
   type RunEventType,
   type RunStep,
+  type StepContext,
 } from '@adlc/contracts'
 import { words } from '../../../../../../../lib/format.ts'
 
@@ -39,6 +41,8 @@ const EVENTS: Record<RunEventType, string> = {
   'capture.paused': 'Recording paused and nothing kept until it resumed',
   'capture.resumed': 'Recording resumed',
   'evidence.deleted': 'The evidence of this run was deleted',
+  'context.given': 'Context given to the agent',
+  'context.missing': 'Step started without context',
 }
 
 const CONTENT: Record<EvidenceContent['kind'], string> = { output: 'output', log: 'log', console: 'console text' }
@@ -73,6 +77,21 @@ function outcomeOf({ type, data }: RunEvent): string[] {
 export const describeEvent = (event: RunEvent): string => {
   const { type, summary, agentName, skill, tool, path } = event
   return [EVENTS[type], summary, agentName, skill, tool, path, ...outcomeOf(event)].filter(Boolean).join(', ')
+}
+
+const MISSING: Record<ContextMissing, string> = {
+  not_indexed: 'the code of the project is not in the index yet',
+  too_slow: 'it took too long to prepare it',
+  unreachable: 'the platform could not be reached',
+  failed: 'preparing it failed',
+}
+
+/** What a step got as its context, or why it had none. */
+export function describeContext({ purpose, pieces, tokens, changed, missing }: StepContext): string {
+  const about = { plan: 'to plan', implement: 'to do it', review: 'to review' }[purpose]
+  if (missing) return `Started ${about} without context, because ${MISSING[missing]}.`
+  const here = changed > 0 ? ` ${changed} of them had changed on the computer.` : ''
+  return `Context ${about}: ${pieces} ${pieces === 1 ? 'piece' : 'pieces'}, about ${tokens} tokens.${here}`
 }
 
 /** How a file changed. The content of one that usually holds secrets is never recorded. */

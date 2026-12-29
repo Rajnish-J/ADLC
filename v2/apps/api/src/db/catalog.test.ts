@@ -1,4 +1,4 @@
-import { SlugSchema, type WorkflowSpec } from '@adlc/contracts'
+import { SlugSchema, WorkflowSpecSchema } from '@adlc/contracts'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_AGENTS, TEST_AND_FIX, WORKFLOW_TEMPLATES } from './catalog.js'
@@ -39,7 +39,9 @@ describe('workflow templates', () => {
   })
 
   it('the one with a loop is the one that both languages know', () => {
-    const { accepted } = JSON.parse(readFileSync(CASES, 'utf8')) as { accepted: { name: string; spec: WorkflowSpec }[] }
-    expect(TEST_AND_FIX).toEqual(accepted.find(({ name }) => name === 'the template that tests and fixes')!.spec)
+    const { accepted } = JSON.parse(readFileSync(CASES, 'utf8')) as { accepted: { name: string; spec: unknown }[] }
+    const { spec } = accepted.find(({ name }) => name === 'the template that tests and fixes')!
+    // Parsed, because the file leaves out what has a default.
+    expect(TEST_AND_FIX).toEqual(WorkflowSpecSchema.parse(spec))
   })
 })

@@ -126,6 +126,17 @@ export class GitFiles {
     return found.code === 0 ? found.raw : null
   }
 
+  /** The root of the repository, and where the folder is in it, such as `web/`. Null without a repository. */
+  async place(): Promise<{ root: string; prefix: string } | null> {
+    if (!isInRepository(this.folder)) return null
+    const [top, prefix] = await Promise.all([
+      this.run('rev-parse', '--show-toplevel'),
+      this.run('rev-parse', '--show-prefix'),
+    ])
+    if (top.code !== 0 || !top.output || prefix.code !== 0) return null
+    return { root: resolve(top.output), prefix: prefix.output }
+  }
+
   async position(): Promise<Position> {
     if (!isInRepository(this.folder)) return { branch: null, commitSha: null }
     const [branch, head] = await Promise.all([

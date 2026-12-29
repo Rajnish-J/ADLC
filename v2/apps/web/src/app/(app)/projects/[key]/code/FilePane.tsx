@@ -1,7 +1,13 @@
 'use client'
 // One file: reading it, editing it, and comparing the edit with the branch.
-import { RepoDraftDiffSchema, RepoFileContentSchema, RepoFileDraftSchema, type RepoDraftSummary } from '@adlc/contracts'
-import { ArrowLeft } from 'lucide-react'
+import {
+  RepoDraftDiffSchema,
+  RepoFileContentSchema,
+  RepoFileDraftSchema,
+  type ProjectRepository,
+  type RepoDraftSummary,
+} from '@adlc/contracts'
+import { ArrowLeft, ExternalLink } from 'lucide-react'
 import Link from 'next/link.js'
 import { useRouter } from 'next/navigation.js'
 import { useState } from 'react'
@@ -14,7 +20,7 @@ import { Skeleton } from '../../../../../components/ui/skeleton.tsx'
 import { useApiData } from '../../../../../hooks/use-api-data.ts'
 import { callApi } from '../../../../../lib/callApi.ts'
 import { queryOf } from '../../../../../lib/forms.ts'
-import { codeHref, isDirty, reasonNotShown, type Edit } from './code.ts'
+import { codeHref, gitHubHref, isDirty, linesText, reasonNotShown, type CodeLocation, type Edit } from './code.ts'
 import { CodeDiff, CodeEditor } from './CodeEditor.tsx'
 
 interface FilePaneProps {
@@ -23,6 +29,10 @@ interface FilePaneProps {
   path: string
   /** Changes when the files of the branch did. */
   version: string
+  repository: Pick<ProjectRepository, 'owner' | 'name'>
+  /** The lines to show, and the version of the file they are from. */
+  lines: CodeLocation['lines']
+  seen: CodeLocation['seen']
   changes: boolean
   mayEdit: boolean
   /** The person's saved draft of this file. */
@@ -35,7 +45,7 @@ interface FilePaneProps {
 
 /** Give it the branch and path as its key. */
 export function FilePane(props: FilePaneProps) {
-  const { projectKey, branch, path, version, changes, mayEdit, draft, edit, onEdit } = props
+  const { projectKey, branch, path, version, repository, lines, seen, changes, mayEdit, draft, edit, onEdit } = props
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const api = `/projects/${projectKey}/repository` as const
@@ -105,6 +115,8 @@ export function FilePane(props: FilePaneProps) {
   const problem = (draft && review.problem) || (!shown && file.problem)
   const reason = reasonNotShown(file.data?.status ?? null)
   const currentSha = file.data?.blobSha
+  // Not known while the file is loading, or when it could not be read.
+  const moved = seen !== null && file.data !== undefined && currentSha !== seen.blob
   return (
     <section aria-label={path} className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -161,6 +173,24 @@ export function FilePane(props: FilePaneProps) {
         </div>
       </div>
 
+      {seen && (moved || (problem && !waiting)) && (
+        <p role="status" className="rounded-xl bg-sky-500/15 px-4 py-3 text-sm">
+          {moved
+            ? 'This file has changed since this link was made.'
+            : 'This file may have changed since this link was made.'}{' '}
+          {lines && `Lines ${linesText(lines)} may be somewhere else now.`}{' '}
+          <a
+            href={gitHubHref(repository, seen.commit, path, lines)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 underline underline-offset-4"
+          >
+            See it as it was <ExternalLink aria-hidden className="size-3.5" />
+            <span className="sr-only">(on GitHub, in a new tab)</span>
+          </a>
+        </p>
+      )}
+
       {conflict && saved && (
         <div role="alert" className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-3 text-sm">
           <p>
@@ -211,6 +241,8 @@ export function FilePane(props: FilePaneProps) {
           path={path}
           value={shown.text}
           readOnly={!editing}
+          // In a draft or an old link, they would be other lines.
+          lines={editing || moved ? null : lines}
           onChange={(text) =>
             onEdit((current) => {
               const from = current ?? start

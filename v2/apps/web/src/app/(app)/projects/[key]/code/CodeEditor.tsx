@@ -66,6 +66,8 @@ interface CodeEditorProps {
   path: string
   value: string
   readOnly: boolean
+  /** The lines to scroll to and to mark. */
+  lines: { start: number; end: number } | null
   onChange: (text: string) => void
   /** Ctrl or Cmd with S. */
   onSave: () => void
@@ -73,7 +75,8 @@ interface CodeEditorProps {
 
 /** Give it the file as its key: it starts with `path` and does not follow it. */
 export function CodeEditor(props: CodeEditorProps) {
-  const { path, value, readOnly } = props
+  const { path, value, readOnly, lines } = props
+  const { start, end } = lines ?? {}
   const api = useMonaco()
   const box = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
@@ -119,8 +122,21 @@ export function CodeEditor(props: CodeEditorProps) {
     replacing.current = false
   }, [api, value])
 
+  useEffect(() => {
+    const model = editor.current?.getModel()
+    if (!api || api === 'failed' || !model || !start || !end) return
+    const last = Math.min(end, model.getLineCount())
+    const first = Math.min(start, last)
+    editor.current!.revealLinesInCenter(first, last)
+    const marks = editor.current!.createDecorationsCollection([
+      { range: new api.Range(first, 1, last, 1), options: { isWholeLine: true, className: 'marked-line' } },
+    ])
+    return () => marks.clear()
+  }, [api, path, start, end])
+
   if (!api || api === 'failed') return <Waiting failed={api === 'failed'} />
-  return <div ref={box} className={FRAME} />
+  // The editor takes out the slash of a class such as bg-indigo-500/15.
+  return <div ref={box} className={`${FRAME} [&_.marked-line]:bg-indigo-500/15`} />
 }
 
 /** Two texts beside each other, or in one column when it is narrow. */

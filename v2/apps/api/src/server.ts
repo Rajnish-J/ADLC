@@ -9,7 +9,9 @@ import {
   notConfigured,
   requireOauthSecrets,
 } from '@adlc/core/env'
+import { createAiClient } from './ai/client.js'
 import { buildApp } from './app.js'
+import { CodeIndexRunner } from './context/jobs.js'
 import { openDb } from './db/client.js'
 import { EventBus } from './events/bus.js'
 import { healthProbes } from './health.js'
@@ -42,16 +44,21 @@ try {
   const { db, close } = openDb(config.databaseUrl)
   const bus = new EventBus()
   const orchestrator = { url: config.orchestratorUrl, token: config.orchestratorToken }
-  const repoSync = new RepoSyncRunner({
+  const provider = {
     db,
     bus,
     github: new GitHubClient({ app: config.githubApp }),
     cipher: config.repoCredentialKey ? new CredentialCipher(config.repoCredentialKey) : null,
+  }
+  const codeIndex = new CodeIndexRunner({ ...provider, ai: createAiClient(config.ai) })
+  const repoSync = new RepoSyncRunner({
+    ...provider,
     orchestrator: new OrchestratorClient(orchestrator),
     userAuth: config.github && {
       client: config.github,
       redirectUri: new URL('/api/auth/github/connect/callback', config.webUrl).href,
     },
+    onSynced: (repositoryId) => codeIndex.follow(repositoryId),
   })
   const app = buildApp(
     publicKeys ? { db, publicKeys, issuer: config.webUrl, devSignIn: config.authMode === 'dev' } : undefined,
@@ -61,6 +68,7 @@ try {
       orchestrator,
       ai: config.ai,
       repoSync,
+      codeIndex,
       githubWebhookSecret: config.githubWebhookSecret,
       bus,
       trustedProxies,

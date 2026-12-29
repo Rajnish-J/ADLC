@@ -3,6 +3,13 @@
 import {
   CATALOG_SOURCES,
   CHAT_ROLES,
+  CODE_CERTAINTIES,
+  CODE_EDGE_KINDS,
+  CODE_INDEX_STATUSES,
+  CODE_INDEX_TRIGGERS,
+  CODE_SYMBOL_KINDS,
+  CONTEXT_CHOICES,
+  CONTEXT_PURPOSES,
   DEBUG_SESSION_STATUSES,
   DEBUG_TRIGGERS,
   EMBEDDING_DIMENSIONS,
@@ -44,6 +51,12 @@ import {
   type ChangedFile,
   type ChatAssistant,
   type ChatToolCall,
+  type CodeIndexStats,
+  type CodeLanguage,
+  type CodeProblem,
+  type ContextPackage,
+  type ContextPiece,
+  type ContextSearch,
   type DiagnosisVerdict,
   type DraftKind,
   type DraftResult,
@@ -74,6 +87,7 @@ import {
   date,
   doublePrecision,
   foreignKey,
+  halfvec,
   index,
   integer,
   jsonb,
@@ -123,6 +137,13 @@ export const repoSyncStatus = pgEnum('repo_sync_status', REPO_SYNC_STATUSES)
 export const repoSyncTrigger = pgEnum('repo_sync_trigger', REPO_SYNC_TRIGGERS)
 export const repoEntryType = pgEnum('repo_entry_type', REPO_ENTRY_TYPES)
 export const repoFileStatus = pgEnum('repo_file_status', REPO_FILE_STATUSES)
+export const codeSymbolKind = pgEnum('code_symbol_kind', CODE_SYMBOL_KINDS)
+export const codeEdgeKind = pgEnum('code_edge_kind', CODE_EDGE_KINDS)
+export const codeCertainty = pgEnum('code_certainty', CODE_CERTAINTIES)
+export const codeIndexStatus = pgEnum('code_index_status', CODE_INDEX_STATUSES)
+export const codeIndexTrigger = pgEnum('code_index_trigger', CODE_INDEX_TRIGGERS)
+export const contextPurpose = pgEnum('context_purpose', CONTEXT_PURPOSES)
+export const contextChoice = pgEnum('context_choice', CONTEXT_CHOICES)
 
 /** Postgres full-text search terms. Drizzle has no built-in type for it. */
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
@@ -1186,6 +1207,9 @@ export const repoBranches = pgTable(
     committedAt: timestamp('committed_at', { withTimezone: true }),
     fileCount: integer('file_count').notNull().default(0),
     ignoredCount: integer('ignored_count').notNull().default(0),
+    /** The commit that the code index of this branch is about. Null while it has none. */
+    codeIndexedSha: text('code_indexed_sha'),
+    codeIndexedAt: timestamp('code_indexed_at', { withTimezone: true }),
   },
   (t) => [unique('repo_branches_repository_id_name_unique').on(t.repositoryId, t.name)],
 )
@@ -1226,6 +1250,8 @@ export const repoFiles = pgTable(
   (t) => [
     primaryKey({ columns: [t.branchId, t.path] }),
     index('repo_files_branch_id_dir_idx').on(t.branchId, t.dir),
+    // From a piece of code to the files that hold it.
+    index('repo_files_branch_id_blob_sha_idx').on(t.branchId, t.blobSha),
     check('repo_files_only_files_have_blob', sql`(${t.type} = 'dir') = (${t.blobSha} is null)`),
     check('repo_files_only_files_have_status', sql`(${t.type} = 'dir') = (${t.status} is null)`),
   ],
@@ -1280,4 +1306,197 @@ export const repoSyncs = pgTable(
       .on(t.status, t.createdAt)
       .where(sql`${t.status} in ('queued', 'running')`),
   ],
+)
+
+// The code index, and the context packages made from it.
+
+/** What a file says about others, as written there. Which files are meant depends on the branch, so it is resolved later. */
+export interface CodeFacts {
+  /** Names are those in the other file: `default`, or `*` for the whole of it. `from` is the text of the import. */
+  imports: { from: string; names: { name: string; as: string }[] }[]
+  /** What the file passes on from others. */
+  reexports: { from: string; name: string; as: string }[]
+  /** `on` is what a method is called on. `at` is the symbol the call is in, by its position. */
+  calls: { name: string; on: string | null; at: number | null }[]
+  /** Imported names, and tables of this file, that are used without a call. */
+  uses: { name: string; at: number | null }[]
+  /** Addresses that the file answers. `handlers` are functions that it names, or calls in a function written in place. */
+  routes: { method: string; path: string; handlers: string[]; at: number | null }[]
+}
+
+/** A file that was read as code. What it holds is the same on every branch that has the blob, so it is read once. */
+export const codeBlobs = pgTable(
+  'code_blobs',
+  {
+    repositoryId,
+    sha: text('sha').notNull(),
+    /** Null when the language is not one we read: only its pieces are known then. */
+    language: text('language').$type<CodeLanguage>(),
+    problem: text('problem').$type<CodeProblem['problem']>(),
+    facts: jsonb('facts').$type<CodeFacts>().notNull(),
+    /** The version of the reader. A newer one reads the file again. */
+    reader: integer('reader').notNull(),
+    createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.repositoryId, t.sha] }),
+    foreignKey({ columns: [t.repositoryId, t.sha], foreignColumns: [repoBlobs.repositoryId, repoBlobs.sha] }).onDelete(
+      'cascade',
+    ),
+  ],
+)
+
+export const codeSymbols = pgTable(
+  'code_symbols',
+  {
+    repositoryId,
+    sha: text('sha').notNull(),
+    /** Its place among the symbols of the file, from 0. */
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+    container: text('container'),
+    kind: codeSymbolKind('kind').notNull(),
+    signature: text('signature').notNull(),
+    startLine: integer('start_line').notNull(),
+    endLine: integer('end_line').notNull(),
+    exported: boolean('exported').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.repositoryId, t.sha, t.position] }),
+    foreignKey({ columns: [t.repositoryId, t.sha], foreignColumns: [codeBlobs.repositoryId, codeBlobs.sha] }).onDelete(
+      'cascade',
+    ),
+    // Also for the beginning of a name, whatever the collation of the database.
+    index('code_symbols_repository_id_name_idx').on(t.repositoryId, sql`lower(${t.name}) text_pattern_ops`),
+    check('code_symbols_lines', sql`${t.startLine} >= 1 and ${t.endLine} >= ${t.startLine}`),
+  ],
+)
+
+/** A piece of a file, about as long as one function. Its text is in the lines of the blob. */
+export const codeChunks = pgTable(
+  'code_chunks',
+  {
+    repositoryId,
+    sha: text('sha').notNull(),
+    position: integer('position').notNull(),
+    startLine: integer('start_line').notNull(),
+    endLine: integer('end_line').notNull(),
+    /** The words of the piece. Names are also there in their parts: retryPayment, retry, payment. */
+    search: tsvector('search').notNull(),
+    /** Half the size of a `vector`, and as good for finding. Null while the project does not send code to the provider. */
+    embedding: halfvec('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
+    embeddingModel: text('embedding_model'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.repositoryId, t.sha, t.position] }),
+    foreignKey({ columns: [t.repositoryId, t.sha], foreignColumns: [codeBlobs.repositoryId, codeBlobs.sha] }).onDelete(
+      'cascade',
+    ),
+    index('code_chunks_search_idx').using('gin', t.search),
+    index('code_chunks_embedding_idx').using('hnsw', t.embedding.op('halfvec_cosine_ops')),
+    check('code_chunks_lines', sql`${t.startLine} >= 1 and ${t.endLine} >= ${t.startLine}`),
+    check('code_chunks_embedding_complete', sql`(${t.embedding} is null) = (${t.embeddingModel} is null)`),
+  ],
+)
+
+/** Relations between places on one branch. A symbol is named with its class, and empty when the whole file is meant. */
+export const codeEdges = pgTable(
+  'code_edges',
+  {
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => repoBranches.id, { onDelete: 'cascade' }),
+    kind: codeEdgeKind('kind').notNull(),
+    fromPath: text('from_path').notNull(),
+    fromSymbol: text('from_symbol').notNull().default(''),
+    toPath: text('to_path').notNull(),
+    toSymbol: text('to_symbol').notNull().default(''),
+    certainty: codeCertainty('certainty').notNull(),
+    /** For files that changed together: in how many commits. Otherwise how often the relation is in the code. */
+    times: integer('times').notNull().default(1),
+  },
+  (t) => [
+    primaryKey({
+      name: 'code_edges_pk',
+      columns: [t.branchId, t.fromPath, t.fromSymbol, t.kind, t.toPath, t.toSymbol],
+    }),
+    index('code_edges_branch_id_to_path_to_symbol_idx').on(t.branchId, t.toPath, t.toSymbol),
+  ],
+)
+
+/** The queue of the index jobs, and their history. */
+export const codeIndexJobs = pgTable(
+  'code_index_jobs',
+  {
+    id,
+    repositoryId,
+    branch: text('branch').notNull(),
+    trigger: codeIndexTrigger('trigger').notNull(),
+    status: codeIndexStatus('status').notNull().default('queued'),
+    commitSha: text('commit_sha'),
+    stats: jsonb('stats').$type<CodeIndexStats>(),
+    problems: jsonb('problems').$type<CodeProblem[]>().notNull().default([]),
+    error: text('error'),
+    requestedById: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('code_index_jobs_repository_id_created_at_idx').on(t.repositoryId, t.createdAt),
+    index('code_index_jobs_open_idx')
+      .on(t.status, t.createdAt)
+      .where(sql`${t.status} in ('queued', 'running')`),
+  ],
+)
+
+/** What a step got, or what a person tried out. It holds places and reasons, not the code. */
+export const contextPackages = pgTable(
+  'context_packages',
+  {
+    id,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'cascade' }),
+    stepId: text('step_id'),
+    storyId: uuid('story_id').references(() => stories.id, { onDelete: 'set null' }),
+    /** Who tried it out, or who works on the run. */
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    purpose: contextPurpose('purpose').notNull(),
+    task: text('task').notNull(),
+    branch: text('branch').notNull(),
+    commitSha: text('commit_sha').notNull(),
+    search: text('search').$type<ContextSearch>().notNull(),
+    budget: integer('budget').notNull(),
+    tokens: integer('tokens').notNull(),
+    pieces: jsonb('pieces').$type<ContextPiece[]>().notNull(),
+    leftOut: jsonb('left_out').$type<ContextPackage['leftOut']>().notNull(),
+    createdAt,
+  },
+  (t) => [
+    index('context_packages_project_id_created_at_idx').on(t.projectId, t.createdAt),
+    index('context_packages_story_id_idx').on(t.storyId),
+    // A step has one package for its plan and one for its work.
+    uniqueIndex('context_packages_run_id_step_id_purpose_unique').on(t.runId, t.stepId, t.purpose),
+    check('context_packages_run_and_step', sql`(${t.runId} is null) = (${t.stepId} is null)`),
+    check('context_packages_within_budget', sql`${t.tokens} <= ${t.budget}`),
+  ],
+)
+
+/** The pieces that people pinned or removed for a story. */
+export const contextChoices = pgTable(
+  'context_choices',
+  {
+    storyId: uuid('story_id')
+      .notNull()
+      .references(() => stories.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    /** With its class. Empty for the whole file. */
+    symbol: text('symbol').notNull().default(''),
+    choice: contextChoice('choice').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.storyId, t.path, t.symbol] })],
 )
