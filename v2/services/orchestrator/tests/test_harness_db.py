@@ -195,7 +195,8 @@ def test_a_step_is_planned_and_executed_through_its_assignments(database: str) -
             assert await refusal(changed) == (409, "already_submitted")
 
             assert "toolGroups" not in plan
-            await project.execute("""UPDATE projects SET settings = '{"testing": {"commands": [{}]}}'""")
+            commands = '[{"name": "Unit tests", "runner": "vitest", "command": "npm test"}]'
+            await project.execute(f"""UPDATE projects SET settings = '{{"testing": {{"commands": {commands}}}}}'""")
 
             # A person has to approve the plan, so there is nothing to take.
             assert await take(project, runner, run_id) == {"status": "wait", "runStatus": "awaiting_approval"}

@@ -38,7 +38,7 @@ async function family(more = '') {
 }
 const allGone = (pids: number[]) => vi.waitFor(() => expect(pids.filter(isAlive)).toEqual([]), 5_000)
 
-describe.skipIf(process.platform === 'win32')('a program with others below it', () => {
+describe('a program with others below it', () => {
   it('ends as a whole when it is cancelled', async () => {
     const { running, pids } = await family()
     expect(pids.every(isAlive)).toBe(true)
@@ -56,7 +56,8 @@ describe.skipIf(process.platform === 'win32')('a program with others below it', 
     await allGone(pids)
   })
 
-  it('leaves nothing behind when it ends by itself', async () => {
+  // Windows has no groups of processes, so only a program that is stopped takes the others with it there.
+  it.skipIf(process.platform === 'win32')('leaves nothing behind when it ends by itself', async () => {
     let text = ''
     const running = start(
       { line: `${JSON.stringify(process.execPath)} -e "setTimeout(() => {}, 60000)" & echo "$!"; exit 3` },
