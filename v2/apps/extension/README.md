@@ -32,13 +32,13 @@ copied, and you paste it.
 
 ### Coding agents
 
-| Coding agent                                 | Gets its steps by | Tool calls and skills seen | Changed files           |
-| -------------------------------------------- | ----------------- | -------------------------- | ----------------------- |
-| Claude Code                                  | MCP tools         | yes, by hooks              | seen by hooks           |
-| GitHub Copilot, Codex                        | MCP tools         | no                         | what the agent declares |
-| Cline, Roo Code, Kilo Code, Continue, Gemini | step files        | no                         | what the agent declares |
+| Coding agent                                 | Gets its steps by | Tool calls and skills seen | Changed files         |
+| -------------------------------------------- | ----------------- | -------------------------- | --------------------- |
+| Claude Code                                  | MCP tools         | yes, by hooks              | seen by hooks and git |
+| GitHub Copilot, Codex                        | MCP tools         | no                         | seen by git           |
+| Cline, Roo Code, Kilo Code, Continue, Gemini | step files        | no                         | seen by git           |
 
-No agent reports its model or its tokens.
+No agent reports its model or its tokens. In a folder without git, the changed files are those that the agent names.
 
 The MCP tools come in groups. A step gets the groups it needs, because every tool takes some of the agent's attention:
 
@@ -61,6 +61,21 @@ agents get every group from the start. An answer with more than 30,000 character
 - Step files, and the instructions of agents and skills, are in `.adlc/runs`, which git ignores. The next run deletes
   them.
 - Codex reads its settings only in a folder that it trusts.
+
+### What is recorded
+
+During a run the status bar says **Recording** with the name of the story. Hold the mouse over it to see how much is
+recorded.
+
+- **In every project:** the names of the tools that Claude Code uses, the paths of files, how commands ended, and which
+  files changed in the folder. That includes files that you change yourself during the run.
+- **Only when the owner of the project switched it on:** command lines, their output, and what changed in the files.
+- **Never:** the content of files such as `.env`. The values in them are taken out of everything else.
+- **Pause:** click on the line in the status bar. Nothing more is recorded until you click again, and the run shows the
+  pause. Results of steps and tests are still sent, with the files that the agent names. After a pause, what changed in
+  the files is left out for the rest of the run. The names of the files are not.
+- Another Claude Code session in the same folder is not recorded.
+- Without a connection, everything waits in `.adlc/runs`, without secrets, and is sent later.
 
 ## Tests
 
@@ -126,6 +141,7 @@ Problems panel. When two files define an agent or a skill of the same name, the 
 | ----------------------------------- | ----------------------------------------------------------- |
 | **ADLC: Start Run**                 | Starts a run on a story or a quick fix, in this window      |
 | **ADLC: Open Run in Browser**       | Opens the run of this window in the web app                 |
+| **ADLC: Pause or Resume Recording** | Stops recording the run of this window, or goes on with it  |
 | **ADLC: Run Tests**                 | Runs the tests of the project for the run of this window    |
 | **ADLC: Refresh Stories**           | Reads the stories again                                     |
 | **ADLC: Sync Agents and Skills**    | Sends the agents and skills of the open folder to a project |

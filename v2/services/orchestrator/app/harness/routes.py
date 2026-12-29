@@ -10,7 +10,7 @@ from pydantic.alias_generators import to_camel
 
 from app.harness.assignments import next_assignment, submit
 from app.harness.windows import heartbeat, sign_off
-from app.runs.evidence import Content, Evidence, add_evidence
+from app.runs.evidence import Content, Evidence, add_evidence, save_changes
 from app.runs.runtime import Runtime
 from app.security import Caller, gateway_router, require_gateway
 
@@ -86,6 +86,26 @@ class EvidenceBody(_Body):
     events: Annotated[list[EvidenceItem], Field(min_length=1, max_length=200)]
 
 
+Sha = Annotated[str, Field(pattern=r"^[0-9a-f]{40,64}$")]
+
+
+class ChangesBody(_Body):
+    """What the gateway makes of ReportChangesInputSchema in packages/contracts/src/evidence.ts."""
+
+    client_id: ClientId
+    keep_days: Annotated[int, Field(ge=1, le=90, strict=True)]
+    branch: Short | None
+    base_sha: Sha | None
+    head_sha: Sha | None
+    files: Annotated[list[dict[str, Any]], Field(max_length=2_000)]
+    files_truncated: Annotated[bool, Field(strict=True)]
+    additions: Count
+    deletions: Count
+    commits: Annotated[list[dict[str, Any]], Field(max_length=100)]
+    patch: Annotated[str, Field(max_length=1_000_000)] | None
+    patch_truncated: Annotated[bool, Field(strict=True)]
+
+
 def _runtime(request: Request) -> Runtime:
     runtime: Runtime = request.app.state.runtime
     return runtime
@@ -138,3 +158,9 @@ async def evidence(run_id: UUID, body: EvidenceBody, caller: Who, service: Servi
     ]
     engine = service.runner.engine
     return {"added": await add_evidence(engine, caller.user_id, str(run_id), body.client_id, body.keep_days, items)}
+
+
+@router.put("/runs/{run_id}/changes", status_code=204)
+async def changes(run_id: UUID, body: ChangesBody, caller: Who, service: Service) -> None:
+    given = body.model_dump(exclude={"client_id", "keep_days"})
+    await save_changes(service.runner.engine, caller.user_id, str(run_id), body.client_id, body.keep_days, given)

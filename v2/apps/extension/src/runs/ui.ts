@@ -5,6 +5,7 @@ import * as vscode from 'vscode'
 import { runPage } from '../links.js'
 import type { Door } from '../mcp/server.js'
 import { openPage } from '../signIn.js'
+import { showRecording } from '../statusBar.js'
 import type { ActiveRunInfo } from './activeRun.js'
 import type { ManagerUi } from './manager.js'
 import { openHarness } from './openHarness.js'
@@ -48,7 +49,12 @@ export class ChatServer implements vscode.McpServerDefinitionProvider<vscode.Mcp
   }
 }
 
-export function runUi(chatServer: ChatServer, folderName: () => string, webUrl: () => string | null): ManagerUi {
+export function runUi(
+  chatServer: ChatServer,
+  recordingItem: vscode.StatusBarItem,
+  folderName: () => string,
+  webUrl: () => string | null,
+): ManagerUi {
   const inBrowser = async (choice: Thenable<string | undefined>, run: ActiveRunInfo) => {
     const url = webUrl()
     if ((await choice) && url) await openPage(runPage(url, run))
@@ -92,6 +98,7 @@ export function runUi(chatServer: ChatServer, folderName: () => string, webUrl: 
       const show = status === 'failed' ? window.showWarningMessage : window.showInformationMessage
       void inBrowser(show(message, OPEN), run)
     },
+    showRecording: (recording) => showRecording(recordingItem, recording),
     inform: (message) => void window.showInformationMessage(message),
     warn: (message) => void window.showWarningMessage(message),
   }

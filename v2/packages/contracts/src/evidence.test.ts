@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cutPatch,
   EVIDENCE_BATCH_MAX,
   EvidenceBatchSchema,
   evidenceSettingsOf,
   isExtendedEvidence,
   redactEvidence,
+  ReportChangesInputSchema,
   RUN_EVENT_TYPES,
   UpdateProjectInputSchema,
+  withoutSecretFiles,
   type EvidenceItem,
 } from '@adlc/contracts'
 
@@ -16,6 +19,9 @@ const FACTS: EvidenceItem[] = [
   { ...about, type: 'tool.failed', tool: 'Bash' },
   { ...about, type: 'file.changed', path: '.env', change: 'modified' },
   { ...about, type: 'command.finished', exitCode: null },
+  { ...about, type: 'command.finished', exitCode: 0, tool: 'Bash' },
+  { ...about, type: 'capture.paused' },
+  { ...about, type: 'capture.resumed' },
   { ...about, type: 'test.finished', name: 'adds', result: 'failed', path: 'a.test.ts' },
 ]
 const EXTENDED: EvidenceItem[] = [
@@ -124,4 +130,50 @@ describe('the settings of a project', () => {
     const { error } = UpdateProjectInputSchema.safeParse({ settings: { [name]: value } })
     expect(error?.issues.map(({ path }) => path)).toEqual([['settings', name]])
   })
+})
+
+describe('a patch', () => {
+  const file = (name: string, line: string, oldName = name) =>
+    `diff --git a/${oldName} b/${name}\nindex 1..2 100644\n--- a/${oldName}\n+++ b/${name}\n@@ -1 +1 @@\n-old\n+${line}\n`
+
+  it('has no file that usually holds secrets, also not one that had such a name before', () => {
+    const kept = file('src/a.ts', 'diff --git a/.env b/.env')
+    const patch = [
+      kept,
+      file('.env', 'A=1'),
+      file('certs/my server.pem', 'B'),
+      file('plain.txt', 'C', '.env.local'),
+      file('.env.example', 'D='),
+    ].join('')
+    expect(withoutSecretFiles(patch)).toBe(kept + file('.env.example', 'D='))
+    expect(withoutSecretFiles('')).toBe('')
+  })
+
+  it('is cut between two files', () => {
+    const [one, big, two] = [file('a', '1'), file('b', 'x'.repeat(500)), file('c', '2')]
+    expect(cutPatch(one + two)).toEqual({ patch: one + two, truncated: false })
+    expect(cutPatch(one + big + two, 300)).toEqual({ patch: one + two, truncated: true })
+    expect(cutPatch(big, 300)).toEqual({ patch: '', truncated: true })
+  })
+})
+
+it('a report of changes names files and commits, and nothing else', () => {
+  const report = {
+    clientId: 'window-1234',
+    branch: 'main',
+    baseSha: 'a'.repeat(40),
+    headSha: null,
+    files: [
+      { path: 'a.ts', oldPath: null, status: 'added', additions: 1, deletions: 0, binary: false, excluded: false },
+    ],
+    filesTruncated: false,
+    additions: 1,
+    deletions: 0,
+    commits: [],
+    patchTruncated: false,
+  }
+  expect(ReportChangesInputSchema.safeParse(report).success).toBe(true)
+  for (const more of [{ content: 'x' }, { baseSha: 'main' }, { files: [{ path: 'a.ts' }] }, { patch: 'a\0' }]) {
+    expect(ReportChangesInputSchema.safeParse({ ...report, ...more }).success).toBe(false)
+  }
 })

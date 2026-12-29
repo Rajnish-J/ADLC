@@ -5,6 +5,7 @@ import {
   type Member,
   type PendingApproval,
   type Run,
+  type RunChanges,
   type RunDetail,
   type RunEvaluation,
   type RunEvent,
@@ -15,7 +16,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { duration } from '../../../../../../../lib/format.ts'
 import { decisionOn } from './ApprovalCard.tsx'
-import { describeEvent, evaluationsByStep, timeline } from './run.ts'
+import { describeChange, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
 import { RunView } from './RunView.tsx'
 
 vi.mock('next/navigation.js', () => ({ useRouter: () => ({ refresh: () => {} }) }))
@@ -168,6 +169,8 @@ it('shows every part of a run', () => {
       commits: [{ sha: 'abcdef1234', message: 'Fix login\n\nBody', committedAt: null }],
       patch: 'SECRET PATCH',
       patchTruncated: false,
+      filesTruncated: false,
+      patchExpiresAt: null,
       updatedAt: at('10:05:00'),
     },
   })
@@ -191,7 +194,9 @@ it('shows every part of a run', () => {
     'A token is in the log.',
     'Only the latest 1 events are shown.',
     'Step started, Plan',
-    'On branch fix/login',
+    ', on branch fix/login',
+    'What changed in the files',
+    'SECRET PATCH',
     'type changed, +3 −1',
     'abcdef1</span> Fix login<',
     'Ada, 2026-12-22 09:00 UTC',
@@ -201,7 +206,6 @@ it('shows every part of a run', () => {
     expect(html).toContain(text)
   }
   expect(html).not.toContain('<script>')
-  expect(html).not.toContain('SECRET PATCH')
 })
 
 it('links the story, and names people who left', () => {
@@ -278,6 +282,24 @@ it('says how a piece of evidence ended, and what became of its output', () => {
   expect(say('test.finished', 'adds', { result: 'failed' })).toBe('Test ended, adds, failed')
   expect(say('browser.request', 'GET /a', { status: 500 })).toBe('Browser request failed, GET /a, status 500')
   expect(say('evidence.deleted', null, {})).toBe('The evidence of this run was deleted')
+})
+
+it('says how a file changed, and why its content is not there', () => {
+  const file = { path: 'a', oldPath: null, status: 'type_changed', additions: 2, deletions: 1 } as const
+  expect(describeChange({ ...file, binary: false, excluded: false })).toBe('type changed, +2 −1')
+  expect(describeChange({ ...file, binary: true, excluded: true })).toMatch(
+    /binary, content left out, because it could/,
+  )
+
+  const now = new Date(at('09:00:00'))
+  const about = (values: Partial<RunChanges>) =>
+    describePatch({ patch: null, patchTruncated: false, patchExpiresAt: null, ...values } as RunChanges, now)
+  expect(about({})).toBeNull()
+  expect(about({ patch: 'x' })).toBeNull()
+  expect(about({ patchTruncated: true })).toContain('too long to record')
+  expect(about({ patch: 'x', patchTruncated: true })).toContain('too long')
+  expect(about({ patchExpiresAt: at('08:00:00') })).toContain('deleted at its end date')
+  expect(about({ patchExpiresAt: at('10:00:00') })).toContain('Developers, leads and owners')
 })
 
 it('groups verdicts by step, and keeps a gate that has none', () => {

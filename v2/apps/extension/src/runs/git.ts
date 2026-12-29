@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { delimiter, dirname, join, resolve } from 'node:path'
+import { RUN_COMMITS_MAX, type ChangedFile, type RunCommit } from '@adlc/contracts'
+import { looksSecret } from '@adlc/core'
 import { RUNS_FOLDER } from '../mcp/hooks.js'
 import { withBlock, withoutBlock } from './block.js'
 import type { WorkFolder } from './folder.js'
@@ -12,12 +14,34 @@ import { ignoreRunsFolder } from './material.js'
 const TIMEOUT_MS = 10_000
 /** A large repository with many changes takes longer. */
 const STATE_TIMEOUT_MS = 30_000
+/** What a command may print. The changes of a large step are longer than the default of 1 MB. */
+const OUTPUT_MAX_BYTES = 32 * 1024 * 1024
+const MESSAGE_MAX = 1_000
+
+/** Never a program that the person set up for showing changes. */
+const DIFF = ['diff-tree', '-r', '-M', '--relative', '--no-ext-diff', '--no-textconv', '--no-color']
+
+const STATUSES: Record<string, ChangedFile['status']> = {
+  A: 'added',
+  C: 'copied',
+  D: 'deleted',
+  M: 'modified',
+  R: 'renamed',
+  T: 'type_changed',
+}
 
 /** The code as it is on this computer. Null for what git does not know. */
 export interface CodeState {
   commitSha: string | null
   /** The same for the same content of all files, those that are not committed included. Without what git ignores. */
   treeHash: string | null
+}
+
+/** Where the folder is in the history. */
+export interface Position {
+  /** Null when no branch is checked out. */
+  branch: string | null
+  commitSha: string | null
 }
 
 function isInRepository(folder: string): boolean {
@@ -64,29 +88,72 @@ export class GitFiles {
   /**
    * What the code is now. It changes nothing in the repository: git writes to its own copy of the index, and puts new
    * objects there too.
-   * @param scratch An empty folder that is deleted later.
+   * @param scratch A folder of its own. What it holds is needed to compare this state with another.
    */
   async state(scratch: string): Promise<CodeState> {
     if (!isInRepository(this.folder)) return { commitSha: null, treeHash: null }
     const head = await this.run('rev-parse', '--verify', 'HEAD')
     const commitSha = head.code === 0 ? head.output : null
-    const paths = await this.run('rev-parse', '--git-path', 'index', '--git-path', 'objects')
-    const [index, objects] = paths.output.split(/\r?\n/).map((path) => resolve(this.folder, path))
-    if (paths.code !== 0 || !index || !objects) return { commitSha, treeHash: null }
-    const own = { index: join(scratch, 'index'), objects: join(scratch, 'objects') }
-    await mkdir(own.objects, { recursive: true })
+    const own = await this.apart(scratch)
+    if (!own) return { commitSha, treeHash: null }
+    const { index, env } = own
+    await mkdir(env.GIT_OBJECT_DIRECTORY, { recursive: true })
     // With what git knows already, only files that changed are read. A new repository has no index.
-    await copyFile(index, own.index).catch(() => {})
-    const env = {
-      GIT_INDEX_FILE: own.index,
-      GIT_OBJECT_DIRECTORY: own.objects,
-      GIT_ALTERNATE_OBJECT_DIRECTORIES: [objects, process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES]
-        .filter(Boolean)
-        .join(delimiter),
-    }
+    await copyFile(index, env.GIT_INDEX_FILE).catch(() => {})
     const added = await this.runWith(env, STATE_TIMEOUT_MS, 'add', '--all', '--', ':/')
     const tree = added.code === 0 ? await this.runWith(env, STATE_TIMEOUT_MS, 'write-tree') : null
     return { commitSha, treeHash: tree?.code === 0 ? tree.output : null }
+  }
+
+  /** What differs between two states of the same scratch folder. Null when git cannot say it. */
+  async changesBetween(scratch: string, from: string, to: string): Promise<ChangedFile[] | null> {
+    if (from === to) return []
+    const env = (await this.apart(scratch))?.env
+    if (!env) return null
+    const [names, lines] = await Promise.all(
+      ['--name-status', '--numstat'].map((kind) => this.runWith(env, STATE_TIMEOUT_MS, ...DIFF, '-z', kind, from, to)),
+    )
+    if (names?.code !== 0 || lines?.code !== 0) return null
+    return changedFiles(names.raw, lines.raw)
+  }
+
+  /** The same as text, with the content of the files. Null when git cannot say it, or when it is far too long. */
+  async patchBetween(scratch: string, from: string, to: string): Promise<string | null> {
+    if (from === to) return ''
+    const env = (await this.apart(scratch))?.env
+    if (!env) return null
+    const found = await this.runWith(env, STATE_TIMEOUT_MS, '-c', 'core.quotePath=false', ...DIFF, '-p', from, to)
+    return found.code === 0 ? found.raw : null
+  }
+
+  async position(): Promise<Position> {
+    if (!isInRepository(this.folder)) return { branch: null, commitSha: null }
+    const [branch, head] = await Promise.all([
+      this.run('symbolic-ref', '--quiet', '--short', 'HEAD'),
+      this.run('rev-parse', '--verify', 'HEAD'),
+    ])
+    const known = ({ code, output }: { code: number | null; output: string }) => (code === 0 && output ? output : null)
+    return { branch: known(branch), commitSha: known(head) }
+  }
+
+  /** The commits that came after one, the newest first. All of them without one. */
+  async commitsSince(commitSha: string | null): Promise<RunCommit[]> {
+    const range = commitSha ? `${commitSha}..HEAD` : 'HEAD'
+    const options = ['--no-show-signature', '--no-color', '-z', `--max-count=${RUN_COMMITS_MAX}`]
+    const { code, raw } = await this.run('log', ...options, '--format=%H%x1f%cI%x1f%B', range, '--')
+    if (code !== 0) return []
+    return raw.split('\0').flatMap((entry) => {
+      const [sha = '', date = '', message = ''] = entry.split('\x1f')
+      const at = new Date(date)
+      if (!sha.trim()) return []
+      return [
+        {
+          sha: sha.trim(),
+          message: message.trim().slice(0, MESSAGE_MAX),
+          committedAt: Number.isNaN(at.getTime()) ? null : at.toISOString(),
+        },
+      ]
+    })
   }
 
   /** What the code is now, with nothing left behind. Null for what is not known. */
@@ -100,6 +167,22 @@ export class GitFiles {
     } finally {
       await folder.remove(scratch).catch(() => {})
     }
+  }
+
+  /** Makes git write to a folder of its own, and read from the repository as well. Null without a repository. */
+  private async apart(scratch: string) {
+    if (!isInRepository(this.folder)) return null
+    const paths = await this.run('rev-parse', '--git-path', 'index', '--git-path', 'objects')
+    const [index, objects] = paths.output.split(/\r?\n/).map((path) => resolve(this.folder, path))
+    if (paths.code !== 0 || !index || !objects) return null
+    const env = {
+      GIT_INDEX_FILE: join(scratch, 'index'),
+      GIT_OBJECT_DIRECTORY: join(scratch, 'objects'),
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: [objects, process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES]
+        .filter(Boolean)
+        .join(delimiter),
+    }
+    return { index, env }
   }
 
   private async excludeFile(): Promise<string | null> {
@@ -116,18 +199,46 @@ export class GitFiles {
     env: Record<string, string>,
     timeout: number,
     ...args: string[]
-  ): Promise<{ code: number | null; output: string }> {
+  ): Promise<{ code: number | null; output: string; raw: string }> {
     const { folder } = this
     const git = await this.git()
-    if (!git) return { code: null, output: '' }
+    if (!git) return { code: null, output: '', raw: '' }
     return new Promise((done) => {
-      const options = { cwd: folder, timeout, windowsHide: true, env: { ...process.env, ...env } }
+      const options = {
+        cwd: folder,
+        timeout,
+        windowsHide: true,
+        maxBuffer: OUTPUT_MAX_BYTES,
+        env: { ...process.env, ...env },
+      }
       execFile(git, args, options, (error, stdout) => {
         const code = error ? (typeof error.code === 'number' ? error.code : null) : 0
-        done({ code, output: stdout.trim() })
+        done({ code, output: stdout.trim(), raw: stdout })
       })
     })
   }
+}
+
+/** Joins the two lists of git. Between their parts is a zero, which no name can hold. */
+function changedFiles(names: string, lines: string): ChangedFile[] {
+  const counts = new Map<string, { additions: number; deletions: number; binary: boolean }>()
+  const numbers = lines.split('\0')
+  for (let at = 0; at < numbers.length - 1; at++) {
+    const [added = '', deleted = '', ...path] = numbers[at]!.split('\t')
+    // For a renamed file, the old and the new name follow.
+    const name = path.join('\t') || numbers[(at += 2)]!
+    counts.set(name, { additions: Number(added) || 0, deletions: Number(deleted) || 0, binary: added === '-' })
+  }
+  const files: ChangedFile[] = []
+  const parts = names.split('\0')
+  for (let at = 0; at < parts.length - 1; at++) {
+    const status = STATUSES[parts[at]![0]!] ?? 'modified'
+    const oldPath = status === 'renamed' || status === 'copied' ? parts[++at]! : null
+    const path = parts[++at]!
+    const count = counts.get(path) ?? { additions: 0, deletions: 0, binary: false }
+    files.push({ path, oldPath, status, ...count, excluded: looksSecret(path) || looksSecret(oldPath ?? '') })
+  }
+  return files
 }
 
 const textOf = (file: string) => readFile(file, 'utf8').catch(() => '')

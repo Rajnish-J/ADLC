@@ -1,8 +1,14 @@
-import { ARTIFACT_MAX_LENGTH, evidenceSettingsOf, type EvidenceItem } from '@adlc/contracts'
+import {
+  ARTIFACT_MAX_LENGTH,
+  cutMiddle,
+  evidenceSettingsOf,
+  type EvidenceItem,
+  type ReportChangesInput,
+} from '@adlc/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import list from '../../../../tests/redaction-cases.json' with { type: 'json' }
 import { EventBus, type BusItem } from '../events/bus.js'
-import { assertCaptured, cutMiddle, EvidenceAnnouncer, toStoredEvent } from './evidence.js'
+import { assertCaptured, EvidenceAnnouncer, toStoredChanges, toStoredEvent } from './evidence.js'
 
 const about = { id: '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33', at: '2026-12-22T09:00:00.000Z' }
 const command = (values: object = {}) =>
@@ -108,4 +114,46 @@ it('tells open clients once a second for each run, however much comes', () => {
   announcer.stop()
   vi.advanceTimersByTime(5_000)
   expect(events).toHaveLength(2)
+})
+
+it('takes secrets out of what a run changed, whoever sent it', () => {
+  const file = {
+    oldPath: null,
+    status: 'modified',
+    additions: 1,
+    deletions: 0,
+    binary: false,
+    excluded: false,
+  } as const
+  const part = (path: string, line: string) => `diff --git a/${path} b/${path}\n@@ -1 +1 @@\n+${line}\n`
+  const password = ['PASS', 'WORD=hunter2'].join('')
+  const report: ReportChangesInput = {
+    clientId: 'window-1234',
+    branch: 'main',
+    baseSha: null,
+    headSha: null,
+    files: [
+      { ...file, path: 'a.ts' },
+      { ...file, path: '.env' },
+      { ...file, path: 'b.txt', oldPath: 'server.pem' },
+    ],
+    filesTruncated: false,
+    additions: 3,
+    deletions: 0,
+    commits: [{ sha: 'a'.repeat(40), message: `Set ${password}`, committedAt: null }],
+    patch: part('a.ts', password) + part('.env', 'A=1'),
+    patchTruncated: false,
+  }
+  const stored = toStoredChanges(report)
+  expect(stored.files.map(({ path, excluded }) => [path, excluded])).toEqual([
+    ['a.ts', false],
+    ['.env', true],
+    ['b.txt', true],
+  ])
+  expect(stored.commits[0]!.message).toBe('Set PASSWORD=***')
+  expect(stored.patch).toBe(part('a.ts', 'PASSWORD=***'))
+  expect(toStoredChanges({ ...report, patch: part('.env', 'A=1') }).patch).toBeNull()
+  const { patch, ...names } = report
+  void patch
+  expect(toStoredChanges(names).patch).toBeNull()
 })

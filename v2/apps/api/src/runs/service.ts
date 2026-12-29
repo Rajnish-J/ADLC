@@ -21,6 +21,7 @@ import {
   storyKey,
   type StartRunInput,
   type SubmitAssignmentInput,
+  can,
 } from '@adlc/contracts'
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { recordAudit } from '../audit/record.js'
@@ -134,7 +135,7 @@ export async function getRun(db: Db, me: Me, key: string, runId: string): Promis
     events: events.slice(0, RUN_DETAIL_EVENTS_MAX).reverse().map(toEvent),
     eventsTruncated: events.length > RUN_DETAIL_EVENTS_MAX,
     evaluations: evaluations.map(toEvaluation),
-    changes: changes ? toChanges(changes) : null,
+    changes: changes ? toChanges(changes, can(access.actor, 'evidence.read')) : null,
   }
 }
 

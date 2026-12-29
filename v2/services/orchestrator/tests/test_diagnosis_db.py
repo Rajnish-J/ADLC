@@ -85,6 +85,8 @@ async def failed_tests(project: Project, run_id: str, keep_days: int = 30) -> st
         seen(8, "test.finished", path="pay.test.ts", summary="pays", data={"result": "failed", "durationMs": 5_000}),
         seen(5, "log.captured", f"{stamp} {POOL}", "log"),
         seen(5, "command.finished", "1 failed", data={"exitCode": 1}),
+        # What the coding agent ran itself is not the command of the tests.
+        seen(4, "command.finished", "no matches", data={"exitCode": 1}, tool="Bash"),
         keep_days=keep_days,
     )
     test_run_id = str(uuid4())
@@ -168,7 +170,7 @@ def test_a_session_without_a_test_run_uses_what_the_step_left(database: str) -> 
                 await diagnoser.idle()
                 material = await collected(project, session_id)
                 assert [failure.name for failure in material.failures] == ["pays"]
-                assert (material.output, material.exit_code) == ("1 failed", 1)
+                assert (material.output, material.exit_code) == ("no matches", 1)
 
     asyncio.run(scenario())
 

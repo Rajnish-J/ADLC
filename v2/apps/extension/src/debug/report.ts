@@ -9,7 +9,8 @@ import {
 import { failureSignature, redactText } from '@adlc/core'
 import { PlatformError, type PlatformClient } from '../platform/client.js'
 import type { CallPlatform } from '../runs/material.js'
-import { whileAway, type SendOptions } from './evidence.js'
+import { whileAway } from '../runs/sending.js'
+import type { SendOptions } from './evidence.js'
 import { cut, type ReportedTest } from './reports.js'
 import type { TestOutcome } from './testRun.js'
 

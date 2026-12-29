@@ -1,12 +1,15 @@
 // What the page of a run says about its steps and events, without React.
 import {
   EvidenceContentSchema,
+  type ChangedFile,
   type EvidenceContent,
+  type RunChanges,
   type RunEvaluation,
   type RunEvent,
   type RunEventType,
   type RunStep,
 } from '@adlc/contracts'
+import { words } from '../../../../../../../lib/format.ts'
 
 const EVENTS: Record<RunEventType, string> = {
   'session.started': 'Session started',
@@ -33,6 +36,8 @@ const EVENTS: Record<RunEventType, string> = {
   'log.captured': 'Log recorded',
   'browser.console': 'Browser console',
   'browser.request': 'Browser request failed',
+  'capture.paused': 'Recording paused and nothing kept until it resumed',
+  'capture.resumed': 'Recording resumed',
   'evidence.deleted': 'The evidence of this run was deleted',
 }
 
@@ -68,6 +73,21 @@ function outcomeOf({ type, data }: RunEvent): string[] {
 export const describeEvent = (event: RunEvent): string => {
   const { type, summary, agentName, skill, tool, path } = event
   return [EVENTS[type], summary, agentName, skill, tool, path, ...outcomeOf(event)].filter(Boolean).join(', ')
+}
+
+/** How a file changed. The content of one that usually holds secrets is never recorded. */
+export function describeChange({ status, additions, deletions, binary, excluded }: ChangedFile): string {
+  const size = binary ? 'binary' : `+${additions} −${deletions}`
+  return [words(status), size, ...(excluded ? ['content left out, because it could hold secrets'] : [])].join(', ')
+}
+
+/** Why there is no patch, or not all of it. Null when nothing has to be said. */
+export function describePatch({ patch, patchTruncated, patchExpiresAt }: RunChanges, now = new Date()): string | null {
+  if (patch !== null) return patchTruncated ? 'The changes were too long, so some files are left out.' : null
+  if (patchExpiresAt === null) return patchTruncated ? 'What changed in the files was too long to record.' : null
+  return Date.parse(patchExpiresAt) <= now.getTime()
+    ? 'What changed in the files was deleted at its end date.'
+    : 'What changed in the files was recorded. Developers, leads and owners can read it.'
 }
 
 /** The verdicts of each step that has any, in the order of the steps. */

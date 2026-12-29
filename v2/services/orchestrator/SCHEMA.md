@@ -36,7 +36,7 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `debug_sessions` | `debug_sessions` | Orchestrator | #155 |
 | `diagnoses` | `diagnoses` | Orchestrator | #155 |
 | `run_evaluations` | `run_evaluations` | Orchestrator | #32 |
-| `run_changes` | None | API | |
+| `run_changes` | `run_changes` | Orchestrator | #172 |
 | `run_feedback` | None | API | |
 | `stories` | `stories` | API | #29 |
 | `story_tasks` | `story_tasks` | API | #29 |

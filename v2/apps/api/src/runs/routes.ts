@@ -7,6 +7,7 @@ import {
   EvidenceBatchSchema,
   MyRunListQuerySchema,
   NextAssignmentInputSchema,
+  ReportChangesInputSchema,
   RunListQuerySchema,
   StartRunInputSchema,
   SubmitAssignmentInputSchema,
@@ -14,7 +15,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
-import { addEvidence, deleteEvidence, EvidenceAnnouncer } from './evidence.js'
+import { addEvidence, deleteEvidence, EvidenceAnnouncer, saveChanges } from './evidence.js'
 import {
   approveRun,
   cancelRun,
@@ -94,6 +95,20 @@ export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<vo
     (request) => {
       const batch = parse(EvidenceBatchSchema, request.body, 'Send what happened, from the window that has the run.')
       return addEvidence(deps, announcer, callerOf(request), request.params.key, request.params.id, batch)
+    },
+  )
+
+  app.post<RunRoute>(
+    `${RUN}/changes`,
+    { bodyLimit: EVIDENCE_BATCH_MAX_BYTES, config: { limit: 'evidence' } },
+    async (request, reply) => {
+      const report = parse(
+        ReportChangesInputSchema,
+        request.body,
+        'Send what changed, from the window that has the run.',
+      )
+      await saveChanges(deps, announcer, callerOf(request), request.params.key, request.params.id, report)
+      return reply.code(204).send()
     },
   )
 

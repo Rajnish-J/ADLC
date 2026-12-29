@@ -337,8 +337,11 @@ describe('when something is in the way', () => {
     await here.says('.mcp.json is in the repository')
     await vi.waitFor(() => expect(here.opened[0]?.prompt).toContain(`.adlc/runs/${uuid(1)}/next-claude-code.md`))
     expect(await here.folder.read('.mcp.json')).toBe('{}')
-    await vi.waitFor(async () =>
-      expect(await here.folder.read(`.adlc/runs/${uuid(1)}/next-claude-code.md`)).toContain('Plan this step'),
+    // Before the step, git looks at the folder. That takes a while on Windows.
+    await vi.waitFor(
+      async () =>
+        expect(await here.folder.read(`.adlc/runs/${uuid(1)}/next-claude-code.md`)).toContain('Plan this step'),
+      { timeout: 4_000 },
     )
   })
 

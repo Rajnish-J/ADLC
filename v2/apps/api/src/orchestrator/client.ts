@@ -80,6 +80,11 @@ export class OrchestratorClient {
     return receipt.data
   }
 
+  /** PUT /runs/:id/changes. */
+  async saveChanges(userId: string, runId: string, body: object): Promise<void> {
+    await this.send('run', 'PUT', userId, `/runs/${encodeURIComponent(runId)}/changes`, body)
+  }
+
   /** DELETE /runs/:id/evidence. Says whether it was still there to be deleted. */
   async deleteEvidence(userId: string, runId: string): Promise<boolean> {
     const answer = await this.send('run', 'DELETE', userId, `/runs/${encodeURIComponent(runId)}/evidence`, {})

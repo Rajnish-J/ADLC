@@ -26,6 +26,8 @@ export const RUN_EVENT_TYPES = [
   'log.captured',
   'browser.console',
   'browser.request',
+  'capture.paused',
+  'capture.resumed',
   'evidence.deleted',
 ] as const
 export const RunEventTypeSchema = z.enum(RUN_EVENT_TYPES)

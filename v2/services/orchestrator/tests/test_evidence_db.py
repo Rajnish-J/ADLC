@@ -11,9 +11,9 @@ from live_runs import WINDOW, Project, process, project_in
 from sqlalchemy import select, text
 from workflow_specs import agent, in_a_row
 
-from app.db.tables import run_artifacts, run_events
+from app.db.tables import run_artifacts, run_changes, run_events
 from app.errors import HttpError
-from app.runs.evidence import DELETED, Content, Evidence, add_evidence, delete_evidence
+from app.runs.evidence import DELETED, Content, Evidence, add_evidence, delete_evidence, save_changes
 from app.runs.runner import Runner
 from app.runs.sweeper import sweep
 
@@ -171,5 +171,72 @@ def test_the_content_of_a_deleted_run_goes_with_it(database: str) -> None:
             async with project.engine.begin() as connection:
                 await connection.execute(text("DELETE FROM runs WHERE id = :id"), {"id": run_id})
             assert await contents(project) == []
+
+    asyncio.run(scenario())
+
+
+def report(**values: Any) -> dict[str, Any]:
+    file = {"path": "a.ts", "oldPath": None, "status": "added", "additions": 1, "deletions": 0}
+    return {
+        "branch": "main",
+        "base_sha": "a" * 40,
+        "head_sha": None,
+        "files": [{**file, "binary": False, "excluded": False}],
+        "files_truncated": False,
+        "additions": 1,
+        "deletions": 0,
+        "commits": [],
+        "patch": None,
+        "patch_truncated": False,
+        **values,
+    }
+
+
+async def save(project: Project, run_id: str, **values: Any) -> None:
+    given = {"user_id": project.user_id, "client_id": WINDOW, "keep_days": 7, "changes": report(), **values}
+    await save_changes(project.engine, run_id=run_id, **given)
+
+
+async def saved(project: Project) -> list[dict[str, Any]]:
+    async with project.engine.connect() as connection:
+        return [dict(row) for row in (await connection.execute(select(run_changes))).mappings()]
+
+
+def test_a_report_of_changes_replaces_the_one_before(database: str) -> None:
+    async def scenario() -> None:
+        async with project_in(database) as project, process(database) as runner:
+            run_id = await project.start(runner, SPEC)
+            await save(project, run_id, changes=report(patch="+ one"))
+            [first] = await saved(project)
+            assert (first["patch"], first["files"][0]["path"], first["branch"]) == ("+ one", "a.ts", "main")
+            assert 6 < (first["patch_expires_at"] - datetime.now(UTC)).total_seconds() / 86_400 <= 7.01
+            await save(project, run_id, changes=report(files=[], additions=5))
+            [second] = await saved(project)
+            assert (second["patch"], second["files"], second["additions"]) == (None, [], 5)
+            assert second["patch_expires_at"] is None
+
+            assert await refusal(save(project, run_id, client_id="window-other")) == (409, "other_window")
+            assert await refusal(save(project, run_id, user_id=NOBODY)) == (403, "forbidden")
+
+    asyncio.run(scenario())
+
+
+def test_a_patch_goes_at_its_end_date_and_with_the_evidence(database: str) -> None:
+    async def scenario() -> None:
+        async with project_in(database) as project, process(database) as runner:
+            run_id = await project.start(runner, SPEC)
+            await save(project, run_id, changes=report(patch="+ one"))
+            await sweep(runner)
+            assert (await saved(project))[0]["patch"] == "+ one"
+            async with project.engine.begin() as connection:
+                await connection.execute(text("UPDATE run_changes SET patch_expires_at = now() - interval '1 minute'"))
+            await sweep(runner)
+            [old] = await saved(project)
+            assert (old["patch"], old["files"][0]["path"]) == (None, "a.ts")
+            assert old["patch_expires_at"] is not None
+
+            await delete_evidence(project.engine, run_id)
+            assert await saved(project) == []
+            assert await refusal(save(project, run_id)) == (409, "evidence_deleted")
 
     asyncio.run(scenario())

@@ -212,19 +212,24 @@ export const RunCommitSchema = z.object({
 })
 export type RunCommit = z.infer<typeof RunCommitSchema>
 
-/** Everything a run changed since the commit it started from. */
+/** Everything that changed in the folder of a run since it began there, whoever changed it. */
 export const RunChangesSchema = z.object({
   runId: z.uuid(),
   branch: z.string().nullable(),
   baseSha: z.string().nullable(),
   headSha: z.string().nullable(),
   files: z.array(ChangedFileSchema),
+  /** True when more files changed than are listed. */
+  filesTruncated: z.boolean(),
   additions: z.int().nonnegative(),
   deletions: z.int().nonnegative(),
   commits: z.array(RunCommitSchema),
+  /** Null without extended capture, after its end date, and for a person who may not read output. */
   patch: z.string().nullable(),
   /** True when the patch was too large and was cut. */
   patchTruncated: z.boolean(),
+  /** When the patch is or was deleted. Null when there never was one. */
+  patchExpiresAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime(),
 })
 export type RunChanges = z.infer<typeof RunChangesSchema>

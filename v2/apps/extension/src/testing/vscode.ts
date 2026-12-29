@@ -67,15 +67,20 @@ export const commands = {
   },
 }
 
-export const statusBarItem = {
+const fakeStatusBarItem = () => ({
   name: '',
   text: '',
   tooltip: undefined as string | undefined,
   command: undefined as string | undefined,
   backgroundColor: undefined as ThemeColor | undefined,
   show: vi.fn(),
+  hide: vi.fn(),
   dispose: vi.fn(),
-}
+})
+/** The one that shows the connection. */
+export const statusBarItem = fakeStatusBarItem()
+/** The one that says that a run is recorded. */
+export const recordingItem = fakeStatusBarItem()
 
 /** By the id of their view. */
 export const treeProviders = new Map<string, unknown>()
@@ -120,7 +125,7 @@ export const window = {
     uriHandler = handler
     return { dispose: () => void (uriHandler = undefined) }
   },
-  createStatusBarItem: () => statusBarItem,
+  createStatusBarItem: (id: string) => (id === 'adlc.recording' ? recordingItem : statusBarItem),
   onDidChangeWindowState: windowState.event,
   withProgress: <T>(...[, task]: [options: unknown, task: (progress: object, token: object) => Promise<T>]) =>
     task({ report: () => {} }, { onCancellationRequested: cancelled.event }),

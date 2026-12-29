@@ -133,6 +133,7 @@ it('limits the expensive routes', async () => {
     'chat: POST /api/v1/chat/sessions/:id/turns',
     'diagnosis: POST /api/v1/projects/:key/debug/sessions',
     'diagnosis: POST /api/v1/projects/:key/debug/sessions/:id/diagnose',
+    'evidence: POST /api/v1/projects/:key/runs/:id/changes',
     'evidence: POST /api/v1/projects/:key/runs/:id/evidence',
     'git: POST /api/v1/git-connections',
     'git: POST /api/v1/me/github-authorization',

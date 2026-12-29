@@ -21,7 +21,7 @@ import { INSIGHTS } from '../../../insights.ts'
 import { Part } from '../../../stories/[number]/Part.tsx'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { LongText } from './LongText.tsx'
-import { describeEvent, evaluationsByStep, timeline } from './run.ts'
+import { describeChange, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
 import { WhyItFailed } from './WhyItFailed.tsx'
 
 interface RunViewProps {
@@ -307,22 +307,26 @@ function Timeline({ steps, statusOf }: { steps: RunStep[]; statusOf: (step: RunS
 }
 
 function Changes({ changes }: { changes: RunChanges }) {
-  const { branch, files, additions, deletions, commits } = changes
+  const { branch, files, filesTruncated, additions, deletions, commits, patch } = changes
+  const aboutPatch = describePatch(changes)
+  const count = `${files.length}${filesTruncated ? ' or more' : ''} files, +${additions} −${deletions}`
   return (
-    <Part title="Changes" count={`${files.length} files, +${additions} −${deletions}`}>
-      {branch && <p className="text-sm break-words">On branch {branch}</p>}
+    <Part title="Changes" count={count}>
+      <p className="text-sm break-words text-muted-foreground">
+        Everything that changed in the folder since the run began there{branch && `, on branch ${branch}`}
+      </p>
       {files.length > 0 && (
         <ul className="divide-y divide-border/60 rounded-md border text-sm">
-          {files.map(({ path, oldPath, status, additions, deletions }) => (
-            <li key={path} className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="min-w-0 break-all">{oldPath ? `${oldPath} → ${path}` : path}</span>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                {words(status)}, +{additions} −{deletions}
-              </span>
+          {files.map((file) => (
+            <li key={file.path} className="flex items-center justify-between gap-3 px-3 py-2">
+              <span className="min-w-0 break-all">{file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}</span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{describeChange(file)}</span>
             </li>
           ))}
         </ul>
       )}
+      {patch && <LongText label="What changed in the files" text={patch} />}
+      {aboutPatch && <p className="text-xs text-muted-foreground">{aboutPatch}</p>}
       {commits.length > 0 && (
         <ul className="space-y-1 text-sm">
           {commits.map(({ sha, message }) => (
