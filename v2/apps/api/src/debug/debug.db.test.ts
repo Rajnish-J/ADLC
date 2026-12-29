@@ -436,7 +436,9 @@ describe('a failure that was there before', () => {
     ])
     expect(items[0]!.content).toMatch(/No connection[^]*Closed the pool\./)
     expect(items[0]!.content).not.toMatch(/secret words|pool is empty/)
-    expect((await api.audit()).filter(({ action }) => action === 'memory.proposed')).toHaveLength(1)
+    // The log of the tests before stays: nothing can delete it.
+    const audit = (await api.audit()).filter((entry) => entry.projectId === projectId)
+    expect(audit.filter(({ action }) => action === 'memory.proposed')).toHaveLength(1)
   })
 
   it('needs no embedding model, and a search by meaning is for those who may read output', async () => {

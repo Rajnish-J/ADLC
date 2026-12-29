@@ -125,7 +125,10 @@ it('keeps the choices of a project when it runs again', async () => {
     const data = await contents(db)
     expect(data.projectAgents.every(({ enabled }) => !enabled)).toBe(true)
     const own = data.workflows.filter(({ projectId }) => projectId !== null)
-    expect(own.map(({ name, version }) => [name, version])).toEqual([['Ours', 2]])
+    expect(own.map(({ name, version }) => [name, version]).sort()).toEqual([
+      ['Implement, test and fix', 1],
+      ['Ours', 2],
+    ])
   })
 })
 

@@ -39,7 +39,7 @@ import {
 } from '@adlc/contracts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { STORY_DELIVERY } from './catalog.js'
+import { STORY_DELIVERY, WORKFLOW_TEMPLATES } from './catalog.js'
 import { withDb } from './client.js'
 import { runMigrations } from './migrate.js'
 import {
@@ -150,7 +150,7 @@ it('catalog rows are valid Agent, Skill, ProjectAgent and Workflow values', asyn
       projectAgents: (await db.select().from(projectAgents)).map((row) => ProjectAgentSchema.parse(asJson(row))),
       workflows: (await db.select().from(workflows)).map((row) => WorkflowSchema.parse(asJson(row))),
     }
-    expect(Object.values(valid).map((rows) => rows.length)).toEqual([5, 2, 5, 4])
+    expect(Object.values(valid).map((rows) => rows.length)).toEqual([5, 2, 5, 2 * WORKFLOW_TEMPLATES.length])
   })
 })
 
