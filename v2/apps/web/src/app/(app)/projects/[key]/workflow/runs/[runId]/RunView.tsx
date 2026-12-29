@@ -16,6 +16,7 @@ import { statusByNode, type NodeStatus } from '../../../../../../../components/w
 import { KINDS } from '../../../../../../../components/workflow/kinds.ts'
 import { WorkflowCanvas } from '../../../../../../../components/workflow/WorkflowCanvas.tsx'
 import { duration, minute, words } from '../../../../../../../lib/format.ts'
+import { INSIGHTS } from '../../../insights.ts'
 import { Part } from '../../../stories/[number]/Part.tsx'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { LongText } from './LongText.tsx'
@@ -153,6 +154,21 @@ export function RunView({ projectKey, actor, detail, story, members }: RunViewPr
                 </Detail>
               )}
             </dl>
+          </Part>
+          <Part title="Insights">
+            <ul className="space-y-2 text-sm">
+              {INSIGHTS.map(
+                ({ label, path, ofRun }) =>
+                  ofRun && (
+                    <li key={path}>
+                      <Link href={`/projects/${projectKey}${path}?run=${run.id}`} className="hover:underline">
+                        {label}
+                      </Link>
+                      <p className="text-xs text-muted-foreground">{ofRun}</p>
+                    </li>
+                  ),
+              )}
+            </ul>
           </Part>
           <Timeline steps={steps} statusOf={statusOf} />
           <Part title="Events">

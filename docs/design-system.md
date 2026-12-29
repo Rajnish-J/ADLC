@@ -394,6 +394,8 @@ Pick by job:
 3. **Route tabs** (each tab has its own URL): a row of links with a `border-b`, `h-10 px-3
    text-sm font-medium`, a 2px accent underline on the active one, horizontal scroll with no
    visible bar on phones, active tab scrolled into view.
+   Pages that belong together share one tab and get a second row below it, on `bg-muted/40`,
+   as the pages of Insights do. Never a third row.
 4. **Range filter**: a pill track `rounded-full border bg-card/70 p-1`; segments
    `rounded-full px-3 py-1 text-xs`; active is a soft accent tint. Shorter labels on phones.
    Keep the value in the URL.

@@ -43,6 +43,7 @@ test('an org admin creates a project, finds it and opens it', async ({ page }) =
     ['Code', '/code', 'No repository linked'],
     ['Members', '/members', 'Asha Admin'],
     ['Memory', '/memory', 'No memories yet'],
+    ['Insights', '/debug', 'Why did something fail?'],
     ['Activity', '/activity', 'created the project'],
     ['Settings', '/settings', 'Description'],
     ['Stories', '', 'No stories yet'],
@@ -51,5 +52,15 @@ test('an org admin creates a project, finds it and opens it', async ({ page }) =
     await expect(page).toHaveURL(`/projects/${key}${path}`)
     await expect(tabs.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
     await expect(page.locator('main').getByText(text).first()).toBeVisible()
+  }
+
+  // A project that was just created has every page of Insights.
+  await tabs.getByRole('link', { name: 'Insights' }).click()
+  const insights = page.getByRole('navigation', { name: 'Insights', exact: true })
+  for (const name of ['Context', 'Recordings', 'Quality', 'Environments', 'Debug']) {
+    await insights.getByRole('link', { name }).click()
+    await expect(page).toHaveURL(`/projects/${key}/${name.toLowerCase()}`)
+    await expect(insights.getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible()
   }
 })

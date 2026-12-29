@@ -217,6 +217,19 @@ it('links the story, and names people who left', () => {
   expect(view({ run: run({ userId: null, workflowId: null }) })).toContain('a removed user')
 })
 
+it('has one place for what Insights knows about the run', () => {
+  const html = view()
+  const part = html.slice(
+    html.indexOf('<section aria-label="Insights"'),
+    html.indexOf('<section aria-label="Timeline"'),
+  )
+  for (const path of ['debug', 'context', 'recordings', 'quality']) {
+    expect(part).toContain(`href="/projects/DEMO/${path}?run=${run().id}"`)
+  }
+  // An environment does not belong to a run.
+  expect(part).not.toContain('/environments')
+})
+
 const waiting = {
   run: run({ status: 'awaiting_approval', pendingApproval: pending }),
   steps: [step({ stepId: 'ask-3', nodeId: 'plan', kind: 'approval', status: 'running', finishedAt: null })],
