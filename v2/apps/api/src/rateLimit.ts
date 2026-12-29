@@ -20,6 +20,8 @@ export const ROUTE_LIMITS = {
   git: { max: 60, seconds: 10 * MINUTE },
   /** A run asks the AI provider at its quality gates. */
   runs: { max: 30, seconds: 10 * MINUTE },
+  /** A batch of evidence is up to 2 MB of text to search for secrets and to store. */
+  evidence: { max: 60, seconds: MINUTE },
   /** The AI provider makes a vector of the text. */
   memory: { max: 60, seconds: MINUTE },
 } as const satisfies Record<string, Limit>

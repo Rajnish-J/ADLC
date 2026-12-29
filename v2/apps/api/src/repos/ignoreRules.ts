@@ -2,26 +2,12 @@
 // the rule, or force-added). Those are dropped, with git's own semantics: a .gitignore applies below its folder, deeper
 // files win, and nothing inside an ignored folder comes back. .git and node_modules are never kept, and files that look
 // like secrets are listed but their content is never stored.
+import { looksSecret } from '@adlc/core'
 import ignore, { type Ignore } from 'ignore'
 
 export type Classification = 'keep' | 'ignored' | 'secret'
 
 const NEVER_KEPT = new Set(['.git', 'node_modules'])
-
-const SECRET_NAMES = [
-  /^\.env$/i,
-  /^\.env\.(?!(example|sample|template|defaults?|dist)$).+$/i,
-  /\.(pem|key|pfx|p12|jks|keystore|publishsettings|ppk)$/i,
-  /^id_(rsa|dsa|ecdsa|ed25519)$/i,
-  /^secrets?\.(json|ya?ml|toml|ini|env|txt)$/i,
-  /^\.(netrc|pgpass|npmrc|pypirc)$/i,
-  /^credentials(\.json)?$/i,
-]
-
-export function looksSecret(path: string): boolean {
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  return SECRET_NAMES.some((pattern) => pattern.test(name))
-}
 
 /** The folder a .gitignore at `path` governs ('' for the root), or null when the path is not a .gitignore. */
 export function gitignoreDir(path: string): string | null {

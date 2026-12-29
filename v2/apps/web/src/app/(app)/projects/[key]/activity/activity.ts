@@ -115,6 +115,7 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
       'run.started': () => 'started a run',
       'run.claimed': () => 'opened a run in VS Code',
       'run.cancelled': () => 'cancelled a run',
+      'run.evidence_deleted': () => 'deleted the evidence of a run',
       'run.approved': ({ values }) => `approved step${quoted(values.stepId)} of a run`,
       'run.rejected': ({ values }) => `rejected step${quoted(values.stepId)} of a run`,
     },

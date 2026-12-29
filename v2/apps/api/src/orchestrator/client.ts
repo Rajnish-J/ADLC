@@ -1,6 +1,13 @@
 // The gateway's side of the orchestrator, which owns the run lifecycle. Every call carries the shared token and the
 // signed-in user's id. Its refusals reach the caller unchanged, in the shared error envelope.
-import { ApiErrorSchema, NextAssignmentSchema, RunSchema, type NextAssignment } from '@adlc/contracts'
+import {
+  ApiErrorSchema,
+  EvidenceReceiptSchema,
+  NextAssignmentSchema,
+  RunSchema,
+  type EvidenceReceipt,
+  type NextAssignment,
+} from '@adlc/contracts'
 import { HttpError } from '../errors.js'
 
 export const INTERNAL_TOKEN_HEADER = 'x-adlc-internal-token'
@@ -63,6 +70,22 @@ export class OrchestratorClient {
   async submitAssignment(userId: string, runId: string, assignmentId: string, body: object): Promise<void> {
     const path = `/runs/${encodeURIComponent(runId)}/assignments/${encodeURIComponent(assignmentId)}/submit`
     await this.send('run', 'POST', userId, path, body)
+  }
+
+  /** POST /runs/:id/evidence. */
+  async addEvidence(userId: string, runId: string, body: object): Promise<EvidenceReceipt> {
+    const answer = await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/evidence`, body)
+    const receipt = EvidenceReceiptSchema.safeParse(answer)
+    if (!receipt.success) throw badAnswer()
+    return receipt.data
+  }
+
+  /** DELETE /runs/:id/evidence. Says whether it was still there to be deleted. */
+  async deleteEvidence(userId: string, runId: string): Promise<boolean> {
+    const answer = await this.send('run', 'DELETE', userId, `/runs/${encodeURIComponent(runId)}/evidence`, {})
+    const deleted = (answer as { deleted?: unknown } | null | undefined)?.deleted
+    if (typeof deleted !== 'boolean') throw badAnswer()
+    return deleted
   }
 
   /** POST /catalog/:kind. Returns the id of the entry it created. */

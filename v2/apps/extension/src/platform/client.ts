@@ -9,6 +9,7 @@ import {
   CatalogSyncResultSchema,
   ChatSessionSchema,
   ChatStreamEventSchema,
+  EvidenceReceiptSchema,
   MemoryItemSchema,
   MemorySearchSchema,
   MeSchema,
@@ -33,6 +34,8 @@ import {
   type ChatStreamEvent,
   type CreateChatSessionInput,
   type CreateMemoryInput,
+  type EvidenceBatch,
+  type EvidenceReceipt,
   type Me,
   type MemoryItem,
   type MemorySearch,
@@ -144,6 +147,11 @@ export class PlatformClient {
   ): Promise<void> {
     const path = `${runPath(projectKey, runId)}/assignments/${encodeURIComponent(assignmentId)}/submit`
     await this.call('POST', path, { body: input })
+  }
+
+  /** Sends what a run did, in order. A batch can be sent again. Secrets are taken out first: runs/evidence.ts. */
+  async sendEvidence(projectKey: string, runId: string, batch: EvidenceBatch): Promise<EvidenceReceipt> {
+    return this.send('POST', `${runPath(projectKey, runId)}/evidence`, batch, EvidenceReceiptSchema)
   }
 
   /** Says that a window is open, and which harnesses it has. */

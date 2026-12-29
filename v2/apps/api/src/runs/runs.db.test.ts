@@ -20,6 +20,7 @@ import { WORKFLOW_TEMPLATES } from '../db/catalog.js'
 import { EventBus, type BusItem } from '../events/bus.js'
 import {
   organizations,
+  projectMembers,
   projects,
   runChanges,
   runEvaluations,
@@ -62,7 +63,7 @@ let viewer: Person
 let outsider: Person
 
 /** Stands in for the orchestrator: it writes the run tables the way the lifecycle does. */
-async function orchestrate({ path, headers, body }: Call): Promise<object> {
+async function orchestrate({ method, path, headers, body }: Call): Promise<object> {
   if (path === '/runs') {
     const { projectId, storyId, taskId, workflowId, harness, prompt, model } = body as Record<string, string>
     const [run] = await api.db
@@ -86,6 +87,9 @@ async function orchestrate({ path, headers, body }: Call): Promise<object> {
     return { runId: run!.id }
   }
   if (path.startsWith('/harness-windows/') || path.endsWith('/submit')) return {}
+  if (path.endsWith('/evidence')) {
+    return method === 'DELETE' ? { deleted: true } : { added: (body.events as unknown[]).length }
+  }
   if (path.endsWith('/next')) return { status: 'handoff', harness: 'copilot' }
   const [, , runId, action] = path.split('/')
   const status: RunStatus =
@@ -99,7 +103,7 @@ async function person(role: Parameters<typeof api.person>[0]) {
   const actor = { userId: made.id, orgId: made.caller.me.organization.id, authMethod: 'session' } as const
   const { token } = await createAccessToken(api.db, actor, { name: 'Runs', expiresInDays: 30 })
   const bearer = `Bearer ${token}`
-  const call = (method: 'GET' | 'POST', path: string, payload?: object) =>
+  const call = (method: 'GET' | 'POST' | 'DELETE', path: string, payload?: object) =>
     app.inject({
       method,
       url: `${API_BASE_PATH}${path}`,
@@ -559,4 +563,87 @@ it('passes the steps of a run to and from the person who started it, and nobody 
   expect(code(await developer.call('POST', next, asked))).toBe('bad_gateway')
   // The steps are recorded by the orchestrator, not in the audit log.
   expect(await runActions()).toEqual([])
+})
+
+const FACT = {
+  id: '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33',
+  at: '2026-12-22T09:00:00.000Z',
+  type: 'command.finished',
+  exitCode: 1,
+}
+const batch = (...items: object[]) => ({ clientId: 'window-1234', items })
+
+it('takes evidence of a run from the person who has it, without secrets, and records nothing in the audit log', async () => {
+  await api.db.update(projects).set({ settings: { evidenceCapture: 'extended', evidenceDays: 7 } })
+  const run = await addRun()
+  const command = { ...FACT, command: ['deploy', '--token', 'hunter2'].join(' '), content: 'PASSWORD=hunter2' }
+  const response = await developer.call('POST', `${RUNS}/${run.id}/evidence`, batch(command))
+  expect([response.statusCode, response.json()]).toEqual([200, { added: 1 }])
+  expect(calls).toHaveLength(1)
+  expect(calls[0]).toMatchObject({
+    method: 'POST',
+    path: `/runs/${run.id}/evidence`,
+    body: {
+      clientId: 'window-1234',
+      keepDays: 7,
+      events: [
+        {
+          id: FACT.id,
+          at: FACT.at,
+          type: 'command.finished',
+          summary: 'deploy --token ***',
+          content: { kind: 'output', text: 'PASSWORD=***', truncated: false },
+        },
+      ],
+    },
+  })
+  expect(calls[0]!.headers['x-adlc-user-id']).toBe(developer.id)
+  await vi.waitFor(() => expect(events).toMatchObject([{ action: 'evidence_added', runId: run.id }]), 3_000)
+  expect(await runActions()).toEqual([])
+})
+
+it('takes only facts from a project that never set anything', async () => {
+  const run = await addRun()
+  const path = `${RUNS}/${run.id}/evidence`
+  const refused = await developer.call('POST', path, batch(FACT, { ...FACT, content: 'x' }))
+  expect([refused.statusCode, code(refused)]).toEqual([409, 'capture_off'])
+  expect(calls).toEqual([])
+  expect((await developer.call('POST', path, batch(FACT))).statusCode).toBe(200)
+  expect(calls[0]!.body.keepDays).toBe(30)
+  expect((await developer.call('POST', path, batch({ ...FACT, headers: {} }))).statusCode).toBe(400)
+})
+
+it('takes no evidence from others, or from someone who lost access', async () => {
+  const run = await addRun()
+  const send = (who: Person) => who.call('POST', `${RUNS}/${run.id}/evidence`, batch(FACT))
+  for (const who of [lead, other, viewer]) expect((await send(who)).statusCode).toBe(403)
+  expect((await send(outsider)).statusCode).toBe(404)
+  await api.db.update(projectMembers).set({ role: 'viewer' }).where(eq(projectMembers.userId, developer.id))
+  expect((await send(developer)).statusCode).toBe(403)
+  await api.db.delete(projectMembers).where(eq(projectMembers.userId, developer.id))
+  expect((await send(developer)).statusCode).toBe(404)
+  expect(calls).toEqual([])
+})
+
+it('lets an owner delete the evidence of a run, and records who did it', async () => {
+  const run = await addRun()
+  const remove = (who: { call: Person['call'] }) => who.call('DELETE', `${RUNS}/${run.id}/evidence`)
+  for (const who of [lead, developer, viewer]) expect((await remove(who)).statusCode).toBe(403)
+  expect((await remove(outsider)).statusCode).toBe(404)
+  expect(calls).toEqual([])
+
+  const owner = await person('owner')
+  expect((await remove(owner)).statusCode).toBe(204)
+  expect(calls).toMatchObject([{ method: 'DELETE', path: `/runs/${run.id}/evidence` }])
+  expect(await runActions()).toMatchObject([
+    { action: 'run.evidence_deleted', targetType: 'run', targetId: run.id, actorId: owner.id },
+  ])
+  expect(events).toMatchObject([{ type: 'run.changed', action: 'evidence_deleted', runId: run.id }])
+
+  // Deleting it again changes nothing.
+  answer = { status: 200, body: '{"deleted":false}' }
+  expect((await remove(owner)).statusCode).toBe(204)
+  expect(await runActions()).toHaveLength(1)
+  answer = { status: 200, body: '{}' }
+  expect((await remove(owner)).statusCode).toBe(502)
 })

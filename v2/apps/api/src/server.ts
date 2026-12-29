@@ -1,5 +1,6 @@
 // Starts the API: `node dist/server.js [--host HOST]`. Settings are checked first, so a bad one stops it with a message.
 import { parseArgs } from 'node:util'
+import { redactSecrets } from '@adlc/core'
 import {
   EnvError,
   loadApiConfig,
@@ -16,14 +17,13 @@ import { OrchestratorClient } from './orchestrator/client.js'
 import { CredentialCipher } from './repos/cipher.js'
 import { GitHubClient } from './repos/github.js'
 import { RepoSyncRunner } from './repos/jobs.js'
-import { redactSecrets } from './repos/redact.js'
 
 const HOST = '127.0.0.1'
 const PORT = 4000
 
 /**
  * Requests are logged without their headers. Should a log line ever hold them, the credentials are left out, and so is
- * anything that looks like a GitHub token.
+ * anything that looks like a secret.
  */
 const LOGGER = {
   level: 'info',

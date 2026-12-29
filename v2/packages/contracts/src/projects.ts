@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { EVIDENCE_DAYS_MAX, EvidenceSettingsSchema, type EvidenceSettings } from './evidence.js'
 import { UserSchema } from './identity.js'
 import { ProjectRoleSchema } from './roles.js'
 import { HarnessIdSchema } from './workflowSpec.js'
@@ -61,6 +62,12 @@ export const AllowedHarnessesSchema = z.array(HarnessIdSchema).max(20)
 export const allowedHarnessesOf = (settings: Record<string, unknown>): string[] =>
   AllowedHarnessesSchema.safeParse(settings.allowedHarnesses).data ?? []
 
+const EVIDENCE_HINTS: Record<keyof EvidenceSettings, string> = {
+  evidenceCapture: 'Pick basic or extended.',
+  evidenceToAi: 'Say true or false.',
+  evidenceDays: `Give a number of days from 1 to ${EVIDENCE_DAYS_MAX}.`,
+}
+
 /** The body of PATCH /projects/:key. Fields that are left out do not change. */
 export const UpdateProjectInputSchema = z
   .strictObject({
@@ -75,6 +82,13 @@ export const UpdateProjectInputSchema = z
           allowedHarnesses === null || AllowedHarnessesSchema.safeParse(allowedHarnesses).success,
         { path: ['allowedHarnesses'], message: 'Give up to 20 harnesses, such as claude-code.' },
       )
+      .superRefine((settings, context) => {
+        for (const [name, schema] of Object.entries(EvidenceSettingsSchema.shape)) {
+          const value = settings[name] ?? null
+          if (value === null || schema.safeParse(value).success) continue
+          context.addIssue({ code: 'custom', path: [name], message: EVIDENCE_HINTS[name as keyof EvidenceSettings] })
+        }
+      })
       .optional(),
   })
   .refine((input) => Object.values(input).some((value) => value !== undefined), { message: 'Change something.' })

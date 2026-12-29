@@ -1,14 +1,16 @@
-"""What a VS Code window asks for, through the gateway: say that it is there, take a step, and hand in its result."""
+"""What a VS Code window asks for, through the gateway: say that it is there, take a step, hand in its result, and tell
+what its coding agent did."""
 
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import Depends, Path, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.harness.assignments import next_assignment, submit
 from app.harness.windows import heartbeat, sign_off
+from app.runs.evidence import Content, Evidence, add_evidence
 from app.runs.runtime import Runtime
 from app.security import Caller, gateway_router, require_gateway
 
@@ -53,6 +55,36 @@ class ResultBody(_Body):
     error: Annotated[str, Field(min_length=1, max_length=2_000)] | None = None
 
 
+Short = Annotated[str, Field(max_length=20_000)]
+
+
+class ContentBody(_Body):
+    kind: Annotated[str, Field(pattern=r"^[a-z]{1,40}$")]
+    text: Text
+    truncated: Annotated[bool, Field(strict=True)]
+
+
+class EvidenceItem(_Body):
+    id: UUID
+    at: AwareDatetime
+    type: Annotated[str, Field(pattern=r"^[a-z]{1,40}\.[a-z]{1,40}$")]
+    step_id: Short | None = None
+    agent_name: Short | None = None
+    tool: Short | None = None
+    path: Short | None = None
+    summary: Short | None = None
+    data: dict[str, Any] = {}
+    content: ContentBody | None = None
+
+
+class EvidenceBody(_Body):
+    """What the gateway makes of EvidenceBatchSchema in packages/contracts/src/evidence.ts."""
+
+    client_id: ClientId
+    keep_days: Annotated[int, Field(ge=1, le=90, strict=True)]
+    events: Annotated[list[EvidenceItem], Field(min_length=1, max_length=200)]
+
+
 def _runtime(request: Request) -> Runtime:
     runtime: Runtime = request.app.state.runtime
     return runtime
@@ -84,3 +116,24 @@ async def next_step(run_id: UUID, body: NextBody, caller: Who, service: Service)
 async def result(run_id: UUID, assignment_id: UUID, body: ResultBody, caller: Who, service: Service) -> None:
     given = body.model_dump(by_alias=True, exclude={"client_id"}, exclude_none=True)
     await submit(service.runner, caller.user_id, str(run_id), str(assignment_id), body.client_id, given)
+
+
+@router.post("/runs/{run_id}/evidence")
+async def evidence(run_id: UUID, body: EvidenceBody, caller: Who, service: Service) -> dict[str, int]:
+    items = [
+        Evidence(
+            id=str(item.id),
+            at=item.at,
+            type=item.type,
+            step_id=item.step_id,
+            agent_name=item.agent_name,
+            tool=item.tool,
+            path=item.path,
+            summary=item.summary,
+            data=item.data,
+            content=Content(**item.content.model_dump()) if item.content else None,
+        )
+        for item in body.events
+    ]
+    engine = service.runner.engine
+    return {"added": await add_evidence(engine, caller.user_id, str(run_id), body.client_id, body.keep_days, items)}

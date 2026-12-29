@@ -1,8 +1,9 @@
 # 0011: Evidence of a run: what is captured, redacted and kept
 
-**Status:** proposed, 2026-12-29 ([#149](https://github.com/Rajnish-J/ADLC/issues/149), spec
-[#148](https://github.com/Rajnish-J/ADLC/issues/148)). The repo owner decided the rules below. Nothing of it is built
-yet: [#150](https://github.com/Rajnish-J/ADLC/issues/150) builds it and accepts this ADR.
+**Status:** accepted, 2026-12-29 ([#149](https://github.com/Rajnish-J/ADLC/issues/149), spec
+[#148](https://github.com/Rajnish-J/ADLC/issues/148)). The repo owner decided the rules below.
+[#150](https://github.com/Rajnish-J/ADLC/issues/150) built the store, the endpoints and the settings. See
+[As built](#as-built) for what still waits for later issues.
 
 ## Context
 
@@ -46,12 +47,33 @@ Evidence is one recorded fact about a run, for example a command and how it ende
 Sending evidence to the AI provider is a switch of its own in each project. It is off until the owner of the project
 switches it on, because the data then leaves the platform. Without it, a diagnosis uses only fixed rules.
 
+## As built
+
+- **Contract:** `v2/packages/contracts/src/evidence.ts`. Each type of evidence has its own fields, and any other field is
+  refused. So there is no place for a header, a body or the input of a tool.
+- **Rules for secrets:** `v2/packages/core/src/redact.ts`, one set for the extension and the API. Both are tested with
+  `v2/tests/redaction-cases.json`. The output of a command that names a file such as `.env` is dropped as a whole.
+- **Log lines and console text are content, never part of the event,** because every member can read an event. A command
+  line is part of the event.
+- **A project with capture off refuses the whole batch** with `409 capture_off` and names the items. Nothing is left out
+  silently.
+- **Order:** the orchestrator numbers the events while the row of the run is locked. The order of a batch counts, not the
+  clock of the computer. The same id counts once.
+- **Late evidence:** a run takes evidence until one hour after its end.
+- **After a deletion** the run takes no more evidence. Otherwise a window that sends its batch again would bring it back.
+- **A new number of days** counts for what is recorded after the change.
+- **Long content** is cut to 100,000 characters: the start and the end stay.
+
+Still to come: the extension sends nothing yet ([#156](https://github.com/Rajnish-J/ADLC/issues/156),
+[#172](https://github.com/Rajnish-J/ADLC/issues/172), with the notice and the pause in VS Code), no endpoint gives out
+long content ([#173](https://github.com/Rajnish-J/ADLC/issues/173) adds it, for developers and above), and nothing is sent
+to the AI provider ([#157](https://github.com/Rajnish-J/ADLC/issues/157) reads the switch).
+
 ## Consequences
 
 - Every feature works in a new project from the start, with less detail until an owner switches on more.
 - Redaction by shape misses secrets without a known shape. This is why extended capture is off by default.
-- The [threat model](../THREAT_MODEL.md) names captured evidence as something to protect. The pull request that builds it
-  adds the threats and controls.
+- The [threat model](../THREAT_MODEL.md) names captured evidence as something to protect, with the threats and controls.
 
 ## Alternatives considered
 

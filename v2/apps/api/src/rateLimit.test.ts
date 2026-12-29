@@ -131,6 +131,7 @@ it('limits the expensive routes', async () => {
   expect(limited.sort()).toEqual([
     'chat: POST /api/v1/chat/sessions/:id/approvals',
     'chat: POST /api/v1/chat/sessions/:id/turns',
+    'evidence: POST /api/v1/projects/:key/runs/:id/evidence',
     'git: POST /api/v1/git-connections',
     'git: POST /api/v1/me/github-authorization',
     'git: POST /api/v1/projects/:key/catalog/sync',

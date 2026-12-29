@@ -35,6 +35,7 @@ import {
   TASK_STATUSES,
   type AcceptanceCriterion,
   type ApprovalDecision,
+  type ArtifactKind,
   type AuditClient,
   type BoardColumn,
   type ChangedFile,
@@ -64,6 +65,7 @@ import {
   customType,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -674,8 +676,43 @@ export const runEvents = pgTable(
     path: text('path'),
     summary: text('summary'),
     data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+    /** What the sender of evidence calls the event. Sending it again adds nothing. Null for what the platform wrote. */
+    evidenceId: uuid('evidence_id'),
   },
-  (t) => [primaryKey({ columns: [t.runId, t.seq] })],
+  (t) => [
+    primaryKey({ columns: [t.runId, t.seq] }),
+    uniqueIndex('run_events_run_id_evidence_id_unique')
+      .on(t.runId, t.evidenceId)
+      .where(sql`${t.evidenceId} is not null`),
+  ],
+)
+
+/** Long content of an event, for example the output of a command. The sweeper deletes it at its end date. */
+export const runArtifacts = pgTable(
+  'run_artifacts',
+  {
+    id,
+    runId: uuid('run_id').notNull(),
+    seq: integer('seq').notNull(),
+    kind: text('kind').$type<ArtifactKind>().notNull(),
+    content: text('content').notNull(),
+    /** The bytes of the content. */
+    size: integer('size').notNull(),
+    /** The SHA-256 of the content, in hex. */
+    hash: text('hash').notNull(),
+    truncated: boolean('truncated').notNull(),
+    createdAt,
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'run_artifacts_run_id_seq_run_events_fk',
+      columns: [t.runId, t.seq],
+      foreignColumns: [runEvents.runId, runEvents.seq],
+    }).onDelete('cascade'),
+    uniqueIndex('run_artifacts_run_id_seq_unique').on(t.runId, t.seq),
+    index('run_artifacts_expires_at_idx').on(t.expiresAt),
+  ],
 )
 
 export const runEvaluations = pgTable(

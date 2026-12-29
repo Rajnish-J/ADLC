@@ -1,5 +1,12 @@
 // What the page of a run says about its steps and events, without React.
-import type { RunEvaluation, RunEvent, RunEventType, RunStep } from '@adlc/contracts'
+import {
+  EvidenceContentSchema,
+  type EvidenceContent,
+  type RunEvaluation,
+  type RunEvent,
+  type RunEventType,
+  type RunStep,
+} from '@adlc/contracts'
 
 const EVENTS: Record<RunEventType, string> = {
   'session.started': 'Session started',
@@ -21,11 +28,47 @@ const EVENTS: Record<RunEventType, string> = {
   'turn.stopped': 'Turn stopped',
   nudge: 'Reminder sent',
   usage: 'Usage reported',
+  'command.finished': 'Command ended',
+  'test.finished': 'Test ended',
+  'log.captured': 'Log recorded',
+  'browser.console': 'Browser console',
+  'browser.request': 'Browser request failed',
+  'evidence.deleted': 'The evidence of this run was deleted',
+}
+
+const CONTENT: Record<EvidenceContent['kind'], string> = { output: 'output', log: 'log', console: 'console text' }
+const CONTENT_STATUS: Record<EvidenceContent['status'], string> = {
+  kept: 'recorded',
+  withheld: 'left out, because it could hold secrets',
+  expired: 'deleted at its end date',
+}
+
+/** How a command, a test or a request ended, and what became of its output. */
+function outcomeOf({ type, data }: RunEvent): string[] {
+  const parts: string[] = []
+  if (type === 'command.finished') {
+    if (typeof data.exitCode === 'number') parts.push(`exit code ${data.exitCode}`)
+    if (data.exitCode === null) parts.push('stopped before it ended')
+  }
+  if (type === 'test.finished' && typeof data.result === 'string') parts.push(data.result)
+  if (type === 'browser.console' && typeof data.level === 'string') parts.push(data.level)
+  if (type === 'browser.request') {
+    if (typeof data.status === 'number') parts.push(`status ${data.status}`)
+    if (data.status === null) parts.push('no answer')
+  }
+  const content = EvidenceContentSchema.safeParse(data.content).data
+  if (content) {
+    parts.push(`${CONTENT[content.kind]} ${CONTENT_STATUS[content.status]}`)
+    if (content.truncated && content.status === 'kept') parts.push('cut in the middle')
+  }
+  return parts
 }
 
 /** The parts of an event as one line. */
-export const describeEvent = ({ type, summary, agentName, skill, tool, path }: RunEvent): string =>
-  [EVENTS[type], summary, agentName, skill, tool, path].filter(Boolean).join(', ')
+export const describeEvent = (event: RunEvent): string => {
+  const { type, summary, agentName, skill, tool, path } = event
+  return [EVENTS[type], summary, agentName, skill, tool, path, ...outcomeOf(event)].filter(Boolean).join(', ')
+}
 
 /** The verdicts of each step that has any, in the order of the steps. */
 export function evaluationsByStep(

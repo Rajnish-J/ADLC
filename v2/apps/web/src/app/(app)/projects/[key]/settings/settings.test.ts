@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { ArchiveProject } from './ArchiveProject.tsx'
+import { EvidenceSettings } from './EvidenceSettings.tsx'
 import { HarnessSettings } from './HarnessSettings.tsx'
 import { ProjectView } from './ProjectView.tsx'
 
@@ -22,7 +23,7 @@ const actor = (projectRole: Actor['projectRole'], orgRole: Actor['orgRole'] = 'm
   orgRole,
   projectRole,
 })
-type Part = typeof ProjectView | typeof HarnessSettings | typeof ArchiveProject
+type Part = typeof ProjectView | typeof HarnessSettings | typeof ArchiveProject | typeof EvidenceSettings
 const show = (part: Part, who: Actor, settings?: Project['settings']) =>
   renderToStaticMarkup(createElement(part, { project: project(settings), actor: who }))
 const checked = (html: string) => html.match(/aria-checked="true"/g)?.length ?? 0
@@ -33,10 +34,13 @@ it.each<[Actor, boolean]>([
   [actor('lead'), false],
   [actor('developer'), false],
   [actor('viewer'), false],
-])('%o may change harnesses and archive: %s', (who, may) => {
+])('%o may change harnesses and recording, and archive: %s', (who, may) => {
   const harnesses = show(HarnessSettings, who)
   expect(harnesses.includes('Save harnesses')).toBe(may)
   expect(/<form|<input|<button|role="checkbox"/.test(harnesses)).toBe(may)
+  const evidence = show(EvidenceSettings, who)
+  expect(evidence.includes('Save recording settings')).toBe(may)
+  expect(/<form|<input|<button|role="checkbox"/.test(evidence)).toBe(may)
   expect(show(ArchiveProject, who).includes('Archive project')).toBe(may)
 })
 
@@ -64,4 +68,18 @@ it('names the allowed harnesses for those who cannot change them', () => {
   const viewer = actor('viewer')
   expect(show(HarnessSettings, viewer, { allowedHarnesses: ['copilot', 'x'] })).toContain('GitHub Copilot, x')
   expect(show(HarnessSettings, viewer)).toContain('Every harness is allowed.')
+})
+
+it('records only facts, and sends nothing to the AI provider, until an owner says so', () => {
+  const fresh = show(EvidenceSettings, actor('owner'))
+  expect(checked(fresh)).toBe(0)
+  expect(fresh).toMatch(/<input[^>]*id="evidence-days"[^>]*value="30"/)
+  const on = { evidenceCapture: 'extended', evidenceToAi: true, evidenceDays: 1 }
+  expect(checked(show(EvidenceSettings, actor('owner'), on))).toBe(2)
+
+  const viewer = actor('viewer')
+  expect(show(EvidenceSettings, viewer)).toContain('Only facts may be recorded')
+  expect(show(EvidenceSettings, viewer)).toContain('Nothing that was recorded is sent')
+  expect(show(EvidenceSettings, viewer, on)).toContain('kept for 1 day.')
+  expect(show(EvidenceSettings, viewer, on)).toContain('may be sent to the AI provider')
 })

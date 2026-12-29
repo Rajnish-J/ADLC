@@ -15,6 +15,7 @@ from sqlalchemy import (
     DateTime,
     Double,
     ForeignKey,
+    ForeignKeyConstraint,
     Identity,
     Integer,
     MetaData,
@@ -344,7 +345,24 @@ run_events = Table(
     Column("path", Text),
     Column("summary", Text),
     Column("data", _JSON, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("evidence_id", postgresql.UUID(as_uuid=False)),
     PrimaryKeyConstraint("run_id", "seq"),
+)
+
+run_artifacts = Table(
+    "run_artifacts",
+    metadata,
+    _id(),
+    Column("run_id", postgresql.UUID(as_uuid=False), nullable=False),
+    Column("seq", Integer, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("content", Text, nullable=False),
+    Column("size", Integer, nullable=False),
+    Column("hash", Text, nullable=False),
+    Column("truncated", Boolean, nullable=False),
+    _created_at(),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    ForeignKeyConstraint(["run_id", "seq"], ["run_events.run_id", "run_events.seq"], ondelete="CASCADE"),
 )
 
 step_assignments = Table(

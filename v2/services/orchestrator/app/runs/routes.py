@@ -1,4 +1,4 @@
-"""What the gateway asks for: start, claim, cancel, and approve or reject.
+"""What the gateway asks for: start, claim, cancel, approve or reject, and delete what was captured.
 
 The gateway has checked who may do it, and that everything belongs to the project (apps/api/src/runs/service.ts). Here
 are the rules about the state of a run. docs/dev/runs-approvals-sse describes the contract.
@@ -11,6 +11,7 @@ from fastapi import Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from app.runs.evidence import delete_evidence
 from app.runs.runner import RunRequest
 from app.runs.runtime import Runtime
 from app.security import Caller, gateway_router, require_gateway
@@ -90,3 +91,8 @@ async def cancel(run_id: UUID, body: CancelBody, caller: Who, service: Service) 
 @router.post("/runs/{run_id}/approval", status_code=204)
 async def approval(run_id: UUID, body: ApprovalBody, caller: Who, service: Service) -> None:
     await service.runner.decide(caller.user_id, str(run_id), body.step_id, body.approved, body.comment)
+
+
+@router.delete("/runs/{run_id}/evidence")
+async def evidence_deleted(run_id: UUID, service: Service) -> dict[str, bool]:
+    return {"deleted": await delete_evidence(service.runner.engine, str(run_id))}
