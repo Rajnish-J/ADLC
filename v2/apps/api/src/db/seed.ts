@@ -2,7 +2,22 @@ import { and, eq, sql } from 'drizzle-orm'
 import { setUpBoard, setUpCatalog } from '../projects/service.js'
 import { BUILTIN_AGENTS, WORKFLOW_TEMPLATES } from './catalog.js'
 import type { Db } from './client.js'
-import { agents, organizations, projectMembers, projects, users, workflows } from './schema.js'
+import { debugExample } from './debugExample.js'
+import {
+  agents,
+  debugSessions,
+  diagnoses,
+  organizations,
+  projectMembers,
+  projects,
+  runEvents,
+  runs,
+  runSteps,
+  testResults,
+  testRuns,
+  users,
+  workflows,
+} from './schema.js'
 
 const ORGANIZATION = { slug: 'demo', name: 'Demo Organization' }
 const ADMIN = { email: 'admin@adlc.local', displayName: 'Asha Admin', orgRole: 'org_admin' } as const
@@ -15,20 +30,22 @@ const PROJECT = { key: 'DEMO', name: 'Demo Project', description: 'A sample proj
 type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /**
- * Adds the demo organization, users and project with its board, and the catalog that ships with the platform. Running it
- * again changes nothing, except that built-in agents and workflow templates follow their definition in catalog.ts.
+ * Adds the demo organization, users and project with its board and a failed run, and the catalog that ships with the
+ * platform. Running it again changes nothing, except that built-in agents and workflow templates follow their definition
+ * in catalog.ts.
  */
 export async function seed(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
-    const projectId = await seedDemoProject(tx)
+    const { projectId, developerId } = await seedDemoProject(tx)
     await seedCatalog(tx)
     await setUpCatalog(tx, projectId)
     await setUpBoard(tx, projectId)
+    await seedFailedRun(tx, projectId, developerId)
   })
 }
 
-/** Rows that already exist are left as they are. Returns the id of the project. */
-async function seedDemoProject(tx: Transaction): Promise<string> {
+/** Rows that already exist are left as they are. */
+async function seedDemoProject(tx: Transaction): Promise<{ projectId: string; developerId: string }> {
   await tx.insert(organizations).values(ORGANIZATION).onConflictDoNothing()
   const [organization] = await tx.select().from(organizations).where(eq(organizations.slug, ORGANIZATION.slug))
   const orgId = organization!.id
@@ -56,13 +73,26 @@ async function seedDemoProject(tx: Transaction): Promise<string> {
       { projectId: added.id, userId: ownerId, role: 'owner' },
       { projectId: added.id, userId: developerId, role: 'developer' },
     ])
-    return added.id
+    return { projectId: added.id, developerId }
   }
   const [existing] = await tx
     .select()
     .from(projects)
     .where(and(eq(projects.orgId, orgId), eq(projects.key, PROJECT.key)))
-  return existing!.id
+  return { projectId: existing!.id, developerId }
+}
+
+/** A failed run with a debug session and its diagnosis. Later runs of the seed leave it as it is. */
+async function seedFailedRun(tx: Transaction, projectId: string, userId: string): Promise<void> {
+  const example = debugExample(projectId, userId)
+  const [added] = await tx.insert(runs).values(example.run).onConflictDoNothing().returning()
+  if (!added) return
+  await tx.insert(runSteps).values(example.step)
+  await tx.insert(runEvents).values(example.events)
+  await tx.insert(testRuns).values(example.testRun)
+  await tx.insert(testResults).values(example.results)
+  await tx.insert(debugSessions).values(example.session)
+  await tx.insert(diagnoses).values(example.diagnosis)
 }
 
 /** Nobody can edit built-in agents and templates in the platform, so they are updated to match the code. */

@@ -1,10 +1,13 @@
-import { STEP_ASSIGNMENT_STATUSES } from '@adlc/contracts'
+import { randomUUID } from 'node:crypto'
+import { DEBUG_SESSION_STATUSES, STEP_ASSIGNMENT_STATUSES } from '@adlc/contracts'
 import { count, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { STORY_DELIVERY } from './catalog.js'
 import { withDb, type Db } from './client.js'
 import { runMigrations } from './migrate.js'
 import {
+  debugSessions,
+  diagnoses,
   organizations,
   projects,
   runChanges,
@@ -14,12 +17,19 @@ import {
   runs,
   runSteps,
   stepAssignments,
+  testResults,
+  testRuns,
   users,
   workflows,
 } from './schema.js'
 import { createTestDatabase } from './testDatabase.js'
 
-const DETAILS = [runSteps, stepAssignments, runEvents, runEvaluations, runChanges, runFeedback]
+const DETAILS = [
+  ...[runSteps, stepAssignments, runEvents, runEvaluations, runChanges, runFeedback],
+  ...[testRuns, testResults, debugSessions, diagnoses],
+]
+const ONE_EACH = DETAILS.map(() => 1)
+const NONE = DETAILS.map(() => 0)
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>
 let ids: { project: string; user: string; workflow: string; run: string }
@@ -27,6 +37,7 @@ let ids: { project: string; user: string; workflow: string; run: string }
 const run = <T>(work: (db: Db) => Promise<T>) => withDb(database.url, work)
 const violates = (constraint: string) => ({ cause: { constraint } })
 const at = new Date()
+const DIAGNOSIS = { version: 1, timeline: [], causes: [], noAiReason: 'not_configured' as const }
 
 beforeAll(async () => {
   database = await createTestDatabase()
@@ -72,6 +83,15 @@ beforeEach(async () => {
     await db.insert(runEvaluations).values({ runId, stepId: 'gate', evaluator: 'tests', pass: true, required: true })
     await db.insert(runChanges).values({ runId })
     await db.insert(runFeedback).values({ runId, userId, rating: 1 })
+    const testRunId = randomUUID()
+    const times = { startedAt: at, finishedAt: at }
+    await db.insert(testRuns).values({ id: testRunId, runId, runner: 'vitest', name: 'Unit tests', ...times })
+    await db.insert(testResults).values({ testRunId, seq: 0, name: 'pays', status: 'failed' })
+    const [session] = await db
+      .insert(debugSessions)
+      .values({ runId, testRunId, trigger: 'tests_failed', startedBy: userId })
+      .returning()
+    await db.insert(diagnoses).values({ ...DIAGNOSIS, sessionId: session!.id })
     ids = { project: projectId, user: userId, workflow: workflow!.id, run: runId }
   })
 })
@@ -95,7 +115,7 @@ describe('runs', () => {
       return { rows: await db.select().from(runs), counts: await detailCounts(db) }
     })
     expect(rows.map(({ id, userId }) => [id, userId])).toEqual([[ids.run, null]])
-    expect(counts).toEqual([1, 1, 1, 1, 1, 0])
+    expect(counts).toEqual(DETAILS.map((table) => (table === runFeedback ? 0 : 1)))
   })
 
   it.each([
@@ -103,11 +123,11 @@ describe('runs', () => {
     ['the project', (db: Db) => db.delete(projects).where(eq(projects.id, ids.project))],
   ])('lose every detail together with %s', async (_name, remove) => {
     const counts = await run(async (db) => {
-      expect(await detailCounts(db)).toEqual([1, 1, 1, 1, 1, 1])
+      expect(await detailCounts(db)).toEqual(ONE_EACH)
       await remove(db)
       return detailCounts(db)
     })
-    expect(counts).toEqual([0, 0, 0, 0, 0, 0])
+    expect(counts).toEqual(NONE)
   })
 })
 
@@ -153,5 +173,31 @@ describe('details', () => {
       // @ts-expect-error The types already forbid it. This checks the database.
       run((db) => db.update(runFeedback).set({ rating: 0 })),
     ).rejects.toMatchObject(violates('run_feedback_rating'))
+  })
+})
+
+describe('debug sessions', () => {
+  it('start with collecting, support every status, and stay when their test run is deleted', async () => {
+    await run(async (db) => {
+      expect((await db.select().from(debugSessions))[0]!.status).toBe('collecting')
+      for (const status of DEBUG_SESSION_STATUSES) {
+        const [row] = await db.update(debugSessions).set({ status }).returning()
+        expect(row!.status).toBe(status)
+      }
+      await db.delete(testRuns)
+      expect(await db.select().from(debugSessions)).toMatchObject([{ testRunId: null }])
+      expect(await db.select().from(testResults)).toEqual([])
+    })
+  })
+
+  it('have each version of a diagnosis once, which names its model or why there was none', async () => {
+    const [session] = await run((db) => db.select().from(debugSessions))
+    const add = (values: object) =>
+      run((db) => db.insert(diagnoses).values({ ...DIAGNOSIS, sessionId: session!.id, ...values }))
+    await add({ version: 2 })
+    await expect(add({ version: 2 })).rejects.toMatchObject(violates('diagnoses_session_id_version_unique'))
+    const both = violates('diagnoses_model_or_reason')
+    await expect(add({ version: 3, model: 'some-model' })).rejects.toMatchObject(both)
+    await expect(add({ version: 3, noAiReason: null })).rejects.toMatchObject(both)
   })
 })

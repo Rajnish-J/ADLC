@@ -32,6 +32,8 @@ describe('migrations', () => {
         'chat_drafts',
         'chat_messages',
         'chat_sessions',
+        'debug_sessions',
+        'diagnoses',
         'git_connections',
         'github_user_tokens',
         'harness_windows',
@@ -44,7 +46,7 @@ describe('migrations', () => {
       ...['repo_blobs', 'repo_branches', 'repo_file_drafts', 'repo_files', 'repo_syncs'],
       ...['run_artifacts', 'run_changes', 'run_evaluations', 'run_events', 'run_feedback', 'run_steps', 'runs'],
       ...['sessions', 'skills', 'step_assignments', 'stories', 'story_activity', 'story_external_links', 'story_tasks'],
-      ...['users', 'workflows'],
+      ...['test_results', 'test_runs', 'users', 'workflows'],
     ])
   })
 
@@ -55,6 +57,8 @@ describe('migrations', () => {
     ).toEqual([
       'catalog_source: builtin, platform, repository',
       'chat_role: user, assistant, tool',
+      'debug_session_status: collecting, diagnosing, diagnosed, resolved, dismissed',
+      'debug_trigger: tests_failed, person, agent',
       'execution_target: local, server',
       'git_connection_kind: app_installation, pat',
       'git_provider: github',

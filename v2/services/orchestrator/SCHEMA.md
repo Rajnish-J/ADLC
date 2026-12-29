@@ -31,6 +31,10 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `harness_windows` | `harness_windows` | Orchestrator | #30 |
 | `run_events` | `run_events` | API and orchestrator | #29 |
 | `run_artifacts` | `run_artifacts` | Orchestrator | #150 |
+| `test_runs` | `test_runs` | Nobody yet (#156, #158) | #155 |
+| `test_results` | `test_results` | Nobody yet (#156, #158) | #155 |
+| `debug_sessions` | `debug_sessions` | Nobody yet (#157, #158) | #155 |
+| `diagnoses` | `diagnoses` | Nobody yet (#157) | #155 |
 | `run_evaluations` | `run_evaluations` | Orchestrator | #32 |
 | `run_changes` | None | API | |
 | `run_feedback` | None | API | |

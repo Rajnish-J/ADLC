@@ -18,6 +18,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [catalog](#catalog)
 - [catalogSync](#catalogsync)
 - [chat](#chat)
+- [debug](#debug)
 - [errors](#errors)
 - [events](#events)
 - [evidence](#evidence)
@@ -16172,6 +16173,1126 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
 
 </details>
 
+## debug
+
+Source: [`debug.ts`](../../v2/packages/contracts/src/debug.ts)
+
+### TEST_RUNNERS
+
+The test runners whose reports are understood. `junit`: any other one that writes JUnit XML.
+
+Values: `vitest`, `jest`, `playwright`, `pytest`, `junit`
+
+### TestRunnerSchema
+
+Type: `"vitest" | "jest" | "playwright" | "pytest" | "junit"`
+
+<details>
+<summary>JSON Schema of TestRunnerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "vitest",
+    "jest",
+    "playwright",
+    "pytest",
+    "junit"
+  ]
+}
+```
+
+</details>
+
+### staysInFolder()
+
+Whether a path stays below the folder of the project, on every system.
+
+A helper function. See the source for its signature.
+
+### TEST_COMMANDS_MAX
+
+```json
+10
+```
+
+### TestSettingsSchema
+
+The setting `testing` of a project.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `commands` | `object[]` | yes |  |
+| `logFiles` | `string[]` | yes | Files that the project's servers write their log to. |
+| `healthUrl` | `string (uri) \| null` | yes | An address that answers when the project's server and its database work. |
+
+<details>
+<summary>JSON Schema of TestSettingsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "commands": {
+      "default": [],
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "runner": {
+            "type": "string",
+            "enum": [
+              "vitest",
+              "jest",
+              "playwright",
+              "pytest",
+              "junit"
+            ]
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "folder": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "report": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "name",
+          "runner",
+          "command"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "logFiles": {
+      "default": [],
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    },
+    "healthUrl": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 1000,
+          "format": "uri"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "commands",
+    "logFiles",
+    "healthUrl"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### testSettingsOf()
+
+What the settings of a project say about its tests. Without a setting, or with one that cannot be read: nothing.
+
+A helper function. See the source for its signature.
+
+### TestRunSchema
+
+One run of a test command.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `runId` | `string (uuid)` | yes |  |
+| `stepId` | `string \| null` | yes | The step in which it ran. |
+| `runner` | `"vitest" \| "jest" \| "playwright" \| "pytest" \| "junit"` | yes |  |
+| `name` | `string` | yes | The name of the command in the settings. |
+| `command` | `string \| null` | yes | Null when the project does not record commands, or once it was deleted. |
+| `commitSha` | `string \| null` | yes | The commit that was checked out. |
+| `treeHash` | `string \| null` | yes | Stands for every file as it was, those that are not committed included. Two test runs with the same one ran on the same code. Null when it could not be found out. |
+| `passed` | `integer` | yes |  |
+| `failed` | `integer` | yes |  |
+| `skipped` | `integer` | yes |  |
+| `broken` | `integer` | yes | Test files that could not be loaded. Their tests are in no other number. |
+| `exitCode` | `integer \| null` | yes | Null when it was stopped. |
+| `problem` | `string \| null` | yes | Why there are no results, for example because the report is missing. Null when there are. |
+| `startedAt` | `string (date-time)` | yes |  |
+| `finishedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of TestRunSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "runId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "stepId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "runner": {
+      "type": "string",
+      "enum": [
+        "vitest",
+        "jest",
+        "playwright",
+        "pytest",
+        "junit"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "command": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "commitSha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "treeHash": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "failed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "skipped": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "broken": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "exitCode": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "problem": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "finishedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "runId",
+    "stepId",
+    "runner",
+    "name",
+    "command",
+    "commitSha",
+    "treeHash",
+    "passed",
+    "failed",
+    "skipped",
+    "broken",
+    "exitCode",
+    "problem",
+    "startedAt",
+    "finishedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### testsPassed()
+
+Whether the tests passed. A run without a report, without a test, or with an exit code that says otherwise did not: "nothing failed" is not enough.
+
+A helper function. See the source for its signature.
+
+### TestCaseSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `testRunId` | `string (uuid)` | yes |  |
+| `seq` | `integer` | yes | The order in the report. |
+| `name` | `string \| null` | yes | Null when the file could not be loaded, so none of its tests ran. The status is then `failed`. |
+| `file` | `string \| null` | yes |  |
+| `line` | `integer \| null` | yes |  |
+| `status` | `"passed" \| "failed" \| "skipped"` | yes |  |
+| `durationMs` | `integer \| null` | yes |  |
+| `retries` | `integer` | yes | How often it was tried again. A test that passed with one was unstable. |
+| `error` | `string \| null` | yes | Null for a test that passed at once, when the project does not record output, or once it was deleted. |
+| `stack` | `string \| null` | yes |  |
+| `signature` | `string \| null` | yes | The same for the same failure in two runs. See `failureSignature` in @adlc/core. Null without a failure. |
+
+<details>
+<summary>JSON Schema of TestCaseSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "testRunId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "file": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "line": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "passed",
+        "failed",
+        "skipped"
+      ]
+    },
+    "durationMs": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "retries": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "stack": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "signature": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "testRunId",
+    "seq",
+    "name",
+    "file",
+    "line",
+    "status",
+    "durationMs",
+    "retries",
+    "error",
+    "stack",
+    "signature"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DEBUG_SESSION_STATUSES
+
+Values: `collecting`, `diagnosing`, `diagnosed`, `resolved`, `dismissed`
+
+### DebugSessionStatusSchema
+
+Type: `"collecting" | "diagnosing" | "diagnosed" | "resolved" | "dismissed"`
+
+<details>
+<summary>JSON Schema of DebugSessionStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "collecting",
+    "diagnosing",
+    "diagnosed",
+    "resolved",
+    "dismissed"
+  ]
+}
+```
+
+</details>
+
+### DEBUG_TRIGGERS
+
+What started a session: a test command of the run failed, a person asked, or the coding agent asked.
+
+Values: `tests_failed`, `person`, `agent`
+
+### DebugTriggerSchema
+
+Type: `"tests_failed" | "person" | "agent"`
+
+<details>
+<summary>JSON Schema of DebugTriggerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "tests_failed",
+    "person",
+    "agent"
+  ]
+}
+```
+
+</details>
+
+### DebugSessionSchema
+
+One investigation. It always belongs to a run.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `runId` | `string (uuid)` | yes |  |
+| `stepId` | `string \| null` | yes |  |
+| `testRunId` | `string (uuid) \| null` | yes | The test run that it is about, if any. |
+| `trigger` | `"tests_failed" \| "person" \| "agent"` | yes |  |
+| `status` | `"collecting" \| "diagnosing" \| "diagnosed" \| "resolved" \| "dismissed"` | yes |  |
+| `startedBy` | `string (uuid) \| null` | yes | Who started it, or whose run it was. Null once the person is deleted. |
+| `closedBy` | `string (uuid) \| null` | yes | Who marked it as solved or dismissed. |
+| `closedAt` | `string (date-time) \| null` | yes |  |
+| `resolution` | `string \| null` | yes | What solved it, in the words of the person. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of DebugSessionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "runId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "stepId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "testRunId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "trigger": {
+      "type": "string",
+      "enum": [
+        "tests_failed",
+        "person",
+        "agent"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "collecting",
+        "diagnosing",
+        "diagnosed",
+        "resolved",
+        "dismissed"
+      ]
+    },
+    "startedBy": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "closedBy": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "closedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "resolution": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "runId",
+    "stepId",
+    "testRunId",
+    "trigger",
+    "status",
+    "startedBy",
+    "closedBy",
+    "closedAt",
+    "resolution",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### EVIDENCE_SOURCES
+
+Values: `test`, `request`, `console`, `log`, `command`, `health`, `change`
+
+### EvidenceSourceSchema
+
+Type: `"test" | "request" | "console" | "log" | "command" | "health" | "change"`
+
+<details>
+<summary>JSON Schema of EvidenceSourceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "test",
+    "request",
+    "console",
+    "log",
+    "command",
+    "health",
+    "change"
+  ]
+}
+```
+
+</details>
+
+### EvidenceRefSchema
+
+One numbered piece of evidence. Causes cite it by its number.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `number` | `integer` | yes |  |
+| `source` | `"test" \| "request" \| "console" \| "log" \| "command" \| "health" \| "change"` | yes |  |
+| `at` | `string (date-time) \| null` | yes | Null for what has no time, such as a changed file. |
+| `text` | `string` | yes | One line about it, for people. |
+| `seq` | `integer \| null` | yes | The event of the run with all of it. Null when there is none. |
+
+<details>
+<summary>JSON Schema of EvidenceRefSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "test",
+        "request",
+        "console",
+        "log",
+        "command",
+        "health",
+        "change"
+      ]
+    },
+    "at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "seq": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "number",
+    "source",
+    "at",
+    "text",
+    "seq"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CONFIDENCES
+
+Values: `high`, `medium`, `low`
+
+### ConfidenceSchema
+
+Type: `"high" | "medium" | "low"`
+
+<details>
+<summary>JSON Schema of ConfidenceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "high",
+    "medium",
+    "low"
+  ]
+}
+```
+
+</details>
+
+### CauseSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | yes |  |
+| `explanation` | `string` | yes |  |
+| `confidence` | `"high" \| "medium" \| "low"` | yes |  |
+| `evidence` | `integer[]` | yes | The numbers of the evidence that speaks for it. |
+| `nextCheck` | `string \| null` | yes | What to look at next to be sure. |
+
+<details>
+<summary>JSON Schema of CauseSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "evidence": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "nextCheck": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "title",
+    "explanation",
+    "confidence",
+    "evidence",
+    "nextCheck"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### NO_AI_REASONS
+
+Why a diagnosis was made without AI: none is set up, the project does not allow it, or it did not answer.
+
+Values: `not_configured`, `not_allowed`, `failed`
+
+### NoAiReasonSchema
+
+Type: `"not_configured" | "not_allowed" | "failed"`
+
+<details>
+<summary>JSON Schema of NoAiReasonSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "not_configured",
+    "not_allowed",
+    "failed"
+  ]
+}
+```
+
+</details>
+
+### DIAGNOSIS_VERDICTS
+
+Values: `right`, `wrong`
+
+### DiagnosisVerdictSchema
+
+Type: `"right" | "wrong"`
+
+<details>
+<summary>JSON Schema of DiagnosisVerdictSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "right",
+    "wrong"
+  ]
+}
+```
+
+</details>
+
+### DiagnosisSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `sessionId` | `string (uuid)` | yes |  |
+| `version` | `integer` | yes | 1 for the first of a session. |
+| `timeline` | `object[]` | yes | In the order of time. What has no time comes last. |
+| `causes` | `object[]` | yes | The most likely one first. Empty when nothing speaks for any. |
+| `model` | `string \| null` | yes | The model that ranked and explained the causes. Null when it was made by rules alone. |
+| `noAiReason` | `"not_configured" \| "not_allowed" \| "failed" \| null` | yes |  |
+| `verdict` | `"right" \| "wrong" \| null` | yes | What a person says about it. |
+| `rightCause` | `integer \| null` | yes | Which cause it was, counted from 0, when the verdict is `right`. |
+| `ratedBy` | `string (uuid) \| null` | yes |  |
+| `ratedAt` | `string (date-time) \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of DiagnosisSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "sessionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "version": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "timeline": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "test",
+              "request",
+              "console",
+              "log",
+              "command",
+              "health",
+              "change"
+            ]
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "seq": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "source",
+          "at",
+          "text",
+          "seq"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "causes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "nextCheck": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "explanation",
+          "confidence",
+          "evidence",
+          "nextCheck"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "noAiReason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "not_configured",
+            "not_allowed",
+            "failed"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "verdict": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "right",
+            "wrong"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rightCause": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ratedBy": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ratedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "sessionId",
+    "version",
+    "timeline",
+    "causes",
+    "model",
+    "noAiReason",
+    "verdict",
+    "rightCause",
+    "ratedBy",
+    "ratedAt",
+    "createdAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### citesEvidence()
+
+Whether a cause cites something, and only what exists. No other cause is ever shown.
+
+A helper function. See the source for its signature.
+
 ## errors
 
 Source: [`errors.ts`](../../v2/packages/contracts/src/errors.ts)
@@ -20742,7 +21863,7 @@ The answer of GET /me and PATCH /me.
 | --- | --- | --- | --- |
 | `user` | `object` | yes |  |
 | `organization` | `object` | yes |  |
-| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.delete" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
+| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.delete" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
 | `preferences` | `record<string, any>` | yes | Whatever the clients saved for this person. |
 
 <details>
@@ -20848,6 +21969,8 @@ The answer of GET /me and PATCH /me.
           "run.cancel",
           "run.approve",
           "work.report",
+          "debug.run",
+          "debug.configure",
           "memory.write",
           "memory.curate",
           "code.edit",
@@ -21744,6 +22867,20 @@ Every permission, and what each role may do. The only place that says so.
     "developer": "own",
     "viewer": "no"
   },
+  "debug.run": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "own",
+    "viewer": "no"
+  },
+  "debug.configure": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
   "memory.write": {
     "org_admin": "yes",
     "owner": "yes",
@@ -21791,7 +22928,7 @@ Every permission, and what each role may do. The only place that says so.
 
 ### PERMISSIONS
 
-Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `memory.write`, `memory.curate`, `code.edit`, `evidence.delete`, `repo.manage`, `audit.view`
+Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `memory.write`, `memory.curate`, `code.edit`, `evidence.delete`, `repo.manage`, `audit.view`
 
 ### actorFor()
 

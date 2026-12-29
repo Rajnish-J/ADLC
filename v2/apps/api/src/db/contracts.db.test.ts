@@ -4,6 +4,8 @@ import {
   AuditEntrySchema,
   BoardSchema,
   EMBEDDING_DIMENSIONS,
+  DebugSessionSchema,
+  DiagnosisSchema,
   GitConnectionSchema,
   GitHubAuthorizationSchema,
   MemberSchema,
@@ -30,6 +32,8 @@ import {
   storyKey,
   StorySchema,
   StoryTaskSchema,
+  TestCaseSchema,
+  TestRunSchema,
   UserSchema,
   WorkflowSchema,
 } from '@adlc/contracts'
@@ -55,6 +59,8 @@ import {
   repoFileDrafts,
   repoFiles,
   repoSyncs,
+  debugSessions,
+  diagnoses,
   runChanges,
   runEvaluations,
   runEvents,
@@ -67,6 +73,8 @@ import {
   storyActivity,
   storyExternalLinks,
   storyTasks,
+  testResults,
+  testRuns,
   users,
   workflows,
 } from './schema.js'
@@ -229,6 +237,18 @@ it('run rows are valid run values, both nearly empty and filled in', async () =>
 
     const [feedback] = await db.insert(runFeedback).values({ runId, userId: user!.id, rating: -1 }).returning()
     RunFeedbackSchema.parse(asJson(feedback))
+  })
+})
+
+it('debug rows are valid test, session and diagnosis values', async () => {
+  await withDb(database.url, async (db) => {
+    const rows = {
+      runs: (await db.select().from(testRuns)).map((row) => TestRunSchema.parse(asJson(row))),
+      cases: (await db.select().from(testResults)).map((row) => TestCaseSchema.parse(asJson(row))),
+      sessions: (await db.select().from(debugSessions)).map((row) => DebugSessionSchema.parse(asJson(row))),
+      diagnoses: (await db.select().from(diagnoses)).map((row) => DiagnosisSchema.parse(asJson(row))),
+    }
+    expect(Object.values(rows).map((list) => list.length)).toEqual([1, 2, 1, 1])
   })
 })
 

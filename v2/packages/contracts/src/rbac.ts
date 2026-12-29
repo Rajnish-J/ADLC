@@ -30,6 +30,8 @@ export const PERMISSION_MATRIX = {
   'run.cancel': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'own', viewer: 'no' },
   'run.approve': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'work.report': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'own', viewer: 'no' },
+  'debug.run': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'own', viewer: 'no' },
+  'debug.configure': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'memory.write': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'own', viewer: 'no' },
   'memory.curate': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'code.edit': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'yes', viewer: 'no' },
@@ -52,7 +54,7 @@ export interface Actor {
 /** What the action is on. Only `own` grants look at it. */
 export interface Target {
   /**
-   * The assignee of the story. For `run.cancel`, who started the run. For `run.start` without a story, the caller.
+   * The assignee of the story. For `run.cancel` and `debug.run`, who started the run. For `run.start` without a story, the caller.
    * Null when nobody is assigned.
    */
   ownerId: string | null
