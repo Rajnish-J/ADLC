@@ -34,13 +34,13 @@ As a developer, I want the evidence of a failure connected into a timeline and r
 
 ## Acceptance criteria
 
-- [ ] The timeline is in the right order, also when the clocks of two sources differ a little.
-- [ ] No diagnosis contains a cause without evidence that exists.
-- [ ] Text in a log that gives the model orders does not change the shape or the rules of the answer.
-- [ ] Without an AI provider, when it fails, or when the project does not allow it, the rule-based result is stored and marked.
-- [ ] With the switch off, no evidence reaches the AI client, with a test.
-- [ ] The measured result on the prepared failures is in the docs. The goal is the right cause in the first three in 80%.
-- [ ] A restart in the middle of a diagnosis does not leave a session open for ever.
+- [x] The timeline is in the right order, also when the clocks of two sources differ a little.
+- [x] No diagnosis contains a cause without evidence that exists.
+- [x] Text in a log that gives the model orders does not change the shape or the rules of the answer.
+- [x] Without an AI provider, when it fails, or when the project does not allow it, the rule-based result is stored and marked.
+- [x] With the switch off, no evidence reaches the AI client, with a test.
+- [x] The measured result on the prepared failures is in the docs. The goal is the right cause in the first three in 80%.
+- [x] A restart in the middle of a diagnosis does not leave a session open for ever.
 
 ## Notes
 

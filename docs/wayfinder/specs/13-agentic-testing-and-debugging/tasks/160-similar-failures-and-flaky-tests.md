@@ -31,11 +31,11 @@ As a developer, I want to see whether we had this failure before so that a solve
 
 ## Acceptance criteria
 
-- [ ] The same failure in a second run finds the first.
-- [ ] Without an embedding model, the search by signature still works.
-- [ ] A failure of another project never appears.
-- [ ] A test is called flaky only by the rule of the research report, with its numbers shown.
-- [ ] Solving the same failure twice does not propose the same memory item twice.
+- [x] The same failure in a second run finds the first.
+- [x] Without an embedding model, the search by signature still works.
+- [x] A failure of another project never appears.
+- [x] A test is called flaky only by the rule of the research report, with its numbers shown.
+- [x] Solving the same failure twice does not propose the same memory item twice.
 
 ## Notes
 

@@ -2,7 +2,7 @@
 issue: 149
 title: "[Common] Decide what evidence is captured, redacted and kept"
 url: https://github.com/Rajnish-J/ADLC/issues/149
-state: open
+state: closed
 labels: [wayfinder:grilling]
 assignees: []
 parent: "#148 [Spec] Common"

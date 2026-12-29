@@ -31,11 +31,11 @@ As a lead, I want a gate to look at real test results so that "all tests passed"
 
 ## Acceptance criteria
 
-- [ ] A step with failing tests, or tests from before the last change, does not pass a gate that requires them.
-- [ ] A step whose agent cannot run tests is "not checked", and a required check then fails closed, with a reason a person understands.
-- [ ] The fixing step gets the diagnosis, and the loop ends at its limit.
-- [ ] Workflows that exist keep working without a change.
-- [ ] TypeScript and Python accept the same specs, with shared cases.
+- [x] A step with failing tests, or tests from before the last change, does not pass a gate that requires them.
+- [x] A step whose agent cannot run tests is "not checked", and a required check then fails closed, with a reason a person understands.
+- [x] The fixing step gets the diagnosis, and the loop ends at its limit.
+- [x] Workflows that exist keep working without a change.
+- [x] TypeScript and Python accept the same specs, with shared cases.
 
 ## Notes
 

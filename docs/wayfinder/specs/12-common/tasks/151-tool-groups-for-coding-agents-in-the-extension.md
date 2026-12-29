@@ -2,7 +2,7 @@
 issue: 151
 title: "[Common] Tool groups for coding agents in the extension"
 url: https://github.com/Rajnish-J/ADLC/issues/151
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#148 [Spec] Common"

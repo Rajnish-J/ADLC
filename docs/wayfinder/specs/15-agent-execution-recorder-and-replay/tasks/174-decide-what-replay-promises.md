@@ -2,7 +2,7 @@
 issue: 174
 title: "[Recorder] Decide what replay promises"
 url: https://github.com/Rajnish-J/ADLC/issues/174
-state: open
+state: closed
 labels: [wayfinder:grilling]
 assignees: []
 parent: "#170 [Spec] Agent execution recorder and replay"

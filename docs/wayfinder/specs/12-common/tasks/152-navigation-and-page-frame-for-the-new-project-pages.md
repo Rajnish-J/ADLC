@@ -2,7 +2,7 @@
 issue: 152
 title: "[Common] Navigation and page frame for the new project pages"
 url: https://github.com/Rajnish-J/ADLC/issues/152
-state: open
+state: closed
 labels: [wayfinder:prototype]
 assignees: []
 parent: "#148 [Spec] Common"

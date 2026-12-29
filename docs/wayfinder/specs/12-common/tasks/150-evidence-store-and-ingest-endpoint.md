@@ -2,7 +2,7 @@
 issue: 150
 title: "[Common] Evidence store and ingest endpoint"
 url: https://github.com/Rajnish-J/ADLC/issues/150
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#148 [Spec] Common"

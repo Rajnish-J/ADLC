@@ -33,12 +33,12 @@ As a developer or lead, I want a Debug page so that I understand a failure in a 
 
 ## Acceptance criteria
 
-- [ ] From a failed run to its most likely cause takes one click.
-- [ ] Clicking a citation shows exactly that piece of evidence.
-- [ ] A running diagnosis updates by itself.
-- [ ] "No AI analysis", "content deleted" and "not reported by this agent" each have a clear text.
-- [ ] Colour is never the only sign for status or confidence.
-- [ ] An E2E test covers a failed run up to the rated diagnosis.
+- [x] From a failed run to its most likely cause takes one click.
+- [x] Clicking a citation shows exactly that piece of evidence.
+- [x] A running diagnosis updates by itself.
+- [x] "No AI analysis", "content deleted" and "not reported by this agent" each have a clear text.
+- [x] Colour is never the only sign for status or confidence.
+- [x] An E2E test covers a failed run up to the rated diagnosis.
 
 ## Notes
 
