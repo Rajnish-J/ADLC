@@ -4,6 +4,7 @@ import { PLATFORM_NAME } from '@adlc/core'
 import * as vscode from 'vscode'
 import { runPage } from '../links.js'
 import type { Door } from '../mcp/server.js'
+import { ENVIRONMENT_VIEW_ID } from '../environment/view.js'
 import { openPage } from '../signIn.js'
 import { showRecording } from '../statusBar.js'
 import type { ActiveRunInfo } from './activeRun.js'
@@ -14,6 +15,8 @@ const START = 'Start'
 const REVIEW = 'Review in browser'
 const OPEN = 'Open in browser'
 const CONTINUE = 'Continue'
+const CHECK_AGAIN = 'Check again'
+const SEE_CHECK = 'See the check'
 const USE_FILES = 'Use step files'
 const RESTORE = 'Restore into a new folder'
 const DELETE = 'Delete'
@@ -130,6 +133,15 @@ export function runUi(
           `${PLATFORM_NAME} tools, it can work with step files instead.`,
         USE_FILES,
       )) === USE_FILES,
+    offerCheck: async ({ name }, problems) => {
+      const [first] = problems
+      const more = problems.length > 1 ? ` ${problems.length - 1} more to fix.` : ''
+      const what = `${first!.name}${first!.detail ? `: ${first!.detail}` : ''}. ${first!.fix ?? ''}`
+      const message = `${name} waits: its environment is not ready. ${what}${more}`
+      const answer = await window.showWarningMessage(message.replace(/[[\]]/g, ''), CHECK_AGAIN, SEE_CHECK)
+      if (answer === SEE_CHECK) await vscode.commands.executeCommand(`${ENVIRONMENT_VIEW_ID}.focus`)
+      return answer === CHECK_AGAIN
+    },
     showEnd: (run, status) => {
       const message = `${run.name} ${ENDINGS[status] ?? 'is over'}.`
       const show = status === 'failed' ? window.showWarningMessage : window.showInformationMessage

@@ -296,6 +296,7 @@ async def load_material(connection: AsyncConnection, session: RowMapping) -> Mat
         console=tuple(Note(event["at"], event["content"], event["seq"]) for event in console if event["content"]),
         logs=tuple(Log(event["content"], event["path"], event["seq"]) for event in logs if event["content"]),
         changes=tuple(await _changes(connection, run_id, finished_at)),
+        environment=await _environment(connection, run_id, finished_at),
         healthy=test_run["is_healthy"] if test_run is not None else None,
         expires_at=min(dates, default=None),
         may_use_ai=await _may_use_ai(connection, run_id),
@@ -434,6 +435,19 @@ async def _changes(connection: AsyncConnection, run_id: str, until: datetime) ->
         for path in files:
             changes.setdefault(path, None)
     return sorted(changes.items())
+
+
+async def _environment(connection: AsyncConnection, run_id: str, until: datetime) -> Note | None:
+    query = (
+        select(run_events.c.at, run_events.c.summary, run_events.c.data, run_events.c.seq)
+        .where(run_events.c.run_id == run_id, run_events.c.type == "environment.checked", run_events.c.at <= until)
+        .order_by(run_events.c.seq.desc())
+        .limit(1)
+    )
+    event = (await connection.execute(query)).mappings().one_or_none()
+    if event is None or event["data"].get("passed") is not False:
+        return None
+    return Note(event["at"], event["summary"], event["seq"])
 
 
 async def _may_use_ai(connection: AsyncConnection, run_id: str) -> bool:

@@ -206,6 +206,11 @@ export class EnvironmentDesk {
     return parsed?.description?.services.map(({ name }) => name) ?? []
   }
 
+  /** Whether the project has a description, with or without mistakes. */
+  async isDescribed(): Promise<boolean> {
+    return (await this.read()).parsed !== null
+  }
+
   /** A description made from the files of the project. */
   async propose(): Promise<EnvironmentProposal & { path: string; exists: boolean }> {
     const { folder } = await this.folders()
@@ -251,6 +256,10 @@ export class EnvironmentDesk {
         })
       }
     }
+    // Nothing in them should be a secret. When something is, it goes no further.
+    const secrets = await secretValuesIn(folder.root)
+    const clean = (text: string | null) => text && (redactText(text, secrets) ?? '***')
+    items = items.map((item) => ({ ...item, detail: clean(item.detail), fix: clean(item.fix) }))
     this.lastCheck = { items, checkedAt: new Date().toISOString(), folderName: basename(folder.root) }
     this.changed()
     return this.lastCheck
@@ -573,6 +582,13 @@ export class EnvironmentDesk {
   }
 
   // What a crash left.
+
+  /** The ids of all environments on this computer that still run something, those of other windows too. */
+  async stillRunning(): Promise<string[]> {
+    const { register } = this.deps
+    const all = [...(await register.live()), ...(await register.leftovers())]
+    return all.filter(({ services }) => services.length > 0).map(({ id }) => id)
+  }
 
   leftovers(): Promise<EnvironmentRecord[]> {
     return this.deps.register.leftovers()

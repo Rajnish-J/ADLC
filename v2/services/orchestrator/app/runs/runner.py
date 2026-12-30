@@ -22,6 +22,7 @@ from sqlalchemy import RowMapping, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.tables import agents, project_agents, runs, stories, story_tasks, workflows
+from app.environments.check import waits_for_environment
 from app.errors import HttpError, conflict, not_found, unavailable
 from app.harness.assignments import HarnessHooks
 from app.harness.windows import require_allowed, require_harnesses, required_harnesses
@@ -202,7 +203,8 @@ class Runner:
         _check_workflow(spec, set((await connection.execute(enabled)).scalars()))
         required = required_harnesses(parse_spec(spec), request.harness)
         await require_allowed(connection, request.project_id, required)
-        await require_harnesses(connection, user_id, request.client_id, required)
+        waits = await waits_for_environment(connection, request.project_id, parse_spec(spec))
+        await require_harnesses(connection, user_id, request.client_id, required, checks_environment=waits)
         values = {
             "project_id": request.project_id,
             "story_id": request.story_id,
@@ -216,6 +218,7 @@ class Runner:
             "client_id": request.client_id,
             "prompt": request.prompt,
             "purpose": request.purpose,
+            "environment_check": waits,
             **about,
         }
         run_id: str = (await connection.execute(insert(runs).values(values).returning(runs.c.id))).scalar_one()
@@ -272,7 +275,8 @@ class Runner:
                     harness = run["harness"] or DEFAULT_HARNESS
                     required = required_harnesses(parse_spec(run["spec_snapshot"]), harness)
                     await require_allowed(connection, run["project_id"], required)
-                    await require_harnesses(connection, run["user_id"], client_id, required)
+                    waits = run["environment_check"]
+                    await require_harnesses(connection, run["user_id"], client_id, required, checks_environment=waits)
                     retry = await taken_over(connection, run)
                     graph = self._graph(run, len(retry["steps"]) if retry else 0)
                     given = initial_state(await describe_task(connection, run_id), datetime.now(UTC), retry=retry)
@@ -341,6 +345,18 @@ class Runner:
             if run["status"] in ENDED:
                 raise _ended(run)
             return await self._answer(run, result, waitFor="harness", stepId=step_id, phase=phase)
+
+        await self._act(run_id, record)
+
+    async def environment_checked(self, run_id: str, *, reason: str | None = None) -> None:
+        """The run goes on, because its environment is ready. With a `reason` it ends, because nobody can fix it."""
+
+        async def record() -> Drive:
+            run = await self._run(run_id)
+            if run["status"] in ENDED:
+                raise _ended(run)
+            answer = {"ready": True} if reason is None else {"ready": False, "reason": reason}
+            return await self._answer(run, answer, waitFor="environment")
 
         await self._act(run_id, record)
 
@@ -510,6 +526,7 @@ class Runner:
             default_harness=run["harness"] or DEFAULT_HARNESS,
             taken_over=taken_over,
             unattended=run["purpose"] == "benchmark",
+            waits_for_environment=run["environment_check"],
         )
 
     async def _answer(self, run: RowMapping, answer: dict[str, Any], **wanted: str) -> Drive:

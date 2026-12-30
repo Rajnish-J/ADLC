@@ -14,6 +14,7 @@ import { catalogRoutes } from './catalog/routes.js'
 import { contextRoutes } from './context/routes.js'
 import type { CodeIndexRunner } from './context/jobs.js'
 import { debugRoutes } from './debug/routes.js'
+import { environmentRoutes } from './environments/routes.js'
 import { sendError, sendNotFound } from './errors.js'
 import { EventBus } from './events/bus.js'
 import { eventRoutes } from './events/routes.js'
@@ -124,12 +125,13 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(memoryRoutes, { db: auth.db, bus, ai })
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
       v1.register(debugRoutes, { db: auth.db, bus, orchestrator, ai })
+      v1.register(environmentRoutes, { db: auth.db, bus, orchestrator })
       v1.register(recordingRoutes, { db: auth.db, ai })
       v1.register(qualityRoutes, { db: auth.db })
       v1.register(benchmarkRoutes, { db: auth.db, bus, orchestrator, ai })
       v1.register(policyRoutes, { db: auth.db, bus })
       v1.register(contextRoutes, { db: auth.db, bus, ai, index: codeIndex ?? null })
-      v1.register(harnessRoutes, { orchestrator })
+      v1.register(harnessRoutes, { db: auth.db, orchestrator })
       v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })
       v1.register(chatRoutes, { db: auth.db, bus, orchestrator, ai, approvalKey: cardKey, heartbeatMs })

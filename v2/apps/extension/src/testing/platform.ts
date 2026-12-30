@@ -9,8 +9,13 @@ import {
   type AnswerApprovalInput,
   EvidenceBatchSchema,
   evidenceSettingsOf,
+  checkPasses,
+  HarnessWindowInputSchema,
   isExtendedEvidence,
   ReportChangesInputSchema,
+  ReportCheckInputSchema,
+  ReportEnvironmentInputSchema,
+  StillRunningInputSchema,
   StepContextInputSchema,
   TestReportSchema,
   type ChatStreamEvent,
@@ -20,6 +25,10 @@ import {
   type PlatformEvent,
   type ProjectRole,
   type ReportChangesInput,
+  type ReportCheckInput,
+  type ReportEnvironmentInput,
+  type StillRunningInput,
+  type ThisComputer,
   type Scorecard,
   type StartRunInput,
   type Story,
@@ -145,6 +154,13 @@ export async function startPlatform() {
     changes: [] as ReportChangesInput[],
     /** Each test run that was taken. */
     testRuns: [] as TestReport[],
+    /** Each check of the environment, and the latest state of each one that runs. */
+    checks: [] as ReportCheckInput[],
+    environments: new Map<string, ReportEnvironmentInput>(),
+    /** Each time a computer said what still runs there. */
+    stillRunning: [] as StillRunningInput[],
+    /** The computer that the windows are on. */
+    computers: new Map<string, ThisComputer>(),
     /** The context package of each step. Without one, the code is not in the index. */
     context: null as ContextPackageWithTexts | null,
     debugSessions: [] as DebugSessionDetail[],
@@ -221,6 +237,10 @@ type FakePlatform = Pick<
   | 'evidence'
   | 'changes'
   | 'testRuns'
+  | 'checks'
+  | 'environments'
+  | 'stillRunning'
+  | 'computers'
   | 'context'
   | 'debugSessions'
   | 'projects'
@@ -240,8 +260,15 @@ function workspaceAnswer(
 
   const window = match(/^(PUT|DELETE) \/harness-windows\/([\w-]+)$/)
   if (window) {
-    if (method === 'PUT') windows.set(window[2]!, (body as { harnesses: string[] }).harnesses)
-    else windows.delete(window[2]!)
+    if (method === 'PUT') {
+      const { harnesses, computer } = HarnessWindowInputSchema.parse(body)
+      windows.set(window[2]!, harnesses)
+      if (computer) platform.computers.set(computer.key, computer)
+    } else windows.delete(window[2]!)
+    return null
+  }
+  if (route === 'PUT /me/computers/running') {
+    platform.stillRunning.push(StillRunningInputSchema.parse(body))
     return null
   }
   if (route === 'GET /me/runs') {
@@ -272,6 +299,28 @@ function workspaceAnswer(
   if (inProject === '/agents') return { agents: [] }
   if (inProject === '/skills') return { skills: [] }
   if (inProject === '/quality/scorecard') return platform.scorecard
+  if (inProject === '/environment/checks') {
+    const input = ReportCheckInputSchema.parse(body)
+    platform.checks.push(input)
+    const passed = checkPasses(input.items)
+    const run = runs.find((one) => one.run.id === input.run?.id)
+    if (run && passed) run.waitsForEnvironment = false
+    const { folderName, items } = input
+    return {
+      id: idOf(600),
+      computerId: idOf(601),
+      runId: run?.run.id ?? null,
+      folderName,
+      passed,
+      items,
+      checkedAt: TIME,
+    }
+  }
+  const environmentId = /^\/environment\/running\/([\w-]+)$/.exec(inProject)?.[1]
+  if (environmentId) {
+    platform.environments.set(environmentId, ReportEnvironmentInputSchema.parse(body))
+    return null
+  }
   if (inProject === '/quality/tasks') {
     const input = AddBenchmarkTaskInputSchema.parse(body)
     platform.benchmarkTasks.push(input)

@@ -7,6 +7,8 @@ import type { ProjectEvent } from '@adlc/contracts'
 export interface BusItem {
   orgId: string
   projectId: string
+  /** Only this person may get it. Everyone who may see the project, when it is left out. */
+  userId?: string
   event: ProjectEvent
 }
 

@@ -1,12 +1,13 @@
 // The environment of the project in VS Code: the commands, the questions before something runs, the view and the status
 // bar.
 import { basename } from 'node:path'
-import { environmentSettingsOf, type EnvironmentDriver } from '@adlc/contracts'
+import { environmentSettingsOf, type EnvironmentDriver, type ThisComputer } from '@adlc/contracts'
 import { ENVIRONMENT_FILE } from '@adlc/core/environment'
 import { PLATFORM_NAME } from '@adlc/core'
 import * as vscode from 'vscode'
 import { COMMANDS } from '../commands.js'
 import { CommandProblem } from '../debug/command.js'
+import { projectKeyOf } from '../discovery/sync.js'
 import type { PlatformAccess } from '../signIn.js'
 import {
   EnvironmentDesk,
@@ -17,10 +18,14 @@ import {
   type OwnQuestion,
 } from './desk.js'
 import { Register, type EnvironmentRecord } from './register.js'
+import { EnvironmentReporter } from './reporter.js'
 import { checkSummary, ENVIRONMENT_VIEW_ID, EnvironmentTree, showEnvironment, type EnvironmentNode } from './view.js'
 
 /** Decides whether the view offers to start or to stop. */
 export const SERVICES_CONTEXT = 'adlc.servicesRun'
+
+/** The project of the last run in this folder. */
+const PROJECT_KEY = 'adlc.environmentProject'
 
 const RUN = 'Run'
 const SAVE = 'Save'
@@ -81,12 +86,18 @@ async function confirmOwn(question: OwnQuestion): Promise<OwnAnswer> {
 export interface EnvironmentAccess
   extends Pick<PlatformAccess, 'connection'>, Pick<EnvironmentDeps, 'place' | 'activeRun'> {
   storage: string
+  computer: () => ThisComputer
+  /** The id of this window. */
+  clientId: () => string
   memento: vscode.Memento
   globalState: vscode.Memento
 }
 
 export interface Environment {
   desk: EnvironmentDesk
+  reporter: EnvironmentReporter
+  /** Call it when a run begins in this window, and with null when it is over. */
+  runChanged: (run: { runId: string; projectKey: string } | null) => Promise<void>
   /** False when the person wants the next run in another folder, or not at all. */
   canStartHere: () => Promise<boolean>
   disposables: vscode.Disposable[]
@@ -143,6 +154,24 @@ export function registerEnvironment(access: EnvironmentAccess): Environment {
     warn: (message) => void window.showWarningMessage(message),
     memento: access.memento,
     globalState: access.globalState,
+  })
+  /** The one that somebody chose for this folder, that of its last run, or the only one there is. */
+  const project = async (): Promise<string | null> => {
+    const folder = vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file')
+    const known =
+      access.memento.get<string>(PROJECT_KEY) ?? (folder && access.memento.get<string>(projectKeyOf(folder)))
+    const { projects } = await connection.call((client) => client.projects())
+    const keys = projects.map(({ project }) => project.key)
+    if (known && keys.includes(known)) return known
+    return keys.length === 1 ? keys[0]! : null
+  }
+  const reporter = new EnvironmentReporter({
+    call: connection.call.bind(connection),
+    desk,
+    computer: access.computer,
+    clientId: access.clientId,
+    activeRun,
+    project,
   })
   const tree = new EnvironmentTree(desk)
   const item = window.createStatusBarItem('adlc.environment', vscode.StatusBarAlignment.Left)
@@ -317,6 +346,11 @@ export function registerEnvironment(access: EnvironmentAccess): Environment {
     vscode.commands.registerCommand(id, (...args: Args) => tell(() => work(...args)))
   return {
     desk,
+    reporter,
+    runChanged: async (run) => {
+      if (run) await access.memento.update(PROJECT_KEY, run.projectKey)
+      await desk.runChanged(run)
+    },
     canStartHere,
     disposables: [
       tree,

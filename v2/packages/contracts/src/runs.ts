@@ -1,6 +1,7 @@
 // Runs: one execution of a workflow, with its steps, assignments, verdicts, changes and feedback.
 import { z } from 'zod'
 import { ContextBudgetSchema, ContextPurposeSchema, StepContextSchema } from './codeContext.js'
+import { EnvironmentCheckSchema, ThisComputerSchema } from './environments.js'
 import { LayeredRuleSchema, PolicyResultSchema, RunChecksSchema, StepGuidelinesSchema } from './policies.js'
 import { BranchNameSchema, RepoPathSchema } from './repositories.js'
 import { RunEventSchema } from './runEvents.js'
@@ -114,6 +115,8 @@ export const RunSchema = z.object({
   fromStepId: z.string().nullable().default(null),
   /** What the person wants to be different this time. */
   retryInstruction: z.string().nullable().default(null),
+  /** It waits at its start until the environment of the project is ready. */
+  environmentCheck: z.boolean().default(false),
 })
 export type Run = z.infer<typeof RunSchema>
 
@@ -373,9 +376,10 @@ export type ApproveRunInput = z.infer<typeof ApproveRunInputSchema>
 
 /**
  * What a window needs so that the rules can be checked. `checks`: the extension knows how. `git`: the open folder is in a
- * git repository, which says what changed. No run starts without them.
+ * git repository, which says what changed. No run starts without them. `environment`: the extension can check the
+ * environment of the project. Only a run that waits for that check needs it.
  */
-export const WINDOW_FEATURES = ['checks', 'git'] as const
+export const WINDOW_FEATURES = ['checks', 'git', 'environment'] as const
 export type WindowFeature = (typeof WINDOW_FEATURES)[number]
 
 /** The body of PUT /harness-windows/:clientId, sent every 15 seconds. */
@@ -383,6 +387,8 @@ export const HarnessWindowInputSchema = z.strictObject({
   harnesses: z.array(HarnessIdSchema).min(1).max(20),
   /** Left out by an older version of the extension. */
   features: z.array(SlugSchema).max(20).optional(),
+  /** The computer of the window, so that its person sees that it is there. Left out by an older version too. */
+  computer: ThisComputerSchema.optional(),
 })
 export type HarnessWindowInput = z.infer<typeof HarnessWindowInputSchema>
 
@@ -398,9 +404,10 @@ export type NextAssignmentInput = z.infer<typeof NextAssignmentInputSchema>
  * The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has
  * it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested.
  * `context` finds code. A step gets it with its context package. `recordings` tells what was tried before. A step gets it
- * when there is something to tell.
+ * when there is something to tell. `environment` checks what the project needs and starts its services. The extension adds
+ * it when the repository describes that.
  */
-export const TOOL_GROUPS = ['run', 'memory', 'debug', 'context', 'recordings'] as const
+export const TOOL_GROUPS = ['run', 'memory', 'debug', 'context', 'recordings', 'environment'] as const
 export type ToolGroup = (typeof TOOL_GROUPS)[number]
 
 /** The groups of a step that names none. */
@@ -448,7 +455,12 @@ export type HarnessAssignment = z.infer<typeof HarnessAssignmentSchema>
 export const NextAssignmentSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('assignment'), assignment: HarnessAssignmentSchema }),
   z.object({ status: z.literal('handoff'), harness: HarnessIdSchema }),
-  z.object({ status: z.literal('wait'), runStatus: RunStatusSchema }),
+  z.object({
+    status: z.literal('wait'),
+    runStatus: RunStatusSchema,
+    /** The run waits for a check of the environment that passes. The window that has it makes the check. */
+    waitsFor: z.literal('environment').optional(),
+  }),
   z.object({ status: z.literal('done'), runStatus: RunStatusSchema }),
 ])
 export type NextAssignment = z.infer<typeof NextAssignmentSchema>
@@ -558,6 +570,11 @@ export const RunDetailSchema = z.object({
   /** What each rule said about each step, in order. Empty for a run from before there were rules. */
   policyResults: z.array(PolicyResultSchema).default([]),
   feedback: RunOpinionsSchema.default({ up: 0, down: 0, comments: [], mine: null }),
+  /**
+   * Set while the run waits for its environment. `check` is the latest one, and null before the first and for everyone but
+   * the person whose computer it is about.
+   */
+  environmentWait: z.object({ check: EnvironmentCheckSchema.nullable() }).nullable().default(null),
 })
 export type RunDetail = z.infer<typeof RunDetailSchema>
 

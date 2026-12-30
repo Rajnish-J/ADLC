@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app.ai.client import AiClient
 from app.db.tables import harness_windows, projects, run_steps, runs, step_assignments
 from app.diagnosis.brief import findings_text
+from app.environments.check import waits_now
 from app.errors import HttpError, conflict, not_found
 from app.gates.evaluator import GateEvaluator
 from app.gates.policy import DEFAULT_POLICY, GatePolicy
@@ -166,7 +167,8 @@ async def next_assignment(
         if mine is None:
             if waiting:
                 return {"status": "handoff", "harness": waiting[0]["harness"]}
-            return {"status": "wait", "runStatus": run["status"]}
+            about = {"waitsFor": "environment"} if await waits_now(connection, run) else {}
+            return {"status": "wait", "runStatus": run["status"], **about}
         await connection.execute(
             update(step_assignments)
             .where(step_assignments.c.id == mine["id"])

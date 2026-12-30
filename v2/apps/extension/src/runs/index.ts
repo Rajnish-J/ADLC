@@ -11,7 +11,8 @@ import { registerTests, withNotice } from '../debug/index.js'
 import type { TestDesk } from '../debug/desk.js'
 import type { TestPlace } from '../debug/testRun.js'
 import { registerEnvironment } from '../environment/index.js'
-import type { EnvironmentDesk } from '../environment/desk.js'
+import { thisComputer } from '../environment/identity.js'
+import type { Environment } from '../environment/index.js'
 import { gitPath } from '../discovery/branch.js'
 import { runPage } from '../links.js'
 import { LoopbackServer } from '../mcp/server.js'
@@ -46,7 +47,7 @@ export interface Runs {
   manager: RunManager
   tests: TestDesk
   benchmarks: BenchmarkRunner
-  environment: EnvironmentDesk
+  environment: Pick<Environment, 'desk' | 'reporter'>
   startRun: (story?: StoryRef, instructions?: string) => Promise<boolean>
   disposables: vscode.Disposable[]
 }
@@ -60,8 +61,9 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
   const call = connection.call.bind(connection) as ActiveRunDeps['call']
   const harnesses = () => (place() ? HARNESSES.filter(isInstalled).map(({ id }) => id) : [])
   // The rules of a project are checked with git, so no run starts without it.
-  const features = async () => ['checks', ...((await place()?.git.isReady()) ? ['git'] : [])]
-  const window = new HarnessWindow(windowId(memento), call, harnesses, features)
+  const features = async () => ['checks', 'environment', ...((await place()?.git.isReady()) ? ['git'] : [])]
+  const computer = thisComputer(storage)
+  const window = new HarnessWindow(windowId(memento), call, harnesses, features, computer)
   const manager = new RunManager({
     call,
     window,
@@ -74,13 +76,19 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
     ),
     version: manifest.version,
     runTests: (input) => withNotice(tests.desk, input),
+    environment: {
+      get desk() {
+        return environment.desk
+      },
+      report: (check) => environment.reporter.checked(check),
+    },
     place,
     isFocused: () => vscode.window.state.focused,
     state: () => connection.state,
     memento,
-    onRunStarted: (run) => void environment.desk.runChanged(run),
+    onRunStarted: (run) => void environment.runChanged(run),
     onRunEnded: () => {
-      void environment.desk.runChanged(null)
+      void environment.runChanged(null)
       void benchmarks.runner.look()
     },
   })
@@ -89,7 +97,9 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
     connection,
     place,
     activeRun: () => manager.activeRun,
+    clientId: () => window.id,
     storage,
+    computer,
     memento,
     globalState,
   })
@@ -133,7 +143,7 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
     manager,
     tests: tests.desk,
     benchmarks: benchmarks.runner,
-    environment: environment.desk,
+    environment,
     startRun: start,
     disposables: [
       ...tests.disposables,

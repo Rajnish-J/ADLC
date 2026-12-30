@@ -2,6 +2,7 @@
 // orchestrator decides what comes next, and this only asks: it gives a step again until its result is in, so nothing is
 // lost when VS Code closes. Knows nothing about VS Code.
 import {
+  DEFAULT_TOOL_GROUPS,
   SlugSchema,
   type CreateMemoryInput,
   type HarnessAssignment,
@@ -21,6 +22,7 @@ import {
   type CompletedStep,
   type ContextActions,
   type DebugActions,
+  type EnvironmentActions,
   type MemoryNote,
   type ToolActions,
 } from '../mcp/tools.js'
@@ -89,6 +91,13 @@ const QUERY_MAX = 1_000
 /** How many memory items a harness without tools gets with a step. */
 const PREPARED_ITEMS = 8
 
+/** What a step has to do without when it does not get a group of tools. */
+const WITHOUT: Partial<Record<ToolGroup, string>> = {
+  memory: 'the memory of the project',
+  context: 'the tools for code. Search the files yourself',
+  environment: 'the tools for the environment: the project does not describe it',
+}
+
 export const ENDED: ReadonlySet<RunStatus> = new Set(['completed', 'failed', 'cancelled', 'expired'])
 
 /** Something the harness did wrong. Its message is for the harness. */
@@ -124,6 +133,10 @@ export interface SessionOptions {
     /** Writes the file for a step, and gives its path. Null when there is none. It does not fail, nor take long. */
     forStep(assignment: HarnessAssignment): Promise<string | null>
   }
+  /** What a harness can do about the environment of the project. */
+  environment?: EnvironmentActions
+  /** The run waits until its environment is ready: looks whether it is. True when the run can go on. */
+  prepareEnvironment?: () => Promise<boolean>
   /** Stands for every file as it is now. Null when that is not known. */
   treeHash?: () => Promise<string | null>
   /** What changed in the run, and what was found in it, for the rules of the project. Null when it is not known. */
@@ -340,6 +353,12 @@ export class RunSession {
     return toolGroupsOf(toolGroups).includes('recordings') ? this.history() : null
   }
 
+  /** Whether everything is there that the project needs, for a harness without tools. Null when nobody wrote down what. */
+  async environmentFor({ toolGroups }: Pick<HarnessAssignment, 'toolGroups'>): Promise<string | null> {
+    if (!toolGroupsOf(toolGroups).includes('environment')) return null
+    return (await this.options.environment?.checkEnvironment()) ?? null
+  }
+
   private async history(): Promise<string> {
     const { call, projectKey } = this.options
     return (await call((client) => client.runHistory(projectKey, this.runId))).text
@@ -379,6 +398,9 @@ export class RunSession {
       getContext: (request) => this.code(harness).getContext(request),
       findCode: (query, limit) => this.code(harness).findCode(query, limit),
       getDependencies: (path, symbol) => this.code(harness).getDependencies(path, symbol),
+      checkEnvironment: () => this.surroundings(harness).checkEnvironment(),
+      startServices: (signal) => this.surroundings(harness).startServices(signal),
+      getServiceLogs: (name) => this.surroundings(harness).getServiceLogs(name),
     }
   }
 
@@ -388,8 +410,7 @@ export class RunSession {
    */
   private needs(harness: string, group: ToolGroup): void {
     if (this.toolGroupsFor(harness).includes(group)) return
-    const what = group === 'memory' ? 'the memory of the project' : 'the tools for code. Search the files yourself'
-    throw new StepRefused(`This step works without ${what}.`)
+    throw new StepRefused(`This step works without ${WITHOUT[group] ?? 'this tool'}.`)
   }
 
   /** A harness that works with the tests is at work, also when it is long until it hands something in. */
@@ -406,6 +427,12 @@ export class RunSession {
     if (!context) throw new StepRefused('Code cannot be searched in this window.')
     this.needs(harness, 'context')
     return context
+  }
+
+  private surroundings(harness: string): EnvironmentActions {
+    this.heard(harness)
+    this.needs(harness, 'environment')
+    return this.options.environment!
   }
 
   private async findMemory(query: string, limit: number, howToGetMore: string): Promise<string | null> {
@@ -439,8 +466,12 @@ export class RunSession {
 
   private async ask(harness: string) {
     if (this.endedAs) return { status: 'done' as const, runStatus: this.endedAs }
-    const { call, projectKey, clientId } = this.options
-    return call((client) => client.nextAssignment(projectKey, this.runId, { clientId, harness }))
+    const { call, projectKey, clientId, environment } = this.options
+    const answer = await call((client) => client.nextAssignment(projectKey, this.runId, { clientId, harness }))
+    // Only this computer knows whether the open folder says what the project needs.
+    if (answer.status !== 'assignment' || !(await environment?.isDescribed())) return answer
+    const toolGroups = [...(answer.assignment.toolGroups ?? DEFAULT_TOOL_GROUPS), 'environment']
+    return { ...answer, assignment: { ...answer.assignment, toolGroups } }
   }
 
   /** The step with this id, when it is the one the harness has. It may be from before a restart. */
@@ -508,11 +539,14 @@ export class RunSession {
     const { firstHarness, host } = this.options
     const harness = this.turn ?? firstHarness
     this.asking++
+    let isReady = false
     try {
       const answer = await this.ask(harness)
       if (this.stop.signal.aborted) return
       if (answer.status === 'done') this.finish(answer.runStatus)
-      else if (answer.status === 'handoff') await this.passTo(answer.harness)
+      else if (answer.status === 'wait' && answer.waitsFor) {
+        isReady = (await this.options.prepareEnvironment?.()) ?? false
+      } else if (answer.status === 'handoff') await this.passTo(answer.harness)
       else if (answer.status === 'assignment') {
         const { id } = answer.assignment
         if (this.turn === null) await this.passTo(harness)
@@ -537,6 +571,7 @@ export class RunSession {
     } finally {
       this.asking--
     }
+    if (isReady) void this.refresh()
   }
 
   /** Whether this was not offered yet. */

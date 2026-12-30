@@ -2,6 +2,8 @@ import { WorkflowSpecSchema, type NodeKind, type WorkflowNode, type WorkflowSpec
 import { describe, expect, it } from 'vitest'
 import cases from '../../../../../tests/workflow-cases.json' with { type: 'json' }
 import {
+  environmentChoiceOf,
+  withEnvironmentChoice,
   addNode,
   blankWorkflow,
   connect,
@@ -227,4 +229,13 @@ describe('settings that cannot be saved', () => {
       expect(fieldErrorsOf(chain(kind)), kind).toEqual([])
     }
   })
+})
+
+it('says whether a run checks the environment first, and leaves it to the project when nobody chose', () => {
+  const spec = blankWorkflow()
+  expect(environmentChoiceOf(spec)).toBe('project')
+  const always = withEnvironmentChoice(spec, 'always')
+  expect(always.checkEnvironment).toBe(true)
+  expect(environmentChoiceOf(withEnvironmentChoice(always, 'never'))).toBe('never')
+  expect(withEnvironmentChoice(always, 'project')).toEqual(spec)
 })

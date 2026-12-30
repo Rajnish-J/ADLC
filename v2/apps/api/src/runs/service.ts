@@ -42,6 +42,7 @@ import {
   storyTasks,
   workflows,
 } from '../db/schema.js'
+import { environmentWaitOf } from '../environments/service.js'
 import { forbidden, HttpError, notFound } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
 import { orchestratorUnavailable, type OrchestratorClient } from '../orchestrator/client.js'
@@ -131,7 +132,7 @@ export async function listMyRuns(db: Db, me: Me, { limit }: MyRunListQuery): Pro
 export async function getRun(db: Db, me: Me, key: string, runId: string): Promise<RunDetail> {
   const access = await loadProjectAccess(db, me, key)
   const run = await findRun(db, access, runId)
-  const [steps, events, evaluations, [changes], contexts, feedback, policies] = await Promise.all([
+  const [steps, events, evaluations, [changes], contexts, feedback, policies, environmentWait] = await Promise.all([
     db.select().from(runSteps).where(eq(runSteps.runId, run.id)).orderBy(asc(runSteps.seq)),
     db
       .select()
@@ -157,6 +158,7 @@ export async function getRun(db: Db, me: Me, key: string, runId: string): Promis
       .from(policyResults)
       .where(eq(policyResults.runId, run.id))
       .orderBy(asc(policyResults.createdAt), asc(policyResults.id)),
+    environmentWaitOf(db, me, run),
   ])
   return {
     run: toRun(run),
@@ -168,6 +170,7 @@ export async function getRun(db: Db, me: Me, key: string, runId: string): Promis
     contexts: toContexts(contexts),
     feedback,
     policyResults: policies.map(toPolicyResult),
+    environmentWait,
   }
 }
 

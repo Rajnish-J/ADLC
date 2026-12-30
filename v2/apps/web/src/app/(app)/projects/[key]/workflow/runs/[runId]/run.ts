@@ -45,6 +45,7 @@ export const EVENTS: Record<RunEventType, string> = {
   'context.missing': 'Step started without context',
   'files.saved': 'Files saved on the computer of the run',
   'step.taken_over': 'Step taken over from an earlier run',
+  'environment.checked': 'Environment checked',
 }
 
 const CONTENT: Record<EvidenceContent['kind'], string> = { output: 'output', log: 'log', console: 'console text' }

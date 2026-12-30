@@ -50,7 +50,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     started.manager.onEvent(event)
     started.benchmarks.onEvent(event)
   })
-  followers.push(live, stories.tree, started.manager, started.benchmarks)
+  followers.push(live, stories.tree, started.manager, started.benchmarks, started.environment.reporter)
   context.subscriptions.push(
     item,
     connection,
@@ -78,7 +78,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
 export async function deactivate(): Promise<void> {
   await Promise.all([
     runs?.tests.dispose(),
-    runs?.environment.dispose(),
+    runs?.environment.desk.dispose(),
     runs?.benchmarks.dispose(),
     runs?.manager.dispose(),
   ])

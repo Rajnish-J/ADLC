@@ -8,7 +8,15 @@ shape of each part. Rules about the whole graph are in app/workflows/validate.py
 from collections.abc import Mapping
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    StringConstraints,
+    field_validator,
+    model_serializer,
+)
 from pydantic.alias_generators import to_camel
 
 Slug = Annotated[str, StringConstraints(max_length=100, pattern=r"^[a-z0-9][a-z0-9-]*$")]
@@ -149,6 +157,9 @@ class RunBudget(SpecModel):
     """None means no limit."""
 
 
+_OPTIONAL = ("check_environment", "checkEnvironment")
+
+
 class WorkflowSpec(SpecModel):
     spec_version: Literal[1]
     name: Annotated[str, StringConstraints(min_length=1, max_length=100)]
@@ -156,6 +167,21 @@ class WorkflowSpec(SpecModel):
     nodes: list[WorkflowNode]
     edges: list[WorkflowEdge]
     budget: RunBudget
+    check_environment: bool | None = None
+    """Whether the run waits at its start until the environment is ready. None leaves it to the project."""
+
+    @model_serializer(mode="wrap")
+    def _leave_out_what_is_not_set(self, serialize: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Null is refused when a spec is read, so it is not written either."""
+        written: dict[str, Any] = serialize(self)
+        return {name: value for name, value in written.items() if name not in _OPTIONAL or value is not None}
+
+    @field_validator("check_environment", mode="before")
+    @classmethod
+    def _leave_out_instead_of_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Leave the setting out instead of null.")
+        return value
 
     @field_validator("spec_version", mode="before")
     @classmethod

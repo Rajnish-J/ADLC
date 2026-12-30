@@ -72,8 +72,7 @@ const labels = (node?: EnvironmentNode): string[] =>
       return [`${String(label)}: ${String(description ?? '')}`, ...labels(child)]
     })
 
-async function startRun() {
-  const run = new FakeRun([{ harness: 'claude-code' }])
+async function startRun(run = new FakeRun([{ harness: 'claude-code' }])) {
   here.platform.runs.unshift(run)
   here.reply('Start ', 'Start')
   here.start()
@@ -237,7 +236,9 @@ describe('services', () => {
   })
 })
 
-const filesOf = async () => (await import('node:fs/promises')).readdir(here.storage.root)
+/** The records of environments. The id of the computer lies there as well. */
+const filesOf = async () =>
+  (await (await import('node:fs/promises')).readdir(here.storage.root)).filter((name) => name.endsWith('.json'))
 
 describe('an environment of its own', () => {
   const commit = () => {
@@ -345,4 +346,87 @@ it('warns when another window works with the same database, and tells nobody the
   await here.says('uses the same database (folder shop-two)')
   const { requests } = here.platform
   expect(JSON.stringify(requests)).not.toMatch(/shop-two|databaseKeys/)
+})
+
+describe('what the platform and the agent hear', () => {
+  /** The server of the run, after the agent took its first step. */
+  const currentDoor = async () => {
+    const { mcpServers } = JSON.parse(await here.folder.read('.mcp.json')) as {
+      mcpServers: { adlc: { url: string; headers: { Authorization: string } } }
+    }
+    const { url, headers } = mcpServers.adlc
+    const door = { mcpUrl: url, token: headers.Authorization.replace('Bearer ', '') }
+    const step = await callTool(door, TOOLS.nextStep)
+    return { ...door, step: step.text }
+  }
+
+  const waiting = () => {
+    const run = new FakeRun([{ harness: 'claude-code' }])
+    run.waitsForEnvironment = true
+    return run
+  }
+
+  it('is what stops a run, and the same run goes on after the fix', async () => {
+    await describeProject()
+    await here.folder.write('.env', 'DATABASE_URL=\n')
+    const { platform } = here
+    const run = waiting()
+    platform.runs.unshift(run)
+    here.reply('Start ', 'Start')
+    let fixed = false
+    const show = vscode.window.showWarningMessage.getMockImplementation()!
+    vscode.window.showWarningMessage.mockImplementation((async (message: string, ...rest: unknown[]) => {
+      if (!message.includes('its environment is not ready')) return show(message as never, ...(rest as never[]))
+      here.shown.push([message, ...rest])
+      expect(here.opened).toEqual([])
+      await here.folder.write('.env', `SHOP_KEY=${SECRET}\nDATABASE_URL=\n`)
+      await describeProject('')
+      await here.folder.write(ENVIRONMENT_FILE, 'version: 1\nenvFiles: [.env]\nvariables:\n  SHOP_KEY: {}\n')
+      fixed = true
+      return 'Check again'
+    }) as never)
+    here.start()
+    await vi.waitFor(() => expect(here.opened).toHaveLength(1), 30_000)
+    expect(fixed).toBe(true)
+    await here.says('SHOP_KEY: Not set. Add it to .env.')
+    const ofRun = platform.checks.filter((check) => check.run?.id === run.run.id)
+    expect(ofRun[0]!.items).toContainEqual(expect.objectContaining({ name: 'SHOP_KEY', status: 'missing' }))
+    expect(ofRun.at(-1)!.items).toEqual([expect.objectContaining({ name: 'SHOP_KEY', status: 'ok' })])
+    // The same run, the same computer, and no value and no folder of this computer.
+    expect(new Set(platform.checks.map(({ computer }) => computer.key)).size).toBe(1)
+    expect([...platform.computers.keys()]).toEqual([platform.checks[0]!.computer.key])
+    expect(JSON.stringify(platform.checks)).not.toContain(SECRET)
+    expect(JSON.stringify(platform.checks)).not.toContain(here.folder.root)
+  })
+
+  it('is what the tools say, without a value, and what runs is told as well', async () => {
+    await describeProject()
+    await startRun()
+    const door = await currentDoor()
+    expect(door.step).toContain(TOOLS.startServices)
+    const check = await callTool(door, TOOLS.checkEnvironment, {})
+    expect(check.text).toMatch(/not ready[^]*api: Not started|ready[^]*SHOP_KEY/)
+    here.reply('Start the services', 'Run')
+    const started = await callTool(door, TOOLS.startServices, {})
+    expect(started.text).toContain(`api: running at port ${port}`)
+    const log = await vi.waitFor(async () => {
+      const { text } = await callTool(door, TOOLS.serviceLogs, {})
+      expect(text).toContain('connected with')
+      return text
+    })
+    expect([check.text, started.text, log].join()).not.toContain(SECRET)
+    const { environments } = here.platform
+    await vi.waitFor(() => expect([...environments.values()]).toMatchObject([{ status: 'running' }]))
+    const [id] = environments.keys()
+    await run('stopServices')
+    await vi.waitFor(() => expect(environments.get(id!)).toMatchObject({ status: 'stopped' }))
+    expect(JSON.stringify([...environments.values()])).not.toContain(SECRET)
+  })
+
+  it('has no tools for a project that describes nothing', async () => {
+    await startRun()
+    const door = await currentDoor()
+    expect(door.step).not.toContain(TOOLS.checkEnvironment)
+    await expect(callTool(door, TOOLS.checkEnvironment)).rejects.toThrow('not found')
+  })
 })

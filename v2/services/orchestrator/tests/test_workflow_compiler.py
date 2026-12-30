@@ -32,9 +32,17 @@ REJECT = {**APPROVE, "approved": False, "comment": "Too risky"}
 class World:
     """One run, and what it does to the outside world."""
 
-    def __init__(self, spec: WorkflowSpec, verdicts: list[bool] | None = None, *, unattended: bool = False) -> None:
+    def __init__(
+        self,
+        spec: WorkflowSpec,
+        verdicts: list[bool] | None = None,
+        *,
+        unattended: bool = False,
+        waits_for_environment: bool = False,
+    ) -> None:
         self.spec = spec
         self.unattended = unattended
+        self.waits_for_environment = waits_for_environment
         self.verdicts = verdicts or []
         self.requests: list[StepRequest] = []
         self.gates: list[GateRequest] = []
@@ -71,6 +79,7 @@ class World:
             default_harness="copilot",
             clock=lambda: self.now,
             unattended=self.unattended,
+            waits_for_environment=self.waits_for_environment,
         )
 
     def _go(self, given: Any) -> None:
@@ -811,3 +820,31 @@ def test_a_rule_that_blocks_holds_when_nobody_attends() -> None:
     world.start()
     world.work("a-1")
     world.assert_failed("Stopped by a rule.")
+
+
+# A run that waits until its environment is ready
+
+
+def test_a_run_that_waits_for_its_environment_starts_no_step_and_uses_no_working_time() -> None:
+    world = World(in_a_row(agent("a"), timeoutMs=60_000), waits_for_environment=True).start()
+    assert [item["waitFor"] for item in world.waiting] == ["environment"]
+    assert (world.steps, world.requests) == ([], [])
+
+    world.compile()  # The orchestrator started again meanwhile.
+    world.now += timedelta(hours=5)
+    world.answer("/environment", {"ready": True})
+    assert world.asked == [("a-1", "execute")]
+    world.work("a-1")
+    world.assert_completed()
+
+
+def test_a_run_ends_when_nobody_can_make_its_environment_ready() -> None:
+    world = World(in_a_row(agent("a")), waits_for_environment=True).start()
+    world.answer("/environment", {"ready": False, "reason": "No database"})
+    world.assert_failed("No database")
+    assert world.requests == []
+
+
+def test_without_the_setting_the_graph_is_the_same_as_before() -> None:
+    graph = World(in_a_row(agent("a"))).graph
+    assert not any("environment" in name for name in graph.get_graph().nodes)

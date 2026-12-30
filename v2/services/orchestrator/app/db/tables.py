@@ -566,3 +566,17 @@ policy_exceptions = Table(
     Column("ended_at", DateTime(timezone=True)),
     _reference("ended_by", "users.id", ondelete="SET NULL", nullable=True),
 )
+
+environment_checks = Table(
+    "environment_checks",
+    metadata,
+    _id(),
+    _reference("project_id", "projects.id", ondelete="CASCADE"),
+    # The computer is known to the API only.
+    Column("computer_id", postgresql.UUID(as_uuid=False), nullable=False),
+    _reference("run_id", "runs.id", ondelete="CASCADE", nullable=True),
+    Column("folder_name", Text, nullable=False),
+    Column("passed", Boolean, nullable=False),
+    Column("items", _JSON, nullable=False),
+    Column("checked_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+)

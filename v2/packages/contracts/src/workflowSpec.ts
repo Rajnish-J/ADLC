@@ -171,5 +171,7 @@ export const WorkflowSpecSchema = z.strictObject({
   nodes: z.array(WorkflowNodeSchema),
   edges: z.array(WorkflowEdgeSchema),
   budget: RunBudgetSchema,
+  /** The run waits at its start until the environment of the project is ready. Left out, the project decides. */
+  checkEnvironment: z.boolean().optional(),
 })
 export type WorkflowSpec = z.infer<typeof WorkflowSpecSchema>

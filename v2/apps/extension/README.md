@@ -167,6 +167,14 @@ repository.
   the new folder to have two.
 - **ADLC: Delete Environment** says first whether something in the folder changed.
 
+**A run can wait for the check.** Owners and leads turn that on for the project, and a workflow can decide it for itself.
+The check then runs before the first step. When something is missing, ADLC tells you what to fix, looks again now and
+then, and the same run goes on. Agents get tools to check the environment, start the services and read their logs. You
+still agree to the commands first.
+
+**What the platform gets** is the name of this computer, the name of the folder, what a check found and which services
+run. Never the value of a variable. Only you see it, not your leads or administrators.
+
 ## Benchmarks
 
 A benchmark gives the same tasks to two or more setups, so that you can compare them. You make it on the page **Quality**

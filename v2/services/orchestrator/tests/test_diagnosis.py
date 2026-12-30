@@ -16,7 +16,7 @@ from test_gate_evaluator import reply
 from app.ai.client import AiClient, create_ai_client
 from app.config import AiSettings
 from app.diagnosis.graph import diagnose
-from app.diagnosis.model import Failure, Log, Material, Piece, Report, Request
+from app.diagnosis.model import Failure, Log, Material, Note, Piece, Report, Request
 from app.diagnosis.ranking import EVIDENCE_MAX, SYSTEM, closest, parse_causes
 from app.diagnosis.reading import Frame, frames_of, log_lines
 from app.diagnosis.rules import CAUSES_MAX, find_causes
@@ -351,3 +351,26 @@ def test_tests_that_fail_in_the_same_way_are_one() -> None:
 
 def test_every_prepared_failure_has_evidence() -> None:
     assert all(build_timeline(material_of(case)) for case in CASES)
+
+
+def test_a_failed_check_of_the_environment_is_a_cause_with_its_evidence() -> None:
+    note = Note(at(-30), "Missing or wrong: 1 variable", 4)
+    found = material(failures=(Failure("adds", "a.test.ts", "Expected: 2\nReceived: 3", ended_at=at(5)),))
+    before = build_timeline(found)
+    assert not any("environment" in cause.title for cause in find_causes(before, found))
+
+    found = replace(found, environment=note)
+    pieces = build_timeline(found)
+    [cause] = [cause for cause in find_causes(pieces, found) if "environment" in cause.title]
+    [number] = cause.evidence
+    piece = pieces[number - 1]
+    assert (piece.source, piece.seq, piece.text) == (
+        "health",
+        4,
+        "The environment was not ready: Missing or wrong: 1 variable",
+    )
+    assert cause.next_check is not None
+    # The answer of the server is still told apart from it.
+    unhealthy = replace(found, healthy=False)
+    causes = find_causes(build_timeline(unhealthy), unhealthy)
+    assert all(number not in other.evidence for other in causes if "environment" not in other.title)

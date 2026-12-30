@@ -17,6 +17,8 @@ TEXT_MAX = 300
 DETAIL_MAX = 4_000
 AROUND = timedelta(milliseconds=500)
 """How far outside a request a line of a log can still belong to it."""
+ENVIRONMENT = "The environment was not ready"
+"""How the piece about a check of the environment begins."""
 SKEW_MAX = timedelta(seconds=10)
 """How much two clocks on one computer can differ. More is another moment, not another clock."""
 
@@ -184,6 +186,10 @@ def _others(material: Material) -> list[Piece]:
         says = "answered" if material.healthy else "did not answer"
         text = f"The health address of the project {says} after the tests"
         pieces.append(Piece("health", text, material.finished_at, None, text))
+    if material.environment:
+        note = material.environment
+        text = f"{ENVIRONMENT}: {note.text}"
+        pieces.append(Piece("health", text, note.at, note.seq, text))
     for path, seq in material.changes:
         pieces.append(Piece("change", f"The run changed {path}", None, seq, path))
     return pieces

@@ -80,6 +80,11 @@ export class OrchestratorClient {
     await this.send('run', 'POST', userId, path, body)
   }
 
+  /** POST /runs/:id/environment-check: the run goes on when the check passed and it waited for that. */
+  async environmentChecked(userId: string, runId: string, body: object): Promise<void> {
+    await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/environment-check`, body)
+  }
+
   /** POST /runs/:id/evidence. */
   async addEvidence(userId: string, runId: string, body: object): Promise<EvidenceReceipt> {
     const answer = await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/evidence`, body)
