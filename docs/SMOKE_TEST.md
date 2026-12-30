@@ -1,8 +1,9 @@
 # Smoke test
 
 The smoke path proves that v2 works as a whole: sign in, create a project, create a story, start a run, approve a step,
-complete. It is the release gate of v2. Two automated tests take the path in CI and on your computer. A manual script
-covers what they cannot: a real coding agent in VS Code. Commands run from `v2/`.
+complete. It is the release gate of v2. Two automated tests take the path in CI and on your computer. Two more take
+a [story through every feature](#a-story-through-every-feature). Manual scripts cover what they cannot: a real coding agent in
+VS Code. Commands run from `v2/`.
 
 ## Automated
 
@@ -26,6 +27,30 @@ You need the [settings](INSTALL.md) for signing in with `AUTH_MODE=dev`, `uv`, a
 "Smoke ..." in the database, because projects cannot be deleted.
 
 In CI, the `Browser` job runs both with the other browser tests, against its own Postgres.
+
+### A story through every feature
+
+[`e2e/story.spec.ts`](../v2/e2e/story.spec.ts) starts with a new project and takes one story through all pages below
+**Insights**, with the workflow **Implement, test and fix**:
+
+1. The run starts, and its first step gets its context package.
+2. The agent breaks a test, and a debug session names the cause.
+3. The gate refuses the work, and the step that fixes it gets the cause.
+4. The fix changes a protected file, and the run waits until a lead approves.
+5. The run finishes, and its recording shows all of this in order.
+6. The scorecard counts the run, with one rework.
+
+| Test | How |
+| --- | --- |
+| *a story goes through every feature, and each page leads to the next* | In the browser with two people, a developer and a lead. A fake AI provider explains the failure. Every link between the pages is followed once |
+| *the same story without an AI provider, through the API* | With access tokens only. The project does not let the AI provider read anything, so fixed rules find the cause |
+
+```bash
+npm run test:e2e -- story --trace off
+```
+
+They leave two projects named "Story ..." in the database. A server that runs already is used as it is, so stop your own
+orchestrator first: the first test needs one with the fake AI provider.
 
 ### When it fails
 
@@ -85,6 +110,56 @@ uses its own account.
 | 14 | Run `git status` in the folder | Only `README.md` has changed. `.mcp.json` and `.claude/settings.local.json` have no ADLC entries, or are gone |
 | 15 | Run **ADLC: Sign Out** | The status bar asks to sign in, and the token is gone from **Access tokens** |
 
+### Script: every feature
+
+Do the script above first, because this one uses the same setup. It checks what only a real coding agent and a real folder
+can show. Use a small repository on GitHub that has tests, such as a copy of one of your own, and a clone of it in VS Code.
+The commands of VS Code in it are in the [guide of the extension](../v2/apps/extension/README.md).
+
+**Prepare the project.** As Asha Admin:
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 1 | Create a project and open **Insights** | The pages Debug, Context, Recordings and Quality are there, and say what will be on them |
+| 2 | On **Code**, link the repository | Its files are listed after the sync |
+| 3 | Under **Settings**, add the test command, and switch on **Also record commands, output and logs** | Both are saved |
+| 4 | On **Quality → Governance**, protect a folder and choose **Stop the run** | "The rules hold from now on." |
+
+**A failed test, and the way back.** Create a story that asks for a small change with a test:
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 5 | Open the story and select **Context**, then **Show the package** | The files that you would open first are near the top, each with a reason |
+| 6 | Start **Implement, test and fix** with Claude Code. In the first message, add "Make a mistake on purpose, so that one test fails, run the tests and hand in the step" | VS Code asks before it runs the test command, and shows it exactly |
+| 7 | Approve the plan, and wait | The page of the run shows **Why something failed**, with a cause. The step **Tests** did not pass, and **Fix** begins |
+| 8 | Look at what Claude Code gets for **Fix** | It names the same cause, and quotes the evidence |
+| 9 | Let it finish, then select **Open the recording** | The mistake, the failed test, the gate and the fix are there in this order |
+
+**The protected folder.** Create a second story that needs a change in it:
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 10 | Start **Quick fix** with **Claude Code**, and approve the plan | Claude Code is refused **before** it changes the file, with the reason. `git status` shows no change in the folder |
+| 11 | Start it again with another coding agent, such as Codex or Copilot | The change happens. When the step is handed in, the run stops. Its page names the rule, the file and whom to ask |
+| 12 | Under **Problems**, select **Make an exception**, then try again from the step | A new folder opens in VS Code. The run gets past the rule |
+| 13 | Select **End now** at the exception | The rule holds again |
+
+**Go back to a step:**
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 14 | In a recording, pick a step, then **Only restore the files** | VS Code asks and opens a new folder with the files of that step. The folder that you had open has not changed |
+
+**A benchmark:**
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 15 | Run **ADLC: Make Benchmark Task from a Merged Change**, and pick a small merged change that came with a test | ADLC tries the tests before and after the change, and saves the task |
+| 16 | On **Quality → Benchmarks**, make a benchmark with this task and two setups | The last step says how many runs that will be |
+| 17 | Run **ADLC: Run or Continue Benchmark** | VS Code shows every command and asks. Each try opens in a folder of its own, where `git log` has one commit |
+| 18 | Close VS Code in the middle of a try, open the folder again, and run the command again | It goes on where it was |
+| 19 | Look at the result | The first sentence says what can be concluded. With few tries it says that nothing can |
+
 ### Variant: step files
 
 Agents without the MCP tools get their steps as files. Repeat steps 7 to 14 with a second story and Cline, Roo Code, Kilo
@@ -106,4 +181,5 @@ Copy this into the release issue:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 |  |  |  |  |  | MCP |  |  |
 |  |  |  |  |  | Step files |  |  |
+|  |  |  |  |  | Every feature |  |  |
 ```

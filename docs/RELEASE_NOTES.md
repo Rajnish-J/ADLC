@@ -1,5 +1,43 @@
 # Release notes
 
+## Not released yet
+
+What was added after v0.1.0. Every project has it, also those that exist already, below the new tab **Insights**. None of
+it needs an AI provider.
+
+### What you can do
+
+- **Find out why a test failed.** The page **Debug** names the most likely cause with its evidence, and the coding agent
+  gets the same when a gate sends its work back. Known failures and flaky tests are recognized
+  ([#153](https://github.com/Rajnish-J/ADLC/issues/153)).
+- **See what an agent knows.** Each step starts with the few pieces of code, tests and decisions that matter for its task.
+  The page **Context** shows them before a run, and lets you pin or leave out a piece
+  ([#162](https://github.com/Rajnish-J/ADLC/issues/162)).
+- **Look back at a run.** The page **Recordings** plays it back step by step, compares two runs, and tries again from any
+  step with the files of that time ([#170](https://github.com/Rajnish-J/ADLC/issues/170)).
+- **Compare coding agents, and set rules.** The page **Quality** has scorecards from your own runs, benchmarks with the same
+  tasks for each setup, and rules that no run gets past ([#178](https://github.com/Rajnish-J/ADLC/issues/178)).
+- **Test, then fix.** The new built-in workflow **Implement, test and fix** lets the results of your tests decide.
+
+The guides are in [USAGE](USAGE.md#the-same-story-with-every-feature).
+
+### Good to know before you update
+
+- **Run `npm run db:migrate`, then `npm run db:seed`.** The seed adds the new workflow and updates the built-in agents.
+- **Install the new version of the extension.** An older one cannot say what a run changed, so its runs are refused at the
+  start, with that reason.
+- **A run now needs a folder in a git repository.** Without git nobody can tell what changed, so it does not start.
+- **A secret in what a run added stops the run,** in every project. New packages and risky changes are only noted, until a
+  lead changes that.
+- **What is recorded:** the names of tools and files, and the results of tests. Command lines, output and changes in files
+  only after an owner switched that on. Nothing recorded goes to the AI provider without a second switch.
+- **The choice of allowed coding agents** moved from **Settings** to **Insights → Quality → Governance**.
+
+### Since v0.1.0, these are done
+
+- Requests to the API, sign-in and chat are limited ([#132](https://github.com/Rajnish-J/ADLC/issues/132)).
+- `develop` and `main` are protected ([#138](https://github.com/Rajnish-J/ADLC/issues/138)).
+
 ## v0.1.0: v2 replaces v1
 
 The first release of the rebuilt ADLC. v2 is now the only code in the repository, and it needs no particular cloud

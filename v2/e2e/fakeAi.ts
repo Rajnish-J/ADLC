@@ -2,15 +2,31 @@
 // answers depends only on the last message. Started by playwright.config.ts.
 import { createServer } from 'node:http'
 import { setTimeout as wait } from 'node:timers/promises'
-import { FAKE_AI_PORT, FAKE_MODEL } from './fakeAiSettings.ts'
+import { FAKE_AI_PORT, FAKE_CAUSE, FAKE_MODEL } from './fakeAiSettings.ts'
 
 interface Answer {
   text?: string
   call?: [name: string, args: object]
 }
 
+/** The answer to a failed test: one cause that cites the last line of a server log. */
+function causeOf(question: string): string {
+  const { evidence } = JSON.parse(question) as { evidence: { number: number; source: string }[] }
+  const cited = evidence.filter(({ source }) => source === 'log').at(-1) ?? evidence[0]
+  const cause = {
+    title: FAKE_CAUSE,
+    explanation: 'The retry takes a connection and does not give it back when the payment fails.',
+    confidence: 'high',
+    evidence: cited ? [cited.number] : [],
+    nextCheck: 'Is the connection released in a finally block?',
+  }
+  return JSON.stringify({ causes: [cause] })
+}
+
 /** What the person writes, and how the model answers it. */
 const ANSWERS: [RegExp, (match: RegExpMatchArray) => Answer][] = [
+  // The orchestrator looks for the cause of a failed test. See services/orchestrator/app/diagnosis/ranking.py.
+  [/^\{"evidence": .*/s, ([question]) => ({ text: causeOf(question) })],
   [/^Add the task (.+)$/, ([, title]) => ({ text: 'One moment.', call: ['add_task', { number: 1, title }] })],
   [
     /^Draft the agent (.+)$/,

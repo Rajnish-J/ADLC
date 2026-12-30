@@ -36,6 +36,8 @@ interface FailedTest {
   error: string
   /** What the server wrote meanwhile. */
   log: string
+  /** Stands for the code that was tested. */
+  treeHash?: string
 }
 
 export class VsCodeWindow {
@@ -50,11 +52,11 @@ export class VsCodeWindow {
   }
 
   /** Starts a run on a story and claims it. Returns its id. */
-  async start(storyNumber: number): Promise<string> {
+  async start(storyNumber: number, workflowName = WORKFLOW): Promise<string> {
     await this.client.windowOpen(this.clientId, [HARNESS], [...WINDOW_FEATURES])
     const { workflows } = await this.client.workflows(this.projectKey)
-    const workflow = workflows.find(({ name }) => name === WORKFLOW)
-    if (!workflow) throw new Error(`There is no workflow "${WORKFLOW}". Run npm run db:seed.`)
+    const workflow = workflows.find(({ name }) => name === workflowName)
+    if (!workflow) throw new Error(`There is no workflow "${workflowName}". Run npm run db:seed.`)
     const run = await this.client.startRun(this.projectKey, {
       workflowId: workflow.id,
       harness: HARNESS,
@@ -111,6 +113,24 @@ export class VsCodeWindow {
     return this.client.contextForStep(this.projectKey, runId, { clientId: this.clientId, assignmentId: id })
   }
 
+  /** Fetches the context of a step and records that the agent got it, as the extension does before the agent starts. */
+  async takeContext(runId: string, step: HarnessAssignment): Promise<ContextPackageWithTexts> {
+    const given = await this.context(runId, step)
+    const { id: packageId, purpose, pieces, tokens } = given.package
+    const about = { id: randomUUID(), at: new Date().toISOString(), stepId: step.stepId }
+    const item = {
+      ...about,
+      type: 'context.given' as const,
+      purpose,
+      packageId,
+      pieces: pieces.length,
+      tokens,
+      changed: 0,
+    }
+    await this.client.sendEvidence(this.projectKey, runId, { clientId: this.clientId, items: [item] })
+    return given
+  }
+
   /** Tells that the files of a step are saved, as the extension does when an agent begins it. */
   async saveFiles(runId: string, { stepId }: HarnessAssignment): Promise<void> {
     const item = { id: randomUUID(), type: 'files.saved' as const, at: new Date().toISOString(), stepId }
@@ -137,7 +157,7 @@ export class VsCodeWindow {
 
   /** Sends a test run with one failed test, and the log around it, as the test runner of the extension does. */
   async failTest(runId: string, { stepId }: HarnessAssignment, failure: FailedTest): Promise<string> {
-    const { name, file, error, log } = failure
+    const { name, file, error, log, treeHash = null } = failure
     const at = new Date().toISOString()
     const about = { at, stepId }
     await this.client.sendEvidence(this.projectKey, runId, {
@@ -148,25 +168,55 @@ export class VsCodeWindow {
       ],
     })
     const { sessionId } = await this.client.addTestRun(this.projectKey, runId, {
+      ...this.testRun(about, treeHash),
+      counts: { passed: 1, failed: 1, skipped: 0, broken: 0 },
+      exitCode: 1,
+      results: [{ name, file, line: 27, status: 'failed', durationMs: 30_000, retries: 0, error }],
+    })
+    if (!sessionId) throw new Error('A failed test opened no debug session.')
+    return sessionId
+  }
+
+  /** Sends a test run in which this test and all others passed. `treeHash` stands for the code that was tested. */
+  async passTests(
+    runId: string,
+    { stepId }: HarnessAssignment,
+    { name, file, treeHash }: { name: string; file: string; treeHash: string },
+  ): Promise<void> {
+    const about = { at: new Date().toISOString(), stepId }
+    const item = {
+      id: randomUUID(),
+      type: 'test.finished' as const,
+      ...about,
+      name,
+      path: file,
+      result: 'passed' as const,
+    }
+    await this.client.sendEvidence(this.projectKey, runId, { clientId: this.clientId, items: [item] })
+    await this.client.addTestRun(this.projectKey, runId, {
+      ...this.testRun(about, treeHash),
+      counts: { passed: 2, failed: 0, skipped: 0, broken: 0 },
+      exitCode: 0,
+      results: [{ name, file, line: null, status: 'passed', durationMs: 40, retries: 0 }],
+    })
+  }
+
+  private testRun({ at, stepId }: { at: string; stepId: string }, treeHash: string | null) {
+    return {
       clientId: this.clientId,
       id: randomUUID(),
       stepId,
-      runner: 'vitest',
+      runner: 'vitest' as const,
       name: 'Unit tests',
       command: 'npm test',
       commitSha: null,
-      treeHash: null,
-      counts: { passed: 1, failed: 1, skipped: 0, broken: 0 },
-      exitCode: 1,
+      treeHash,
       problem: null,
       isHealthy: null,
       isPartial: false,
       startedAt: at,
       finishedAt: at,
-      results: [{ name, file, line: 27, status: 'failed', durationMs: 30_000, retries: 0, error }],
-    })
-    if (!sessionId) throw new Error('A failed test opened no debug session.')
-    return sessionId
+    }
   }
 
   run(runId: string): Promise<RunDetail> {

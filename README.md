@@ -14,12 +14,16 @@ What works today:
 - **Planning:** projects, members and roles, stories, tasks and boards, with live updates and an audit log.
 - **Governed runs:** workflows of agent steps, approvals and quality gates. Runs survive restarts while they wait.
 - **Agents, skills and memory** for each project, written on the platform or read from a repository.
+- **Context:** each agent step starts with the few pieces of code, tests and decisions that matter for its task.
+- **Debugging:** when a test fails in a run, the most likely cause and its evidence, for people and for the coding agent.
+- **Recordings:** play a run back step by step, compare two, and try again from any step.
+- **Quality:** scorecards from your own runs, fair benchmarks, and rules that no run gets past.
 - **Code:** browse, edit and commit to a linked GitHub repository.
 - **Chat** with assistants that look things up and prepare changes, with any OpenAI-compatible model.
 - **VS Code extension:** hands the steps of a run to your coding agent, and shows your stories.
 - **Sign-in** with Google or GitHub, and personal access tokens for the extension.
 
-The [release notes](docs/RELEASE_NOTES.md) say what changed since v1. There is no production deployment yet: see
+The [release notes](docs/RELEASE_NOTES.md) say what changed since v0.1.0, and since v1. There is no production deployment yet: see
 [DEPLOYMENT](docs/DEPLOYMENT.md#open-before-production) for what that still needs.
 
 The stack: npm workspaces, a Fastify + Postgres + Drizzle API, a Next.js web app, a Python 3.12 FastAPI + LangGraph
@@ -44,7 +48,7 @@ npm run dev:api        # then open http://127.0.0.1:4000/health
 | Document | What it covers |
 | --- | --- |
 | [INSTALL](docs/INSTALL.md) | Prerequisites, first setup, environment variables, troubleshooting |
-| [USAGE](docs/USAGE.md) | Running the services, the demo data, schema changes, tests and checks |
+| [USAGE](docs/USAGE.md) | Running the services, guides for runs, debugging, recordings and quality, the demo data, schema changes, tests and checks |
 | [DEPLOYMENT](docs/DEPLOYMENT.md) | Building, configuring and running v2 outside a laptop, CI and branch protection |
 | [Smoke test](docs/SMOKE_TEST.md) | The path that proves v2 works as a whole, automated and by hand |
 | [VS Code extension](v2/apps/extension/README.md) | Runs, stories, chat and catalog sync in the editor |
