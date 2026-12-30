@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process'
 import { readdir, readFile, readlink } from 'node:fs/promises'
 import { connect, createServer } from 'node:net'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 const TIMEOUT_MS = 10_000
 
@@ -133,6 +133,14 @@ async function linuxFields(pid: number): Promise<string[] | null> {
   }
 }
 
+/** From the file of the program. A program can call its main thread something else, as Node 24 does ("MainThread"). */
+async function linuxName(pid: number): Promise<string> {
+  const file = await readlink(`/proc/${pid}/exe`).catch(() => null)
+  // The system adds this after an update of the program.
+  if (file) return basename(file.replace(/ \(deleted\)$/, ''))
+  return (await readFile(`/proc/${pid}/comm`, 'utf8').catch(() => '')).trim() || 'a program'
+}
+
 /** Reads what `ss -p` would say, which not every Linux has. */
 async function linuxHolder(port: number): Promise<PortHolder | null> {
   const ending = `:${port.toString(16).toUpperCase().padStart(4, '0')}`
@@ -144,21 +152,21 @@ async function linuxHolder(port: number): Promise<PortHolder | null> {
     }
   }
   if (sockets.size === 0) return null
-  for (const name of await readdir('/proc').catch(() => [])) {
-    if (!/^\d+$/.test(name)) continue
-    for (const file of await readdir(`/proc/${name}/fd`).catch(() => [])) {
-      if (!sockets.has(await readlink(`/proc/${name}/fd/${file}`).catch(() => ''))) continue
-      const pid = Number(name)
-      const [command, folder, fields, uptime] = await Promise.all([
-        readFile(`/proc/${name}/comm`, 'utf8').catch(() => 'a program'),
-        readlink(`/proc/${name}/cwd`).catch(() => null),
+  for (const id of await readdir('/proc').catch(() => [])) {
+    if (!/^\d+$/.test(id)) continue
+    for (const file of await readdir(`/proc/${id}/fd`).catch(() => [])) {
+      if (!sockets.has(await readlink(`/proc/${id}/fd/${file}`).catch(() => ''))) continue
+      const pid = Number(id)
+      const [name, folder, fields, uptime] = await Promise.all([
+        linuxName(pid),
+        readlink(`/proc/${id}/cwd`).catch(() => null),
         linuxFields(pid),
         readFile('/proc/uptime', 'utf8').catch(() => ''),
       ])
       // Counted in hundredths of a second since the computer started.
       const seconds = Number.parseFloat(uptime) - Number(fields?.[19]) / 100
       const since = Number.isFinite(seconds) ? new Date(Date.now() - seconds * 1000) : null
-      return { pid, name: command.trim(), since, folder }
+      return { pid, name, since, folder }
     }
   }
   return null
