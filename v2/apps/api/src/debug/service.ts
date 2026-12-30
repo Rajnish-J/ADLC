@@ -62,6 +62,7 @@ const sessionsOf = (db: Db) =>
     .select({
       session: debugSessions,
       run: { workflowName: runs.workflowName, status: runs.status, userId: runs.userId },
+      purpose: runs.purpose,
       story: { number: stories.number, title: stories.title },
       testRun: testRuns,
     })
@@ -163,9 +164,12 @@ async function findSession(db: Db, { project, actor }: ProjectAccess, sessionId:
   return found
 }
 
-/** The sessions of other runs in which a test failed in the same way. */
-async function seenBefore(db: Db, { project }: ProjectAccess, { session }: Found, signatures: string[]) {
-  if (signatures.length === 0) return []
+/**
+ * The sessions of other runs in which a test failed in the same way. None for a try of a benchmark: its agent can read them,
+ * and one of them can be how its task was solved.
+ */
+async function seenBefore(db: Db, { project }: ProjectAccess, { session, purpose }: Found, signatures: string[]) {
+  if (signatures.length === 0 || purpose === 'benchmark') return []
   const same = db
     .select({ one: sql`1` })
     .from(testResults)
@@ -254,6 +258,7 @@ export async function similarFailures(
   assertCan(access.actor, 'evidence.read')
   const nothing = { isSearched: false, items: [] }
   const { project } = access
+  if (found.purpose === 'benchmark') return nothing
   if (!evidenceSettingsOf(project.settings).evidenceToAi || !ai?.embeddingsAvailable || !found.testRun) return nothing
   const failures = await failuresOf(db, found.testRun.id)
   const [failure] = failures
@@ -379,8 +384,13 @@ async function learn(
   const [failures, made, [run]] = await Promise.all([
     session.testRunId ? failuresOf(db, session.testRunId) : [],
     diagnosesOf(db, session.id),
-    db.select({ storyId: runs.storyId, workflowName: runs.workflowName }).from(runs).where(eq(runs.id, session.runId)),
+    db
+      .select({ storyId: runs.storyId, workflowName: runs.workflowName, purpose: runs.purpose })
+      .from(runs)
+      .where(eq(runs.id, session.runId)),
   ])
+  // The project solved this long ago, and a later try would find it.
+  if (run!.purpose === 'benchmark') return
   const learned = learnedFrom({
     sessionId: session.id,
     workflowName: run!.workflowName,

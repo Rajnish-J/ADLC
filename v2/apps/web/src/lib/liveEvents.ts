@@ -11,6 +11,8 @@ export interface LiveScope {
   memory?: boolean | undefined
   /** For debug sessions, beside the rest: `all` of the project, or the id of one session or of the run they belong to. */
   debug?: 'all' | (string & {}) | undefined
+  /** For benchmarks, beside the project itself: `all` of the project, or the id of the one the page shows. */
+  benchmark?: 'all' | (string & {}) | undefined
   /** For the repository of a project, or with no project, for every repository. */
   repo?: boolean | undefined
 }
@@ -24,7 +26,7 @@ const CLOSED = 2
 
 /** Whether the page has to load again. After every (re)connection it does: events missed until then are not repeated. */
 export function concerns(
-  { projectKey, storyNumber, runs, memory, debug, repo }: LiveScope,
+  { projectKey, storyNumber, runs, memory, debug, benchmark, repo }: LiveScope,
   event: PlatformEvent,
 ): boolean {
   if (event.type === 'ready') return true
@@ -38,6 +40,11 @@ export function concerns(
   if (memory && event.type === 'memory.changed') return true
   if (event.type === 'debug.changed')
     return debug !== undefined && ['all', event.sessionId, event.runId].includes(debug)
+  if (event.type === 'benchmark.changed') {
+    return benchmark !== undefined && ['all', event.benchmarkId].includes(benchmark)
+  }
+  // The page of a benchmark shows no stories.
+  if (benchmark !== undefined) return event.type === 'project.changed'
   if (runs !== undefined) {
     if (event.type === 'run.changed') return runs === 'all' || runs === event.runId
     // A list shows no steps.

@@ -1,6 +1,7 @@
 """The harness protocol in a real Postgres: which windows can take a run, and how its steps reach them."""
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -13,6 +14,7 @@ from workflow_specs import agent, in_a_row, node
 from app.errors import HttpError
 from app.harness.assignments import OFFLINE, HarnessHooks, next_assignment, submit
 from app.harness.windows import heartbeat, sign_off
+from app.runs.retry import RetryRequest
 from app.runs.runner import Runner
 from app.runs.sweeper import sweep
 from app.workflows.compiler import StepRequest
@@ -381,5 +383,35 @@ def test_windows_that_are_long_gone_are_forgotten(database: str) -> None:
             async with project.engine.connect() as connection:
                 left = (await connection.execute(text("SELECT client_id FROM harness_windows"))).scalars().all()
             assert left == [WINDOW]
+
+    asyncio.run(scenario())
+
+
+def test_a_try_of_a_benchmark_waits_for_nobody_and_gets_nothing_that_knows_the_solution(database: str) -> None:
+    async def scenario() -> None:
+        async with project_in(database) as project, service(database) as runner:
+            command = {"name": "Unit", "runner": "vitest", "command": "npm test"}
+            settings = json.dumps({"testing": {"commands": [command]}})
+            await project.execute("UPDATE projects SET settings = cast(:settings AS jsonb)", settings=settings)
+            run_id = await project.request(runner, PLANNED, story_id=None, prompt="Fix the login", purpose="benchmark")
+            await runner.claim(run_id, WINDOW)
+            await runner.idle()
+
+            plan = (await take(project, runner, run_id))["assignment"]
+            assert (plan["phase"], plan["task"], plan["toolGroups"]) == ("plan", "Fix the login", ["run"])
+            assert "context" not in plan
+            await hand_in(project, runner, run_id, plan["id"], {"plan": "Close the pool"})
+
+            work = (await take(project, runner, run_id))["assignment"]
+            assert (work["phase"], work["approvedPlan"]) == ("execute", "Close the pool")
+            assert work["toolGroups"] == ["run", "debug"]
+            assert "context" not in work
+            await hand_in(project, runner, run_id, work["id"], DONE_WORK)
+
+            run = await project.run(run_id)
+            assert (run["status"], run["purpose"], run["pending_approval"]) == ("completed", "benchmark", None)
+            assert ("approval.decided", "work-1") in await project.events(run_id)
+            again = RetryRequest(run_id, "work-1")
+            assert await refusal(runner.retry(project.user_id, again)) == (409, "benchmark_run")
 
     asyncio.run(scenario())

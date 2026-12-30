@@ -1,7 +1,7 @@
 // Reads what the measures look at, for thousands of runs with a few queries. No query asks who started a run.
 import type { PolicyEffect } from '@adlc/contracts'
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm'
-import { isTestFile } from '../context/relations.js'
+import { isTestFile } from '@adlc/core'
 import type { Db } from '../db/client.js'
 import { policyResults, runChanges, runEvents, runs, runSteps, stepAssignments, testRuns } from '../db/schema.js'
 import { ENDED } from '../recordings/facts.js'

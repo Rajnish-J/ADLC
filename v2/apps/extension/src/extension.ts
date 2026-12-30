@@ -38,13 +38,14 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
   const ready = connection.reload()
   const access = { connection, ready }
   const stories = registerStories(access)
-  const started = registerRuns({ ...access, memento: context.workspaceState })
+  const started = registerRuns({ ...access, memento: context.workspaceState, globalState: context.globalState })
   runs = started
   const live = new LiveEvents(connection, (event) => {
     stories.tree.onEvent(event)
     started.manager.onEvent(event)
+    started.benchmarks.onEvent(event)
   })
-  followers.push(live, stories.tree, started.manager)
+  followers.push(live, stories.tree, started.manager, started.benchmarks)
   context.subscriptions.push(
     item,
     connection,
@@ -70,6 +71,6 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
  * signs off.
  */
 export async function deactivate(): Promise<void> {
-  await Promise.all([runs?.tests.dispose(), runs?.manager.dispose()])
+  await Promise.all([runs?.tests.dispose(), runs?.benchmarks.dispose(), runs?.manager.dispose()])
   runs = undefined
 }

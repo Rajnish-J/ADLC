@@ -56,7 +56,23 @@ They count runs with the purpose `work` that have ended, by the day they ended. 
 - **An AI judge** can be asked too. Its opinion stands apart from the checks and never decides alone.
 - **Changed since:** a benchmark with another version of a task or a setup is not compared without a warning.
 - **Plans** are approved by the platform, and the run says so. Rules hold as in every run. A try that a rule stops has not
-  solved its task.
+  solved its task. A rule that asks for an approval stops it too, because nobody is there to answer.
+- **What a try does not get:** the memory of the project, the context package and the tools that search the code of the
+  platform, because they can hold how the task was solved. It also teaches the memory nothing.
+- **How a try is checked:** after the agent is done, the test files of the known solution are put into the folder, over
+  whatever the agent made of them, and the commands of the task run. Only they decide.
+- **Broken is not failed:** a try that could not be checked, such as when a program is missing, is counted apart. When a
+  folder cannot be made ready, the whole benchmark stops, because every other try would fail the same way.
+- **The order** of the setups changes with each round, so that none is always first.
+- **Working time** is the time spent on steps.
+
+What this cannot rule out:
+
+- An agent with access to the web can look for the solution in a public repository.
+- An agent can change what the tests stand on, such as their configuration. The recording of the run shows it.
+- Submodules and files in Git LFS are not in the folder, and neither is what git ignores, such as `.env`. The commands
+  that make the folder ready have to bring what the task needs.
+- Most coding agents wait until the person sends the first message, so a benchmark is not fully unattended.
 
 ### Rules
 

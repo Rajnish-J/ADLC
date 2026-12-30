@@ -1,7 +1,7 @@
 // Mistakes that rules can find in a recording. They need no AI, they name agents and never people, and each says which
 // events show it.
 import { isFailure, type RecurringPattern, type RunPattern, type RunPatternKind, type RunStep } from '@adlc/contracts'
-import { isTestFile } from '../context/relations.js'
+import { isTestFile } from '@adlc/core'
 import { understand } from '../context/task.js'
 import { counted, editsOf, firstLine, isOwn, labelOf, someOf, type Fact, type RecordedRun } from './facts.js'
 

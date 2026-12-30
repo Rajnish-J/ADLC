@@ -1080,6 +1080,8 @@ export const benchmarkTasks = pgTable(
     startCommit: text('start_commit').notNull(),
     solutionCommit: text('solution_commit').notNull(),
     testFiles: text('test_files').array().notNull().default([]),
+    /** What makes the folder of a try ready, before the agent starts. */
+    prepare: text('prepare').array().notNull().default([]),
     commands: text('commands').array().notNull(),
     version: integer('version').notNull().default(1),
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),

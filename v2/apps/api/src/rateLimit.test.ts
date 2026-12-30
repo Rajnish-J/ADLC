@@ -150,6 +150,8 @@ it('limits the expensive routes', async () => {
     'memory: GET /api/v1/projects/:key/memory/search',
     'memory: PATCH /api/v1/projects/:key/memory/:id',
     'memory: POST /api/v1/projects/:key/memory',
+    'runs: POST /api/v1/projects/:key/quality/benchmarks/:id/tries/:tryId/finish',
+    'runs: POST /api/v1/projects/:key/quality/benchmarks/:id/tries/:tryId/start',
     'runs: POST /api/v1/projects/:key/runs',
     'runs: POST /api/v1/projects/:key/runs/:id/retry',
     'sync: POST /api/v1/projects/:key/context/rebuild',

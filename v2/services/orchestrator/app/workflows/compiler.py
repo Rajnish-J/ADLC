@@ -64,6 +64,12 @@ RUN_END = "run-end"
 """The step id of what is asked about the whole run, as RUN_END_STEP_ID in packages/contracts/src/runs.ts."""
 END_CHECK = "/end"
 """No step can have this name: that of a step begins with its id."""
+BY_PLATFORM = {
+    "approved": True,
+    "comment": "Approved by the platform, because this run is a try of a benchmark.",
+    "decidedBy": None,
+}
+NOBODY = "Nobody can approve it, because this run is a try of a benchmark."
 
 
 @dataclass(frozen=True)
@@ -165,9 +171,13 @@ def compile_workflow(
     default_harness: str,
     clock: Callable[[], datetime] = _utc_now,
     taken_over: int = 0,
+    unattended: bool = False,
 ) -> CompiledWorkflow:
     """The graph of a run. Start it with `initial_state()`. `taken_over` is how many steps an earlier run did: they do
     not count for the budget, but the graph goes through them.
+
+    An `unattended` run waits for no person. The platform approves its plans and the approvals of the workflow, and the
+    run says so. What a rule would ask a person ends the run.
 
     Compiling the same spec again gives the same graph, so a run can go on in another process. Interrupts hold
     `waitFor`: "harness" (with `stepId`, `nodeId`, `phase` and `harness`) or "person" (with the fields of
@@ -180,7 +190,7 @@ def compile_workflow(
     problems = graph_problems(spec)
     if problems:
         raise InvalidWorkflowError(problems)
-    return _Compiler(spec, hooks, default_harness, clock).compile(checkpointer, taken_over)
+    return _Compiler(spec, hooks, default_harness, clock, unattended).compile(checkpointer, taken_over)
 
 
 def new_step(state: RunState, node: WorkflowNode, now: datetime) -> Step:
@@ -255,9 +265,15 @@ def _tokens(step: Step, result: dict[str, Any]) -> tuple[Step, int]:
 
 class _Compiler:
     def __init__(
-        self, spec: WorkflowSpec, hooks: RunHooks, default_harness: str, clock: Callable[[], datetime]
+        self,
+        spec: WorkflowSpec,
+        hooks: RunHooks,
+        default_harness: str,
+        clock: Callable[[], datetime],
+        unattended: bool = False,
     ) -> None:
         self.spec = spec
+        self.unattended = unattended
         self.hooks = hooks
         self.default_harness = default_harness
         self.clock = clock
@@ -429,7 +445,10 @@ class _Compiler:
 
     async def _policies(self, request: PolicyRequest) -> PolicyVerdict:
         try:
-            return await self.hooks.check_policies(request)
+            verdict = await self.hooks.check_policies(request)
+            if verdict.question is not None and self.unattended:
+                return PolicyVerdict(blocked="\n".join(filter(None, [verdict.question, verdict.context, NOBODY])))
+            return verdict
         except Exception:
             logger.exception("The rules could not be checked for %s", request.step_id or "the end of a run")
             about = f'"{request.label}"' if request.step_id else "this run"
@@ -619,6 +638,8 @@ class _Compiler:
     ) -> tuple[dict[str, Any], Update]:
         """Waits for a person. Gives the decision, and an update with the time it took. `key` is where `asked_at` has
         the time of the question."""
+        if self.unattended and kind != "policy":
+            return dict(BY_PLATFORM), {}
         answer: dict[str, Any] = interrupt(
             {"waitFor": "person", "stepId": step_id, "kind": kind, "question": question, "context": context, **more}
         )

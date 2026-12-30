@@ -133,6 +133,29 @@ the settings of the project, under **Tests** in the web app. ADLC reads the repo
 
 A missing or broken report is shown as a problem with the exit code, and never as a success.
 
+## Benchmarks
+
+A benchmark gives the same tasks to two or more setups, so that you can compare them. You make it on the page **Quality**
+of the web app, and it runs in VS Code. It is for owners and leads of a project.
+
+**ADLC: Make Benchmark Task from a Merged Change** turns a merged change into a task. You choose the change and its tests, write what an agent
+should be told, and name the commands. ADLC then tries both: the tests must fail before the change and pass with it.
+Otherwise the task is not saved.
+
+**ADLC: Run or Continue Benchmark** does one try after the other:
+
+- **You are asked first.** VS Code shows how many runs there are and every command. They use your subscriptions of the
+  coding agents.
+- **Each try gets a new folder** in `adlc-work` in your home folder, which opens in another window. It has the files at
+  the start of the task and one commit, without the history. It is deleted after the next try. Your open folder stays as
+  it is.
+- **Trust the folder** `adlc-work` once, and VS Code does not ask for each try.
+- **Send the first message** of each try yourself in Claude Code, and paste it in most other agents. Plans are approved
+  by the platform.
+- **You can close VS Code.** Open the folder again, and it goes on. **ADLC: Stop Benchmark After This Try** lets the
+  try at work come to its end, and **ADLC: Skip This Try of the Benchmark** leaves it out.
+- **What git ignores is not there,** such as `.env`. The commands that make the folder ready have to bring it.
+
 ## Stories
 
 The Stories view shows the open stories assigned to you, then the board of each project. It follows what others change.
@@ -172,15 +195,19 @@ Problems panel. When two files define an agent or a skill of the same name, the 
 
 ## Commands
 
-| Command                             | What it does                                                |
-| ----------------------------------- | ----------------------------------------------------------- |
-| **ADLC: Start Run**                 | Starts a run on a story or a quick fix, in this window      |
-| **ADLC: Open Run in Browser**       | Opens the run of this window in the web app                 |
-| **ADLC: Pause or Resume Recording** | Stops recording the run of this window, or goes on with it  |
-| **ADLC: Run Tests**                 | Runs the tests of the project for the run of this window    |
-| **ADLC: Refresh Stories**           | Reads the stories again                                     |
-| **ADLC: Sync Agents and Skills**    | Sends the agents and skills of the open folder to a project |
-| **ADLC: Refresh Agents and Skills** | Reads the files again                                       |
-| **ADLC: Sign In**                   | Signs in with a platform URL and a personal access token    |
-| **ADLC: Sign Out**                  | Revokes the token and removes it from VS Code               |
-| **ADLC: Open Web App**              | Opens the web app in your browser                           |
+| Command                                            | What it does                                                |
+| -------------------------------------------------- | ----------------------------------------------------------- |
+| **ADLC: Start Run**                                | Starts a run on a story or a quick fix, in this window      |
+| **ADLC: Open Run in Browser**                      | Opens the run of this window in the web app                 |
+| **ADLC: Pause or Resume Recording**                | Stops recording the run of this window, or goes on with it  |
+| **ADLC: Run Tests**                                | Runs the tests of the project for the run of this window    |
+| **ADLC: Run or Continue Benchmark**                | Runs a benchmark, or goes on with it                        |
+| **ADLC: Stop Benchmark After This Try**            | Starts no other try                                         |
+| **ADLC: Skip This Try of the Benchmark**           | Leaves out the try of this window                           |
+| **ADLC: Make Benchmark Task from a Merged Change** | Turns a merged change into a task, and checks it            |
+| **ADLC: Refresh Stories**                          | Reads the stories again                                     |
+| **ADLC: Sync Agents and Skills**                   | Sends the agents and skills of the open folder to a project |
+| **ADLC: Refresh Agents and Skills**                | Reads the files again                                       |
+| **ADLC: Sign In**                                  | Signs in with a platform URL and a personal access token    |
+| **ADLC: Sign Out**                                 | Revokes the token and removes it from VS Code               |
+| **ADLC: Open Web App**                             | Opens the web app in your browser                           |

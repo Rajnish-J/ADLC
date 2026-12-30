@@ -35,6 +35,8 @@ async def find_start(connection: AsyncConnection, request: RetryRequest) -> tupl
     run = await find_run(connection, request.run_id)
     if run is None:
         raise not_found("There is no such run.")
+    if run["purpose"] == "benchmark":
+        raise conflict("benchmark_run", "This run is a try of a benchmark. Each try starts from the same files.")
     if run["status"] not in ENDED:
         raise conflict(
             "run_active", "This run is still going on. Cancel it before you try again from one of its steps."

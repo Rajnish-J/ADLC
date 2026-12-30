@@ -91,6 +91,17 @@ export const DebugChangedEventSchema = z.object({
   actorId: z.uuid().nullable(),
 })
 
+/** A benchmark or one of its tries changed. Clients of people who may not see benchmarks find nothing behind it. */
+export const BenchmarkChangedEventSchema = z.object({
+  type: z.literal('benchmark.changed'),
+  projectKey: z.string().regex(PROJECT_KEY_PATTERN),
+  benchmarkId: z.uuid(),
+  /** What happened: created, started, stopped, try_started, try_finished or try_skipped. */
+  action: z.string().min(1),
+  /** Null when the platform did it. */
+  actorId: z.uuid().nullable(),
+})
+
 /** Everything the stream sends. The tasks that add endpoints add their events here. */
 export const PlatformEventSchema = z.discriminatedUnion('type', [
   ReadyEventSchema,
@@ -101,6 +112,7 @@ export const PlatformEventSchema = z.discriminatedUnion('type', [
   StepChangedEventSchema,
   RepoChangedEventSchema,
   DebugChangedEventSchema,
+  BenchmarkChangedEventSchema,
 ])
 export type PlatformEvent = z.infer<typeof PlatformEventSchema>
 

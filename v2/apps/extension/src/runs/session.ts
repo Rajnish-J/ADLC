@@ -358,10 +358,13 @@ export class RunSession {
         await this.complete(harness, step)
         return 'The result is handed in. Call adlc_next_step now.'
       },
-      searchMemory: async (query, limit) =>
-        (await this.findMemory(query, limit, 'Search for something narrower, or with a lower limit.')) ??
-        'Nothing was found.',
+      searchMemory: async (query, limit) => {
+        this.needs(harness, 'memory')
+        const found = await this.findMemory(query, limit, 'Search for something narrower, or with a lower limit.')
+        return found ?? 'Nothing was found.'
+      },
       addMemory: async (note) => {
+        this.needs(harness, 'memory')
         await call((client) => client.addMemory(projectKey, memoryOf(note, run)))
         return 'The team will see it after it is checked, if that is needed.'
       },
@@ -379,6 +382,16 @@ export class RunSession {
     }
   }
 
+  /**
+   * Refuses a tool that the step is meant to work without. Most harnesses show the tools of every group, and in a try of
+   * a benchmark the memory can hold the solution.
+   */
+  private needs(harness: string, group: ToolGroup): void {
+    if (this.toolGroupsFor(harness).includes(group)) return
+    const what = group === 'memory' ? 'the memory of the project' : 'the tools for code. Search the files yourself'
+    throw new StepRefused(`This step works without ${what}.`)
+  }
+
   /** A harness that works with the tests is at work, also when it is long until it hands something in. */
   private tests(harness: string): DebugActions {
     this.heard(harness)
@@ -391,10 +404,7 @@ export class RunSession {
     this.heard(harness)
     const { context } = this.options
     if (!context) throw new StepRefused('Code cannot be searched in this window.')
-    // Most harnesses show the tools of every group, also in a step that is meant to work without them.
-    if (!this.toolGroupsFor(harness).includes('context')) {
-      throw new StepRefused('This step works without the tools for code. Search the files yourself.')
-    }
+    this.needs(harness, 'context')
     return context
   }
 

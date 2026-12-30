@@ -221,6 +221,30 @@ export async function startRun(deps: RunDeps, caller: Caller, key: string, input
   return accepted(deps, caller, access, runId, 'started', 'run.started', after)
 }
 
+/** Starts the run of a try. Whoever calls this has checked that the caller may, and that the workflow is there. */
+export async function startTryRun(
+  deps: RunDeps,
+  caller: Caller,
+  access: ProjectAccess,
+  {
+    benchmarkId,
+    ...input
+  }: Required<Pick<StartRunInput, 'workflowId' | 'harness' | 'prompt' | 'clientId'>> & {
+    model: string | null
+    benchmarkId: string
+  },
+): Promise<Run> {
+  const runId = await required(deps).startRun(caller.me.user.id, {
+    projectId: access.project.id,
+    storyId: null,
+    taskId: null,
+    purpose: 'benchmark',
+    ...input,
+  })
+  const after = { workflowId: input.workflowId, harness: input.harness, benchmarkId }
+  return accepted(deps, caller, access, runId, 'started', 'run.started', after)
+}
+
 /** Starts a new run from a step of an earlier one. Whoever may start a run on the story may do it. */
 export async function retryRun(
   deps: RunDeps,
@@ -233,6 +257,10 @@ export async function retryRun(
   const access = await loadProjectAccess(db, caller.me, key)
   const parent = await findRun(db, access, runId)
   assertCan(access.actor, 'run.start', { ownerId: await ownerOf(db, parent) })
+  if (parent.purpose === 'benchmark') {
+    const why = 'This run is a try of a benchmark. Each try starts from the same files.'
+    throw new HttpError(409, 'benchmark_run', why)
+  }
   const { fromStepId, instruction, harness, model, workflow, clientId } = input
   const newId = await required(deps).retryRun(caller.me.user.id, parent.id, {
     stepId: fromStepId,

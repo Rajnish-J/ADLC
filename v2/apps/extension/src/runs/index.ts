@@ -4,6 +4,8 @@ import { RunClientIdSchema } from '@adlc/contracts'
 import { PLATFORM_NAME } from '@adlc/core'
 import * as vscode from 'vscode'
 import manifest from '../../package.json' with { type: 'json' }
+import { registerBenchmarks } from '../benchmarks/index.js'
+import type { BenchmarkRunner } from '../benchmarks/runner.js'
 import { COMMANDS } from '../commands.js'
 import { registerTests, withNotice } from '../debug/index.js'
 import type { TestDesk } from '../debug/desk.js'
@@ -32,16 +34,19 @@ const CONNECT_WAIT_MS = 10_000
 export interface RunsDeps extends PlatformAccess {
   /** Of this workspace. */
   memento: vscode.Memento
+  /** Of this computer. */
+  globalState: vscode.Memento
 }
 
 export interface Runs {
   manager: RunManager
   tests: TestDesk
+  benchmarks: BenchmarkRunner
   startRun: (story?: StoryRef, instructions?: string) => Promise<boolean>
   disposables: vscode.Disposable[]
 }
 
-export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
+export function registerRuns({ connection, ready, memento, globalState }: RunsDeps): Runs {
   const folder = () => vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file')
   const chatServer = new ChatServer(manifest.version)
   const recordingItem = vscode.window.createStatusBarItem('adlc.recording', vscode.StatusBarAlignment.Left)
@@ -68,7 +73,9 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
     isFocused: () => vscode.window.state.focused,
     state: () => connection.state,
     memento,
+    onRunEnded: () => void benchmarks.runner.look(),
   })
+  const benchmarks = registerBenchmarks({ connection, ready, runs: manager, place, memento: globalState })
   const tests = registerTests({
     call,
     clientId: () => window.id,
@@ -80,6 +87,7 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
     beforeTests: () => manager.beforeTests(),
     place,
     memento,
+    agreed: () => benchmarks.runner.agreed,
   })
   const start: Runs['startRun'] = (story, instructions) =>
     startRun({ connection, ready, runs: manager }, story, instructions)
@@ -107,9 +115,11 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
   return {
     manager,
     tests: tests.desk,
+    benchmarks: benchmarks.runner,
     startRun: start,
     disposables: [
       ...tests.disposables,
+      ...benchmarks.disposables,
       chatServer,
       recordingItem,
       vscode.lm.registerMcpServerDefinitionProvider(MCP_PROVIDER_ID, chatServer),
@@ -121,8 +131,9 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
           const parameters = new URLSearchParams(query)
           if (path === '/tests') return tests.openLink(parameters)
           const [project, run] = [parameters.get('project'), parameters.get('run')]
-          if (path !== '/run' && path !== '/restore') return
+          if (!['/run', '/restore', '/benchmark'].includes(path)) return
           await connected()
+          if (path === '/benchmark') return benchmarks.openLink(parameters)
           if (path === '/run') await manager.openLink(project, run)
           else await manager.openRestoreLink(project, run, parameters.get('step'))
         },

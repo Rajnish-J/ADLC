@@ -1,3 +1,4 @@
+import { utimes } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { tempFolder, type TempFolder } from '../testing/folder.js'
@@ -247,4 +248,22 @@ it('knows nothing for the rules without a repository', async () => {
   expect(await track(folder.root, null).facts()).toBeNull()
   expect(await new GitFiles(folder.root, async () => null).isReady()).toBe(false)
   expect(await new GitFiles(folder.root, async () => 'git').isReady()).toBe(true)
+})
+
+it('sees a change that leaves the size the same, made in the same moment as the checkout', async () => {
+  await repository()
+  // Git knows the size and the time of the file. That it is as old as the index is the only sign that it may have changed.
+  git('config', 'core.trustctime', 'false')
+  const then = new Date(Date.now() - 10_000)
+  const [file, index] = ['kept.ts', '.git/index'].map((name) => resolve(folder.root, name)) as [string, string]
+  await utimes(file, then, then)
+  git('update-index', '--refresh')
+  await utimes(index, then, then)
+  const tracker = track()
+  await tracker.start()
+  await folder.write('kept.ts', 'one\nTWO\n')
+  await utimes(file, then, then)
+
+  const report = await tracker.report('window-0001', false)
+  expect(report!.files.map(({ path }) => path)).toEqual(['kept.ts'])
 })

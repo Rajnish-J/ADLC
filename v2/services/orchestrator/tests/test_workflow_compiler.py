@@ -12,6 +12,8 @@ from test_workflow_spec import CASES
 from workflow_specs import agent, in_a_row, node, otherwise, put, when, workflow
 
 from app.workflows.compiler import (
+    BY_PLATFORM,
+    NOBODY,
     GateRequest,
     PolicyRequest,
     PolicyVerdict,
@@ -30,8 +32,9 @@ REJECT = {**APPROVE, "approved": False, "comment": "Too risky"}
 class World:
     """One run, and what it does to the outside world."""
 
-    def __init__(self, spec: WorkflowSpec, verdicts: list[bool] | None = None) -> None:
+    def __init__(self, spec: WorkflowSpec, verdicts: list[bool] | None = None, *, unattended: bool = False) -> None:
         self.spec = spec
+        self.unattended = unattended
         self.verdicts = verdicts or []
         self.requests: list[StepRequest] = []
         self.gates: list[GateRequest] = []
@@ -61,7 +64,14 @@ class World:
 
     def compile(self) -> None:
         """What a restarted process does: a new graph with the saved checkpoints."""
-        self.graph = compile_workflow(self.spec, self, self.saver, default_harness="copilot", clock=lambda: self.now)
+        self.graph = compile_workflow(
+            self.spec,
+            self,
+            self.saver,
+            default_harness="copilot",
+            clock=lambda: self.now,
+            unattended=self.unattended,
+        )
 
     def _go(self, given: Any) -> None:
         asyncio.run(self.graph.ainvoke(given, {"configurable": {"thread_id": "run"}}, durability="sync"))
@@ -768,3 +778,36 @@ def test_no_branch_ends_a_run_around_the_last_check() -> None:
     world.work("last-1")
     assert [request.step_id for request in world.checked] == ["slow-1", "last-1", None]
     world.assert_failed("Not like this.")
+
+
+# Tries of a benchmark
+
+
+def test_a_run_that_nobody_attends_gets_its_approvals_from_the_platform_and_says_so() -> None:
+    ask = node("ask", "approval", question="Ship it?", outputVar="Local.Ship")
+    world = World(in_a_row(agent("a", plan=True), ask), unattended=True).start()
+    world.answer("a-1", {"plan": "Close the pool"})
+    assert world.asked == [("a-1", "execute")]
+    assert world.requests[-1].approved_plan == "Close the pool"
+    world.work("a-1")
+    world.assert_completed()
+    for step_id in ("a-1", "ask-1"):
+        assert world.step(step_id)["approval"] == BY_PLATFORM
+    assert world.state["variables"]["Local.Ship"]["approved"] is True
+
+
+@pytest.mark.parametrize("step_id", ["a-1", None])
+def test_a_rule_that_needs_approval_ends_a_run_that_nobody_attends(step_id: str | None) -> None:
+    world = World(in_a_row(agent("a")), unattended=True)
+    world.rules[step_id] = ASKS
+    world.start()
+    world.work("a-1")
+    world.assert_failed(f"Go on?\nProtected paths\n{NOBODY}")
+
+
+def test_a_rule_that_blocks_holds_when_nobody_attends() -> None:
+    world = World(in_a_row(agent("a")), unattended=True)
+    world.rules["a-1"] = PolicyVerdict(blocked="Stopped by a rule.")
+    world.start()
+    world.work("a-1")
+    world.assert_failed("Stopped by a rule.")

@@ -2,6 +2,7 @@
 // who uses which table. It gets what the reader found in each file and finds the files that are meant. A call is known
 // through an import or in the same file. A method is `likely` when a file that defines it is imported. Everything else
 // is left out: guessing by a name alone was wrong more often than right (docs/research/163-code-parsing-and-retrieval.md).
+import { isTestFile } from '@adlc/core'
 import type { CodeCertainty, CodeEdgeKind, CodeSymbolKind } from '@adlc/contracts'
 import { posix } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
@@ -27,10 +28,6 @@ export interface Edge {
 
 export const nameOf = ({ name, container }: { name: string; container: string | null }) =>
   container ? `${container}.${name}` : name
-
-const TEST_FILE =
-  /\.(test|spec|cy)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.py$|(^|\/)(__tests__|e2e)\/[^/]+\.[cm]?[jt]sx?$/
-export const isTestFile = (path: string) => TEST_FILE.test(path)
 
 /** The files that say what an import path means. */
 export const isConfigFile = (path: string) => /(^|\/)(package|jsconfig|tsconfig[^/]*)\.json$/.test(path)

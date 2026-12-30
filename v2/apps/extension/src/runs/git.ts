@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { RUN_COMMITS_MAX, type ChangedFile, type RunCommit } from '@adlc/contracts'
 import { looksSecret } from '@adlc/core'
@@ -144,7 +144,7 @@ export class GitFiles {
   /** The hash of all files as they are now, with an index of its own. Null when git cannot say it. */
   private async treeWith(index: string, env: Record<string, string> & { GIT_INDEX_FILE: string }) {
     // With what git knows already, only files that changed are read. A new repository has no index.
-    await copyFile(index, env.GIT_INDEX_FILE).catch(() => {})
+    await copyIndex(index, env.GIT_INDEX_FILE).catch(() => {})
     if (!(await this.showAll(env))) return null
     const added = await this.runWith(env, STATE_TIMEOUT_MS, 'add', '--all', '--', ':/')
     const tree = added.code === 0 ? await this.runWith(env, STATE_TIMEOUT_MS, 'write-tree') : null
@@ -441,6 +441,16 @@ export class GitFiles {
       child.stdin?.end(input)
     })
   }
+}
+
+/**
+ * Git takes a file that is as old as the index for one that may have changed since, and reads it. So the copy has to be as
+ * old as the index is. A change right after a checkout that leaves the size the same would not be seen otherwise.
+ */
+async function copyIndex(from: string, to: string): Promise<void> {
+  const { atime, mtime } = await stat(from)
+  await copyFile(from, to)
+  await utimes(to, atime, mtime)
 }
 
 /** How many lines changed in each file. Between the parts is a zero, which no name can hold. */

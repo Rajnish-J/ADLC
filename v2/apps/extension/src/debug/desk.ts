@@ -49,6 +49,8 @@ export interface DeskDeps {
   /** True when the person agrees. */
   confirm: (question: CommandQuestion) => Promise<boolean>
   memento: { get(key: string): unknown; update(key: string, value: unknown): PromiseLike<void> }
+  /** The commands that the person agreed to for this folder before it was there, by `agreementOf`. */
+  agreed?: () => readonly string[]
   times?: Partial<TestTimes>
   retryMs?: readonly number[]
 }
@@ -159,23 +161,11 @@ export class TestDesk {
 
   /** Asks the person, unless they agreed to exactly this before. */
   private async agree(settings: TestSettings, command: TestCommand, capture: EvidenceCapture, projectKey: string) {
-    const { memento, confirm } = this.deps
+    const { memento, confirm, agreed } = this.deps
     const { folder } = this.trusted()
-    const { server, healthUrl } = settings
-    const question: CommandQuestion = {
-      projectKey,
-      name: visible(command.name),
-      command: visible(command.command),
-      folder: visible(command.folder ?? ''),
-      server:
-        server && healthUrl
-          ? { command: visible(server.command), folder: visible(server.folder ?? ''), healthUrl: visible(healthUrl) }
-          : null,
-      sendsOutput: capture === 'extended',
-    }
-    const key = createHash('sha256')
-      .update(JSON.stringify([folder.root, question, command.runner, command.report]))
-      .digest('hex')
+    const question = questionOf(settings, command, capture, projectKey)
+    if (agreed?.().includes(agreementOf('', question, command))) return
+    const key = agreementOf(folder.root, question, command)
     const stored = memento.get(CONFIRMED_KEY)
     const known = Array.isArray(stored) ? stored.filter((one): one is string => typeof one === 'string') : []
     if (known.includes(key)) return
@@ -184,6 +174,29 @@ export class TestDesk {
     await memento.update(CONFIRMED_KEY, [...known, key].slice(-CONFIRMED_MAX))
   }
 }
+
+export const questionOf = (
+  { server, healthUrl }: Pick<TestSettings, 'server' | 'healthUrl'>,
+  command: TestCommand,
+  capture: EvidenceCapture,
+  projectKey: string,
+): CommandQuestion => ({
+  projectKey,
+  name: visible(command.name),
+  command: visible(command.command),
+  folder: visible(command.folder ?? ''),
+  server:
+    server && healthUrl
+      ? { command: visible(server.command), folder: visible(server.folder ?? ''), healthUrl: visible(healthUrl) }
+      : null,
+  sendsOutput: capture === 'extended',
+})
+
+/** Stands for a yes to exactly this. @param root Of the folder. Empty for one that is not there yet. */
+export const agreementOf = (root: string, question: CommandQuestion, { runner, report }: TestCommand) =>
+  createHash('sha256')
+    .update(JSON.stringify([root, question, runner, report]))
+    .digest('hex')
 
 function commandWith({ commands }: TestSettings, name: string | undefined): TestCommand {
   if (commands.length === 0) {

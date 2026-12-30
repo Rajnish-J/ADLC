@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { changedTogether, filesOfCommits } from './history.js'
 import { readCode } from './reader.js'
-import { isConfigFile, isTestFile, looseJson, relationsOf } from './relations.js'
+import { isTestFile } from '@adlc/core'
+import { isConfigFile, looseJson, relationsOf } from './relations.js'
 
 /** The relations of these files, as one line each. */
 async function relate(files: Record<string, string>): Promise<string[]> {

@@ -29,6 +29,7 @@ import { projectRoutes } from './projects/routes.js'
 import { FailureLimiter, limitUser } from './rateLimit.js'
 import type { RepoSyncRunner } from './repos/jobs.js'
 import { policyRoutes } from './policies/routes.js'
+import { benchmarkRoutes } from './quality/benchmarkRoutes.js'
 import { qualityRoutes } from './quality/routes.js'
 import { recordingRoutes } from './recordings/routes.js'
 import { repoRoutes } from './repos/routes.js'
@@ -125,6 +126,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(debugRoutes, { db: auth.db, bus, orchestrator, ai })
       v1.register(recordingRoutes, { db: auth.db, ai })
       v1.register(qualityRoutes, { db: auth.db })
+      v1.register(benchmarkRoutes, { db: auth.db, bus, orchestrator, ai })
       v1.register(policyRoutes, { db: auth.db, bus })
       v1.register(contextRoutes, { db: auth.db, bus, ai, index: codeIndex ?? null })
       v1.register(harnessRoutes, { orchestrator })

@@ -65,7 +65,7 @@ class HarnessHooks:
                     "approvedPlan": request.approved_plan,
                     **await _tool_groups(connection, run, request),
                     **({"findings": request.findings} if request.findings else {}),
-                    **_context(request),
+                    **({} if run["purpose"] == "benchmark" else _context(request)),
                     **({"guidelines": guidelines} if guidelines else {}),
                 },
             }
@@ -98,10 +98,15 @@ def _context(request: StepRequest) -> dict[str, Any]:
 
 async def _tool_groups(connection: AsyncConnection, run: RowMapping, request: StepRequest) -> dict[str, list[str]]:
     """The step gets the tools for tests when the project says how it is tested, and the one for recordings when there
-    was an attempt before it. Otherwise the default ones do."""
+    was an attempt before it. Otherwise the default ones do.
+
+    A try of a benchmark gets nothing that knows the later work of the project, because the solution of its task can be
+    in there: not the memory, not the code index, and no recordings."""
     query = select(projects.c.settings).where(projects.c.id == run["project_id"])
     has_tests = bool(command_names((await connection.execute(query)).scalar_one_or_none()))
     more = ["debug"] if has_tests and request.phase == "execute" else []
+    if run["purpose"] == "benchmark":
+        return {"toolGroups": ["run", *more]}
     if await _was_tried(connection, run, request):
         more.append("recordings")
     return {"toolGroups": ["run", "memory", *more]} if more else {}

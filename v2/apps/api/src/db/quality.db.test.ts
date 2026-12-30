@@ -43,6 +43,7 @@ const TASK = {
   startCommit: 'a'.repeat(40),
   solutionCommit: 'b'.repeat(40),
   testFiles: ['src/pay.test.ts'],
+  prepare: ['npm ci'],
   commands: ['npm test'],
 }
 

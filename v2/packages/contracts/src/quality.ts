@@ -2,7 +2,7 @@
 // in docs/adr/0013-quality-measures-and-policies.md.
 import { z } from 'zod'
 import { RepoPathSchema } from './repositories.js'
-import { RunStatusSchema } from './runs.js'
+import { RunClientIdSchema, RunSchema, RunStatusSchema } from './runs.js'
 import { HarnessIdSchema } from './workflowSpec.js'
 
 const count = z.int().nonnegative()
@@ -155,6 +155,8 @@ export const BENCHMARK_SETUPS_MAX = 4
 
 const commit = z.string().regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/)
 
+const command = z.string().trim().min(1).max(500)
+
 /** What a task is made of. Changing any of it makes a new version. */
 export const BenchmarkTaskContentSchema = z.strictObject({
   title: z.string().trim().min(1).max(200),
@@ -166,8 +168,10 @@ export const BenchmarkTaskContentSchema = z.strictObject({
   solutionCommit: commit,
   /** The files of the solution that hold its tests. They are put in after the agent is done. */
   testFiles: z.array(RepoPathSchema).max(50),
-  /** All of them have to succeed. */
-  commands: z.array(z.string().trim().min(1).max(500)).min(1).max(5),
+  /** What makes a folder with only these files ready, such as installing its packages. It runs before the agent starts. */
+  prepare: z.array(command).max(5).default([]),
+  /** They run from the root of the repository, after the agent is done. All of them have to succeed. */
+  commands: z.array(command).min(1).max(5),
 })
 export type BenchmarkTaskContent = z.infer<typeof BenchmarkTaskContentSchema>
 
@@ -183,6 +187,29 @@ export const BenchmarkTaskSchema = z.object({
   archivedAt: z.iso.datetime().nullable(),
 })
 export type BenchmarkTask = z.infer<typeof BenchmarkTaskSchema>
+export const BenchmarkTaskListSchema = z.object({
+  /** The newest first. Those that are not offered any more are at the end. */
+  tasks: z.array(BenchmarkTaskSchema),
+})
+export type BenchmarkTaskList = z.infer<typeof BenchmarkTaskListSchema>
+
+/** What the check of a task found. One where either is not so says nothing about an agent, and is not saved. */
+export const BenchmarkTaskCheckSchema = z.strictObject({
+  startFailed: z.literal(true),
+  solutionPassed: z.literal(true),
+})
+export const AddBenchmarkTaskInputSchema = z.strictObject({
+  ...BenchmarkTaskContentSchema.shape,
+  check: BenchmarkTaskCheckSchema,
+})
+export type AddBenchmarkTaskInput = z.infer<typeof AddBenchmarkTaskInputSchema>
+/** Its new content, with the version that was changed. */
+export const UpdateBenchmarkTaskInputSchema = z.strictObject({
+  ...AddBenchmarkTaskInputSchema.shape,
+  version: z.int().positive(),
+})
+export type UpdateBenchmarkTaskInput = z.infer<typeof UpdateBenchmarkTaskInputSchema>
+export const ArchiveBenchmarkTaskInputSchema = z.strictObject({ archived: z.boolean() })
 
 /** What is compared. */
 export const BenchmarkSetupSchema = z.object({
@@ -233,7 +260,7 @@ export const BenchmarkTrySchema = z.object({
   reason: z.string().nullable(),
   /** What the AI judge said. It never decides. Null when nobody asked it, or it could not answer. */
   judge: z.object({ pass: z.boolean(), reason: z.string() }).nullable(),
-  /** The time from start to end without waiting for people. */
+  /** How long the agents worked on their steps. The time until a person sent the first message is not in it. */
   workingMs: count.nullable(),
   startedAt: z.iso.datetime().nullable(),
   finishedAt: z.iso.datetime().nullable(),
@@ -254,3 +281,154 @@ export const BenchmarkSchema = z.object({
   finishedAt: z.iso.datetime().nullable(),
 })
 export type Benchmark = z.infer<typeof BenchmarkSchema>
+
+const label = z.string().trim().min(1).max(100)
+
+export const CreateBenchmarkInputSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+  taskIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(BENCHMARK_TASKS_MAX)
+    .refine((ids) => new Set(ids).size === ids.length, 'Name each task once.'),
+  setups: z
+    .array(
+      z.strictObject({
+        label,
+        harness: HarnessIdSchema,
+        workflowId: z.uuid(),
+        model: z.string().trim().min(1).max(200).optional(),
+      }),
+    )
+    .min(1)
+    .max(BENCHMARK_SETUPS_MAX)
+    .refine((all) => new Set(all.map((setup) => setup.label.toLowerCase())).size === all.length, {
+      message: 'Give each setup a name of its own.',
+    }),
+  tries: z.int().min(1).max(BENCHMARK_TRIES_MAX).default(BENCHMARK_TRIES_DEFAULT),
+  withJudge: z.boolean().default(false),
+})
+export type CreateBenchmarkInput = z.input<typeof CreateBenchmarkInputSchema>
+
+/** How many runs a benchmark needs. The person confirms this number. */
+export const benchmarkRuns = (tasks: number, setups: number, tries: number) => tasks * setups * tries
+
+/** Below this many tries of a task with a setup, nothing is concluded. */
+export const BENCHMARK_TRIES_MIN = 3
+/** A difference that chance alone makes less often than this is taken for one. */
+export const BENCHMARK_CHANCE_MAX = 0.05
+
+/**
+ * How often chance alone makes the largest difference there can be: one setup solves everything, and the other nothing. When
+ * that is not below BENCHMARK_CHANCE_MAX, no result of such a benchmark can say which of two setups is better.
+ */
+export function bestChance(tasks: number, tries: number): number {
+  let ways = 1
+  for (let at = 1; at <= tries; at++) ways = (ways * (tries + at)) / at
+  return Math.min(1, 2 * ways ** -tasks)
+}
+
+const milliseconds = count.nullable()
+const cell = {
+  solved: count,
+  /** The tries that say something: solved, not solved, and stopped by a rule. */
+  counted: count,
+  /** Those among them that a rule stopped. */
+  stoppedByRule: count,
+  broken: count,
+  skipped: count,
+  /** Those that are not over. */
+  open: count,
+  /** The median, the shortest and the longest time that the agents worked. Null when it is not known. */
+  medianMs: milliseconds,
+  shortestMs: milliseconds,
+  longestMs: milliseconds,
+}
+
+/** Two setups on the same tasks. */
+export const BenchmarkComparisonSchema = z.object({
+  setupIds: z.tuple([z.uuid(), z.uuid()]),
+  /**
+   * `different`: chance alone hardly makes such a difference. `unclear`: it could be chance. That does not mean that they
+   * are as good as each other. `too_few`: a task has fewer than BENCHMARK_TRIES_MIN tries that count.
+   */
+  kind: z.enum(['different', 'unclear', 'too_few']),
+  /** The setup that solved more. Null without a conclusion. */
+  better: z.uuid().nullable(),
+  /**
+   * How often chance alone makes a difference at least this large, by an exact test that compares each task with itself.
+   * It is raised when more than two setups are compared. Null for `too_few`.
+   */
+  chance: z.number().min(0).max(1).nullable(),
+})
+export type BenchmarkComparison = z.infer<typeof BenchmarkComparisonSchema>
+
+export const BenchmarkResultsSchema = z.object({
+  /** One for each task and setup. */
+  cells: z.array(z.object({ taskId: z.uuid(), setupId: z.uuid(), ...cell })),
+  setups: z.array(
+    z.object({
+      setupId: z.uuid(),
+      ...cell,
+      /** The share of tries that solved it, for the task where that went worst and the one where it went best. */
+      worstTask: z.number().min(0).max(1).nullable(),
+      bestTask: z.number().min(0).max(1).nullable(),
+    }),
+  ),
+  /** Each pair of setups. */
+  comparisons: z.array(BenchmarkComparisonSchema),
+})
+export type BenchmarkResults = z.infer<typeof BenchmarkResultsSchema>
+
+/** What is not the same any more as when the benchmark was made. Another benchmark would not compare with it. */
+export const BenchmarkChangeSchema = z.object({
+  kind: z.enum(['task_changed', 'task_archived', 'workflow_changed', 'workflow_deleted', 'agents_changed']),
+  /** Of the task or of the setup. */
+  id: z.uuid(),
+  name: z.string(),
+})
+export type BenchmarkChange = z.infer<typeof BenchmarkChangeSchema>
+
+export const BenchmarkDetailSchema = z.object({
+  benchmark: BenchmarkSchema,
+  setups: z.array(BenchmarkSetupSchema),
+  /** In the order in which they run. */
+  tries: z.array(BenchmarkTrySchema),
+  results: BenchmarkResultsSchema,
+  changes: z.array(BenchmarkChangeSchema),
+})
+export type BenchmarkDetail = z.infer<typeof BenchmarkDetailSchema>
+
+export const BenchmarkListSchema = z.object({
+  /** The newest first. */
+  benchmarks: z.array(
+    z.object({
+      ...BenchmarkSchema.omit({ tasks: true }).shape,
+      taskCount: count,
+      setups: z.array(z.string()),
+      /** How many tries it has, and how many of them are over. */
+      tryCount: count,
+      doneCount: count,
+    }),
+  ),
+})
+export type BenchmarkList = z.infer<typeof BenchmarkListSchema>
+
+export const StartBenchmarkTryInputSchema = z.strictObject({ clientId: RunClientIdSchema })
+/** A try whose run waits for the window that asked for it. */
+export const StartedBenchmarkTrySchema = z.object({ try: BenchmarkTrySchema, run: RunSchema })
+export type StartedBenchmarkTry = z.infer<typeof StartedBenchmarkTrySchema>
+
+export const BENCHMARK_PATCH_MAX = 60_000
+export const FinishBenchmarkTryInputSchema = z.strictObject({
+  /**
+   * What the commands of the task said about the work, or `broken` when that could not be found out. Left out when the
+   * run did not come to its end, because then the platform knows how the try went.
+   */
+  checks: z
+    .strictObject({ outcome: z.enum(['passed', 'failed', 'broken']), reason: z.string().max(2_000).nullable() })
+    .optional(),
+  /** What the run changed, without secrets, for the AI judge. It is not kept. */
+  patch: z.string().max(BENCHMARK_PATCH_MAX).optional(),
+})
+export type FinishBenchmarkTryInput = z.infer<typeof FinishBenchmarkTryInputSchema>

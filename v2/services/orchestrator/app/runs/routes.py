@@ -35,6 +35,7 @@ class StartBody(_Body):
     prompt: Annotated[str, Field(min_length=1)] | None = None
     model: str | None = None
     client_id: ClientId | None = None
+    purpose: Literal["work", "benchmark"] = "work"
 
 
 class RetryBody(_Body):
@@ -84,6 +85,7 @@ async def start(body: StartBody, caller: Who, service: Service) -> dict[str, str
             prompt=body.prompt,
             model=body.model,
             client_id=body.client_id,
+            purpose=body.purpose,
         ),
     )
     return {"runId": run_id}

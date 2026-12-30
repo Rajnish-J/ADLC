@@ -65,6 +65,8 @@ class RunRequest:
     prompt: str | None = None
     model: str | None = None
     client_id: str | None = None
+    purpose: Literal["work", "benchmark"] = "work"
+    """A try of a benchmark waits for no person."""
 
 
 @dataclass(frozen=True)
@@ -213,6 +215,7 @@ class Runner:
             "model": request.model,
             "client_id": request.client_id,
             "prompt": request.prompt,
+            "purpose": request.purpose,
             **about,
         }
         run_id: str = (await connection.execute(insert(runs).values(values).returning(runs.c.id))).scalar_one()
@@ -506,6 +509,7 @@ class Runner:
             self.saver,
             default_harness=run["harness"] or DEFAULT_HARNESS,
             taken_over=taken_over,
+            unattended=run["purpose"] == "benchmark",
         )
 
     async def _answer(self, run: RowMapping, answer: dict[str, Any], **wanted: str) -> Drive:
