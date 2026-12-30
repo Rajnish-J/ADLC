@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import {
   DebugSessionDetailSchema,
+  MemberSchema,
   ScoredRunListSchema,
+  StorySchema,
   type HarnessAssignment,
   type RunDetail,
   type RunEvent,
@@ -49,6 +51,17 @@ const settings = (evidenceToAi: boolean) => ({
 
 /** Projects cannot be deleted, so every run makes one of its own. */
 const newId = () => Date.now().toString(36).toUpperCase().slice(-8)
+
+type Send = (method: 'POST' | 'PATCH', path: string, data: object) => Promise<unknown>
+
+/** Adds the developer and their story. A developer starts runs on their own stories. */
+async function addStory(send: Send, project: string): Promise<void> {
+  const member = await send('POST', `${project}/members`, { email: 'developer@adlc.local', role: 'developer' })
+  const input = { title: STORY, description: 'With the payment service.' }
+  const { number, version } = StorySchema.parse(await send('POST', `${project}/stories`, input))
+  const assigneeId = MemberSchema.parse(member).user.id
+  await send('POST', `${project}/stories/${number}/assign`, { version, assigneeId })
+}
 
 /** The next step, once the platform has noted everything that came before it. So the order of the events is certain. */
 async function begin(vscode: VsCodeWindow, runId: string): Promise<HarnessAssignment> {
@@ -194,15 +207,14 @@ test('a story goes through every feature, and each page leads to the next', asyn
     await expect(main.getByText('Never put a password, key or token into a file.')).toBeVisible()
   })
 
-  for (const [method, path, data] of [
-    ['PATCH', '', { settings: settings(true) }],
-    ['POST', '/members', { email: 'developer@adlc.local', role: 'developer' }],
-    ['POST', '/stories', { title: STORY, description: 'With the payment service.' }],
-  ] as const) {
+  const send: Send = async (method, path, data) => {
     const headers = { origin: 'http://localhost:3000' }
-    const response = await page.request.fetch(`/api/v1${project}${path}`, { method, data, headers })
+    const response = await page.request.fetch(`/api/v1${path}`, { method, data, headers })
     expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true)
+    return response.json()
   }
+  await send('PATCH', project, { settings: settings(true) })
+  await addStory(send, project)
 
   const context = await browser.newContext({ baseURL: 'http://localhost:3000' })
   const unlink = await linkRepository(key, FILES)
@@ -406,8 +418,7 @@ test('the same story without an AI provider, through the API', async ({ request,
   })
 
   await send('PATCH', project, { settings: settings(false) })
-  await send('POST', `${project}/members`, { email: 'developer@adlc.local', role: 'developer' })
-  await send('POST', `${project}/stories`, { title: STORY, description: 'With the payment service.' })
+  await addStory(send, project)
   const rule = { id: randomUUID(), effect: 'approval', kind: 'protected_paths', paths: ['db/'] }
   await send('PUT', `${project}/policies`, { rules: [rule], version: 0 })
 

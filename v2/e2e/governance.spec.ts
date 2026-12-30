@@ -1,5 +1,6 @@
 // A lead protects a folder. The run of a developer that changes it waits for the lead, and once the rule is stricter, the
 // next one stops and says why.
+import { MemberSchema, StorySchema } from '@adlc/contracts'
 import { expect, test } from './vscodeWindow.ts'
 
 // A step that cannot be done fails at once, not at the end of the long timeout.
@@ -30,8 +31,13 @@ test('protect a folder, approve a run that changed it, and stop the next one', a
     return response
   }
   await post('/projects', { name: `Policies ${id}`, key })
-  await post(`/projects/${key}/members`, { email: 'developer@adlc.local', role: 'developer' })
-  for (const title of ['Change a table', 'Change it again']) await post(`/projects/${key}/stories`, { title })
+  const added = await post(`/projects/${key}/members`, { email: 'developer@adlc.local', role: 'developer' })
+  const { user: developer } = MemberSchema.parse(await added.json())
+  for (const title of ['Change a table', 'Change it again']) {
+    const { number, version } = StorySchema.parse(await (await post(`/projects/${key}/stories`, { title })).json())
+    // A developer starts runs on their own stories.
+    await post(`/projects/${key}/stories/${number}/assign`, { version, assigneeId: developer.id })
+  }
 
   await test.step('protect a folder, and try the rule before it holds', async () => {
     await page.goto(governance)

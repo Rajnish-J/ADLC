@@ -22,6 +22,7 @@ import {
   timeText,
   weakness,
   type BenchmarkDraft,
+  workflowsToChoose,
 } from './benchmarks.ts'
 import { BenchmarkView } from './[id]/BenchmarkView.tsx'
 
@@ -222,6 +223,12 @@ it('offers a new benchmark only when there is a task for it', () => {
 })
 
 describe('A new benchmark', () => {
+  it('offers the workflows of the project, and the templates only when it has none', () => {
+    const [template, own] = [{ projectId: null }, { projectId: id(1) }]
+    expect(workflowsToChoose([template, own])).toEqual([own])
+    expect(workflowsToChoose([template])).toEqual([template])
+  })
+
   const names = {
     harness: (one: string) => ({ 'claude-code': 'Claude Code', copilot: 'Copilot' })[one] ?? one,
     workflow: (one: string) => (one === id(30) ? 'Delivery' : 'Quick fix'),

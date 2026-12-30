@@ -5,7 +5,7 @@ import { getMe } from '../../../../../../../server/auth/getMe.ts'
 import { projectMetadata, projectPath, type ProjectPageProps } from '../../../openProject.ts'
 import { openQuality } from '../../openQuality.ts'
 import { QualityView } from '../../QualityView.tsx'
-import { benchmarksHref, newBenchmarkHref, tasksPath } from '../benchmarks.ts'
+import { benchmarksHref, newBenchmarkHref, tasksPath, workflowsToChoose } from '../benchmarks.ts'
 import { NewBenchmark } from './NewBenchmark.tsx'
 
 export const generateMetadata = projectMetadata('new benchmark')
@@ -29,7 +29,7 @@ export default async function NewBenchmarkPage({ params }: ProjectPageProps) {
       <NewBenchmark
         projectKey={key}
         tasks={BenchmarkTaskListSchema.parse(tasks).tasks.filter(({ archivedAt }) => archivedAt === null)}
-        workflows={WorkflowListSchema.parse(workflows).workflows.map(({ id, name, isDefault }) => ({
+        workflows={workflowsToChoose(WorkflowListSchema.parse(workflows).workflows).map(({ id, name, isDefault }) => ({
           ...{ id, name, isDefault },
         }))}
         allowed={allowedHarnessesOf(project.settings)}

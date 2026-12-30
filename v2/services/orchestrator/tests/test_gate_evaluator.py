@@ -10,6 +10,7 @@ import pytest
 from fake_provider import Answer, Provider, fake_provider
 from live_runs import CHECKS, WINDOW, Project, Reports, process, project_in
 from sqlalchemy import select
+from test_harness_db import hand_in, take
 from workflow_specs import agent, in_a_row, node
 
 from app.ai.client import create_ai_client
@@ -173,8 +174,8 @@ def test_a_run_is_judged_at_its_gate(database: str, judge: Judge, score: int, st
         async with project_in(database) as project, process(database, reports=Reports()) as runner:
             runner.hooks = lambda run_id: HarnessHooks(runner.engine, run_id, DEFAULT_POLICY, ai)
             run_id = await running(project, runner)
-            await runner.resume_step(run_id, "build-1", "execute", {"output": "I added the form.", "checks": CHECKS})
-            await runner.idle()
+            step_id = (await take(project, runner, run_id))["assignment"]["id"]
+            await hand_in(project, runner, run_id, step_id, {"output": "I added the form.", "checks": CHECKS})
             async with runner.engine.connect() as connection:
                 query = select(run_steps).where(run_steps.c.step_id == "gate-1")
                 step = dict((await connection.execute(query)).mappings().one())

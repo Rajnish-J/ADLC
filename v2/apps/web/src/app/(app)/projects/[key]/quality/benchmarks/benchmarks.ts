@@ -291,3 +291,9 @@ export const leftOutText = ({ stoppedByRule, broken, skipped }: BenchmarkResults
   return parts.length > 0 ? parts.join(', ') : null
 }
 export const triesText = (count: number) => counted(count, 'try', 'tries')
+
+/** A project has copies of the templates, with the same names. The templates are only for a project without workflows. */
+export function workflowsToChoose<T extends { projectId: string | null }>(workflows: T[]): T[] {
+  const own = workflows.filter(({ projectId }) => projectId !== null)
+  return own.length > 0 ? own : workflows
+}

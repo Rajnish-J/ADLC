@@ -24,6 +24,7 @@ let lead: Person
 let developer: Person
 let viewer: Person
 let outsider: Person
+let projectId: string
 
 beforeAll(async () => {
   api = await openTestApi()
@@ -31,10 +32,10 @@ beforeAll(async () => {
 afterAll(() => api?.close())
 beforeEach(async () => {
   await api.reset()
-  const { id } = await api.addProject('DEMO')
-  lead = await api.person('lead', id)
-  developer = await api.person('developer', id)
-  viewer = await api.person('viewer', id)
+  projectId = (await api.addProject('DEMO')).id
+  lead = await api.person('lead', projectId)
+  developer = await api.person('developer', projectId)
+  viewer = await api.person('viewer', projectId)
   outsider = await api.person(null)
 })
 
@@ -43,6 +44,8 @@ const protects = (paths = ['db/'], values: Partial<PolicyRule> = {}) =>
 const overview = async (who: Person) => PolicyOverviewSchema.parse((await who.call('GET', RULES)).json())
 const put = (who: Person, path: string, body: object) => who.call('PUT', path, body)
 const code = (response: { json: () => unknown }) => ApiErrorSchema.parse(response.json()).error
+/** What was noted about the project. The log keeps what earlier tests did, and signing in is noted too. */
+const audited = async () => (await api.audit()).filter((entry) => entry.projectId === projectId)
 const newest = async () => (await api.audit()).at(-1)!
 
 it('gives every project its rules from the start, old or new', async () => {
@@ -68,7 +71,7 @@ it('lets those who lead set the rules of the project, and everybody who can run 
     expect((await put(developer, `${path}/mine`, body)).statusCode, path).toBe(200)
     expect((await put(lead, path, body)).statusCode, path).toBe(200)
   }
-  expect((await api.audit()).map(({ action, actorId }) => [action, actorId])).toEqual([
+  expect((await audited()).map(({ action, actorId }) => [action, actorId])).toEqual([
     ['policy.personal.updated', developer.id],
     ['policy.updated', lead.id],
     ['guidelines.personal.updated', developer.id],
@@ -155,7 +158,7 @@ it('makes an exception for one place, with a reason and an end, that a lead can 
   for (let time = 0; time < 2; time++) expect((await lead.call('DELETE', path)).statusCode).toBe(204)
   const { exceptions } = PolicyExceptionListSchema.parse((await viewer.call('GET', EXCEPTIONS)).json())
   expect(exceptions).toMatchObject([{ id: made.id, endedAt: expect.any(String) }])
-  const actions = (await api.audit()).map(({ action }) => action)
+  const actions = (await audited()).map(({ action }) => action)
   expect(actions).toEqual(['policy.updated', 'policy.exception.added', 'policy.exception.ended'])
   const [row] = await api.db.select().from(policyExceptions).where(eq(policyExceptions.id, made.id))
   expect(row!.endedBy).toBe(lead.id)

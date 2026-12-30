@@ -6,6 +6,7 @@ import {
   BenchmarkListSchema,
   BenchmarkTaskListSchema,
   BenchmarkTaskSchema,
+  SECRETS_RULE,
   StartedBenchmarkTrySchema,
   type RunStatus,
 } from '@adlc/contracts'
@@ -267,17 +268,17 @@ it('goes through its tries one by one, and ends with the last one', async () => 
 
   const second = await startOf(1)
   await end(second.run.id, 'failed', '"Build" was stopped by a rule.')
-  const rule = { id: 'secrets', kind: 'secrets', effect: 'block' }
   await api.db.insert(policyResults).values({
     runId: second.run.id,
     stepId: 'work-1',
-    ruleId: 'secrets',
-    layer: 'org',
-    rule,
-    version: 1,
+    ruleId: SECRETS_RULE.id,
+    layer: 'platform',
+    rule: SECRETS_RULE,
+    version: 0,
     outcome: 'found',
     how: 'detected',
-  } as never)
+    count: 1,
+  })
   const last = BenchmarkDetailSchema.parse((await lead.call('POST', `${of(1)}/finish`, {})).json())
   expect(last.tries[1]).toMatchObject({ status: 'stopped_by_rule', reason: '"Build" was stopped by a rule.' })
   expect(last.benchmark).toMatchObject({ status: 'finished' })

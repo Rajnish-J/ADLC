@@ -358,7 +358,10 @@ it('tells the leads and owners once that a run waits for them because of a rule'
   const pendingApproval = { stepId: 'build-1', kind: 'policy' as const, question: 'Go on?', context: 'db/1.sql' }
   const run = await addRun({ userId: lead.id, status: 'awaiting_approval', pendingApproval })
   const told = async (who: Person) =>
-    NotificationListSchema.parse((await who.call('GET', '/notifications')).json()).notifications
+    NotificationListSchema.parse((await who.call('GET', '/notifications')).json()).notifications.filter(
+      // The tokens of the test are told as well.
+      ({ kind }) => kind !== 'token.created',
+    )
   for (let time = 0; time < 2; time++) {
     expect((await report(run.id, { action: 'awaiting_approval' })).statusCode).toBe(204)
   }

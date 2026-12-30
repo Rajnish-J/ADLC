@@ -96,7 +96,7 @@ it('shows what rules would have done, and saves nothing', async () => {
     { id: second, effect: null, rules: [] },
     { id: first, effect: 'block', rules: [{ outcome: 'found', paths: ['db/1.sql'] }] },
   ])
-  expect(await api.audit()).toEqual([])
+  expect((await api.audit()).filter((entry) => entry.projectId === projectId)).toEqual([])
   expect((await lead.call('GET', RULES)).json()).toMatchObject({ project: { version: 0 } })
 })
 
