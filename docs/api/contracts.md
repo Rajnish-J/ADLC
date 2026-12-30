@@ -32,6 +32,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [profile](#profile)
 - [projects](#projects)
 - [rbac](#rbac)
+- [recordings](#recordings)
 - [repositories](#repositories)
 - [roles](#roles)
 - [runEvents](#runevents)
@@ -25384,7 +25385,7 @@ Type: `"passed" | "failed" | "skipped"`
 
 One fact about a run. There is no field for the input of a tool, a header, or the body of a request.
 
-Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed" } | { type: "command.finished" } | { type: "test.finished" } | { type: "log.captured" } | { type: "browser.console" } | { type: "browser.request" } | { type: "capture.paused" } | { type: "capture.resumed" } | { type: "context.given" } | { type: "context.missing" }`
+Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed" } | { type: "command.finished" } | { type: "test.finished" } | { type: "log.captured" } | { type: "browser.console" } | { type: "browser.request" } | { type: "capture.paused" } | { type: "capture.resumed" } | { type: "context.given" } | { type: "context.missing" } | { type: "files.saved" }`
 
 <details>
 <summary>JSON Schema of EvidenceItemSchema</summary>
@@ -26049,6 +26050,41 @@ Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed
         "reason"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "files.saved"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "stepId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "at"
+      ],
+      "additionalProperties": false
     }
   ]
 }
@@ -26077,7 +26113,7 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `clientId` | `string` | yes |  |
-| `items` | `({ type: "tool.called" } \| { type: "tool.failed" } \| { type: "file.changed" } \| { type: "command.finished" } \| { type: "test.finished" } \| { type: "log.captured" } \| { type: "browser.console" } \| { type: "browser.request" } \| { type: "capture.paused" } \| { type: "capture.resumed" } \| { type: "context.given" } \| { type: "context.missing" })[]` | yes | In the order in which they happened. |
+| `items` | `({ type: "tool.called" } \| { type: "tool.failed" } \| { type: "file.changed" } \| { type: "command.finished" } \| { type: "test.finished" } \| { type: "log.captured" } \| { type: "browser.console" } \| { type: "browser.request" } \| { type: "capture.paused" } \| { type: "capture.resumed" } \| { type: "context.given" } \| { type: "context.missing" } \| { type: "files.saved" })[]` | yes | In the order in which they happened. |
 
 <details>
 <summary>JSON Schema of EvidenceBatchSchema</summary>
@@ -26751,6 +26787,41 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
               "at",
               "purpose",
               "reason"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "files.saved"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "stepId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "agentName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "at"
             ],
             "additionalProperties": false
           }
@@ -30837,6 +30908,5210 @@ Whether the actor may use an agent or skill with this `minProjectRole`. Null mea
 
 A helper function. See the source for its signature.
 
+## recordings
+
+Source: [`recordings.ts`](../../v2/packages/contracts/src/recordings.ts)
+
+### REPORTING_HARNESSES
+
+The coding agents that tell which tools and commands they use. For the others only git and the platform speak.
+
+Values: `claude-code`
+
+### RecordingCompletenessSchema
+
+How complete a recording is. What an agent does not report, what a person paused and what was deleted are three different things, so each has a field of its own.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agents` | `object[]` | yes | The coding agents that worked on the run, and whether they report their tools and commands. |
+| `capture` | `"basic" \| "extended"` | yes | `extended`: command lines and output were recorded as well. |
+| `pauses` | `integer` | yes | How often a person paused the recording. |
+| `isDeleted` | `boolean` | yes | Whether a person deleted the evidence of the run. |
+| `expired` | `integer` | yes | How many outputs are gone because their time was over. |
+
+<details>
+<summary>JSON Schema of RecordingCompletenessSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "harness": {
+            "type": "string"
+          },
+          "reportsTools": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "harness",
+          "reportsTools"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "capture": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "extended"
+      ]
+    },
+    "pauses": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "isDeleted": {
+      "type": "boolean"
+    },
+    "expired": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "agents",
+    "capture",
+    "pauses",
+    "isDeleted",
+    "expired"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RECORDING_PAGE_SIZE
+
+```json
+30
+```
+
+### RECORDING_PAGE_SIZE_MAX
+
+```json
+100
+```
+
+### RecordingListQuerySchema
+
+The query of GET /projects/:key/recordings.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `story` | `integer` | no |  |
+| `agent` | `string` | no | The coding agent that worked on it. |
+| `workflow` | `string` | no | The name of the workflow, as it was when the run started. |
+| `result` | `"requested" \| "queued" \| "running" \| "awaiting_approval" \| "completed" \| "failed" \| "cancelled" \| "expired"` | no |  |
+| `file` | `string` | no | A part of the path of a file that changed. |
+| `failedCommand` | `boolean` | no | Only runs in which a command failed. |
+| `limit` | `integer` | yes |  |
+| `before` | `string (uuid)` | no | The `nextCursor` of the page before this one. |
+
+<details>
+<summary>JSON Schema of RecordingListQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "story": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 999999999
+    },
+    "agent": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+    },
+    "workflow": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "requested",
+        "queued",
+        "running",
+        "awaiting_approval",
+        "completed",
+        "failed",
+        "cancelled",
+        "expired"
+      ]
+    },
+    "file": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "failedCommand": {
+      "type": "boolean"
+    },
+    "limit": {
+      "default": 30,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "before": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "limit"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RecordingSummarySchema
+
+A run, as the list and the comparison show it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `run` | `object` | yes |  |
+| `story` | `object \| null` | yes |  |
+| `attempts` | `integer` | yes | The most often that the run did one agent step. More than 1 means that work was sent back. |
+| `events` | `integer` | yes |  |
+| `completeness` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of RecordingSummarySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "run": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "storyId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "taskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workflowId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workflowVersion": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workflowName": {
+          "type": "string"
+        },
+        "driver": {
+          "type": "string",
+          "enum": [
+            "extension",
+            "orchestrator"
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "extension",
+            "server",
+            "web"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "queued",
+            "running",
+            "awaiting_approval",
+            "completed",
+            "failed",
+            "cancelled",
+            "expired"
+          ]
+        },
+        "userId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "harness": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prompt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokensIn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "tokensOut": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "claimedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "startedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finishedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "parentRunId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fromStepId": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retryInstruction": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "storyId",
+        "taskId",
+        "workflowId",
+        "workflowVersion",
+        "workflowName",
+        "driver",
+        "origin",
+        "status",
+        "userId",
+        "harness",
+        "model",
+        "prompt",
+        "error",
+        "tokensIn",
+        "tokensOut",
+        "createdAt",
+        "claimedAt",
+        "startedAt",
+        "finishedAt",
+        "updatedAt",
+        "parentRunId",
+        "fromStepId",
+        "retryInstruction"
+      ],
+      "additionalProperties": false
+    },
+    "story": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "number",
+            "title"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "events": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "completeness": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "harness": {
+                "type": "string"
+              },
+              "reportsTools": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "harness",
+              "reportsTools"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "capture": {
+          "type": "string",
+          "enum": [
+            "basic",
+            "extended"
+          ]
+        },
+        "pauses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "expired": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "agents",
+        "capture",
+        "pauses",
+        "isDeleted",
+        "expired"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "run",
+    "story",
+    "attempts",
+    "events",
+    "completeness"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RecordingListSchema
+
+The answer of GET /projects/:key/recordings.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `recordings` | `object[]` | yes | Newest first. |
+| `workflows` | `string[]` | yes | The names of the workflows of all runs of the project, for the filter. |
+| `nextCursor` | `string (uuid) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of RecordingListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "recordings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "projectId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "storyId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "taskId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workflowId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workflowVersion": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workflowName": {
+                "type": "string"
+              },
+              "driver": {
+                "type": "string",
+                "enum": [
+                  "extension",
+                  "orchestrator"
+                ]
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "extension",
+                  "server",
+                  "web"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "requested",
+                  "queued",
+                  "running",
+                  "awaiting_approval",
+                  "completed",
+                  "failed",
+                  "cancelled",
+                  "expired"
+                ]
+              },
+              "userId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "harness": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "model": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "prompt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tokensIn": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "tokensOut": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "claimedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "startedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "finishedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "parentRunId": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fromStepId": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "retryInstruction": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "projectId",
+              "storyId",
+              "taskId",
+              "workflowId",
+              "workflowVersion",
+              "workflowName",
+              "driver",
+              "origin",
+              "status",
+              "userId",
+              "harness",
+              "model",
+              "prompt",
+              "error",
+              "tokensIn",
+              "tokensOut",
+              "createdAt",
+              "claimedAt",
+              "startedAt",
+              "finishedAt",
+              "updatedAt",
+              "parentRunId",
+              "fromStepId",
+              "retryInstruction"
+            ],
+            "additionalProperties": false
+          },
+          "story": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "number",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "events": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "completeness": {
+            "type": "object",
+            "properties": {
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "harness": {
+                      "type": "string"
+                    },
+                    "reportsTools": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "harness",
+                    "reportsTools"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "capture": {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "extended"
+                ]
+              },
+              "pauses": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "isDeleted": {
+                "type": "boolean"
+              },
+              "expired": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "agents",
+              "capture",
+              "pauses",
+              "isDeleted",
+              "expired"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "run",
+          "story",
+          "attempts",
+          "events",
+          "completeness"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "workflows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "nextCursor": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "recordings",
+    "workflows",
+    "nextCursor"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RUN_PATTERNS
+
+Values: `command_failed_again`, `file_edited_again`, `tests_removed`, `plan_not_followed`, `gate_failed_again`
+
+### RunPatternKindSchema
+
+Type: `"command_failed_again" | "file_edited_again" | "tests_removed" | "plan_not_followed" | "gate_failed_again"`
+
+<details>
+<summary>JSON Schema of RunPatternKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "command_failed_again",
+    "file_edited_again",
+    "tests_removed",
+    "plan_not_followed",
+    "gate_failed_again"
+  ]
+}
+```
+
+</details>
+
+### RunPatternSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"command_failed_again" \| "file_edited_again" \| "tests_removed" \| "plan_not_followed" \| "gate_failed_again"` | yes |  |
+| `subject` | `string` | yes | What it is about: a command, a file or a gate. The same subject in another run is the same mistake. |
+| `text` | `string` | yes | One sentence for people. It never names a person. |
+| `agentSlug` | `string \| null` | yes | The agent of the project whose step it was. Null when no single one can be named. |
+| `seqs` | `integer[]` | yes |  |
+
+<details>
+<summary>JSON Schema of RunPatternSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "command_failed_again",
+        "file_edited_again",
+        "tests_removed",
+        "plan_not_followed",
+        "gate_failed_again"
+      ]
+    },
+    "subject": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    },
+    "agentSlug": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "seqs": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "subject",
+    "text",
+    "agentSlug",
+    "seqs"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SUMMARY_PARTS
+
+Values: `done`, `wrong`, `left`
+
+### SummarySentenceSchema
+
+One sentence about a run. It is there only with the events it comes from.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `part` | `"done" \| "wrong" \| "left"` | yes | What was done, what went wrong, or what was left. |
+| `text` | `string` | yes |  |
+| `seqs` | `integer[]` | yes |  |
+
+<details>
+<summary>JSON Schema of SummarySentenceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "part": {
+      "type": "string",
+      "enum": [
+        "done",
+        "wrong",
+        "left"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "seqs": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    }
+  },
+  "required": [
+    "part",
+    "text",
+    "seqs"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RecordingInsightsSchema
+
+The answer of GET /projects/:key/runs/:id/recording/insights. Both are made by rules, without AI.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `summary` | `object[]` | yes |  |
+| `patterns` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of RecordingInsightsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "done",
+              "wrong",
+              "left"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "seqs": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "part",
+          "text",
+          "seqs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "patterns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "command_failed_again",
+              "file_edited_again",
+              "tests_removed",
+              "plan_not_followed",
+              "gate_failed_again"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "agentSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seqs": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "subject",
+          "text",
+          "agentSlug",
+          "seqs"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "summary",
+    "patterns"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### WrittenSummarySchema
+
+The answer of POST /projects/:key/runs/:id/recording/summary: the facts in the words of the AI provider.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `summary` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of WrittenSummarySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "done",
+              "wrong",
+              "left"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "seqs": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "part",
+          "text",
+          "seqs"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "summary"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PATTERN_RUNS_MAX
+
+How many of the latest runs are looked at for mistakes that come back.
+
+```json
+50
+```
+
+### RecurringPatternSchema
+
+The same mistake in several runs.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"command_failed_again" \| "file_edited_again" \| "tests_removed" \| "plan_not_followed" \| "gate_failed_again"` | yes |  |
+| `subject` | `string` | yes |  |
+| `text` | `string` | yes | From the latest run that has it. |
+| `agentSlugs` | `string[]` | yes |  |
+| `harnesses` | `string[]` | yes |  |
+| `workflows` | `string[]` | yes |  |
+| `runs` | `object[]` | yes | The runs that have it, newest first, each with the first event that shows it. |
+
+<details>
+<summary>JSON Schema of RecurringPatternSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "command_failed_again",
+        "file_edited_again",
+        "tests_removed",
+        "plan_not_followed",
+        "gate_failed_again"
+      ]
+    },
+    "subject": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    },
+    "agentSlugs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "harnesses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "workflows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "seq": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "subject",
+    "text",
+    "agentSlugs",
+    "harnesses",
+    "workflows",
+    "runs"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RecurringPatternListSchema
+
+The answer of GET /projects/:key/recordings/patterns.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `runs` | `integer` | yes | How many runs were looked at. |
+| `patterns` | `object[]` | yes | The most frequent first. Only what happened in more than one run, and every test that was removed. |
+
+<details>
+<summary>JSON Schema of RecurringPatternListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "runs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "patterns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "command_failed_again",
+              "file_edited_again",
+              "tests_removed",
+              "plan_not_followed",
+              "gate_failed_again"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "agentSlugs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "harnesses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workflows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "seq": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "id",
+                "seq",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "subject",
+          "text",
+          "agentSlugs",
+          "harnesses",
+          "workflows",
+          "runs"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "runs",
+    "patterns"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RecordingAboutSchema
+
+The answer of GET /projects/:key/runs/:id/recording/about: everything but the events.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `run` | `object` | yes |  |
+| `story` | `object \| null` | yes |  |
+| `attempts` | `integer` | yes |  |
+| `events` | `integer` | yes |  |
+| `completeness` | `object` | yes |  |
+| `steps` | `object[]` | yes |  |
+| `changes` | `object \| null` | yes |  |
+| `saved` | `object[]` | yes | The steps whose files the extension saved, and until when it keeps them. |
+| `retries` | `object[]` | yes | The newer runs that tried again from this one. |
+| `canReadOutput` | `boolean` | yes | Whether the person may read output. |
+| `canRetry` | `boolean` | yes | Whether the person may start a run on the story. |
+
+<details>
+<summary>JSON Schema of RecordingAboutSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "run": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "storyId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "taskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workflowId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workflowVersion": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workflowName": {
+          "type": "string"
+        },
+        "driver": {
+          "type": "string",
+          "enum": [
+            "extension",
+            "orchestrator"
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "extension",
+            "server",
+            "web"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "queued",
+            "running",
+            "awaiting_approval",
+            "completed",
+            "failed",
+            "cancelled",
+            "expired"
+          ]
+        },
+        "userId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "harness": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prompt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokensIn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "tokensOut": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "claimedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "startedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finishedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "parentRunId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fromStepId": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retryInstruction": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "storyId",
+        "taskId",
+        "workflowId",
+        "workflowVersion",
+        "workflowName",
+        "driver",
+        "origin",
+        "status",
+        "userId",
+        "harness",
+        "model",
+        "prompt",
+        "error",
+        "tokensIn",
+        "tokensOut",
+        "createdAt",
+        "claimedAt",
+        "startedAt",
+        "finishedAt",
+        "updatedAt",
+        "parentRunId",
+        "fromStepId",
+        "retryInstruction"
+      ],
+      "additionalProperties": false
+    },
+    "story": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "number",
+            "title"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "events": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "completeness": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "harness": {
+                "type": "string"
+              },
+              "reportsTools": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "harness",
+              "reportsTools"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "capture": {
+          "type": "string",
+          "enum": [
+            "basic",
+            "extended"
+          ]
+        },
+        "pauses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "expired": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "agents",
+        "capture",
+        "pauses",
+        "isDeleted",
+        "expired"
+      ],
+      "additionalProperties": false
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "stepId": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "trigger",
+              "agent",
+              "gate",
+              "approval",
+              "condition",
+              "set-variable",
+              "goto",
+              "end"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "skipped",
+              "blocked"
+            ]
+          },
+          "agentSlug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          },
+          "skillsUsed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "observed",
+                    "declared"
+                  ]
+                }
+              },
+              "required": [
+                "slug",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "harness": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "approved": {
+                    "type": "boolean"
+                  },
+                  "comment": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "decidedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "approved",
+                  "comment",
+                  "decidedBy"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gatePass": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "gateReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "toolCalls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tokensIn": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tokensOut": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "takenFromRunId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "runId",
+          "stepId",
+          "seq",
+          "nodeId",
+          "kind",
+          "label",
+          "status",
+          "agentSlug",
+          "skills",
+          "skillsUsed",
+          "harness",
+          "model",
+          "plan",
+          "output",
+          "error",
+          "approval",
+          "gatePass",
+          "gateReason",
+          "changedFiles",
+          "toolCalls",
+          "tokensIn",
+          "tokensOut",
+          "startedAt",
+          "finishedAt",
+          "takenFromRunId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "changes": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "branch": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "baseSha": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "headSha": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "oldPath": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "added",
+                      "modified",
+                      "deleted",
+                      "renamed",
+                      "copied",
+                      "untracked",
+                      "type_changed",
+                      "unknown"
+                    ]
+                  },
+                  "additions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "deletions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "binary": {
+                    "type": "boolean"
+                  },
+                  "excluded": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "path",
+                  "oldPath",
+                  "status",
+                  "additions",
+                  "deletions",
+                  "binary",
+                  "excluded"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "filesTruncated": {
+              "type": "boolean"
+            },
+            "additions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "deletions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "commits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{7,64}$"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "committedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "sha",
+                  "message",
+                  "committedAt"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "patch": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "patchTruncated": {
+              "type": "boolean"
+            },
+            "patchExpiresAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          "required": [
+            "runId",
+            "branch",
+            "baseSha",
+            "headSha",
+            "files",
+            "filesTruncated",
+            "additions",
+            "deletions",
+            "commits",
+            "patch",
+            "patchTruncated",
+            "patchExpiresAt",
+            "updatedAt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "saved": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "stepId": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "stepId",
+          "until"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "retries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "fromStepId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "queued",
+              "running",
+              "awaiting_approval",
+              "completed",
+              "failed",
+              "cancelled",
+              "expired"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "fromStepId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "canReadOutput": {
+      "type": "boolean"
+    },
+    "canRetry": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "run",
+    "story",
+    "attempts",
+    "events",
+    "completeness",
+    "steps",
+    "changes",
+    "saved",
+    "retries",
+    "canReadOutput",
+    "canRetry"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RECORDING_EVENTS_MAX
+
+```json
+2000
+```
+
+### RecordingQuerySchema
+
+The query of GET /projects/:key/runs/:id/recording.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `after` | `integer` | no | The number of the last event you have. Without it, the recording starts at its beginning. |
+| `limit` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of RecordingQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "after": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "limit": {
+      "default": 2000,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2000
+    }
+  },
+  "required": [
+    "limit"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RecordingPageSchema
+
+The answer of GET /projects/:key/runs/:id/recording.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `events` | `object[]` | yes | In the order in which they were recorded. |
+| `nextAfter` | `integer \| null` | yes | Send it as `after` to go on. Null when there is nothing more now. |
+
+<details>
+<summary>JSON Schema of RecordingPageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "session.started",
+              "harness.opened",
+              "step.started",
+              "plan.submitted",
+              "approval.requested",
+              "approval.decided",
+              "step.completed",
+              "agent.started",
+              "agent.stopped",
+              "skill.used",
+              "tool.called",
+              "tool.failed",
+              "file.changed",
+              "memory.read",
+              "memory.written",
+              "gate.evaluated",
+              "turn.stopped",
+              "nudge",
+              "usage",
+              "command.finished",
+              "test.finished",
+              "log.captured",
+              "browser.console",
+              "browser.request",
+              "capture.paused",
+              "capture.resumed",
+              "evidence.deleted",
+              "context.given",
+              "context.missing",
+              "files.saved",
+              "step.taken_over"
+            ]
+          },
+          "stepId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "agentName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "runId",
+          "seq",
+          "at",
+          "type",
+          "stepId",
+          "agentName",
+          "skill",
+          "tool",
+          "path",
+          "summary",
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "nextAfter": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "events",
+    "nextAfter"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### EventContentSchema
+
+The answer of GET /projects/:key/runs/:id/recording/events/:seq/content.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `content` | `string \| null` | yes | Null when it was never stored or is gone. |
+| `kind` | `"output" \| "log" \| "console" \| null` | yes |  |
+| `status` | `"kept" \| "withheld" \| "expired" \| null` | yes |  |
+| `truncated` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of EventContentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "content": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "output",
+            "log",
+            "console"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "kept",
+            "withheld",
+            "expired"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "content",
+    "kind",
+    "status",
+    "truncated"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RecordingExportSchema
+
+The answer of GET /projects/:key/runs/:id/recording/export: a file for people and programs, without secrets.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `format` | `"adlc-recording"` | yes |  |
+| `version` | `1` | yes |  |
+| `exportedAt` | `string (date-time)` | yes |  |
+| `run` | `object` | yes |  |
+| `story` | `object \| null` | yes |  |
+| `attempts` | `integer` | yes |  |
+| `events` | `object[]` | yes |  |
+| `completeness` | `object` | yes |  |
+| `steps` | `object[]` | yes |  |
+| `changes` | `object \| null` | yes |  |
+| `retries` | `object[]` | yes |  |
+| `contents` | `record<string, string> \| null` | yes | The output of events by their number. Null for a person who may not read output. |
+| `contentsTruncated` | `boolean` | yes | Whether output was left out because the file would be too large. |
+
+<details>
+<summary>JSON Schema of RecordingExportSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "const": "adlc-recording"
+    },
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "storyId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "taskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workflowId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workflowVersion": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workflowName": {
+          "type": "string"
+        },
+        "driver": {
+          "type": "string",
+          "enum": [
+            "extension",
+            "orchestrator"
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "extension",
+            "server",
+            "web"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "queued",
+            "running",
+            "awaiting_approval",
+            "completed",
+            "failed",
+            "cancelled",
+            "expired"
+          ]
+        },
+        "userId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "harness": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prompt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokensIn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "tokensOut": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "claimedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "startedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finishedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "parentRunId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fromStepId": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retryInstruction": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "storyId",
+        "taskId",
+        "workflowId",
+        "workflowVersion",
+        "workflowName",
+        "driver",
+        "origin",
+        "status",
+        "userId",
+        "harness",
+        "model",
+        "prompt",
+        "error",
+        "tokensIn",
+        "tokensOut",
+        "createdAt",
+        "claimedAt",
+        "startedAt",
+        "finishedAt",
+        "updatedAt",
+        "parentRunId",
+        "fromStepId",
+        "retryInstruction"
+      ],
+      "additionalProperties": false
+    },
+    "story": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "number",
+            "title"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "session.started",
+              "harness.opened",
+              "step.started",
+              "plan.submitted",
+              "approval.requested",
+              "approval.decided",
+              "step.completed",
+              "agent.started",
+              "agent.stopped",
+              "skill.used",
+              "tool.called",
+              "tool.failed",
+              "file.changed",
+              "memory.read",
+              "memory.written",
+              "gate.evaluated",
+              "turn.stopped",
+              "nudge",
+              "usage",
+              "command.finished",
+              "test.finished",
+              "log.captured",
+              "browser.console",
+              "browser.request",
+              "capture.paused",
+              "capture.resumed",
+              "evidence.deleted",
+              "context.given",
+              "context.missing",
+              "files.saved",
+              "step.taken_over"
+            ]
+          },
+          "stepId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "agentName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "runId",
+          "seq",
+          "at",
+          "type",
+          "stepId",
+          "agentName",
+          "skill",
+          "tool",
+          "path",
+          "summary",
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "completeness": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "harness": {
+                "type": "string"
+              },
+              "reportsTools": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "harness",
+              "reportsTools"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "capture": {
+          "type": "string",
+          "enum": [
+            "basic",
+            "extended"
+          ]
+        },
+        "pauses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "expired": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "agents",
+        "capture",
+        "pauses",
+        "isDeleted",
+        "expired"
+      ],
+      "additionalProperties": false
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "stepId": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "trigger",
+              "agent",
+              "gate",
+              "approval",
+              "condition",
+              "set-variable",
+              "goto",
+              "end"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "skipped",
+              "blocked"
+            ]
+          },
+          "agentSlug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          },
+          "skillsUsed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "evidence": {
+                  "type": "string",
+                  "enum": [
+                    "observed",
+                    "declared"
+                  ]
+                }
+              },
+              "required": [
+                "slug",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "harness": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "approved": {
+                    "type": "boolean"
+                  },
+                  "comment": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "decidedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "approved",
+                  "comment",
+                  "decidedBy"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gatePass": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "gateReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "toolCalls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tokensIn": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tokensOut": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "takenFromRunId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "runId",
+          "stepId",
+          "seq",
+          "nodeId",
+          "kind",
+          "label",
+          "status",
+          "agentSlug",
+          "skills",
+          "skillsUsed",
+          "harness",
+          "model",
+          "plan",
+          "output",
+          "error",
+          "approval",
+          "gatePass",
+          "gateReason",
+          "changedFiles",
+          "toolCalls",
+          "tokensIn",
+          "tokensOut",
+          "startedAt",
+          "finishedAt",
+          "takenFromRunId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "changes": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "branch": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "baseSha": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "headSha": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "oldPath": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "added",
+                      "modified",
+                      "deleted",
+                      "renamed",
+                      "copied",
+                      "untracked",
+                      "type_changed",
+                      "unknown"
+                    ]
+                  },
+                  "additions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "deletions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "binary": {
+                    "type": "boolean"
+                  },
+                  "excluded": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "path",
+                  "oldPath",
+                  "status",
+                  "additions",
+                  "deletions",
+                  "binary",
+                  "excluded"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "filesTruncated": {
+              "type": "boolean"
+            },
+            "additions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "deletions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "commits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{7,64}$"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "committedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "sha",
+                  "message",
+                  "committedAt"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "patch": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "patchTruncated": {
+              "type": "boolean"
+            },
+            "patchExpiresAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          "required": [
+            "runId",
+            "branch",
+            "baseSha",
+            "headSha",
+            "files",
+            "filesTruncated",
+            "additions",
+            "deletions",
+            "commits",
+            "patch",
+            "patchTruncated",
+            "patchExpiresAt",
+            "updatedAt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "retries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "fromStepId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "queued",
+              "running",
+              "awaiting_approval",
+              "completed",
+              "failed",
+              "cancelled",
+              "expired"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "fromStepId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "contents": {
+      "anyOf": [
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "contentsTruncated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "exportedAt",
+    "run",
+    "story",
+    "attempts",
+    "events",
+    "completeness",
+    "steps",
+    "changes",
+    "retries",
+    "contents",
+    "contentsTruncated"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### isQuiet()
+
+A helper function. See the source for its signature.
+
+### EDIT_TOOLS
+
+The tools with which coding agents change a file.
+
+Values: `Edit`, `MultiEdit`, `Write`, `NotebookEdit`
+
+### isAgentEdit()
+
+Whether the agent changed this file itself, as it says. Git says it once more at the end of the step.
+
+A helper function. See the source for its signature.
+
+### isFailure()
+
+Whether the event says that something went wrong.
+
+A helper function. See the source for its signature.
+
+### inOrder()
+
+The events in the order in which they happened. The platform numbers them as they arrive, and what the agent did in a step can arrive after the platform wrote that the step is over. Such an event goes before the end of its step.
+
+A helper function. See the source for its signature.
+
+### CompareQuerySchema
+
+The query of GET /projects/:key/recordings/compare.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `a` | `string (uuid)` | yes |  |
+| `b` | `string (uuid)` | yes |  |
+
+<details>
+<summary>JSON Schema of CompareQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "a": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "b": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "a",
+    "b"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RunComparisonSchema
+
+The answer of GET /projects/:key/recordings/compare.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `a` | `object` | yes | Null when that run did nothing more in the step. |
+| `b` | `object` | yes |  |
+| `isSameStory` | `boolean` | yes |  |
+| `stepsMatch` | `boolean` | yes | False for runs of different workflows. Then `steps` is empty, and there is no first difference. |
+| `steps` | `object[]` | yes |  |
+| `firstDifference` | `object \| null` | yes | Where the runs went apart: the first edit, command, test or decision that is not the same. |
+| `files` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of RunComparisonSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "a": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "projectId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "storyId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taskId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workflowId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workflowVersion": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workflowName": {
+              "type": "string"
+            },
+            "driver": {
+              "type": "string",
+              "enum": [
+                "extension",
+                "orchestrator"
+              ]
+            },
+            "origin": {
+              "type": "string",
+              "enum": [
+                "extension",
+                "server",
+                "web"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "requested",
+                "queued",
+                "running",
+                "awaiting_approval",
+                "completed",
+                "failed",
+                "cancelled",
+                "expired"
+              ]
+            },
+            "userId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "harness": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "prompt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tokensIn": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "tokensOut": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "claimedAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "startedAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "finishedAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "parentRunId": {
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "fromStepId": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retryInstruction": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "projectId",
+            "storyId",
+            "taskId",
+            "workflowId",
+            "workflowVersion",
+            "workflowName",
+            "driver",
+            "origin",
+            "status",
+            "userId",
+            "harness",
+            "model",
+            "prompt",
+            "error",
+            "tokensIn",
+            "tokensOut",
+            "createdAt",
+            "claimedAt",
+            "startedAt",
+            "finishedAt",
+            "updatedAt",
+            "parentRunId",
+            "fromStepId",
+            "retryInstruction"
+          ],
+          "additionalProperties": false
+        },
+        "story": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "number",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "events": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "completeness": {
+          "type": "object",
+          "properties": {
+            "agents": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "harness": {
+                    "type": "string"
+                  },
+                  "reportsTools": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "harness",
+                  "reportsTools"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "capture": {
+              "type": "string",
+              "enum": [
+                "basic",
+                "extended"
+              ]
+            },
+            "pauses": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "isDeleted": {
+              "type": "boolean"
+            },
+            "expired": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "agents",
+            "capture",
+            "pauses",
+            "isDeleted",
+            "expired"
+          ],
+          "additionalProperties": false
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tests": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "runs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "passed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "failed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "skipped": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "runs",
+                "passed",
+                "failed",
+                "skipped"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "run",
+        "story",
+        "attempts",
+        "events",
+        "completeness",
+        "durationMs",
+        "tests"
+      ],
+      "additionalProperties": false
+    },
+    "b": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "projectId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "storyId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taskId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workflowId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workflowVersion": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workflowName": {
+              "type": "string"
+            },
+            "driver": {
+              "type": "string",
+              "enum": [
+                "extension",
+                "orchestrator"
+              ]
+            },
+            "origin": {
+              "type": "string",
+              "enum": [
+                "extension",
+                "server",
+                "web"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "requested",
+                "queued",
+                "running",
+                "awaiting_approval",
+                "completed",
+                "failed",
+                "cancelled",
+                "expired"
+              ]
+            },
+            "userId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "harness": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "prompt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tokensIn": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "tokensOut": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "claimedAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "startedAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "finishedAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "parentRunId": {
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "fromStepId": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retryInstruction": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "projectId",
+            "storyId",
+            "taskId",
+            "workflowId",
+            "workflowVersion",
+            "workflowName",
+            "driver",
+            "origin",
+            "status",
+            "userId",
+            "harness",
+            "model",
+            "prompt",
+            "error",
+            "tokensIn",
+            "tokensOut",
+            "createdAt",
+            "claimedAt",
+            "startedAt",
+            "finishedAt",
+            "updatedAt",
+            "parentRunId",
+            "fromStepId",
+            "retryInstruction"
+          ],
+          "additionalProperties": false
+        },
+        "story": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "number",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "events": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "completeness": {
+          "type": "object",
+          "properties": {
+            "agents": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "harness": {
+                    "type": "string"
+                  },
+                  "reportsTools": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "harness",
+                  "reportsTools"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "capture": {
+              "type": "string",
+              "enum": [
+                "basic",
+                "extended"
+              ]
+            },
+            "pauses": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "isDeleted": {
+              "type": "boolean"
+            },
+            "expired": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "agents",
+            "capture",
+            "pauses",
+            "isDeleted",
+            "expired"
+          ],
+          "additionalProperties": false
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tests": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "runs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "passed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "failed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "skipped": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "runs",
+                "passed",
+                "failed",
+                "skipped"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "run",
+        "story",
+        "attempts",
+        "events",
+        "completeness",
+        "durationMs",
+        "tests"
+      ],
+      "additionalProperties": false
+    },
+    "isSameStory": {
+      "type": "boolean"
+    },
+    "stepsMatch": {
+      "type": "boolean"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "stepId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "a": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "running",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "blocked"
+                    ]
+                  },
+                  "gatePass": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "durationMs": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "isTakenOver": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "status",
+                  "gatePass",
+                  "durationMs",
+                  "isTakenOver"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "b": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "running",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "blocked"
+                    ]
+                  },
+                  "gatePass": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "durationMs": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "isTakenOver": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "status",
+                  "gatePass",
+                  "durationMs",
+                  "isTakenOver"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stepId",
+          "label",
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "firstDifference": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "stepId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "a": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "runId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "seq": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "session.started",
+                        "harness.opened",
+                        "step.started",
+                        "plan.submitted",
+                        "approval.requested",
+                        "approval.decided",
+                        "step.completed",
+                        "agent.started",
+                        "agent.stopped",
+                        "skill.used",
+                        "tool.called",
+                        "tool.failed",
+                        "file.changed",
+                        "memory.read",
+                        "memory.written",
+                        "gate.evaluated",
+                        "turn.stopped",
+                        "nudge",
+                        "usage",
+                        "command.finished",
+                        "test.finished",
+                        "log.captured",
+                        "browser.console",
+                        "browser.request",
+                        "capture.paused",
+                        "capture.resumed",
+                        "evidence.deleted",
+                        "context.given",
+                        "context.missing",
+                        "files.saved",
+                        "step.taken_over"
+                      ]
+                    },
+                    "stepId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "agentName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "skill": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tool": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "summary": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "runId",
+                    "seq",
+                    "at",
+                    "type",
+                    "stepId",
+                    "agentName",
+                    "skill",
+                    "tool",
+                    "path",
+                    "summary",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "b": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "runId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "seq": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "session.started",
+                        "harness.opened",
+                        "step.started",
+                        "plan.submitted",
+                        "approval.requested",
+                        "approval.decided",
+                        "step.completed",
+                        "agent.started",
+                        "agent.stopped",
+                        "skill.used",
+                        "tool.called",
+                        "tool.failed",
+                        "file.changed",
+                        "memory.read",
+                        "memory.written",
+                        "gate.evaluated",
+                        "turn.stopped",
+                        "nudge",
+                        "usage",
+                        "command.finished",
+                        "test.finished",
+                        "log.captured",
+                        "browser.console",
+                        "browser.request",
+                        "capture.paused",
+                        "capture.resumed",
+                        "evidence.deleted",
+                        "context.given",
+                        "context.missing",
+                        "files.saved",
+                        "step.taken_over"
+                      ]
+                    },
+                    "stepId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "agentName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "skill": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tool": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "summary": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "runId",
+                    "seq",
+                    "at",
+                    "type",
+                    "stepId",
+                    "agentName",
+                    "skill",
+                    "tool",
+                    "path",
+                    "summary",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "stepId",
+            "a",
+            "b"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "a": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "additions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "deletions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "additions",
+                  "deletions"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "b": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "additions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "deletions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "additions",
+                  "deletions"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "a",
+    "b",
+    "isSameStory",
+    "stepsMatch",
+    "steps",
+    "firstDifference",
+    "files"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RUN_HISTORY_MAX
+
+The most characters of a history for an agent: 2,000 tokens of three characters.
+
+```json
+6000
+```
+
+### RunHistorySchema
+
+The answer of GET /projects/:key/runs/:id/history, for the tool `adlc_get_run_history`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of RunHistorySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "maxLength": 6000
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SAVED_FILES_DAYS
+
+How many days the extension keeps the files of a step.
+
+```json
+30
+```
+
+### RetryRunInputSchema
+
+The body of POST /projects/:key/runs/:id/retry. It starts a new run from a step of an earlier one.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `fromStepId` | `string` | yes |  |
+| `instruction` | `string` | no | What to do differently this time. Only the first step of the new run gets it. |
+| `harness` | `string` | no | Another coding agent, for the steps that do not name one. |
+| `model` | `string` | no |  |
+| `workflow` | `"same" \| "current"` | yes | `same`: the workflow as it was in the first run. `current`: as it is now. |
+| `clientId` | `string` | no |  |
+
+<details>
+<summary>JSON Schema of RetryRunInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "fromStepId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "instruction": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "harness": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "workflow": {
+      "default": "same",
+      "type": "string",
+      "enum": [
+        "same",
+        "current"
+      ]
+    },
+    "clientId": {
+      "type": "string",
+      "pattern": "^[\\w-]{8,64}$"
+    }
+  },
+  "required": [
+    "fromStepId",
+    "workflow"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### restoreLinkFor()
+
+Puts the files of a step into a new folder. The extension asks the person first.
+
+A helper function. See the source for its signature.
+
 ## repositories
 
 Source: [`repositories.ts`](../../v2/packages/contracts/src/repositories.ts)
@@ -33662,11 +38937,11 @@ Source: [`runEvents.ts`](../../v2/packages/contracts/src/runEvents.ts)
 
 ### RUN_EVENT_TYPES
 
-Values: `session.started`, `harness.opened`, `step.started`, `plan.submitted`, `approval.requested`, `approval.decided`, `step.completed`, `agent.started`, `agent.stopped`, `skill.used`, `tool.called`, `tool.failed`, `file.changed`, `memory.read`, `memory.written`, `gate.evaluated`, `turn.stopped`, `nudge`, `usage`, `command.finished`, `test.finished`, `log.captured`, `browser.console`, `browser.request`, `capture.paused`, `capture.resumed`, `evidence.deleted`, `context.given`, `context.missing`
+Values: `session.started`, `harness.opened`, `step.started`, `plan.submitted`, `approval.requested`, `approval.decided`, `step.completed`, `agent.started`, `agent.stopped`, `skill.used`, `tool.called`, `tool.failed`, `file.changed`, `memory.read`, `memory.written`, `gate.evaluated`, `turn.stopped`, `nudge`, `usage`, `command.finished`, `test.finished`, `log.captured`, `browser.console`, `browser.request`, `capture.paused`, `capture.resumed`, `evidence.deleted`, `context.given`, `context.missing`, `files.saved`, `step.taken_over`
 
 ### RunEventTypeSchema
 
-Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" | "approval.requested" | "approval.decided" | "step.completed" | "agent.started" | "agent.stopped" | "skill.used" | "tool.called" | "tool.failed" | "file.changed" | "memory.read" | "memory.written" | "gate.evaluated" | "turn.stopped" | "nudge" | "usage" | "command.finished" | "test.finished" | "log.captured" | "browser.console" | "browser.request" | "capture.paused" | "capture.resumed" | "evidence.deleted" | "context.given" | "context.missing"`
+Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" | "approval.requested" | "approval.decided" | "step.completed" | "agent.started" | "agent.stopped" | "skill.used" | "tool.called" | "tool.failed" | "file.changed" | "memory.read" | "memory.written" | "gate.evaluated" | "turn.stopped" | "nudge" | "usage" | "command.finished" | "test.finished" | "log.captured" | "browser.console" | "browser.request" | "capture.paused" | "capture.resumed" | "evidence.deleted" | "context.given" | "context.missing" | "files.saved" | "step.taken_over"`
 
 <details>
 <summary>JSON Schema of RunEventTypeSchema</summary>
@@ -33704,7 +38979,9 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
     "capture.resumed",
     "evidence.deleted",
     "context.given",
-    "context.missing"
+    "context.missing",
+    "files.saved",
+    "step.taken_over"
   ]
 }
 ```
@@ -33718,7 +38995,7 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
 | `runId` | `string (uuid)` | yes |  |
 | `seq` | `integer` | yes | The position in the log. Reporting the same number twice has no effect. |
 | `at` | `string (date-time)` | yes |  |
-| `type` | `"session.started" \| "harness.opened" \| "step.started" \| "plan.submitted" \| "approval.requested" \| "approval.decided" \| "step.completed" \| "agent.started" \| "agent.stopped" \| "skill.used" \| "tool.called" \| "tool.failed" \| "file.changed" \| "memory.read" \| "memory.written" \| "gate.evaluated" \| "turn.stopped" \| "nudge" \| "usage" \| "command.finished" \| "test.finished" \| "log.captured" \| "browser.console" \| "browser.request" \| "capture.paused" \| "capture.resumed" \| "evidence.deleted" \| "context.given" \| "context.missing"` | yes |  |
+| `type` | `"session.started" \| "harness.opened" \| "step.started" \| "plan.submitted" \| "approval.requested" \| "approval.decided" \| "step.completed" \| "agent.started" \| "agent.stopped" \| "skill.used" \| "tool.called" \| "tool.failed" \| "file.changed" \| "memory.read" \| "memory.written" \| "gate.evaluated" \| "turn.stopped" \| "nudge" \| "usage" \| "command.finished" \| "test.finished" \| "log.captured" \| "browser.console" \| "browser.request" \| "capture.paused" \| "capture.resumed" \| "evidence.deleted" \| "context.given" \| "context.missing" \| "files.saved" \| "step.taken_over"` | yes |  |
 | `stepId` | `string \| null` | yes |  |
 | `agentName` | `string \| null` | yes |  |
 | `skill` | `string \| null` | yes |  |
@@ -33781,7 +39058,9 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
         "capture.resumed",
         "evidence.deleted",
         "context.given",
-        "context.missing"
+        "context.missing",
+        "files.saved",
+        "step.taken_over"
       ]
     },
     "stepId": {
@@ -34095,6 +39374,9 @@ What a paused run waits for.
 | `startedAt` | `string (date-time) \| null` | yes |  |
 | `finishedAt` | `string (date-time) \| null` | yes |  |
 | `updatedAt` | `string (date-time)` | yes |  |
+| `parentRunId` | `string (uuid) \| null` | yes | The run it tries again from. Null for any other run, and once that run is deleted. |
+| `fromStepId` | `string \| null` | yes | The step of that run it starts at. The steps before it are taken over. Null for any other run. |
+| `retryInstruction` | `string \| null` | yes | What the person wants to be different this time. |
 
 <details>
 <summary>JSON Schema of RunSchema</summary>
@@ -35005,6 +40287,33 @@ What a paused run waits for.
       "type": "string",
       "format": "date-time",
       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "parentRunId": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fromStepId": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "retryInstruction": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [
@@ -35032,7 +40341,10 @@ What a paused run waits for.
     "claimedAt",
     "startedAt",
     "finishedAt",
-    "updatedAt"
+    "updatedAt",
+    "parentRunId",
+    "fromStepId",
+    "retryInstruction"
   ],
   "additionalProperties": false
 }
@@ -35157,6 +40469,7 @@ A skill a step used: seen in the harness's activity (`observed`) or reported by 
 | `tokensOut` | `integer \| null` | yes |  |
 | `startedAt` | `string (date-time) \| null` | yes |  |
 | `finishedAt` | `string (date-time) \| null` | yes |  |
+| `takenFromRunId` | `string (uuid) \| null` | yes | The run that did this step. Null when this run did it itself. |
 
 <details>
 <summary>JSON Schema of RunStepSchema</summary>
@@ -35404,6 +40717,19 @@ A skill a step used: seen in the harness's activity (`observed`) or reported by 
           "type": "null"
         }
       ]
+    },
+    "takenFromRunId": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -35430,7 +40756,8 @@ A skill a step used: seen in the harness's activity (`observed`) or reported by 
     "tokensIn",
     "tokensOut",
     "startedAt",
-    "finishedAt"
+    "finishedAt",
+    "takenFromRunId"
   ],
   "additionalProperties": false
 }
@@ -36265,6 +41592,7 @@ The body of POST /projects/:key/runs/:id/claim.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `clientId` | `string` | yes |  |
+| `restored` | `true` | no | The folder has the files of the step that the run starts at. A run that tries again is given to no other window. |
 
 <details>
 <summary>JSON Schema of ClaimRunInputSchema</summary>
@@ -36277,6 +41605,10 @@ The body of POST /projects/:key/runs/:id/claim.
     "clientId": {
       "type": "string",
       "pattern": "^[\\w-]{8,64}$"
+    },
+    "restored": {
+      "type": "boolean",
+      "const": true
     }
   },
   "required": [
@@ -36465,9 +41797,9 @@ The body of POST /projects/:key/runs/:id/next: the harness that asks, in the win
 
 ### TOOL_GROUPS
 
-The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested. `context` finds code. A step gets it with its context package.
+The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested. `context` finds code. A step gets it with its context package. `recordings` tells what was tried before. A step gets it when there is something to tell.
 
-Values: `run`, `memory`, `debug`, `context`
+Values: `run`, `memory`, `debug`, `context`, `recordings`
 
 ### DEFAULT_TOOL_GROUPS
 
@@ -37963,6 +43295,33 @@ The answer of GET /projects/:key/runs.
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "parentRunId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fromStepId": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "retryInstruction": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -37990,7 +43349,10 @@ The answer of GET /projects/:key/runs.
           "claimedAt",
           "startedAt",
           "finishedAt",
-          "updatedAt"
+          "updatedAt",
+          "parentRunId",
+          "fromStepId",
+          "retryInstruction"
         ],
         "additionalProperties": false
       }
@@ -38981,6 +44343,33 @@ The answer of GET /me/runs.
                 "type": "string",
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "parentRunId": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fromStepId": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "retryInstruction": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -39008,7 +44397,10 @@ The answer of GET /me/runs.
               "claimedAt",
               "startedAt",
               "finishedAt",
-              "updatedAt"
+              "updatedAt",
+              "parentRunId",
+              "fromStepId",
+              "retryInstruction"
             ],
             "additionalProperties": false
           },
@@ -39991,6 +45383,33 @@ The answer of GET /projects/:key/runs/:id.
           "type": "string",
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "parentRunId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fromStepId": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retryInstruction": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -40018,7 +45437,10 @@ The answer of GET /projects/:key/runs/:id.
         "claimedAt",
         "startedAt",
         "finishedAt",
-        "updatedAt"
+        "updatedAt",
+        "parentRunId",
+        "fromStepId",
+        "retryInstruction"
       ],
       "additionalProperties": false
     },
@@ -40265,6 +45687,19 @@ The answer of GET /projects/:key/runs/:id.
                 "type": "null"
               }
             ]
+          },
+          "takenFromRunId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -40291,7 +45726,8 @@ The answer of GET /projects/:key/runs/:id.
           "tokensIn",
           "tokensOut",
           "startedAt",
-          "finishedAt"
+          "finishedAt",
+          "takenFromRunId"
         ],
         "additionalProperties": false
       }
@@ -40347,7 +45783,9 @@ The answer of GET /projects/:key/runs/:id.
               "capture.resumed",
               "evidence.deleted",
               "context.given",
-              "context.missing"
+              "context.missing",
+              "files.saved",
+              "step.taken_over"
             ]
           },
           "stepId": {

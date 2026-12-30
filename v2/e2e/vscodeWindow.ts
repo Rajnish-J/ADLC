@@ -79,6 +79,30 @@ export class VsCodeWindow {
     return this.client.contextForStep(this.projectKey, runId, { clientId: this.clientId, assignmentId: id })
   }
 
+  /** Tells that the files of a step are saved, as the extension does when an agent begins it. */
+  async saveFiles(runId: string, { stepId }: HarnessAssignment): Promise<void> {
+    const item = { id: randomUUID(), type: 'files.saved' as const, at: new Date().toISOString(), stepId }
+    await this.client.sendEvidence(this.projectKey, runId, { clientId: this.clientId, items: [item] })
+  }
+
+  /** Tells that the agent changed a file. */
+  async editFile(runId: string, { stepId }: HarnessAssignment, path: string): Promise<void> {
+    const item = {
+      id: randomUUID(),
+      type: 'tool.called' as const,
+      at: new Date().toISOString(),
+      stepId,
+      tool: 'Edit',
+      path,
+    }
+    await this.client.sendEvidence(this.projectKey, runId, { clientId: this.clientId, items: [item] })
+  }
+
+  /** Takes a run that tries again from a step, as a window does whose folder has the files of the step. */
+  async takeRestored(runId: string): Promise<void> {
+    await this.client.claimRun(this.projectKey, runId, this.clientId, true)
+  }
+
   /** Sends a test run with one failed test, and the log around it, as the test runner of the extension does. */
   async failTest(runId: string, { stepId }: HarnessAssignment, failure: FailedTest): Promise<string> {
     const { name, file, error, log } = failure

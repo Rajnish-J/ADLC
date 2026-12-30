@@ -20,6 +20,7 @@ const actions = () =>
     getContext: vi.fn(async () => 'the code'),
     findCode: vi.fn(async () => 'a place'),
     getDependencies: vi.fn(async () => 'who uses it'),
+    runHistory: vi.fn(async () => 'tried before'),
   }) satisfies ToolActions
 const explain = (error: unknown) => `Explained: ${(error as Error).message}`
 
@@ -224,6 +225,12 @@ describe('the groups of tools', () => {
       const bad = await rpc(door, 'tools/call', { name: TOOLS.getContext, arguments: { task: 'x', budget } })
       expect(bad.error ?? bad.result?.isError).toBeTruthy()
     }
+  })
+
+  it('tells what was tried before in a step that has something before it', async () => {
+    const door = await server.open({ mcpServer: () => toolServer(actions(), '1.0.0', explain, ['run', 'recordings']) })
+    doors.push(door)
+    expect((await callTool(door, TOOLS.runHistory)).text).toBe('tried before')
   })
 
   it('always has the run, and leaves out what it does not know', () => {

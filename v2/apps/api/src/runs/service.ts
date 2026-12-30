@@ -13,6 +13,7 @@ import {
   type MyRunListQuery,
   type NextAssignment,
   type NextAssignmentInput,
+  type RetryRunInputSchema,
   RunSchema,
   type Run,
   type RunDetail,
@@ -24,12 +25,13 @@ import {
   can,
 } from '@adlc/contracts'
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import type { z } from 'zod'
 import { recordAudit } from '../audit/record.js'
 import { assertCan, loadProjectAccess, type ProjectAccess } from '../auth/access.js'
 import { withContext } from '../context/steps.js'
 import type { Db } from '../db/client.js'
 import { runChanges, runEvaluations, runEvents, runs, runSteps, stories, storyTasks, workflows } from '../db/schema.js'
-import { forbidden, notFound } from '../errors.js'
+import { forbidden, HttpError, notFound } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
 import { orchestratorUnavailable, type OrchestratorClient } from '../orchestrator/client.js'
 import { auditEntry, listProjects, type Caller } from '../projects/service.js'
@@ -197,6 +199,42 @@ export async function startRun(deps: RunDeps, caller: Caller, key: string, input
   return accepted(deps, caller, access, runId, 'started', 'run.started', after)
 }
 
+/** Starts a new run from a step of an earlier one. Whoever may start a run on the story may do it. */
+export async function retryRun(
+  deps: RunDeps,
+  caller: Caller,
+  key: string,
+  runId: string,
+  input: z.output<typeof RetryRunInputSchema>,
+): Promise<Run> {
+  const { db } = deps
+  const access = await loadProjectAccess(db, caller.me, key)
+  const parent = await findRun(db, access, runId)
+  assertCan(access.actor, 'run.start', { ownerId: await ownerOf(db, parent) })
+  const { fromStepId, instruction, harness, model, workflow, clientId } = input
+  const newId = await required(deps).retryRun(caller.me.user.id, parent.id, {
+    stepId: fromStepId,
+    instruction: instruction ?? null,
+    harness: harness ?? null,
+    model: model ?? null,
+    workflow,
+    clientId: clientId ?? null,
+  })
+  // The instruction stays out, like the prompt of a run.
+  const after = { parentRunId: parent.id, fromStepId, workflow, harness: harness ?? null }
+  return accepted(deps, caller, access, newId, 'started', 'run.retried', after)
+}
+
+/** Whose work a run is: that of the assignee of the story, or without a story of the person who started it. */
+export async function ownerOf(
+  db: Db,
+  { storyId, userId }: Pick<typeof runs.$inferSelect, 'storyId' | 'userId'>,
+): Promise<string | null> {
+  if (storyId === null) return userId
+  const [story] = await db.select({ assigneeId: stories.assigneeId }).from(stories).where(eq(stories.id, storyId))
+  return story?.assigneeId ?? null
+}
+
 export async function claimRun(
   deps: RunDeps,
   caller: Caller,
@@ -209,7 +247,14 @@ export async function claimRun(
   // A run opens in the VS Code of the person who started it, if they may still start runs.
   if (run.userId !== caller.me.user.id) throw forbidden('This run was started by someone else.')
   assertCan(access.actor, 'run.start', { ownerId: run.userId })
-  await required(deps).runAction(caller.me.user.id, run.id, 'claim', input)
+  if (run.fromStepId !== null && !input.restored) {
+    throw new HttpError(
+      409,
+      'not_restored',
+      'This run starts at a step of an earlier one. Its files have to be restored first. Open it from the recording.',
+    )
+  }
+  await required(deps).runAction(caller.me.user.id, run.id, 'claim', { clientId: input.clientId })
   return accepted(deps, caller, access, run.id, 'claimed', 'run.claimed', { clientId: input.clientId })
 }
 

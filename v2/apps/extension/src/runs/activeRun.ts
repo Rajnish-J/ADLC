@@ -15,6 +15,7 @@ import type { GitFiles } from './git.js'
 import { harnessWith, type Harness } from './harnesses.js'
 import { ignoreRunsFolder, Materials, type CallPlatform } from './material.js'
 import { Recorder, type RecorderTimes } from './recorder.js'
+import { refOf } from './restore.js'
 import { explainToHarness, RunSession, type SessionHost, type SessionTimes } from './session.js'
 import { WiringProblem, type WiredHarness, type Wiring } from './wiring.js'
 
@@ -145,7 +146,7 @@ export class ActiveRun implements SessionHost {
         record: (event) => this.recorder.add(event),
       }),
       treeHash: async () => this.treeHash ?? (await git.stateIn(folder)).treeHash,
-      onStepStarted: async (stepId) => void (await within(this.changes.beginStep(stepId), FOLDER_WAIT_MS)),
+      onStepStarted: (stepId) => this.stepStarted(stepId),
       onStepEnded: (stepId) => this.stepEnded(stepId),
       activityOf: (harness) => (harness === 'claude-code' ? this.doors.get(harness)?.activity : undefined),
       onToolsChanged: (harness) => this.doors.get(harness)?.door.toolsChanged(),
@@ -234,6 +235,18 @@ export class ActiveRun implements SessionHost {
     if (this.closing) return
     const { isPaused, isExtended } = this.recorder
     this.deps.ui.showRecording({ name: this.info.name, isPaused, isExtended })
+  }
+
+  private async stepStarted(stepId: string): Promise<void> {
+    let isLate = false
+    const saving = this.changes.beginStep(stepId).then(async (isSaved) => {
+      if (!isSaved) return
+      // The harness may be at work already, so these may not be the files that the step began with.
+      if (isLate) await this.deps.git.forget([refOf(this.info.runId, stepId)])
+      else this.recorder.add({ type: 'files.saved', stepId })
+    })
+    await within(saving, FOLDER_WAIT_MS)
+    isLate = true
   }
 
   private async stepEnded(stepId: string): Promise<string[]> {

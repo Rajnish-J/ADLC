@@ -41,10 +41,10 @@ says how many seconds to wait. The web app passes both on.
 | `chat` | Person | 30 in 10 minutes | Messages to an assistant, and answers to its approval cards |
 | `sync` | Person | 10 in 10 minutes | Linking and syncing a repository |
 | `git` | Person | 60 in 10 minutes | Branches, commits, connecting GitHub, and the catalog sync of the extension |
-| `runs` | Person | 30 in 10 minutes | Starting a run |
+| `runs` | Person | 30 in 10 minutes | Starting a run, and trying again from a step |
 | `evidence` | Person | 60 in a minute | Batches of what a run did, up to 2 MB each |
 | `testRuns` | Person | 60 in 10 minutes | Reports of test runs, up to 2 MB each. A failed one is diagnosed |
-| `diagnosis` | Person | 30 in 10 minutes | Starting a debug session, and diagnosing again |
+| `diagnosis` | Person | 30 in 10 minutes | Starting a debug session, diagnosing again, and having a summary of a run written by AI |
 | `memory` | Person | 60 in a minute | Searching, adding and changing memory, and looking for failures with a like meaning |
 | `context` | Person | 60 in a minute | Searching the code, and making context packages |
 | All routes | Person | 600 in a minute | Everything under `/api/v1`, on top of the limits above |

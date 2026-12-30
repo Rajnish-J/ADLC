@@ -1,4 +1,6 @@
-import { runLinkFor, testsLinkFor } from '@adlc/contracts'
+import { existsSync } from 'node:fs'
+import { readFile, rm } from 'node:fs/promises'
+import { restoreLinkFor, runLinkFor, testsLinkFor } from '@adlc/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOLS } from '../mcp/tools.js'
 import { callTool, NEW_PROTOCOL, OLD_PROTOCOL, rpc } from '../testing/mcpClient.js'
@@ -243,6 +245,13 @@ describe('a link', () => {
     expect(here.platform.requests.slice(before).filter(({ path }) => path.includes('/runs/'))).toEqual([])
   })
 
+  it('that makes no sense restores nothing', async () => {
+    here.start()
+    await online()
+    await vscode.openLink('vscode://adlc.adlc-extension/restore?project=DEMO&run=1')
+    await here.says('does not lead to a step')
+  })
+
   it('runs the tests again, but only for the run of this window and after a yes', async () => {
     const run = requested()
     const tests = testsLinkFor('DEMO', run.run.id, 'Unit tests')
@@ -400,4 +409,111 @@ describe('when something is in the way', () => {
     expect(openPages()).toEqual([`https://adlc.example.com/projects/DEMO/workflow/runs/${uuid(1)}`])
     expect(ME.user.id).toBe(run.run.userId)
   })
+})
+
+describe('going back to a step', () => {
+  const [FIRST, RETRY] = [uuid(1), uuid(2)]
+  /** The folders that were opened in new windows. */
+  let opened: string[]
+  beforeEach(async () => {
+    opened = []
+    vscode.otherCommands.set('vscode.openFolder', ({ fsPath }: { fsPath: string }, options: unknown) => {
+      expect(options).toEqual({ forceNewWindow: true })
+      opened.push(fsPath)
+    })
+    here.folder.git('init', '--quiet')
+    here.folder.git('config', 'core.autocrlf', 'false')
+    await here.folder.write('a.ts', 'first\n')
+    here.folder.git('add', '--all')
+    here.folder.git('-c', 'user.name=Ada', '-c', 'user.email=a@example.com', 'commit', '--quiet', '-m', 'First')
+  })
+  afterEach(() => rm(`${here.folder.root}-adlc`, { recursive: true, force: true, maxRetries: 5 }))
+
+  /** A run whose agent broke the file after its step began. */
+  async function firstRun() {
+    const run = requested()
+    await here.folder.write('a.ts', 'good\n')
+    here.reply('Start DEMO-12', 'Start')
+    here.start()
+    const claude = await claudeDoor()
+    const plan = await callTool(claude, TOOLS.nextStep)
+    await here.folder.write('a.ts', 'broken\n')
+    await callTool(claude, TOOLS.submitPlan, { assignmentId: idIn(plan.text), plan: 'Plan' })
+    const work = await callTool(claude, TOOLS.nextStep)
+    await callTool(claude, TOOLS.completeStep, { assignmentId: idIn(work.text), error: 'It broke' })
+    await callTool(claude, TOOLS.nextStep)
+    await here.says('DEMO-12 failed')
+    await vi.waitFor(() => expect(here.context.savedState.has('adlc.activeRun')).toBe(false), 5_000)
+    return run
+  }
+  const retryOf = (stepId = 'step-1') =>
+    requested([{ harness: 'claude-code', toolGroups: ['run', 'recordings'] }], {
+      id: RETRY,
+      parentRunId: FIRST,
+      fromStepId: stepId,
+    })
+
+  it('saves the files, restores them after a yes, and starts the new run only there', async () => {
+    await firstRun()
+    const saved = here.platform.evidence.flatMap(({ items }) => items).filter(({ type }) => type === 'files.saved')
+    expect(saved).toMatchObject([{ stepId: 'step-1' }])
+
+    const link = restoreLinkFor('DEMO', FIRST, 'step-1')
+    await vscode.openLink(link)
+    expect(here.shown.at(-1)).toMatchObject([
+      'Restore "step-1" of DEMO-12?',
+      { modal: true, detail: expect.stringContaining('Your open folder stays as it is.') as string },
+      'Restore into a new folder',
+    ])
+    expect(opened).toEqual([])
+
+    const retry = retryOf()
+    here.opened.length = 0
+    const before = asks().length
+    here.reply('Restore "step-1"', 'Restore into a new folder')
+    await vscode.openLink(runLinkFor('DEMO', RETRY))
+    expect(opened).toHaveLength(1)
+    // This window has other files, so it does not take the run.
+    tellChanged(retry)
+    await quiet()
+    expect(asks()).toHaveLength(before)
+    expect(retry.run.status).toBe('requested')
+    expect(await here.folder.read('a.ts')).toBe('broken\n')
+
+    vscode.openRealFolder('restored', opened[0]!)
+    here.reply('Start DEMO-12', 'Start')
+    await here.restart()
+    await vi.waitFor(() => expect(here.opened).toHaveLength(1), 5_000)
+    expect(retry.run.status).toBe('running')
+    expect(await readFile(`${opened[0]!}/a.ts`, 'utf8')).toBe('good\n')
+    const { adlc } = (JSON.parse(await readFile(`${opened[0]!}/.mcp.json`, 'utf8')) as Settings).mcpServers
+    const door = { mcpUrl: adlc.url, token: adlc.headers.Authorization.replace('Bearer ', '') }
+    expect((await callTool(door, TOOLS.nextStep)).text).toContain(TOOLS.runHistory)
+    expect((await callTool(door, TOOLS.runHistory)).text).toBe('The payment test failed twice.')
+  }, 30_000)
+
+  it('says why when the files are not here', async () => {
+    await firstRun()
+    retryOf('step-9')
+    await vscode.openLink(runLinkFor('DEMO', RETRY))
+    await here.says('The files of this step are not here.')
+    expect(opened).toEqual([])
+  }, 20_000)
+
+  it('asks before it deletes an old folder, and only once', async () => {
+    await firstRun()
+    here.reply('Restore "step-1"', 'Restore into a new folder')
+    await vscode.openLink(restoreLinkFor('DEMO', FIRST, 'step-1'))
+    const [made] = here.context.savedState.get('adlc.restoredFolders') as { madeAt: string }[]
+    here.context.savedState.set('adlc.restoredFolders', [{ ...made, madeAt: '2026-01-01T00:00:00.000Z' }])
+    const asked = () => here.shown.filter(([message]) => message.includes('Delete it?'))
+
+    await here.restart()
+    await vi.waitFor(() => expect(asked()).toHaveLength(1), 5_000)
+    expect(existsSync(opened[0]!)).toBe(true)
+    here.reply('Delete it?', 'Delete')
+    await here.restart()
+    await vi.waitFor(() => expect(existsSync(opened[0]!)).toBe(false), 5_000)
+    await vi.waitFor(() => expect(here.context.savedState.get('adlc.restoredFolders')).toEqual([]))
+  }, 30_000)
 })

@@ -178,6 +178,7 @@ def test_an_agent_step_plans_waits_for_a_person_and_executes() -> None:
             "tokensOut": 12,
             "startedAt": "2026-01-01T00:00:00.000Z",
             "finishedAt": "2026-01-01T00:00:00.000Z",
+            "takenFromRunId": None,
         }
     ]
 

@@ -285,6 +285,9 @@ runs = Table(
     Column("started_at", DateTime(timezone=True)),
     Column("finished_at", DateTime(timezone=True)),
     _updated_at(),
+    _reference("parent_run_id", "runs.id", ondelete="SET NULL", nullable=True),
+    Column("from_step_id", Text),
+    Column("retry_instruction", Text),
 )
 
 run_steps = Table(
@@ -314,6 +317,7 @@ run_steps = Table(
     Column("tokens_out", Integer),
     Column("started_at", DateTime(timezone=True)),
     Column("finished_at", DateTime(timezone=True)),
+    Column("taken_from_run_id", postgresql.UUID(as_uuid=False)),
     PrimaryKeyConstraint("run_id", "step_id"),
 )
 

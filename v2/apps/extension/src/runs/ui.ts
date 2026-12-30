@@ -15,6 +15,9 @@ const REVIEW = 'Review in browser'
 const OPEN = 'Open in browser'
 const CONTINUE = 'Continue'
 const USE_FILES = 'Use step files'
+const RESTORE = 'Restore into a new folder'
+const DELETE = 'Delete'
+const KEEP = 'Keep'
 
 const ENDINGS: Partial<Record<RunStatus, string>> = {
   completed: 'is complete',
@@ -77,6 +80,36 @@ export function runUi(
           )
       return choice === START
     },
+    askToRestore: async ({ name, step, path, hasSubmodules, isRetry }) => {
+      const detail = [
+        `A new folder gets the files as they were when this step began, and opens in a new window:\n${path}`,
+        'Your open folder stays as it is.',
+        'Databases, services, installed packages and files that git ignores, such as .env, are not restored.',
+        ...(hasSubmodules
+          ? ['This repository has submodules. Their folders will be empty: git keeps only which commit they were at.']
+          : []),
+        ...(isRetry
+          ? ['The new run starts there after you say yes once more. The coding agent may do something else this time.']
+          : []),
+      ].join('\n\n')
+      const question = `Restore "${step}" of ${name}?`
+      return (await window.showInformationMessage(question, { modal: true, detail }, RESTORE)) === RESTORE
+    },
+    askToDelete: async ({ path, hasChanges }) => {
+      const answer = await window.showWarningMessage(
+        `${PLATFORM_NAME} made the folder ${path} more than 30 days ago to go back to a step. ` +
+          (hasChanges
+            ? 'Files in it changed since then. What is not committed would be lost. Delete it?'
+            : 'No file that git knows changed in it since then. Delete it?'),
+        DELETE,
+        KEEP,
+      )
+      return answer === undefined ? undefined : answer === DELETE
+    },
+    openFolder: async (path) =>
+      void (await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(path), {
+        forceNewWindow: true,
+      })),
     offerReview: (run, { kind }) =>
       void inBrowser(
         window.showInformationMessage(

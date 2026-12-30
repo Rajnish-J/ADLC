@@ -264,6 +264,16 @@ it('has one place for what Insights knows about the run', () => {
   expect(part).not.toContain('/environments')
 })
 
+it('leads to the recording, of the run and of each step', () => {
+  const [html, empty] = [view({ steps: [step()], events: [event()] }), view()]
+  const { runId, stepId } = step()
+  expect(html).toContain(`href="/projects/DEMO/recordings/${run().id}"`)
+  expect(html).toContain(`href="/projects/DEMO/recordings/${runId}?step=${stepId}"`)
+  expect(empty).not.toContain('Open the recording')
+  const again = view({ run: run({ parentRunId: 'r0' }), events: [event()] })
+  expect(again).toContain(`href="/projects/DEMO/recordings/compare?a=r0&amp;b=${run().id}"`)
+})
+
 const waiting = {
   run: run({ status: 'awaiting_approval', pendingApproval: pending }),
   steps: [step({ stepId: 'ask-3', nodeId: 'plan', kind: 'approval', status: 'running', finishedAt: null })],

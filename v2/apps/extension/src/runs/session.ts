@@ -29,7 +29,7 @@ import type { CallPlatform, Materials } from './material.js'
 
 export type SessionClient = Pick<
   PlatformClient,
-  'run' | 'nextAssignment' | 'submitAssignment' | 'searchMemory' | 'addMemory'
+  'run' | 'nextAssignment' | 'submitAssignment' | 'searchMemory' | 'addMemory' | 'runHistory'
 >
 
 /** What a session asks of VS Code. */
@@ -316,6 +316,16 @@ export class RunSession {
     return (await this.options.debug?.latestDiagnosis()) ?? null
   }
 
+  /** What was tried before, for a harness without tools. Null when there is nothing to tell. */
+  async historyFor({ toolGroups }: Pick<HarnessAssignment, 'toolGroups'>): Promise<string | null> {
+    return toolGroupsOf(toolGroups).includes('recordings') ? this.history() : null
+  }
+
+  private async history(): Promise<string> {
+    const { call, projectKey } = this.options
+    return (await call((client) => client.runHistory(projectKey, this.runId))).text
+  }
+
   /** What the tools of one harness do. */
   toolsFor(harness: string): ToolActions {
     const { projectKey, call, run } = this.options
@@ -335,6 +345,10 @@ export class RunSession {
       addMemory: async (note) => {
         await call((client) => client.addMemory(projectKey, memoryOf(note, run)))
         return 'The team will see it after it is checked, if that is needed.'
+      },
+      runHistory: () => {
+        this.heard(harness)
+        return this.history()
       },
       runTests: (input, signal) => this.tests(harness).runTests(input, signal),
       diagnoseFailure: (sessionId, signal) => this.tests(harness).diagnoseFailure(sessionId, signal),

@@ -28,6 +28,7 @@ import { platformRoutes } from './platform/routes.js'
 import { projectRoutes } from './projects/routes.js'
 import { FailureLimiter, limitUser } from './rateLimit.js'
 import type { RepoSyncRunner } from './repos/jobs.js'
+import { recordingRoutes } from './recordings/routes.js'
 import { repoRoutes } from './repos/routes.js'
 import { githubWebhookRoutes } from './repos/webhooks.js'
 import { runRoutes } from './runs/routes.js'
@@ -120,6 +121,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(memoryRoutes, { db: auth.db, bus, ai })
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
       v1.register(debugRoutes, { db: auth.db, bus, orchestrator, ai })
+      v1.register(recordingRoutes, { db: auth.db, ai })
       v1.register(contextRoutes, { db: auth.db, bus, ai, index: codeIndex ?? null })
       v1.register(harnessRoutes, { orchestrator })
       v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null })

@@ -43,6 +43,14 @@ export class OrchestratorClient {
     return runId.data
   }
 
+  /** POST /runs/:id/retry. Returns the id of the new run. */
+  async retryRun(userId: string, runId: string, body: object): Promise<string> {
+    const answer = await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/retry`, body)
+    const newId = RunSchema.shape.id.safeParse((answer as { runId?: unknown } | null | undefined)?.runId)
+    if (!newId.success) throw badAnswer()
+    return newId.data
+  }
+
   /** POST /runs/:id/claim, cancel or approval. */
   async runAction(userId: string, runId: string, action: 'claim' | 'cancel' | 'approval', body: object): Promise<void> {
     await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/${action}`, body)

@@ -20,6 +20,7 @@ import { WorkflowCanvas } from '../../../../../../../components/workflow/Workflo
 import { duration, minute, words } from '../../../../../../../lib/format.ts'
 import { contextHref } from '../../../context/context.ts'
 import { INSIGHTS } from '../../../insights.ts'
+import { compareHref, recordingHref } from '../../../recordings/recordings.ts'
 import { Part } from '../../../stories/[number]/Part.tsx'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { LongText } from './LongText.tsx'
@@ -37,6 +38,8 @@ interface RunViewProps {
   debugSessions: DebugSessionSummary[]
 }
 
+const LINK = 'underline underline-offset-4 hover:no-underline'
+
 const nameOf = (step: RunStep) => step.label || step.nodeId
 
 export function RunView({ projectKey, actor, detail, story, members, debugSessions }: RunViewProps) {
@@ -53,6 +56,21 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
           <h2 className="text-xl font-semibold tracking-tight break-words">{run.workflowName}</h2>
           <RunStatusBadge status={run.status} />
         </div>
+        {events.length > 0 && (
+          <p className="text-sm">
+            <Link href={recordingHref(projectKey, run.id)} className={LINK}>
+              Open the recording
+            </Link>
+            {run.parentRunId && (
+              <>
+                . It tried again from an earlier run.{' '}
+                <Link href={compareHref(projectKey, run.parentRunId, run.id)} className={LINK}>
+                  Compare the two
+                </Link>
+              </>
+            )}
+          </p>
+        )}
         {story && (
           <p className="text-sm break-words">
             <Link href={`/projects/${projectKey}/stories/${story.number}`} className="hover:underline">
@@ -288,6 +306,15 @@ function Step({ step, status, personOf, contexts, projectKey }: StepProps) {
       {changedFiles.length > 0 && (
         <LongText label={`Changed files (${changedFiles.length})`} text={changedFiles.join('\n')} />
       )}
+      <p className="text-xs text-muted-foreground">
+        <Link
+          href={recordingHref(projectKey, step.runId, { step: step.stepId })}
+          aria-label={`Open ${nameOf(step)} in the recording`}
+          className={LINK}
+        >
+          Open in the recording
+        </Link>
+      </p>
     </>
   )
 }

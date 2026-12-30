@@ -90,6 +90,18 @@ async function orchestrate({ method, path, headers, body }: Call): Promise<objec
   if (path.endsWith('/evidence')) {
     return method === 'DELETE' ? { deleted: true } : { added: (body.events as unknown[]).length }
   }
+  if (path.endsWith('/retry')) {
+    const parentRunId = path.split('/')[2]!
+    const [parent] = await api.db.select().from(runs).where(eq(runs.id, parentRunId))
+    const { id: _id, ...values } = parent!
+    void _id
+    const more = { parentRunId, fromStepId: body.stepId as string, status: 'requested' as const }
+    const [run] = await api.db
+      .insert(runs)
+      .values({ ...values, ...more, userId: headers['x-adlc-user-id'] as string })
+      .returning()
+    return { runId: run!.id }
+  }
   if (path.endsWith('/next')) return { status: 'handoff', harness: 'copilot' }
   const [, , runId, action] = path.split('/')
   const status: RunStatus =
@@ -231,6 +243,37 @@ it('takes a run through start, claim, approval and cancel, and records and annou
     { ...common, type: 'step.changed', action: 'approved', actorId: lead.id, stepId: 'plan-1' },
     { ...common, type: 'run.changed', action: 'cancelled', actorId: developer.id },
   ])
+})
+
+it('tries again from a step of an earlier run, in a folder with its files', async () => {
+  const parent = await addRun({ status: 'failed' })
+  const retry = (who: Person, input: object = {}) =>
+    who.call('POST', `${RUNS}/${parent.id}/retry`, { fromStepId: 'build-1', ...input })
+  // Whoever may start a run on the story may do it: here the assignee and a lead.
+  expect((await retry(viewer)).statusCode).toBe(403)
+  expect((await retry(other)).statusCode).toBe(403)
+  expect((await retry(outsider)).statusCode).toBe(404)
+  expect((await retry(lead, { fromStepId: undefined })).statusCode).toBe(400)
+  expect(calls).toEqual([])
+
+  const response = await retry(developer, { instruction: 'Keep hunter2', model: 'other', workflow: 'current' })
+  expect(response.statusCode).toBe(201)
+  const run = RunSchema.parse(response.json())
+  expect(run).toMatchObject({ parentRunId: parent.id, fromStepId: 'build-1', userId: developer.id })
+  expect(calls[0]).toMatchObject({
+    path: `/runs/${parent.id}/retry`,
+    body: { stepId: 'build-1', instruction: 'Keep hunter2', harness: null, model: 'other', workflow: 'current' },
+  })
+  const [entry] = await runActions()
+  expect(entry).toMatchObject({ action: 'run.retried', targetId: run.id, after: { parentRunId: parent.id } })
+  expect(JSON.stringify(entry)).not.toContain('hunter2')
+
+  const claim = (input: object) =>
+    developer.call('POST', `${RUNS}/${run.id}/claim`, { clientId: 'window-1234', ...input })
+  const early = await claim({})
+  expect([early.statusCode, code(early)]).toEqual([409, 'not_restored'])
+  expect((await claim({ restored: true })).statusCode).toBe(200)
+  expect(calls.at(-1)!.body).toEqual({ clientId: 'window-1234' })
 })
 
 it('records a rejection and keeps the prompt out of the audit log', async () => {

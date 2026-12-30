@@ -39,6 +39,17 @@ def first(old: str | None, new: str | None) -> str | None:
     return old or new
 
 
+class Retry(TypedDict):
+    """What a run takes over from the one before it. Only the start of the run writes it."""
+
+    from_step_id: str
+    instruction: str | None
+    """For the step it starts at."""
+    steps: dict[str, Step]
+    """The steps that are done already, by their id. The graph goes through them without doing them. Each has
+    `takenFromRunId`, and a gate has the `findings` it gave."""
+
+
 class RunState(TypedDict):
     variables: Annotated[dict[str, Any], merge]
     steps: Annotated[list[Step], merge_steps]
@@ -54,6 +65,8 @@ class RunState(TypedDict):
     """The joins that were reached in the step before this one. LangGraph clears it after every step."""
     held: Annotated[dict[str, bool], merge]
     """By join: whether it has to wait for an earlier one."""
+    retry: NotRequired[Retry | None]
+    """Set for a run that tries again from a step of another one."""
 
 
 def iso(at: datetime) -> str:
@@ -78,7 +91,7 @@ def working_time(state: RunState, now: datetime) -> timedelta:
 def over_budget(budget: RunBudget, state: RunState, now: datetime, *, new_step: bool) -> str | None:
     """Why the run may not go on, if it may not. Branches that start together are checked together, so a run can go
     over its steps by the number of its parallel branches."""
-    if new_step and len(state["steps"]) >= budget.max_steps:
+    if new_step and sum(not is_taken_over(step) for step in state["steps"]) >= budget.max_steps:
         return f"The run stopped after {budget.max_steps} steps, the most it may take. Look for a loop without an exit."
     if working_time(state, now) > timedelta(milliseconds=budget.timeout_ms):
         return f"The run stopped because it worked for longer than {budget.timeout_ms / 1000:g} seconds."
@@ -87,9 +100,16 @@ def over_budget(budget: RunBudget, state: RunState, now: datetime, *, new_step: 
     return None
 
 
-def initial_state(task: str, now: datetime, variables: Mapping[str, Any] | None = None) -> RunState:
+def is_taken_over(step: Step) -> bool:
+    """Whether an earlier run did the step."""
+    return step.get("takenFromRunId") is not None
+
+
+def initial_state(
+    task: str, now: datetime, variables: Mapping[str, Any] | None = None, retry: Retry | None = None
+) -> RunState:
     """The input of a new run. `task` is what the first agent gets to work on."""
-    return {
+    state: RunState = {
         "variables": {**(variables or {}), LAST_OUTPUT: task},
         "steps": [],
         "failure": None,
@@ -99,3 +119,6 @@ def initial_state(task: str, now: datetime, variables: Mapping[str, Any] | None 
         "pauses": [],
         "held": {},
     }
+    if retry:
+        state["retry"] = retry
+    return state

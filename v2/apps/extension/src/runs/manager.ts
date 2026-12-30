@@ -9,6 +9,18 @@ import { labelOf } from './harnesses.js'
 import { gitFolder } from './changes.js'
 import { runFolder } from './material.js'
 import { Recorder } from './recorder.js'
+import {
+  deleteFolder,
+  findSaved,
+  forgetOld,
+  isRestored,
+  MadeFolderSchema,
+  oldFolders,
+  restoreStep,
+  useRestored,
+  type OldFolder,
+  type StepRef,
+} from './restore.js'
 import { ENDED } from './session.js'
 import type { HarnessWindow } from './window.js'
 
@@ -17,6 +29,8 @@ const ACTIVE_KEY = 'adlc.activeRun'
 export const WINDOW_KEY = 'adlc.window'
 /** The runs whose files are still in the folder. */
 const FOLDERS_KEY = 'adlc.runFolders'
+/** The folders that were made here to go back to a step. */
+const MADE_KEY = 'adlc.restoredFolders'
 /** How long the rest of a run that ended meanwhile may take. */
 const REST_MS = 30_000
 
@@ -26,7 +40,9 @@ const StoredRunSchema = z.object({
   name: z.string(),
 })
 const LinkSchema = StoredRunSchema.pick({ projectKey: true, runId: true })
+const RestoreLinkSchema = LinkSchema.extend({ stepId: z.string().min(1).max(200) })
 const FoldersSchema = z.array(z.uuid())
+const MadeFoldersSchema = z.array(MadeFolderSchema)
 
 export interface RunRequest extends ActiveRunInfo {
   /** The title of the story. */
@@ -36,7 +52,24 @@ export interface RunRequest extends ActiveRunInfo {
   harnesses: string
 }
 
+/** What the person is asked before the files of a step go into a new folder. */
+export interface RestoreRequest {
+  /** The story, or the workflow of a run without one. */
+  name: string
+  step: string
+  /** The new folder. */
+  path: string
+  hasSubmodules: boolean
+  /** A new run waits to start there. */
+  isRetry: boolean
+}
+
 export interface ManagerUi extends RunUi {
+  askToRestore(request: RestoreRequest): Promise<boolean>
+  /** Undefined when the person did not say. */
+  askToDelete(folder: Pick<OldFolder, 'hasChanges'> & { path: string }): Promise<boolean | undefined>
+  /** Opens a folder in a new window. */
+  openFolder(path: string): Promise<void>
   /** @param isUrgent The person came here for this run, so nothing else matters now. */
   askToStart(request: RunRequest, isUrgent: boolean): Promise<boolean>
 }
@@ -68,6 +101,10 @@ function harnessesOf({ specSnapshot, harness }: Run): string {
   const labels = [...new Set(ids.length > 0 ? ids : [harness])].flatMap((id) => (id ? [labelOf(id)] : []))
   return labels.join(' and ')
 }
+
+/** The step of an earlier run that a run starts at. Null for one that starts at the beginning. */
+const startOf = ({ parentRunId, fromStepId }: Run): StepRef | null =>
+  parentRunId !== null && fromStepId !== null ? { runId: parentRunId, stepId: fromStepId } : null
 
 export class RunManager {
   private active: ActiveRun | null = null
@@ -172,11 +209,76 @@ export class RunManager {
       if (run.status !== 'requested' && run.status !== 'queued') {
         throw new NotHere('This run does not wait for VS Code any more. Start a new one.')
       }
+      const from = startOf(run)
+      const { folder } = this.checkFree()
+      // It starts in the window that opens then.
+      if (from && !(await isRestored(folder, from, run.id))) return this.restore(link.projectKey, from, true)
       const story = await this.storyOf(link)
       this.asked.add(run.id)
       const found = { run, projectKey: link.projectKey, story }
       if (await this.deps.ui.askToStart(this.requestOf(found), true)) await this.claim(run, found)
     })
+  }
+
+  /** Puts the files of a step into a new folder, from a link. The person is asked first. */
+  async openRestoreLink(projectKey: string | null, runId: string | null, stepId: string | null): Promise<void> {
+    const link = RestoreLinkSchema.safeParse({ projectKey, runId, stepId }).data
+    if (!link) return this.deps.ui.warn('This link does not lead to a step of a run.')
+    await this.tell(() => this.restore(link.projectKey, link, false))
+  }
+
+  private async restore(projectKey: string, step: StepRef, isRetry: boolean): Promise<void> {
+    this.signedIn()
+    const { ui, call, memento } = this.deps
+    const git = this.deps.place()?.git
+    if (!git) throw new NotHere('Open the folder where the run worked, and use the link again.')
+    // The platform says whether this person may see the run.
+    const { run, steps } = await call((client) => client.run(projectKey, step.runId))
+    const saved = await findSaved(git, step)
+    if (!saved) {
+      throw new NotHere(
+        'The files of this step are not here. They are only on the computer where the run worked, in its repository, ' +
+          'and for 30 days. Open that folder and use the link again, or start a new run from the beginning.',
+      )
+    }
+    const story = await this.storyOf(step)
+    const request: RestoreRequest = {
+      name: nameOf(story?.key ?? run.workflowName),
+      step: steps.find(({ stepId }) => stepId === step.stepId)?.label ?? step.stepId,
+      path: saved.path,
+      hasSubmodules: saved.hasSubmodules,
+      isRetry,
+    }
+    if (!(await ui.askToRestore(request))) return
+    const done = await restoreStep(git, { runId: step.runId, stepId: step.stepId }, saved)
+    if (!done) throw new NotHere(`Git could not make the folder ${saved.path}. Nothing was changed.`)
+    await memento.update(MADE_KEY, [...this.madeFolders(), done.made])
+    await ui.openFolder(done.open)
+  }
+
+  private madeFolders() {
+    return MadeFoldersSchema.safeParse(this.deps.memento.get(MADE_KEY)).data ?? []
+  }
+
+  /** What was kept to go back to a step is not needed for ever. A folder is only deleted after a yes. */
+  private async cleanUp({ git }: Pick<ActiveRunDeps, 'git'>): Promise<void> {
+    await forgetOld(git)
+    const made = this.madeFolders()
+    if (made.length === 0) return
+    const { old, recent } = await oldFolders(git, made)
+    const { ui, memento } = this.deps
+    await memento.update(MADE_KEY, [...recent, ...old.map((folder) => folder.made)])
+    for (const { made: folder, hasChanges } of old) {
+      const answer = await ui.askToDelete({ path: folder.path, hasChanges })
+      if (answer === undefined) continue
+      if (answer && !(await deleteFolder(git, folder))) {
+        ui.warn(`${folder.path} could not be deleted. Is it still open in another window?`)
+        continue
+      }
+      // The list can have a new one by now.
+      const left = this.madeFolders().filter(({ path }) => path !== folder.path)
+      await memento.update(MADE_KEY, left)
+    }
   }
 
   /** Starts a run in this window. */
@@ -233,9 +335,18 @@ export class RunManager {
     const state = this.deps.state()
     if (state.status !== 'connected' || this.active || this.isDisposed || !this.deps.place()) return null
     const { runs } = await this.deps.call((client) => client.myRuns())
+    const { folder } = this.checkFree()
+    const candidates = await Promise.all(
+      runs.map(async (found) => {
+        const from = startOf(found.run)
+        // One that tries again needs the files of its step. Its link makes a folder with them.
+        return { ...found, isPossible: !from || (await isRestored(folder, from, found.run.id)) }
+      }),
+    )
     return (
-      runs.find(
-        ({ run }) =>
+      candidates.find(
+        ({ run, isPossible }) =>
+          isPossible &&
           (run.status === 'requested' || run.status === 'queued') &&
           run.driver === 'orchestrator' &&
           run.userId === state.me.user.id &&
@@ -264,16 +375,22 @@ export class RunManager {
   }
 
   private async claim(
-    { id }: Run,
+    requested: Run,
     { projectKey, story }: Pick<FoundRun, 'projectKey' | 'story'>,
     name?: string,
   ): Promise<void> {
+    const { id } = requested
     // Again: a question can stay open for long.
     this.signedIn()
-    this.checkFree()
+    const { folder } = this.checkFree()
     const { window, call } = this.deps
     await window.beat()
-    const run = await call((client) => client.claimRun(projectKey, id, window.id))
+    const from = startOf(requested)
+    if (from && !(await isRestored(folder, from, id))) {
+      throw new NotHere('This folder does not have the files of the step any more. Use the link of the run again.')
+    }
+    const run = await call((client) => client.claimRun(projectKey, id, window.id, from !== null))
+    if (from) await useRestored(folder, id)
     await this.begin(run, { projectKey, runId: id, name: nameOf(name ?? story?.key ?? run.workflowName) }, false)
   }
 
@@ -318,6 +435,7 @@ export class RunManager {
       }
     }
     this.isResumed = true
+    void this.cleanUp(place).catch(() => {})
   }
 
   /** Sends what was recorded of a run that ended while this window was closed. */

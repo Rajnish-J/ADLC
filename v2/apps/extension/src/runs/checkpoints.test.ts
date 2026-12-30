@@ -45,6 +45,7 @@ function setUp(steps: FakeStep[], lateMs = 60_000) {
       if (problem.memory) throw problem.memory
       return { results: found } as unknown as MemorySearch
     },
+    runHistory: async () => ({ text: '# Tried before' }),
   }
   const nothing = () => {}
   const session = new RunSession({
@@ -106,6 +107,14 @@ it('puts what the team knows next to the step', async () => {
   await nextSays(path)
   expect(await folder.read(path)).toBe('## Cache\n\ndecision, project memory\n\nUse it.\n')
   expect(searched).toEqual(['Fix the login.'])
+})
+
+it('puts what was tried before next to the step, when there is something', async () => {
+  const { files, nextSays } = setUp([{ harness: 'cline', toolGroups: ['run', 'recordings'] }])
+  void files.run()
+  const path = `${RUN}/${uuid(100)}/history.md`
+  await nextSays(path)
+  expect(await folder.read(path)).toBe('# Tried before\n')
 })
 
 it('puts the cause of failed tests next to the step, when the step needs it', async () => {

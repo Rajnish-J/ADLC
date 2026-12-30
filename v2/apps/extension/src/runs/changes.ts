@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { WorkFolder } from './folder.js'
 import type { GitFiles } from './git.js'
 import { ignoreRunsFolder, runFolder } from './material.js'
+import { refOf } from './restore.js'
 
 const HashSchema = z.string().regex(/^[0-9a-f]{40,64}$/)
 /** What the folder was like at some moments of the run. Each is the hash of all its files. */
@@ -50,14 +51,20 @@ export class ChangeTracker {
     return this.inTurn(async () => void (await this.known()), undefined)
   }
 
-  /** Keeps what the folder is like when a step begins. A step that is given again began before. */
-  beginStep(stepId: string): Promise<void> {
+  /**
+   * Keeps what the folder is like when a step begins. A step that is given again began before.
+   * True when its files were saved as well, so that they can be restored later.
+   */
+  beginStep(stepId: string): Promise<boolean> {
     return this.inTurn(async () => {
       const base = await this.known()
-      if (!base || Object.hasOwn(base.steps, stepId)) return
+      if (!base || Object.hasOwn(base.steps, stepId)) return false
       const now = await this.now()
-      if (now) await this.keep({ ...base, latest: now, steps: { ...base.steps, [stepId]: now } })
-    }, undefined)
+      if (!now) return false
+      await this.keep({ ...base, latest: now, steps: { ...base.steps, [stepId]: now } })
+      const state = { treeHash: now, message: `Files at the start of ${stepId} of the ADLC run ${this.runId}` }
+      return this.git.save(await this.scratch(), refOf(this.runId, stepId), state)
+    }, false)
   }
 
   /** What changed up to now. Null when git does not know. */

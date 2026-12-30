@@ -198,7 +198,7 @@ describe('a session', () => {
       'Solved',
       'Dismiss',
       `href="/projects/DEMO/workflow/runs/${RUN}"`,
-      `href="/projects/DEMO/recordings?run=${RUN}"`,
+      `href="/projects/DEMO/recordings/${RUN}"`,
       'vscode://adlc.adlc-extension/tests?project=DEMO',
       'It did not answer',
       'This failure is new in this project.',
@@ -207,6 +207,15 @@ describe('a session', () => {
       expect(html).toContain(text)
     }
     expect(html).not.toContain('<b>timeout')
+  })
+
+  it('opens the recording at the test that failed', () => {
+    const timeline = [
+      ...DIAGNOSIS.timeline,
+      { number: 3, source: 'test' as const, at: TIME, text: 'pays failed', seq: 41 },
+    ]
+    const html = page(detailWith({ diagnoses: [{ ...DIAGNOSIS, timeline }] }))
+    expect(html).toContain(`href="/projects/DEMO/recordings/${RUN}?at=41"`)
   })
 
   it('names the source of a line once', () => {

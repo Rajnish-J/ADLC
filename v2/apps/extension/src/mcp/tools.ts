@@ -26,6 +26,7 @@ export const TOOLS = {
   getContext: 'adlc_get_context',
   findCode: 'adlc_find_code',
   getDependencies: 'adlc_get_dependencies',
+  runHistory: 'adlc_get_run_history',
 } as const
 
 /** What the platform takes for a plan or an output. */
@@ -89,6 +90,8 @@ export interface ToolActions extends Omit<DebugActions, 'latestDiagnosis'>, Cont
   completeStep(step: CompletedStep): Promise<string>
   searchMemory(query: string, limit: number): Promise<string>
   addMemory(note: MemoryNote): Promise<string>
+  /** What was tried before on the story of the run, and in its earlier steps. */
+  runHistory(): Promise<string>
 }
 
 /** The groups of a step. Those this version does not know are left out, and `run` is always there. */
@@ -284,11 +287,27 @@ const addContextTools: AddGroup = (server, actions, answer) => {
   )
 }
 
+const addRecordingTools: AddGroup = (server, actions, answer) => {
+  server.registerTool(
+    TOOLS.runHistory,
+    {
+      title: 'Get run history',
+      description:
+        'Tells what was tried before on this story: which steps and tests failed, what was changed and what the agents ' +
+        'said about it. Call it before you plan, so that a mistake is not made twice.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    () => answer(actions.runHistory()),
+  )
+}
+
 const GROUPS: Record<ToolGroup, AddGroup> = {
   run: addRunTools,
   memory: addMemoryTools,
   debug: addDebugTools,
   context: addContextTools,
+  recordings: addRecordingTools,
 }
 
 /** @param explain The text for a harness about something that went wrong. */

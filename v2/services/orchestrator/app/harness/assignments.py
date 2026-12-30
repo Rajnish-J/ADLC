@@ -59,7 +59,7 @@ class HarnessHooks:
                     "skills": list(request.skills),
                     "task": request.task,
                     "approvedPlan": request.approved_plan,
-                    **await _tool_groups(connection, run["project_id"], request.phase),
+                    **await _tool_groups(connection, run, request),
                     **({"findings": request.findings} if request.findings else {}),
                     **_context(request),
                 },
@@ -87,11 +87,34 @@ def _context(request: StepRequest) -> dict[str, Any]:
     return {"context": {"purpose": purpose, "budget": None if request.context == "auto" else request.context}}
 
 
-async def _tool_groups(connection: AsyncConnection, project_id: str, phase: str) -> dict[str, list[str]]:
-    """The step gets the tools for tests when the project says how it is tested. Otherwise the default ones do."""
-    query = select(projects.c.settings).where(projects.c.id == project_id)
+async def _tool_groups(connection: AsyncConnection, run: RowMapping, request: StepRequest) -> dict[str, list[str]]:
+    """The step gets the tools for tests when the project says how it is tested, and the one for recordings when there
+    was an attempt before it. Otherwise the default ones do."""
+    query = select(projects.c.settings).where(projects.c.id == run["project_id"])
     has_tests = bool(command_names((await connection.execute(query)).scalar_one_or_none()))
-    return {"toolGroups": ["run", "memory", "debug"]} if has_tests and phase == "execute" else {}
+    more = ["debug"] if has_tests and request.phase == "execute" else []
+    if await _was_tried(connection, run, request):
+        more.append("recordings")
+    return {"toolGroups": ["run", "memory", *more]} if more else {}
+
+
+async def _was_tried(connection: AsyncConnection, run: RowMapping, request: StepRequest) -> bool:
+    """Whether this step ran before in the run, or another run worked on the same story."""
+    if run["parent_run_id"] is not None:
+        return True
+    again = select(run_steps.c.step_id).where(
+        run_steps.c.run_id == run["id"],
+        run_steps.c.node_id == request.node_id,
+        run_steps.c.step_id != request.step_id,
+    )
+    if (await connection.execute(again.limit(1))).first() is not None:
+        return True
+    if run["story_id"] is None:
+        return False
+    earlier = select(runs.c.id).where(
+        runs.c.story_id == run["story_id"], runs.c.id != run["id"], runs.c.started_at.is_not(None)
+    )
+    return (await connection.execute(earlier.limit(1))).first() is not None
 
 
 async def _claimed_run(connection: AsyncConnection, user_id: str, run_id: str, client_id: str) -> RowMapping:

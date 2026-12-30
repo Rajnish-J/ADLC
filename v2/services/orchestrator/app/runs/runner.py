@@ -27,6 +27,7 @@ from app.harness.assignments import HarnessHooks
 from app.harness.windows import require_allowed, require_harnesses, required_harnesses
 from app.runs.checkpoints import Locks
 from app.runs.notify import Notifier
+from app.runs.retry import RetryRequest, find_start, taken_over, workflow_for
 from app.runs.store import (
     ACTIVE,
     ENDED,
@@ -149,35 +150,72 @@ class Runner:
                 await self._check_story(connection, request)
             elif request.task_id is not None:
                 raise not_found("There is no such task.")
-            enabled = (
-                select(agents.c.slug)
-                .join(project_agents, project_agents.c.agent_id == agents.c.id)
-                .where(project_agents.c.project_id == request.project_id, project_agents.c.enabled)
+            return await self._create(
+                connection,
+                user_id,
+                request,
+                {
+                    "workflow_id": workflow["id"],
+                    "workflow_version": workflow["version"],
+                    "workflow_name": workflow["name"],
+                    "spec_snapshot": workflow["spec"],
+                },
             )
-            _check_workflow(workflow["spec"], set((await connection.execute(enabled)).scalars()))
-            required = required_harnesses(parse_spec(workflow["spec"]), request.harness)
-            await require_allowed(connection, request.project_id, required)
-            await require_harnesses(connection, user_id, request.client_id, required)
-            values = {
-                "project_id": request.project_id,
-                "story_id": request.story_id,
-                "task_id": request.task_id,
-                "workflow_id": workflow["id"],
-                "workflow_version": workflow["version"],
-                "workflow_name": workflow["name"],
-                "spec_snapshot": workflow["spec"],
-                "driver": "orchestrator",
-                "origin": "web",
-                "status": "requested",
-                "user_id": user_id,
-                "harness": request.harness,
-                "model": request.model,
-                "client_id": request.client_id,
-                "prompt": request.prompt,
+
+    async def retry(self, user_id: str, retry: RetryRequest) -> str:
+        """Creates a run that starts at a step of an earlier one, for the same work. Gives its id."""
+        async with self.engine.begin() as connection:
+            parent, step = await find_start(connection, retry)
+            workflow = await workflow_for(connection, parent, step, retry.workflow)
+            request = RunRequest(
+                project_id=str(parent["project_id"]),
+                workflow_id=str(parent["workflow_id"]),
+                harness=retry.harness or parent["harness"] or DEFAULT_HARNESS,
+                story_id=str(parent["story_id"]) if parent["story_id"] else None,
+                task_id=str(parent["task_id"]) if parent["task_id"] else None,
+                prompt=parent["prompt"],
+                model=retry.model or parent["model"],
+                client_id=retry.client_id,
+            )
+            if request.story_id is not None:
+                await self._check_story(connection, request)
+            link = {
+                "parent_run_id": retry.run_id,
+                "from_step_id": retry.step_id,
+                "retry_instruction": retry.instruction,
             }
-            run_id: str = (await connection.execute(insert(runs).values(values).returning(runs.c.id))).scalar_one()
-            data = {"runId": run_id, "workflowName": workflow["name"]}
-            await add_activity(connection, request.story_id, "run_started", user_id, data)
+            return await self._create(connection, user_id, request, {**workflow, **link})
+
+    @staticmethod
+    async def _create(connection: Any, user_id: str, request: RunRequest, about: dict[str, Any]) -> str:
+        """Adds the run once its workflow can run in the project. `about` has the columns of its workflow."""
+        enabled = (
+            select(agents.c.slug)
+            .join(project_agents, project_agents.c.agent_id == agents.c.id)
+            .where(project_agents.c.project_id == request.project_id, project_agents.c.enabled)
+        )
+        spec = about["spec_snapshot"]
+        _check_workflow(spec, set((await connection.execute(enabled)).scalars()))
+        required = required_harnesses(parse_spec(spec), request.harness)
+        await require_allowed(connection, request.project_id, required)
+        await require_harnesses(connection, user_id, request.client_id, required)
+        values = {
+            "project_id": request.project_id,
+            "story_id": request.story_id,
+            "task_id": request.task_id,
+            "driver": "orchestrator",
+            "origin": "web",
+            "status": "requested",
+            "user_id": user_id,
+            "harness": request.harness,
+            "model": request.model,
+            "client_id": request.client_id,
+            "prompt": request.prompt,
+            **about,
+        }
+        run_id: str = (await connection.execute(insert(runs).values(values).returning(runs.c.id))).scalar_one()
+        data = {"runId": run_id, "workflowName": about["workflow_name"]}
+        await add_activity(connection, request.story_id, "run_started", user_id, data)
         return run_id
 
     @staticmethod
@@ -223,15 +261,16 @@ class Runner:
                     raise _no_run()
                 if is_repeat(run):
                     return None
-                stale = await is_stale(connection, run["created_at"])
+                stale = await is_stale(connection, run)
                 changes = await end_run(connection, run_id, End("expired", EXPIRED)) if stale else None
                 if not stale:
                     harness = run["harness"] or DEFAULT_HARNESS
                     required = required_harnesses(parse_spec(run["spec_snapshot"]), harness)
                     await require_allowed(connection, run["project_id"], required)
                     await require_harnesses(connection, run["user_id"], client_id, required)
-                    graph = self._graph(run)
-                    given = initial_state(await describe_task(connection, run_id), datetime.now(UTC))
+                    retry = await taken_over(connection, run)
+                    graph = self._graph(run, len(retry["steps"]) if retry else 0)
+                    given = initial_state(await describe_task(connection, run_id), datetime.now(UTC), retry=retry)
                     await connection.execute(
                         update(runs)
                         .where(runs.c.id == run_id)
@@ -450,12 +489,13 @@ class Runner:
             raise _no_run()
         return run
 
-    def _graph(self, run: RowMapping) -> CompiledWorkflow:
+    def _graph(self, run: RowMapping, taken_over: int = 0) -> CompiledWorkflow:
         return compile_workflow(
             parse_spec(run["spec_snapshot"]),
             self.hooks(run["id"]),
             self.saver,
             default_harness=run["harness"] or DEFAULT_HARNESS,
+            taken_over=taken_over,
         )
 
     async def _answer(self, run: RowMapping, answer: dict[str, Any], **wanted: str) -> Drive:
