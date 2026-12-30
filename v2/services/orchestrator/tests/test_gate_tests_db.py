@@ -4,7 +4,7 @@ import asyncio
 from datetime import datetime
 from typing import Any
 
-from live_runs import Project, process, project_in
+from live_runs import CHECKS, Project, process, project_in
 from sqlalchemy import select
 from test_diagnosis_db import diagnosing, report_of, rows
 from test_harness_db import hand_in, service, take
@@ -49,7 +49,13 @@ async def report(project: Project, diagnoser: Diagnoser, run_id: str, tree: str,
 async def work(project: Project, runner: Runner, run_id: str, tree: str | None) -> dict[str, Any]:
     """Takes a step and hands it in with the code as it is then."""
     step: dict[str, Any] = (await take(project, runner, run_id))["assignment"]
-    await hand_in(project, runner, run_id, step["id"], {"output": "Done", **({"treeHash": tree} if tree else {})})
+    await hand_in(
+        project,
+        runner,
+        run_id,
+        step["id"],
+        {"output": "Done", "checks": CHECKS, **({"treeHash": tree} if tree else {})},
+    )
     return step
 
 

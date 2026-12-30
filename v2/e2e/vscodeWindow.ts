@@ -2,12 +2,15 @@
 // extension. The web app cannot start runs, so the smoke path needs one.
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import type {
-  ContextPackageWithTexts,
-  HarnessAssignment,
-  NextAssignment,
-  RunDetail,
-  SubmitAssignmentInput,
+import {
+  POLICY_SCANS,
+  WINDOW_FEATURES,
+  type ContextPackageWithTexts,
+  type HarnessAssignment,
+  type NextAssignment,
+  type RunChecks,
+  type RunDetail,
+  type SubmitAssignmentInput,
 } from '@adlc/contracts'
 import { test as base, expect, type APIRequestContext } from '@playwright/test'
 import { PlatformClient } from '../apps/extension/src/platform/client.js'
@@ -17,6 +20,15 @@ const HARNESS = 'claude-code'
 /** Plan, approval and work of one agent, then the review of another. It has no quality gate, which would need an AI. */
 const WORKFLOW = 'Quick fix'
 const STEP_TIMEOUT_MS = 30_000
+
+/** What the extension tells for the rules of the project: which files changed, and that nothing was found in them. */
+const checksOf = (paths: readonly string[]): RunChecks => ({
+  files: paths.map((path) => ({ path, oldPath: null, digest: 'e2e' })),
+  fileCount: paths.length,
+  scans: POLICY_SCANS.map((scan) => ({ scan, problem: null, findings: [], count: 0 })),
+  actions: [],
+  commandsSeen: true,
+})
 
 interface FailedTest {
   name: string
@@ -39,7 +51,7 @@ export class VsCodeWindow {
 
   /** Starts a run on a story and claims it. Returns its id. */
   async start(storyNumber: number): Promise<string> {
-    await this.client.windowOpen(this.clientId, [HARNESS])
+    await this.client.windowOpen(this.clientId, [HARNESS], [...WINDOW_FEATURES])
     const { workflows } = await this.client.workflows(this.projectKey)
     const workflow = workflows.find(({ name }) => name === WORKFLOW)
     if (!workflow) throw new Error(`There is no workflow "${WORKFLOW}". Run npm run db:seed.`)
@@ -71,7 +83,8 @@ export class VsCodeWindow {
   }
 
   async submit(runId: string, { id }: HarnessAssignment, result: Omit<SubmitAssignmentInput, 'clientId'>) {
-    await this.client.submitAssignment(this.projectKey, runId, id, { clientId: this.clientId, ...result })
+    const checks = result.output === undefined ? {} : { checks: checksOf(result.changedFiles ?? []) }
+    await this.client.submitAssignment(this.projectKey, runId, id, { clientId: this.clientId, ...checks, ...result })
   }
 
   /** What the step gets as its context. */

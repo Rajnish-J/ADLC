@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
-from live_runs import WINDOW, Project, process, project_in
+from live_runs import CHECKS, FEATURES, WINDOW, Project, process, project_in
 from sqlalchemy import text
 from workflow_specs import agent, in_a_row, node
 
@@ -23,7 +23,7 @@ NOBODY = "00000000-0000-4000-8000-000000000000"
 UNPINNED = in_a_row(agent("work"))
 PINNED = in_a_row(agent("design", harness="claude-code"), agent("build", harness="copilot"))
 PLANNED = in_a_row(agent("work", plan=True))
-DONE_WORK = {"output": "Built it", "tokensIn": 3, "tokensOut": 4}
+DONE_WORK = {"output": "Built it", "tokensIn": 3, "tokensOut": 4, "checks": CHECKS}
 
 
 @asynccontextmanager
@@ -40,9 +40,11 @@ async def refusal(action: Any) -> tuple[int, str]:
     return caught.value.status, caught.value.code
 
 
-async def open_window(project: Project, *harnesses: str, client_id: str = WINDOW) -> None:
+async def open_window(
+    project: Project, *harnesses: str, client_id: str = WINDOW, features: tuple[str, ...] = FEATURES
+) -> None:
     async with project.engine.begin() as connection:
-        await heartbeat(connection, project.user_id, client_id, harnesses)
+        await heartbeat(connection, project.user_id, client_id, harnesses, features)
 
 
 async def age_window(project: Project, age: str, client_id: str = WINDOW) -> None:
@@ -157,6 +159,24 @@ def test_the_window_that_claims_must_have_every_harness(database: str) -> None:
             run = await project.run(run_id)
             assert (run["status"], run["client_id"]) == ("requested", None)
             await runner.claim(run_id, WINDOW)
+            await runner.idle()
+
+    asyncio.run(scenario())
+
+
+def test_a_run_needs_a_window_that_can_check_the_rules(database: str) -> None:
+    async def scenario() -> None:
+        async with project_in(database) as project, service(database) as runner:
+            await open_window(project, "claude-code", features=())
+            assert await refusal(project.request(runner, UNPINNED)) == (409, "extension_outdated")
+            await open_window(project, "claude-code", features=("checks",))
+            assert await refusal(project.request(runner, UNPINNED)) == (409, "no_git")
+
+            await open_window(project, "claude-code", client_id=OTHER_WINDOW)
+            run_id = await project.request(runner, UNPINNED)
+            assert await refusal(runner.claim(run_id, WINDOW)) == (409, "no_git")
+            assert (await project.run(run_id))["status"] == "requested"
+            await runner.claim(run_id, OTHER_WINDOW)
             await runner.idle()
 
     asyncio.run(scenario())

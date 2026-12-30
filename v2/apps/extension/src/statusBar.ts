@@ -62,7 +62,9 @@ export function showState(item: vscode.StatusBarItem, state: ConnectionState): v
   item.show()
 }
 
-const STILL_SENT = 'Results of steps and tests, with the files that the agent names, are still sent.'
+const STILL_SENT =
+  'Results of steps and tests are still sent, and for the rules of the project also the names of changed files and ' +
+  'where a secret was found.'
 
 export function recordingContent({ name, isPaused, isExtended }: Recording): Omit<StatusBarContent, 'command'> {
   if (isPaused) {

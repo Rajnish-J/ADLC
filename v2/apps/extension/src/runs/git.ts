@@ -16,6 +16,8 @@ const TIMEOUT_MS = 10_000
 const STATE_TIMEOUT_MS = 30_000
 /** What a command may print. The changes of a large step are longer than the default of 1 MB. */
 const OUTPUT_MAX_BYTES = 32 * 1024 * 1024
+/** The names of all files of a very large repository. */
+const LIST_MAX_BYTES = 256 * 1024 * 1024
 const MESSAGE_MAX = 1_000
 /** Puts all files of a repository into a new folder. */
 const RESTORE_TIMEOUT_MS = 120_000
@@ -29,6 +31,12 @@ const SAVED_BY = Object.fromEntries(
 
 /** Never a program that the person set up for showing changes. */
 const DIFF = ['diff-tree', '-r', '-M', '--relative', '--no-ext-diff', '--no-textconv', '--no-color']
+
+/** The same for the whole repository, wherever the open folder is in it. */
+const WHOLE_DIFF = [
+  ...['-c', 'core.quotePath=false', '-c', 'diff.relative=false'],
+  ...DIFF.filter((option) => option !== '--relative'),
+]
 
 const STATUSES: Record<string, ChangedFile['status']> = {
   A: 'added',
@@ -44,6 +52,26 @@ export interface CodeState {
   commitSha: string | null
   /** The same for the same content of all files, those that are not committed included. Without what git ignores. */
   treeHash: string | null
+}
+
+/** A file that differs between two states, anywhere in the repository. */
+export interface RepositoryChange {
+  /** From the root of the repository. */
+  path: string
+  /** The earlier path of a renamed file. */
+  oldPath: string | null
+  /** Stands for the content and the kind of the file. Null for one that is gone. */
+  content: string | null
+  /** Git does not take it for text. */
+  isBinary: boolean
+}
+
+/** The lines that a state has more than another one. */
+export interface AddedText {
+  /** From the root of the repository. */
+  path: string
+  /** Lines that follow one another, with the number of the first one. */
+  parts: { line: number; text: string }[]
 }
 
 /** Where the folder is in the history. */
@@ -105,13 +133,74 @@ export class GitFiles {
     const commitSha = head.code === 0 ? head.output : null
     const own = await this.apart(scratch)
     if (!own) return { commitSha, treeHash: null }
-    const { index, env } = own
-    await mkdir(env.GIT_OBJECT_DIRECTORY, { recursive: true })
+    await mkdir(own.env.GIT_OBJECT_DIRECTORY, { recursive: true })
+    return { commitSha, treeHash: await this.treeWith(own.index, own.env) }
+  }
+
+  /** The hash of all files as they are now, with an index of its own. Null when git cannot say it. */
+  private async treeWith(index: string, env: Record<string, string> & { GIT_INDEX_FILE: string }) {
     // With what git knows already, only files that changed are read. A new repository has no index.
     await copyFile(index, env.GIT_INDEX_FILE).catch(() => {})
+    if (!(await this.showAll(env))) return null
     const added = await this.runWith(env, STATE_TIMEOUT_MS, 'add', '--all', '--', ':/')
     const tree = added.code === 0 ? await this.runWith(env, STATE_TIMEOUT_MS, 'write-tree') : null
-    return { commitSha, treeHash: tree?.code === 0 ? tree.output : null }
+    return tree?.code === 0 ? tree.output : null
+  }
+
+  /**
+   * Makes git look at files that it was told not to look at. A change of one would not be seen otherwise. With a sparse
+   * checkout, git itself knows which files are only left out.
+   */
+  private async showAll(env: Record<string, string>): Promise<boolean> {
+    const [files, sparse] = await Promise.all([
+      this.start(env, { timeout: STATE_TIMEOUT_MS, maxBytes: LIST_MAX_BYTES }, 'ls-files', '-v', '-z', '--', ':/'),
+      this.run('config', '--type=bool', 'core.sparseCheckout'),
+    ])
+    if (files.code !== 0) return false
+    const isSparse = sparse.output === 'true'
+    // A small letter is for "assume unchanged", and an S for "skip". Both can be set.
+    const hidden = files.raw.split('\0').filter((entry) => (isSparse ? /^[a-z] / : /^(?:[a-z]|S) /).test(entry))
+    if (hidden.length === 0) return true
+    const paths = hidden.map((entry) => `${entry.slice(2)}\0`).join('')
+    const options = { timeout: STATE_TIMEOUT_MS, input: paths }
+    for (const flag of ['--no-assume-unchanged', ...(isSparse ? [] : ['--no-skip-worktree'])]) {
+      if ((await this.start(env, options, 'update-index', flag, '-z', '--stdin')).code !== 0) return false
+    }
+    return true
+  }
+
+  /** The files anywhere in the repository that differ between two states. Null when git cannot say it. */
+  async repositoryChanges(scratch: string, from: string, to: string): Promise<RepositoryChange[] | null> {
+    if (from === to) return []
+    const env = (await this.apart(scratch))?.env
+    if (!env) return null
+    const [files, lines] = await Promise.all(
+      [['--raw', '--no-abbrev'], ['--numstat']].map((kind) =>
+        this.runWith(env, STATE_TIMEOUT_MS, ...WHOLE_DIFF, '-z', ...kind, from, to),
+      ),
+    )
+    return files?.code === 0 && lines?.code === 0 ? repositoryChanges(files.raw, lines.raw) : null
+  }
+
+  /**
+   * The text that came with the changes, of all files that are still there. Null when git cannot say it, or when it is
+   * far too long.
+   * @param paths Only these, as text also when git takes them for something else.
+   */
+  async addedText(scratch: string, from: string, to: string, paths?: readonly string[]): Promise<AddedText[] | null> {
+    if (from === to) return []
+    const env = (await this.apart(scratch))?.env
+    if (!env) return null
+    const only = paths ? ['--text', from, to, '--', ...paths.map((path) => `:(top,literal)${path}`)] : [from, to]
+    const options = ['--unified=0', '--diff-filter=d', '--src-prefix=a/', '--dst-prefix=b/', ...only]
+    const { code, raw } = await this.runWith(env, STATE_TIMEOUT_MS, ...WHOLE_DIFF, '--patch', ...options)
+    return code === 0 ? addedText(raw) : null
+  }
+
+  /** Whether git works here. Without it, nobody can say what a run changed. */
+  async isReady(): Promise<boolean> {
+    if (!isInRepository(this.folder)) return false
+    return (await this.run('rev-parse', '--git-dir')).code === 0
   }
 
   /** What differs between two states of the same scratch folder. Null when git cannot say it. */
@@ -210,10 +299,7 @@ export class GitFiles {
     // The objects go to the repository this time, so the index has to be another one too.
     const env = { GIT_INDEX_FILE: join(scratch, 'saved-index') }
     try {
-      await copyFile(own.index, env.GIT_INDEX_FILE).catch(() => {})
-      const added = await this.runWith(env, STATE_TIMEOUT_MS, 'add', '--all', '--', ':/')
-      const tree = added.code === 0 ? await this.runWith(env, STATE_TIMEOUT_MS, 'write-tree') : null
-      if (tree?.code !== 0 || tree.output !== treeHash) return false
+      if ((await this.treeWith(own.index, env)) !== treeHash) return false
       const commit = await this.runWith(SAVED_BY, TIMEOUT_MS, 'commit-tree', treeHash, '-p', head.output, '-m', message)
       return commit.code === 0 && (await this.run('update-ref', ref, commit.output)).code === 0
     } finally {
@@ -313,9 +399,13 @@ export class GitFiles {
     return this.runWith({}, TIMEOUT_MS, ...args)
   }
 
-  private async runWith(
+  private runWith(env: Record<string, string>, timeout: number, ...args: string[]) {
+    return this.start(env, { timeout }, ...args)
+  }
+
+  private async start(
     env: Record<string, string>,
-    timeout: number,
+    { timeout, maxBytes = OUTPUT_MAX_BYTES, input }: { timeout: number; maxBytes?: number; input?: string },
     ...args: string[]
   ): Promise<{ code: number | null; output: string; raw: string }> {
     const { folder } = this
@@ -326,19 +416,23 @@ export class GitFiles {
         cwd: folder,
         timeout,
         windowsHide: true,
-        maxBuffer: OUTPUT_MAX_BYTES,
+        maxBuffer: maxBytes,
         env: { ...process.env, ...env },
       }
-      execFile(git, args, options, (error, stdout) => {
+      const child = execFile(git, args, options, (error, stdout) => {
         const code = error ? (typeof error.code === 'number' ? error.code : null) : 0
         done({ code, output: stdout.trim(), raw: stdout })
       })
+      if (input === undefined) return
+      // Git can end before it read everything. Its code says so.
+      child.stdin?.on('error', () => {})
+      child.stdin?.end(input)
     })
   }
 }
 
-/** Joins the two lists of git. Between their parts is a zero, which no name can hold. */
-function changedFiles(names: string, lines: string): ChangedFile[] {
+/** How many lines changed in each file. Between the parts is a zero, which no name can hold. */
+function countsIn(lines: string) {
   const counts = new Map<string, { additions: number; deletions: number; binary: boolean }>()
   const numbers = lines.split('\0')
   for (let at = 0; at < numbers.length - 1; at++) {
@@ -347,6 +441,12 @@ function changedFiles(names: string, lines: string): ChangedFile[] {
     const name = path.join('\t') || numbers[(at += 2)]!
     counts.set(name, { additions: Number(added) || 0, deletions: Number(deleted) || 0, binary: added === '-' })
   }
+  return counts
+}
+
+/** Joins the two lists of git. */
+function changedFiles(names: string, lines: string): ChangedFile[] {
+  const counts = countsIn(lines)
   const files: ChangedFile[] = []
   const parts = names.split('\0')
   for (let at = 0; at < parts.length - 1; at++) {
@@ -355,6 +455,61 @@ function changedFiles(names: string, lines: string): ChangedFile[] {
     const path = parts[++at]!
     const count = counts.get(path) ?? { additions: 0, deletions: 0, binary: false }
     files.push({ path, oldPath, status, ...count, excluded: looksSecret(path) || looksSecret(oldPath ?? '') })
+  }
+  return files
+}
+
+/** The output of --raw -z: the modes and hashes, the status, and one or two paths. */
+function repositoryChanges(raw: string, lines: string): RepositoryChange[] {
+  const files: RepositoryChange[] = []
+  const counts = countsIn(lines)
+  const parts = raw.split('\0')
+  for (let at = 0; at < parts.length - 1; at++) {
+    const [, mode = '', , hash = '', status = ''] = parts[at]!.split(' ')
+    const oldPath = status[0] === 'R' || status[0] === 'C' ? parts[++at]! : null
+    const path = parts[++at]!
+    const content = status[0] === 'D' ? null : `${mode} ${hash}`
+    files.push({ path, oldPath, content, isBinary: counts.get(path)?.binary ?? false })
+  }
+  return files
+}
+
+const ESCAPES: Record<string, string> = { a: '\x07', b: '\b', t: '\t', n: '\n', v: '\v', f: '\f', r: '\r' }
+/** Git puts a name with a quote or a line end in quotes, and ends one with a space with a tab. */
+function nameIn(header: string): string {
+  if (!header.startsWith('"')) return header.replace(/\t$/, '')
+  return header
+    .slice(1, header.lastIndexOf('"'))
+    .replace(/\\([0-7]{3}|.)/g, (_, code: string) =>
+      code.length === 3 ? String.fromCharCode(Number.parseInt(code, 8)) : (ESCAPES[code] ?? code),
+    )
+}
+
+/** Reads a patch without context. It goes by the counts of each part, because a line can look like a header. */
+function addedText(patch: string): AddedText[] {
+  const files: AddedText[] = []
+  let file: AddedText | null = null
+  let at = 0
+  const line = () => {
+    const end = patch.indexOf('\n', at)
+    const text = patch.slice(at, end < 0 ? undefined : end)
+    at = end < 0 ? patch.length : end + 1
+    return text
+  }
+  while (at < patch.length) {
+    const text = line()
+    if (text.startsWith('diff --git ')) file = null
+    else if (text.startsWith('+++ ')) {
+      file = { path: nameIn(text.slice(4)).slice(2), parts: [] }
+      files.push(file)
+    } else if (text.startsWith('@@ ')) {
+      const [, removed = '1', first = '1', count = '1'] = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(text) ?? []
+      for (let left = Number(removed); left > 0 && at < patch.length; left--) line()
+      if (patch.startsWith('\\', at)) line() // "No newline at end of file"
+      const lines: string[] = []
+      for (let left = Number(count); left > 0 && at < patch.length; left--) lines.push(line().slice(1))
+      if (lines.length > 0) file?.parts.push({ line: Number(first), text: lines.join('\n') })
+    }
   }
   return files
 }

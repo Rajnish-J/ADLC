@@ -210,6 +210,54 @@ it('a step that a gate asked for says why, after the plan', async () => {
   expect(text).toMatch(/Approved plan\s+Plan\s+## Why you got this step\s+A gate sent the run back\./)
 })
 
+it('a step says which rules hold, and whose guidelines are whose', async () => {
+  const { step } = setUp([{ harness: 'claude-code' }])
+  const given = await step('claude-code')
+  const say = (more: Partial<typeof given>) =>
+    toolText({ kind: 'step', assignment: { ...given, ...more }, material: { agentFile: null, skills: [] } })
+  // The one that holds everywhere, also when an older platform tells nothing.
+  expect(say({})).toMatch(/## Rules\s+- Never put a password, key or token into a file\. Otherwise the run stops\.\n\n/)
+  expect(say({})).not.toContain('Guidelines')
+  const rule = { id: uuid(7), kind: 'protected_paths' as const, paths: ['db/'] }
+  const text = say({
+    rules: [
+      { layer: 'project', rule: { ...rule, effect: 'approval' }, exceptions: ['db/seed.sql'] },
+      { layer: 'person', rule: { ...rule, paths: ['docs/'], effect: 'note' } },
+    ],
+    guidelines: { project: 'Write tests first.', person: 'Keep it short.' },
+  })
+  expect(text).toContain('- Do not change db/. Not for db/seed.sql. Otherwise a person has to approve it.')
+  expect(text).not.toContain('docs/')
+  expect(text).toMatch(/## Guidelines of the project\s+Write tests first\./)
+  expect(text).toMatch(/## Guidelines of the person who started this run\s+Keep it short\./)
+})
+
+describe('what the rules are checked with', () => {
+  const CHECKS = { files: [], fileCount: 0, scans: [], actions: [], commandsSeen: true }
+  const handIn = async (checks: SessionOptions['checks'], error?: string) => {
+    const { fake, session, step } = setUp([{ harness: 'claude-code' }], { checks })
+    await session.submitPlan('claude-code', (await step('claude-code')).id, 'Plan')
+    const { id } = await step('claude-code')
+    await session.complete('claude-code', { assignmentId: id, ...(error ? { error } : { summary: 'Done' }) })
+    return fake.submitted.map(({ input }) => input.checks)
+  }
+
+  it('goes with the result, not with a plan or an error', async () => {
+    const read = vi.fn(async () => CHECKS)
+    expect(await handIn(read)).toEqual([undefined, CHECKS])
+    expect(read).toHaveBeenCalledExactlyOnceWith('claude-code')
+    expect(await handIn(read, 'It broke')).toEqual([undefined, undefined])
+  })
+
+  it('is asked for once more when git was busy, and then left out, so that the platform stops the run', async () => {
+    const busyOnce = vi.fn(async () => CHECKS as typeof CHECKS | null).mockRejectedValueOnce(new Error('busy'))
+    expect(await handIn(busyOnce)).toEqual([undefined, CHECKS])
+    const never = vi.fn(async () => null)
+    expect(await handIn(never)).toEqual([undefined, undefined])
+    expect(never).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('the code after a step', () => {
   const HASH = 'a'.repeat(40)
   const DEBUG = { harness: 'claude-code', toolGroups: ['run', 'memory', 'debug'] }

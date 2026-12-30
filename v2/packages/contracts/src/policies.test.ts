@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import list from '../../../tests/policy-cases.json' with { type: 'json' }
 import {
   AnyRuleSchema,
   DEFAULT_PROJECT_RULES,
@@ -39,6 +40,8 @@ describe('A rule', () => {
 
   it('is there from the start, as a note', () => {
     expect(save(...DEFAULT_PROJECT_RULES)).toBe(true)
+    // The orchestrator has them too.
+    expect([[SECRETS_RULE], DEFAULT_PROJECT_RULES]).toEqual([list.platformRules, list.defaultRules])
     expect(DEFAULT_PROJECT_RULES.map(({ effect }: PolicyRule) => effect)).toEqual(['note', 'note'])
   })
 })

@@ -124,7 +124,7 @@ async def save_progress(
         if question and question != run["pending_approval"]:
             event = _event("approval.requested", question["stepId"], question["question"], kind=question["kind"])
             await _add_events(connection, run_id, [event])
-        if status != run["status"]:
+        if status != run["status"] or (question and question != run["pending_approval"]):
             changes.append(Change(run_id, status))
     if changes or any(run[name] != value for name, value in new.items()):
         await connection.execute(update(runs).where(runs.c.id == run_id).values(**new, updated_at=func.now()))
@@ -288,6 +288,13 @@ async def _close_steps(connection: AsyncConnection, run_id: str, end: End) -> li
         events.append(_event("step.completed", step["step_id"], step["label"] or step["node_id"], status=status))
     await _add_events(connection, run_id, events)
     return [Change(run_id, "completed", event["step_id"]) for event in events]
+
+
+async def add_decision(connection: AsyncConnection, run_id: str, step_id: str, *, approved: bool, user_id: str) -> None:
+    """What a person decided about a rule. Other decisions are events of their step. The row of the run is locked."""
+    summary = "What a rule found"
+    event = _event("approval.decided", step_id, summary, approved=approved, decidedBy=user_id, kind="policy")
+    await _add_events(connection, run_id, [event])
 
 
 def _event(type: str, step_id: str, summary: str, **data: Any) -> dict[str, Any]:

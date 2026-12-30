@@ -1,5 +1,5 @@
 // The texts a harness gets: how to start, what a step asks for, and what to do when there is none.
-import type { HarnessAssignment, RunStatus } from '@adlc/contracts'
+import { describeRule, EFFECT_TEXTS, SECRETS_RULE, type HarnessAssignment, type RunStatus } from '@adlc/contracts'
 import { PLATFORM_NAME } from '@adlc/core'
 import { toolGroupsOf, TOOLS } from '../mcp/tools.js'
 import { labelOf } from './harnesses.js'
@@ -50,7 +50,7 @@ const ENDINGS: Partial<Record<RunStatus, string>> = {
 
 /** The step of a turn, or why there is none, without how to go on. */
 export function stepText({ assignment, material, contextFile }: Extract<Turn, { kind: 'step' }>): string {
-  const { phase, task, approvedPlan, findings, agentSlug, id } = assignment
+  const { phase, task, approvedPlan, findings, agentSlug, id, guidelines, rules = [] } = assignment
   const isPlan = phase === 'plan'
   const { agentFile, skills } = material
   const found = skills.filter(({ file }) => file !== null)
@@ -82,6 +82,9 @@ export function stepText({ assignment, material, contextFile }: Extract<Turn, { 
             ].join('\n'),
           ),
         ]),
+    section('Rules', rulesText(rules)),
+    ...(guidelines?.project ? [section('Guidelines of the project', guidelines.project)] : []),
+    ...(guidelines?.person ? [section('Guidelines of the person who started this run', guidelines.person)] : []),
     section('Task', task),
     ...(contextFile
       ? [
@@ -95,6 +98,18 @@ export function stepText({ assignment, material, contextFile }: Extract<Turn, { 
     ...(approvedPlan === null ? [] : [section('Approved plan', approvedPlan)]),
     ...(findings ? [section('Why you got this step', findings)] : []),
   ].join('\n\n')
+}
+
+/** What the platform checks when the step is handed in. Notes are left out: nothing comes of them. */
+function rulesText(rules: NonNullable<HarnessAssignment['rules']>): string {
+  const all = [{ rule: SECRETS_RULE, exceptions: [] as string[] | undefined }, ...rules]
+  return all
+    .filter(({ rule }) => rule.effect !== 'note')
+    .map(({ rule, exceptions = [] }) => {
+      const except = exceptions.length > 0 ? ` Not for ${exceptions.join(', ')}.` : ''
+      return `- ${describeRule(rule)}${except} ${EFFECT_TEXTS[rule.effect]}`
+    })
+    .join('\n')
 }
 
 /** For a harness that has the tools. */

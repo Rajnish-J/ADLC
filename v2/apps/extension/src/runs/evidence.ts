@@ -12,13 +12,17 @@ const LEFT_OUT = new Set(['node_modules', 'dist', 'build', 'vendor'])
 
 const isEnvFile = (name: string) => /^\.env(\.|$)/i.test(name) && looksSecret(name)
 
-/** The values that the text of a .env file sets. */
-export function envValues(text: string): string[] {
+/**
+ * The values that the text of a .env file sets.
+ * @param isWanted Only those of names that it says yes to.
+ */
+export function envValues(text: string, isWanted: (name: string) => boolean = () => true): string[] {
   const values: string[] = []
   // A quoted value can go over several lines.
-  for (const [, raw = ''] of text.matchAll(
-    /^[ \t]*(?:export[ \t]+)?[\w.-]+[ \t]*=[ \t]*("(?:\\[\s\S]|[^"\\])*"|'[^']*'|`[^`]*`|[^\r\n]*)/gm,
+  for (const [, name = '', raw = ''] of text.matchAll(
+    /^[ \t]*(?:export[ \t]+)?([\w.-]+)[ \t]*=[ \t]*("(?:\\[\s\S]|[^"\\])*"|'[^']*'|`[^`]*`|[^\r\n]*)/gm,
   )) {
+    if (!isWanted(name)) continue
     const quote = /^(["'`])([\s\S]*)\1$/.exec(raw)
     if (!quote) {
       values.push(raw.replace(/\s#.*$/, '').trim())
@@ -32,7 +36,7 @@ export function envValues(text: string): string[] {
 }
 
 /** The values in the .env files of a folder and of the folders a little below it, where the parts of a project are. */
-export async function secretValuesIn(folder: string): Promise<string[]> {
+export async function secretValuesIn(folder: string, isWanted?: (name: string) => boolean): Promise<string[]> {
   const values = new Set<string>()
   let folders = [folder]
   let seen = 0
@@ -46,7 +50,7 @@ export async function secretValuesIn(folder: string): Promise<string[]> {
         if (entry.isDirectory() && !entry.name.startsWith('.') && !LEFT_OUT.has(entry.name)) below.push(path)
         // A link counts too: its values are used by the project, wherever they are.
         if (entry.isDirectory() || !isEnvFile(entry.name)) continue
-        for (const value of envValues(await smallText(path))) values.add(value)
+        for (const value of envValues(await smallText(path), isWanted)) values.add(value)
       }
     }
     folders = below

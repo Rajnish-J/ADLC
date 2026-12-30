@@ -75,8 +75,11 @@ They count runs with the purpose `work` that have ended, by the day they ended. 
 - **Layers:** everywhere, then the project, then the person who started the run. All of them are checked, and the
   strictest effect wins. A personal rule can add, never loosen.
 - **Who answers *needs approval*:** an owner, a lead or an org admin. When only personal rules ask, the person who started
-  the run may answer too.
+  the run may answer too. When a rule of the project asks, its owners and leads get a notification.
 - **Asked once:** an approval holds for the files as they are. When one of them changes again, the run asks again.
+- **Paths** are counted from the root of the repository, wherever the open folder is in it. `db/` is every folder with that
+  name, `web/db/` only that one, `*` stands for a part of a name and `**` for any folders. Large and small letters are the
+  same.
 - **Exceptions** are for one place: a rule and a file, and for a secret also the exact finding. Each has a reason, a person
   and an end date of at most a year, and is in the audit log. There is no exception for a whole rule.
 - **A result keeps the rule** as it was when it was checked, with its version.
@@ -91,7 +94,7 @@ program can check them, and the page says so. What has to hold is a rule.
 | | Claude Code | Other coding agents |
 | --- | --- | --- |
 | Protected paths | Refused before a tool changes the file. A command that changes it is found when the step is handed in | Found when the step is handed in |
-| Commands | Refused before it runs | **Cannot be seen.** The page says so |
+| Commands | Refused before it runs. One that ran all the same is found when the step is handed in | **Cannot be seen.** The page says so |
 | All other rules | Found when the step or the run ends | The same |
 
 - **When a step is handed in, the platform decides**, and the run cannot go on around it. The facts come from git and the
@@ -103,13 +106,16 @@ program can check them, and the page says so. What has to hold is a rule.
   So a run needs git, and an extension that can check. Both are asked for before a run starts. The exception is *Commands*
   with an agent that tells nothing: it could never pass, so the result is "not checked" and the run goes on.
 - **Pausing the recording does not pause the rules.** The names of changed files and what was found are still sent.
-- **Everything that changes in the folder counts**, also what the person changes while the run works.
+- **Everything that changes in the repository counts**, also what the person changes while the run works, and files that
+  git was told to overlook. Files that `.gitignore` names are not seen.
 
 ### What leaves the computer
 
 For a secret: the file, the line, its kind and a fingerprint. The fingerprint is a keyed hash that differs in each project,
-so that an exception can name the finding. **The value is never sent.** Binary files are checked by name only. A text file
-over 1 MB is "not checked".
+so that an exception can name the finding. **The value is never sent.** For a command: only which rule it broke. For each
+changed file: its path and a keyed hash of its content, which differs in each run.
+
+Binary files are checked by name only. New text of more than about 5 MB in one file, or 32 MB in a run, is "not checked".
 
 ### Who may do what
 
@@ -125,7 +131,7 @@ over 1 MB is "not checked".
 - **A person who controls the computer can get around all of this**: change the extension, or send another list of files.
   Rules protect from an agent that does what it should not, not from its owner. A review and the checks of the repository
   stay necessary.
-- A run in a folder without git cannot start any more.
+- A run in a folder without git, or with an older version of the extension, cannot start any more.
 - An action that is only found later has already happened on the computer. The run stops, and nothing is undone.
 - Small teams see "too few runs" for weeks. That is meant.
 

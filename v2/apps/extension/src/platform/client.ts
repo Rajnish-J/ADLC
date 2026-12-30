@@ -222,9 +222,9 @@ export class PlatformClient {
     return this.read(`${sessionPath(projectKey, sessionId)}/similar`, SimilarFailuresSchema)
   }
 
-  /** Says that a window is open, and which harnesses it has. */
-  async windowOpen(clientId: string, harnesses: string[]): Promise<void> {
-    await this.call('PUT', `/harness-windows/${encodeURIComponent(clientId)}`, { body: { harnesses } })
+  /** Says that a window is open, which harnesses it has, and what it can do (WINDOW_FEATURES). */
+  async windowOpen(clientId: string, harnesses: string[], features: string[]): Promise<void> {
+    await this.call('PUT', `/harness-windows/${encodeURIComponent(clientId)}`, { body: { harnesses, features } })
   }
 
   async windowClosed(clientId: string): Promise<void> {

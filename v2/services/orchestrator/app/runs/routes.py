@@ -56,6 +56,7 @@ class CancelBody(_Body):
 
 class ApprovalBody(_Body):
     step_id: Annotated[str, Field(min_length=1, max_length=200)]
+    kind: Literal["plan", "approval", "policy"] | None = None
     approved: Annotated[bool, Field(strict=True)]
     comment: str | None = None
 
@@ -105,7 +106,7 @@ async def cancel(run_id: UUID, body: CancelBody, caller: Who, service: Service) 
 
 @router.post("/runs/{run_id}/approval", status_code=204)
 async def approval(run_id: UUID, body: ApprovalBody, caller: Who, service: Service) -> None:
-    await service.runner.decide(caller.user_id, str(run_id), body.step_id, body.approved, body.comment)
+    await service.runner.decide(caller.user_id, str(run_id), body.step_id, body.approved, body.comment, body.kind)
 
 
 @router.delete("/runs/{run_id}/evidence")

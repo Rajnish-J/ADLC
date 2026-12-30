@@ -9,8 +9,8 @@ const MASK = '***'
 const TERMINAL_CODES = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\^_])/g
 
 /** Names whose value is a secret. The name ends with one of these, so `tokensIn` is not one of them. */
-const NAMES = String.raw`(?:secret|token|password|passwd|passphrase|pwd|credentials?|(?:api|access|private|signing|encryption|account|client|secret)[-_]?key|connection[-_]?string)`
-const NAME = String.raw`(?<![A-Za-z0-9_.-])(?<!unexpected\s)(?:[A-Za-z0-9_.-]*?${NAMES})`
+export const SECRET_NAMES_PATTERN = String.raw`(?:secret|token|password|passwd|passphrase|pwd|credentials?|(?:api|access|private|signing|encryption|account|client|secret)[-_]?key|connection[-_]?string)`
+const NAME = String.raw`(?<![A-Za-z0-9_.-])(?<!unexpected\s)(?:[A-Za-z0-9_.-]*?${SECRET_NAMES_PATTERN})`
 
 // The API reads up to megabytes of text from others with these, so each one starts only at the beginning of a word: a
 // long line then takes no longer than its length.
@@ -39,7 +39,10 @@ const PATTERNS: [RegExp, string][] = [
   // PASSWORD=... and password: ...
   [new RegExp(String.raw`(${NAME}[ \t]*[:=][ \t]*)(?!\\?["'])[^\s"'\\,;&]+`, 'gi'), `$1${MASK}`],
   // --password ...
-  [new RegExp(String.raw`((?<![\w-])--(?:[a-z0-9]+-)*${NAMES}[ \t]+)(?!-)[^\s"'\\]+`, 'gi'), `$1${MASK}`],
+  [
+    new RegExp(String.raw`((?<![\w-])--(?:[a-z0-9]+-)*${SECRET_NAMES_PATTERN}[ \t]+)(?!-)[^\s"'\\]+`, 'gi'),
+    `$1${MASK}`,
+  ],
 ]
 
 /** The text without anything that has the shape of a secret. */

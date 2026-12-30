@@ -49,7 +49,9 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
   const place = placeFinder(folder, memento)
   const call = connection.call.bind(connection) as ActiveRunDeps['call']
   const harnesses = () => (place() ? HARNESSES.filter(isInstalled).map(({ id }) => id) : [])
-  const window = new HarnessWindow(windowId(memento), call, harnesses)
+  // The rules of a project are checked with git, so no run starts without it.
+  const features = async () => ['checks', ...((await place()?.git.isReady()) ? ['git'] : [])]
+  const window = new HarnessWindow(windowId(memento), call, harnesses, features)
   const manager = new RunManager({
     call,
     window,

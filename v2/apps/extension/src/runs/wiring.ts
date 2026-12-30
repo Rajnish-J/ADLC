@@ -2,7 +2,7 @@
 // after the run. A file that git tracks is never touched. Then, and when a file cannot be changed safely, the harness
 // works with step files instead.
 import type { Door } from '../mcp/server.js'
-import { HOOK_EVENTS } from '../mcp/hooks.js'
+import { GUARDED_TOOLS, HOOK_EVENTS } from '../mcp/hooks.js'
 import { SERVER_NAME } from '../mcp/tools.js'
 import { withBlock, withoutBlock } from './block.js'
 import { partialOf, type WorkFolder } from './folder.js'
@@ -194,7 +194,7 @@ function addClaudeSettings(settings: Json, door: WiredDoor): void {
     const entries = (hooks[event] ??= [])
     if (!Array.isArray(entries)) throw new WiringProblem(`hooks.${event} in ${CLAUDE_SETTINGS} is not a list.`)
     entries.push({
-      ...(event === 'Stop' ? {} : { matcher: '*' }),
+      ...(event === 'Stop' ? {} : { matcher: event === 'PreToolUse' ? GUARDED_TOOLS : '*' }),
       hooks: [{ type: 'http', url: door.hooksUrl, headers: bearer(door), timeout: HOOK_TIMEOUT_S }],
     })
   }

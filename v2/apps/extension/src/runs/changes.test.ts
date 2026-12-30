@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { tempFolder, type TempFolder } from '../testing/folder.js'
 import { uuid } from '../testing/runs.js'
@@ -127,4 +128,96 @@ it('says nothing without a repository or without git', async () => {
   expect(await none.report('window-0001', true)).toBeNull()
   await repository()
   expect(await track(folder.root, null).report('window-0001', true)).toBeNull()
+})
+
+it('knows everything that changed in the whole repository since the run began, for its rules', async () => {
+  await repository()
+  await folder.write('part/a.ts', 'a\n')
+  await folder.write('.gitattributes', '*.lock -diff\n')
+  commit('Parts')
+  const tracker = track(folder.at('part'))
+  await tracker.start()
+  await tracker.beginStep('one')
+  await folder.write('part/a.ts', 'a\nb\n++ c\n')
+  await folder.write('kept.ts', 'zero\none\ntwo\nthree')
+  await folder.write('with "quote" and ü.ts', 'z\n')
+  await folder.write('two words.ts', 'y\n')
+  await folder.write('a.lock', 'locked\n')
+  await folder.write('picture.bin', '\0\x01\0')
+  git('mv', 'old name.ts', 'new name.ts')
+  git('rm', '--quiet', 'gone.ts')
+
+  const facts = (await tracker.facts())!
+  expect(facts.root).toBe(resolve(git('rev-parse', '--show-toplevel').trim()))
+  expect(Object.fromEntries(facts.files.map(({ path, oldPath, isBinary }) => [path, [oldPath, isBinary]]))).toEqual({
+    'a.lock': [null, true],
+    'gone.ts': [null, false],
+    'kept.ts': [null, false],
+    'new name.ts': ['old name.ts', false],
+    'part/a.ts': [null, false],
+    'picture.bin': [null, true],
+    'two words.ts': [null, false],
+    'with "quote" and ü.ts': [null, false],
+  })
+  expect(Object.fromEntries(facts.added!.map(({ path, parts }) => [path, parts]))).toEqual({
+    'kept.ts': [
+      { line: 1, text: 'zero' },
+      { line: 4, text: 'three' },
+    ],
+    'part/a.ts': [{ line: 2, text: 'b\n++ c' }],
+    'two words.ts': [{ line: 1, text: 'y' }],
+    'with "quote" and ü.ts': [{ line: 1, text: 'z' }],
+  })
+  expect(await facts.addedIn(['a.lock'])).toEqual([{ path: 'a.lock', parts: [{ line: 1, text: 'locked' }] }])
+})
+
+it('gives the same content the same digest in one run, and another one in every other run', async () => {
+  await repository()
+  const digests = async (tracker: ChangeTracker) =>
+    Object.fromEntries((await tracker.facts())!.files.map(({ path, digest }) => [path, digest]))
+  const tracker = track()
+  await tracker.start()
+  await folder.write('kept.ts', 'new\n')
+  await folder.write('same.ts', 'new\n')
+  git('rm', '--quiet', 'gone.ts')
+  const first = await digests(tracker)
+  expect(first['gone.ts']).toBe('deleted')
+  expect(first['kept.ts']).toMatch(/^[0-9a-f]{64}$/)
+  // Also after a restart of VS Code.
+  expect(await digests(track())).toEqual(first)
+  await folder.write('kept.ts', 'newer\n')
+  const second = await digests(tracker)
+  expect(second['kept.ts']).not.toBe(first['kept.ts'])
+  expect(second['same.ts']).toBe(first['same.ts'])
+
+  git('checkout', '--quiet', 'HEAD', '--', '.')
+  await folder.write('same.ts', 'x\n')
+  const other = new ChangeTracker(new GitFiles(folder.root, async () => 'git'), new WorkFolder(folder.root), uuid(2))
+  await other.start()
+  await folder.write('same.ts', 'new\n')
+  expect((await digests(other))['same.ts']).not.toBe(first['same.ts'])
+})
+
+it.each(['--assume-unchanged', '--skip-worktree'])(
+  'sees a change that git was told to overlook with %s',
+  async (flag) => {
+    await repository()
+    const tracker = track()
+    await tracker.start()
+    git('update-index', flag, 'kept.ts')
+    await folder.write('kept.ts', 'hidden\n')
+    const before = git('ls-files', '-v')
+    expect((await tracker.facts())!.files.map(({ path }) => path)).toEqual(['kept.ts'])
+    // The index of the person stays as it is.
+    expect(git('ls-files', '-v')).toBe(before)
+  },
+)
+
+it('knows nothing for the rules without a repository', async () => {
+  expect(await track().facts()).toBeNull()
+  expect(await new GitFiles(folder.root, async () => 'git').isReady()).toBe(false)
+  await repository()
+  expect(await track(folder.root, null).facts()).toBeNull()
+  expect(await new GitFiles(folder.root, async () => null).isReady()).toBe(false)
+  expect(await new GitFiles(folder.root, async () => 'git').isReady()).toBe(true)
 })

@@ -17,9 +17,9 @@ export type PolicyLayer = z.infer<typeof PolicyLayerSchema>
 
 export const PATTERN_MAX_LENGTH = 300
 /**
- * Which files a rule is about. One that ends with a slash is a folder with everything in it. `*` stands for any part of
- * a name, `**` for any folders. Without a slash it is the name of a file in any folder. Upper and lower case are the
- * same, as they are for the files of many computers.
+ * Which files a rule is about: a file, or a folder with everything in it. One that ends with a slash is only a folder.
+ * `*` stands for any part of a name, `**` for any folders. Without a slash before its end it is a name in any folder.
+ * Upper and lower case are the same, as they are for the files of many computers. See `matchesPath`.
  */
 export const PathPatternSchema = z
   .string()
@@ -192,14 +192,122 @@ export const PolicyResultSchema = z.object({
 })
 export type PolicyResult = z.infer<typeof PolicyResultSchema>
 
+// What the extension tells about a step.
+
+/** What the extension looks for in the lines that a run added. Each has a rule of the same name. */
+export const POLICY_SCANS = ['secrets', 'dependencies', 'risky_changes'] as const
+export const PolicyScanSchema = z.enum(POLICY_SCANS)
+export type PolicyScan = z.infer<typeof PolicyScanSchema>
+
+/** With more changed files than this, rules about files cannot be checked. */
+export const CHECKED_FILES_MAX = 5_000
+/** So that a request with the most files still fits. */
+export const SUBMIT_MAX_BYTES = 8 * 1024 * 1024
+
+/**
+ * What changed since the run began and what was found in it, from git and the extension. Nothing in it comes from the
+ * coding agent. The platform decides what it means, and takes a missing part for one that could not be checked.
+ */
+export const RunChecksSchema = z.strictObject({
+  files: z
+    .array(
+      z.strictObject({
+        /** From the root of the repository. */
+        path,
+        /** The earlier path of a renamed file. */
+        oldPath: path.nullable(),
+        /** Stands for the content. The key stays on the computer, so nobody can try out what is in a file. */
+        digest: z.string().min(1).max(128),
+      }),
+    )
+    .max(CHECKED_FILES_MAX),
+  /** All of them, also those that do not fit in `files`. */
+  fileCount: z.int().nonnegative(),
+  scans: z
+    .array(
+      z.strictObject({
+        scan: PolicyScanSchema,
+        /** Why some or all of it could not be looked at. Null when everything was. */
+        problem: z.string().min(1).max(500).nullable(),
+        findings: z
+          .array(PolicyFindingSchema.omit({ digest: true, exceptionId: true }).strict())
+          .max(POLICY_FINDINGS_MAX),
+        count: z.int().nonnegative(),
+      }),
+    )
+    .max(POLICY_SCANS.length)
+    .refine((all) => once(all.map(({ scan }) => scan)), { message: 'Name each scan once.' }),
+  /** What the coding agent tried or did although a rule forbids it. Never the command itself. */
+  actions: z
+    .array(
+      z.strictObject({
+        ruleId: z.uuid(),
+        how: PolicyHowSchema,
+        path: path.nullable(),
+        count: z.int().positive(),
+      }),
+    )
+    .max(100),
+  /** Whether the coding agent tells which commands it runs. */
+  commandsSeen: z.boolean(),
+})
+export type RunChecks = z.infer<typeof RunChecksSchema>
+
+/** A rule that holds for a run, and whose it is. */
+export const LayeredRuleSchema = z.object({
+  layer: PolicyLayerSchema,
+  rule: PolicyRuleSchema,
+  /** The files that it does not hold for now. */
+  exceptions: z.array(path).optional(),
+})
+export type LayeredRule = z.infer<typeof LayeredRuleSchema>
+
+/** The guidelines that a step comes with. */
+export const StepGuidelinesSchema = z.object({
+  project: z.string().nullable(),
+  /** Of the person who started the run. */
+  person: z.string().nullable(),
+})
+export type StepGuidelines = z.infer<typeof StepGuidelinesSchema>
+
+// The endpoints of a project.
+
+/** A rule of a person that changes nothing, or not everything it says, because the project is at least as strict. */
+export const OverruledSchema = z.object({
+  ruleId: z.uuid(),
+  /** The paths, commands or checks that have no effect. */
+  values: z.array(z.string()),
+  /** Whether nothing is left of the rule. */
+  isWhole: z.boolean(),
+  /** For the person. */
+  reason: z.string(),
+})
+export type Overruled = z.infer<typeof OverruledSchema>
+
+/** The answer of GET /projects/:key/policies, and of a change of the rules. */
+export const PolicyOverviewSchema = z.object({
+  /** They hold everywhere, and nobody can change them. */
+  platform: z.array(SecretsRuleSchema),
+  project: PolicySetSchema,
+  /** Of the person who asks. They hold for their runs only. */
+  mine: PolicySetSchema,
+  overruled: z.array(OverruledSchema),
+})
+export type PolicyOverview = z.infer<typeof PolicyOverviewSchema>
+
+/** The answer of GET /projects/:key/guidelines, and of a change of them. */
+export const GuidelinesOverviewSchema = z.object({ project: GuidelinesSchema, mine: GuidelinesSchema })
+export type GuidelinesOverview = z.infer<typeof GuidelinesOverviewSchema>
+
 /** The longest that an exception can hold. */
 export const EXCEPTION_DAYS_MAX = 365
 
 /** One place where a rule does not hold for a time. There is none for a whole rule. */
+export const EXCEPTED_KINDS = ['secrets', 'protected_paths', 'dependencies', 'risky_changes'] as const
 export const PolicyExceptionSchema = z.object({
   id: z.uuid(),
   ruleId: z.uuid(),
-  kind: z.enum(['secrets', 'protected_paths', 'dependencies', 'risky_changes']),
+  kind: z.enum(EXCEPTED_KINDS),
   path,
   /** For a secret, the one that was found. Another one in the same file is not excepted. */
   fingerprint: z.string().nullable(),
@@ -212,3 +320,19 @@ export const PolicyExceptionSchema = z.object({
   endedAt: z.iso.datetime().nullable(),
 })
 export type PolicyException = z.infer<typeof PolicyExceptionSchema>
+
+/** The answer of GET /projects/:key/policies/exceptions, the newest first. Those that ended are in it too. */
+export const PolicyExceptionListSchema = z.object({ exceptions: z.array(PolicyExceptionSchema) })
+export type PolicyExceptionList = z.infer<typeof PolicyExceptionListSchema>
+
+/** The body of POST /projects/:key/policies/exceptions. */
+export const AddExceptionInputSchema = z.strictObject({
+  /** A rule of the project, or the one about secrets. */
+  ruleId: z.uuid(),
+  path,
+  fingerprint: z.string().min(1).max(128).optional(),
+  reason: z.string().trim().min(3).max(1_000),
+  /** It ends by itself after so many days. */
+  days: z.int().min(1).max(EXCEPTION_DAYS_MAX),
+})
+export type AddExceptionInput = z.infer<typeof AddExceptionInputSchema>

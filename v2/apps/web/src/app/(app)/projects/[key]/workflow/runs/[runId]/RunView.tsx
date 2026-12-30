@@ -103,10 +103,11 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
       </div>
       {pending && (
         <ApprovalCard
-          key={pending.stepId}
+          key={`${pending.stepId} ${pending.kind}`}
           path={`/projects/${projectKey}/runs/${run.id}`}
           actor={actor}
           pending={pending}
+          starterId={run.userId}
         />
       )}
       <WhyItFailed projectKey={projectKey} actor={actor} run={run} sessions={debugSessions} />

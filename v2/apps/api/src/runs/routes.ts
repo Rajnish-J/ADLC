@@ -12,6 +12,7 @@ import {
   RetryRunInputSchema,
   RunListQuerySchema,
   StartRunInputSchema,
+  SUBMIT_MAX_BYTES,
   SubmitAssignmentInputSchema,
 } from '@adlc/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
@@ -100,6 +101,7 @@ export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<vo
 
   app.post<{ Params: RunRoute['Params'] & { assignmentId: string } }>(
     `${RUN}/assignments/:assignmentId/submit`,
+    { bodyLimit: SUBMIT_MAX_BYTES },
     async (request, reply) => {
       const input = parse(SubmitAssignmentInputSchema, request.body, 'Send the result of the step.')
       const { key, id, assignmentId } = request.params

@@ -1,5 +1,5 @@
 'use client'
-import { can, type Actor, type ApproveRunInput, type PendingApproval } from '@adlc/contracts'
+import { can, RUN_END_STEP_ID, type Actor, type ApproveRunInput, type PendingApproval } from '@adlc/contracts'
 import { useId, useState } from 'react'
 import { Button } from '../../../../../../../components/ui/button.tsx'
 import {
@@ -19,9 +19,27 @@ import { Part } from '../../../stories/[number]/Part.tsx'
 import { LongText } from './LongText.tsx'
 
 /** What to send. It names the step on the screen, so that a later question is never answered by mistake. */
-export function decisionOn({ stepId }: PendingApproval, approved: boolean, comment: string): ApproveRunInput {
+export function decisionOn({ stepId, kind }: PendingApproval, approved: boolean, comment: string): ApproveRunInput {
   const text = comment.trim()
-  return { stepId, approved, ...(text && { comment: text }) }
+  return { stepId, kind, approved, ...(text && { comment: text }) }
+}
+
+/** Whether the person may answer. The one who started the run may, when only their own rules ask. */
+export function mayAnswer(actor: Actor, { kind, answeredBy }: PendingApproval, starterId: string | null): boolean {
+  if (can(actor, 'run.approve')) return true
+  const isOwnRule = kind === 'policy' && answeredBy === 'starter' && starterId === actor.userId
+  return isOwnRule && can(actor, 'policy.personal', { ownerId: starterId })
+}
+
+const TITLES: Record<PendingApproval['kind'], string> = {
+  plan: 'Plan to approve',
+  approval: 'Approval needed',
+  policy: 'A rule needs your decision',
+}
+const CONTEXTS: Record<PendingApproval['kind'], string> = {
+  plan: 'Plan',
+  approval: 'Output of the step before',
+  policy: 'What the rules found',
 }
 
 interface ApprovalCardProps {
@@ -29,30 +47,41 @@ interface ApprovalCardProps {
   path: `/${string}`
   actor: Actor
   pending: PendingApproval
+  /** The person who started the run. */
+  starterId: string | null
 }
 
-/** What the run waits for, and the two answers. Give it the step as its key, so that a comment stays with its step. */
-export function ApprovalCard({ path, actor, pending }: ApprovalCardProps) {
+/**
+ * What the run waits for, and the two answers. Give it the step and the kind as its key, so that a comment stays with
+ * its question.
+ */
+export function ApprovalCard({ path, actor, pending, starterId }: ApprovalCardProps) {
   const id = useId()
   const { busy, run } = useApiAction()
   const [comment, setComment] = useState('')
   const [rejecting, setRejecting] = useState(false)
+
+  const isPolicy = pending.kind === 'policy'
+  const canAnswer = mayAnswer(actor, pending, starterId)
 
   const decide = (approved: boolean) =>
     run({
       method: 'POST',
       path: `${path}/approval`,
       body: decisionOn(pending, approved, comment),
-      success: approved ? 'Step approved' : 'Step rejected',
+      success: approved ? (isPolicy ? 'Approved. The run goes on' : 'Step approved') : 'Step rejected',
     })
 
   return (
-    <Part title={pending.kind === 'plan' ? 'Plan to approve' : 'Approval needed'}>
+    <Part title={isPolicy && !canAnswer ? 'A rule needs a decision' : TITLES[pending.kind]}>
       <p className="text-sm font-medium break-words whitespace-pre-wrap">{pending.question}</p>
-      {pending.context && (
-        <LongText label={pending.kind === 'plan' ? 'Plan' : 'Output of the step before'} text={pending.context} open />
+      {pending.context && <LongText label={CONTEXTS[pending.kind]} text={pending.context} open />}
+      {isPolicy && pending.stepId !== RUN_END_STEP_ID && (
+        <p className="text-sm text-muted-foreground">
+          An approval holds for these files as they are now. When one of them changes again, the run asks again.
+        </p>
       )}
-      {can(actor, 'run.approve') ? (
+      {canAnswer ? (
         <>
           <div className="space-y-2">
             <Label htmlFor={`${id}-comment`}>
@@ -78,7 +107,9 @@ export function ApprovalCard({ path, actor, pending }: ApprovalCardProps) {
                 <DialogHeader>
                   <DialogTitle>Reject this step?</DialogTitle>
                   <DialogDescription>
-                    The run stops here, unless the workflow says how to go on after a rejection. This cannot be undone.
+                    {isPolicy
+                      ? 'The run ends here. The changed files stay on the computer as they are. This cannot be undone.'
+                      : 'The run stops here, unless the workflow says how to go on after a rejection. This cannot be undone.'}
                   </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
@@ -103,7 +134,9 @@ export function ApprovalCard({ path, actor, pending }: ApprovalCardProps) {
         </>
       ) : (
         <p role="status" className="text-sm text-muted-foreground">
-          Waiting for a lead, an owner or an org admin to decide.
+          {isPolicy && pending.answeredBy === 'starter'
+            ? 'Waiting for the person who started the run to decide. A lead, an owner or an org admin can too.'
+            : 'Waiting for a lead, an owner or an org admin to decide.'}
         </p>
       )}
     </Part>

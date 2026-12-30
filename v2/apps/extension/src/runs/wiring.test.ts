@@ -56,7 +56,13 @@ describe('Claude Code', () => {
     })
     const settings = await json(CLAUDE_SETTINGS)
     expect(settings.enabledMcpjsonServers).toEqual(['adlc'])
-    expect(Object.keys(settings.hooks as object)).toEqual(['PostToolUse', 'PostToolUseFailure', 'Stop'])
+    const hooks = settings.hooks as Record<string, { matcher?: string }[]>
+    expect(Object.entries(hooks).map(([event, [entry]]) => [event, entry?.matcher])).toEqual([
+      ['PreToolUse', 'Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell'],
+      ['PostToolUse', '*'],
+      ['PostToolUseFailure', '*'],
+      ['Stop', undefined],
+    ])
     // The secret is only in the files, for as long as the run takes.
     expect(JSON.stringify(saved)).not.toContain('secret')
     await wires.remove()

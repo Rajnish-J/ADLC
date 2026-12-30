@@ -30,6 +30,8 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [org](#org)
 - [platform](#platform)
 - [policies](#policies)
+- [policyMatch](#policymatch)
+- [policyText](#policytext)
 - [profile](#profile)
 - [projects](#projects)
 - [quality](#quality)
@@ -29178,9 +29180,55 @@ Another sign-in account was linked to the person automatically, at sign-in.
 
 </details>
 
+### RunWaitingNotificationDataSchema
+
+A run of a project that the person leads did something that a rule needs approval for.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `projectKey` | `string` | yes |  |
+| `runId` | `string (uuid)` | yes |  |
+| `stepId` | `string` | yes |  |
+| `workflowName` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of RunWaitingNotificationDataSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "projectKey": {
+      "type": "string"
+    },
+    "runId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "stepId": {
+      "type": "string"
+    },
+    "workflowName": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "projectKey",
+    "runId",
+    "stepId",
+    "workflowName"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### NotificationSchema
 
-Type: `{ kind: "token.created" } | { kind: "identity.linked" }`
+Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "run.waiting" }`
 
 <details>
 <summary>JSON Schema of NotificationSchema</summary>
@@ -29308,6 +29356,71 @@ Type: `{ kind: "token.created" } | { kind: "identity.linked" }`
         "data"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "readAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "run.waiting"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "projectKey": {
+              "type": "string"
+            },
+            "runId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "stepId": {
+              "type": "string"
+            },
+            "workflowName": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "projectKey",
+            "runId",
+            "stepId",
+            "workflowName"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "createdAt",
+        "readAt",
+        "kind",
+        "data"
+      ],
+      "additionalProperties": false
     }
   ]
 }
@@ -29317,7 +29430,7 @@ Type: `{ kind: "token.created" } | { kind: "identity.linked" }`
 
 ### NOTIFICATION_KINDS
 
-Values: `token.created`, `identity.linked`
+Values: `token.created`, `identity.linked`, `run.waiting`
 
 ### NotificationListSchema
 
@@ -29325,7 +29438,7 @@ The answer of GET /notifications: the latest, and how many the person has not se
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `notifications` | `({ kind: "token.created" } \| { kind: "identity.linked" })[]` | yes |  |
+| `notifications` | `({ kind: "token.created" } \| { kind: "identity.linked" } \| { kind: "run.waiting" })[]` | yes |  |
 | `unread` | `integer` | yes |  |
 
 <details>
@@ -29447,6 +29560,71 @@ The answer of GET /notifications: the latest, and how many the person has not se
                 },
                 "required": [
                   "provider"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "readAt",
+              "kind",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "readAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "run.waiting"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "projectKey": {
+                    "type": "string"
+                  },
+                  "runId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "stepId": {
+                    "type": "string"
+                  },
+                  "workflowName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "projectKey",
+                  "runId",
+                  "stepId",
+                  "workflowName"
                 ],
                 "additionalProperties": false
               }
@@ -29849,7 +30027,7 @@ Type: `"platform" | "project" | "person"`
 
 ### PathPatternSchema
 
-Which files a rule is about. One that ends with a slash is a folder with everything in it. `*` stands for any part of a name, `**` for any folders. Without a slash it is the name of a file in any folder. Upper and lower case are the same, as they are for the files of many computers.
+Which files a rule is about: a file, or a folder with everything in it. One that ends with a slash is only a folder. `*` stands for any part of a name, `**` for any folders. Without a slash before its end it is a name in any folder. Upper and lower case are the same, as they are for the files of many computers. See `matchesPath`.
 
 Type: `string`
 
@@ -31695,6 +31873,1308 @@ What one rule said about one step of a run.
 
 </details>
 
+### POLICY_SCANS
+
+What the extension looks for in the lines that a run added. Each has a rule of the same name.
+
+Values: `secrets`, `dependencies`, `risky_changes`
+
+### PolicyScanSchema
+
+Type: `"secrets" | "dependencies" | "risky_changes"`
+
+<details>
+<summary>JSON Schema of PolicyScanSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "secrets",
+    "dependencies",
+    "risky_changes"
+  ]
+}
+```
+
+</details>
+
+### CHECKED_FILES_MAX
+
+With more changed files than this, rules about files cannot be checked.
+
+```json
+5000
+```
+
+### SUBMIT_MAX_BYTES
+
+So that a request with the most files still fits.
+
+```json
+8388608
+```
+
+### RunChecksSchema
+
+What changed since the run began and what was found in it, from git and the extension. Nothing in it comes from the coding agent. The platform decides what it means, and takes a missing part for one that could not be checked.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `files` | `object[]` | yes |  |
+| `fileCount` | `integer` | yes | All of them, also those that do not fit in `files`. |
+| `scans` | `object[]` | yes |  |
+| `actions` | `object[]` | yes | What the coding agent tried or did although a rule forbids it. Never the command itself. |
+| `commandsSeen` | `boolean` | yes | Whether the coding agent tells which commands it runs. |
+
+<details>
+<summary>JSON Schema of RunChecksSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "files": {
+      "maxItems": 5000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "oldPath": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "digest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "path",
+          "oldPath",
+          "digest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "fileCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "scans": {
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "scan": {
+            "type": "string",
+            "enum": [
+              "secrets",
+              "dependencies",
+              "risky_changes"
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "findings": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "line": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "kind": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "text": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fingerprint": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "line",
+                "kind",
+                "text",
+                "fingerprint"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "scan",
+          "problem",
+          "findings",
+          "count"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "actions": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "how": {
+            "type": "string",
+            "enum": [
+              "prevented",
+              "detected"
+            ]
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "ruleId",
+          "how",
+          "path",
+          "count"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "commandsSeen": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "files",
+    "fileCount",
+    "scans",
+    "actions",
+    "commandsSeen"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### LayeredRuleSchema
+
+A rule that holds for a run, and whose it is.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `layer` | `"platform" \| "project" \| "person"` | yes |  |
+| `rule` | `{ kind: "protected_paths" } \| { kind: "commands" } \| { kind: "size" } \| { kind: "dependencies" } \| { kind: "risky_changes" } \| { kind: "required_checks" }` | yes |  |
+| `exceptions` | `string[]` | no | The files that it does not hold for now. |
+
+<details>
+<summary>JSON Schema of LayeredRuleSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "layer": {
+      "type": "string",
+      "enum": [
+        "platform",
+        "project",
+        "person"
+      ]
+    },
+    "rule": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "protected_paths"
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind",
+            "paths"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "commands"
+            },
+            "commands": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind",
+            "commands"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "size"
+            },
+            "maxFiles": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind",
+            "maxFiles"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "dependencies"
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "risky_changes"
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "required_checks"
+            },
+            "checks": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "tests_green",
+                  "gate_passed",
+                  "person_approved"
+                ]
+              }
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind",
+            "checks"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      }
+    }
+  },
+  "required": [
+    "layer",
+    "rule"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### StepGuidelinesSchema
+
+The guidelines that a step comes with.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | `string \| null` | yes |  |
+| `person` | `string \| null` | yes | Of the person who started the run. |
+
+<details>
+<summary>JSON Schema of StepGuidelinesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "person": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "project",
+    "person"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### OverruledSchema
+
+A rule of a person that changes nothing, or not everything it says, because the project is at least as strict.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `ruleId` | `string (uuid)` | yes |  |
+| `values` | `string[]` | yes | The paths, commands or checks that have no effect. |
+| `isWhole` | `boolean` | yes | Whether nothing is left of the rule. |
+| `reason` | `string` | yes | For the person. |
+
+<details>
+<summary>JSON Schema of OverruledSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "ruleId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "values": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "isWhole": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "ruleId",
+    "values",
+    "isWhole",
+    "reason"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PolicyOverviewSchema
+
+The answer of GET /projects/:key/policies, and of a change of the rules.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `platform` | `({ id: "5ec2e750-0000-4000-8000-000000000001" })[]` | yes | They hold everywhere, and nobody can change them. |
+| `project` | `object` | yes |  |
+| `mine` | `object` | yes | Of the person who asks. They hold for their runs only. |
+| `overruled` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of PolicyOverviewSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "platform": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "const": "5ec2e750-0000-4000-8000-000000000001"
+          },
+          "kind": {
+            "type": "string",
+            "const": "secrets"
+          },
+          "effect": {
+            "type": "string",
+            "const": "block"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "effect"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "project": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "protected_paths"
+                  },
+                  "paths": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "paths"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "commands"
+                  },
+                  "commands": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "commands"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "size"
+                  },
+                  "maxFiles": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "maxFiles"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "dependencies"
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "risky_changes"
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "required_checks"
+                  },
+                  "checks": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "tests_green",
+                        "gate_passed",
+                        "person_approved"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "checks"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "rules",
+        "version",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "mine": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "protected_paths"
+                  },
+                  "paths": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "paths"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "commands"
+                  },
+                  "commands": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "commands"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "size"
+                  },
+                  "maxFiles": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "maxFiles"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "dependencies"
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "risky_changes"
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "required_checks"
+                  },
+                  "checks": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "tests_green",
+                        "gate_passed",
+                        "person_approved"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "checks"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "rules",
+        "version",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "overruled": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isWhole": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruleId",
+          "values",
+          "isWhole",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "platform",
+    "project",
+    "mine",
+    "overruled"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### GuidelinesOverviewSchema
+
+The answer of GET /projects/:key/guidelines, and of a change of them.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | `object` | yes |  |
+| `mine` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of GuidelinesOverviewSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "text",
+        "version",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "mine": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "text",
+        "version",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "project",
+    "mine"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### EXCEPTION_DAYS_MAX
 
 The longest that an exception can hold.
@@ -31703,9 +33183,13 @@ The longest that an exception can hold.
 365
 ```
 
-### PolicyExceptionSchema
+### EXCEPTED_KINDS
 
 One place where a rule does not hold for a time. There is none for a whole rule.
+
+Values: `secrets`, `protected_paths`, `dependencies`, `risky_changes`
+
+### PolicyExceptionSchema
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -31826,6 +33310,235 @@ One place where a rule does not hold for a time. There is none for a whole rule.
 ```
 
 </details>
+
+### PolicyExceptionListSchema
+
+The answer of GET /projects/:key/policies/exceptions, the newest first. Those that ended are in it too.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `exceptions` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of PolicyExceptionListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ruleId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "secrets",
+              "protected_paths",
+              "dependencies",
+              "risky_changes"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "fingerprint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "displayName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "displayName"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "endedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ruleId",
+          "kind",
+          "path",
+          "fingerprint",
+          "reason",
+          "createdBy",
+          "createdAt",
+          "expiresAt",
+          "endedAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "exceptions"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AddExceptionInputSchema
+
+The body of POST /projects/:key/policies/exceptions.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `ruleId` | `string (uuid)` | yes | A rule of the project, or the one about secrets. |
+| `path` | `string` | yes |  |
+| `fingerprint` | `string` | no |  |
+| `reason` | `string` | yes |  |
+| `days` | `integer` | yes | It ends by itself after so many days. |
+
+<details>
+<summary>JSON Schema of AddExceptionInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "ruleId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "fingerprint": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 1000
+    },
+    "days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
+    }
+  },
+  "required": [
+    "ruleId",
+    "path",
+    "reason",
+    "days"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## policyMatch
+
+Source: [`policyMatch.ts`](../../v2/packages/contracts/src/policyMatch.ts)
+
+### matchesPath()
+
+Whether a pattern of PathPatternSchema is about a path from the root of the repository.
+
+A helper function. See the source for its signature.
+
+### matchesCommand()
+
+Whether a line of a shell runs a command that a rule names. `git push --force` is also in `cd web && git push origin main --force`: the program is the same, and the other words come in this order. A help and not a wall: a program can run anything without saying it.
+
+A helper function. See the source for its signature.
+
+### overruled()
+
+What of the rules of a person has no effect, because the project is as strict or stricter. A rule can only add.
+
+A helper function. See the source for its signature.
+
+## policyText
+
+Source: [`policyText.ts`](../../v2/packages/contracts/src/policyText.ts)
+
+### describeRule()
+
+What a rule asks for, as one sentence.
+
+A helper function. See the source for its signature.
+
+### EFFECT_TEXTS
+
+What happens when the rule is not kept.
+
+```json
+{
+  "block": "Otherwise the run stops.",
+  "approval": "Otherwise a person has to approve it.",
+  "note": "Otherwise it is noted."
+}
+```
 
 ## profile
 
@@ -43800,6 +45513,39 @@ Type: `"pending" | "delivered" | "submitted" | "cancelled"`
 
 </details>
 
+### PENDING_KINDS
+
+Values: `plan`, `approval`, `policy`
+
+### PendingKindSchema
+
+Type: `"plan" | "approval" | "policy"`
+
+<details>
+<summary>JSON Schema of PendingKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "plan",
+    "approval",
+    "policy"
+  ]
+}
+```
+
+</details>
+
+### RUN_END_STEP_ID
+
+The step id of what is asked about the whole run, once its steps are done.
+
+```json
+"run-end"
+```
+
 ### PendingApprovalSchema
 
 What a paused run waits for.
@@ -43807,9 +45553,10 @@ What a paused run waits for.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `stepId` | `string` | yes |  |
-| `kind` | `"plan" \| "approval"` | yes | An agent's plan, or an approval step of the workflow. |
+| `kind` | `"plan" \| "approval" \| "policy"` | yes | An agent's plan, an approval step of the workflow, or a rule that something needs approval for. |
 | `question` | `string` | yes |  |
-| `context` | `string \| null` | yes | What is being approved, for example the text of the plan. |
+| `context` | `string \| null` | yes | What is being approved, for example the text of the plan, or the rules and the files. |
+| `answeredBy` | `"lead" \| "starter"` | no | Who may answer about a rule. `starter`: only rules of the person who started the run ask, so they may answer too. `lead`, and left out: a lead, an owner or an org admin. |
 
 <details>
 <summary>JSON Schema of PendingApprovalSchema</summary>
@@ -43826,7 +45573,8 @@ What a paused run waits for.
       "type": "string",
       "enum": [
         "plan",
-        "approval"
+        "approval",
+        "policy"
       ]
     },
     "question": {
@@ -43836,6 +45584,13 @@ What a paused run waits for.
       "type": [
         "string",
         "null"
+      ]
+    },
+    "answeredBy": {
+      "type": "string",
+      "enum": [
+        "lead",
+        "starter"
       ]
     }
   },
@@ -44715,7 +46470,8 @@ What a paused run waits for.
               "type": "string",
               "enum": [
                 "plan",
-                "approval"
+                "approval",
+                "policy"
               ]
             },
             "question": {
@@ -44725,6 +46481,13 @@ What a paused run waits for.
               "type": [
                 "string",
                 "null"
+              ]
+            },
+            "answeredBy": {
+              "type": "string",
+              "enum": [
+                "lead",
+                "starter"
               ]
             }
           },
@@ -46335,6 +48098,7 @@ The body of POST /projects/:key/runs/:id/approval.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `stepId` | `string` | yes | The paused step being decided, so that a later pause is never approved by mistake. |
+| `kind` | `"plan" \| "approval" \| "policy"` | no | What is being decided: one step can wait for its plan first and for a rule later. |
 | `approved` | `boolean` | yes |  |
 | `comment` | `string` | no |  |
 
@@ -46350,6 +48114,14 @@ The body of POST /projects/:key/runs/:id/approval.
       "type": "string",
       "minLength": 1,
       "maxLength": 200
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "plan",
+        "approval",
+        "policy"
+      ]
     },
     "approved": {
       "type": "boolean"
@@ -46370,6 +48142,12 @@ The body of POST /projects/:key/runs/:id/approval.
 
 </details>
 
+### WINDOW_FEATURES
+
+What a window needs so that the rules can be checked. `checks`: the extension knows how. `git`: the open folder is in a git repository, which says what changed. No run starts without them.
+
+Values: `checks`, `git`
+
 ### HarnessWindowInputSchema
 
 The body of PUT /harness-windows/:clientId, sent every 15 seconds.
@@ -46377,6 +48155,7 @@ The body of PUT /harness-windows/:clientId, sent every 15 seconds.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `harnesses` | `string[]` | yes |  |
+| `features` | `string[]` | no | Left out by an older version of the extension. |
 
 <details>
 <summary>JSON Schema of HarnessWindowInputSchema</summary>
@@ -46393,6 +48172,15 @@ The body of PUT /harness-windows/:clientId, sent every 15 seconds.
       "items": {
         "type": "string",
         "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+      }
+    },
+    "features": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 100,
+        "pattern": "^[a-z0-9][a-z0-9-]*$"
       }
     }
   },
@@ -46505,6 +48293,8 @@ One phase of a step, as a harness gets it.
 | `findings` | `string` | no | Set when a gate sent the run back because of the tests: why, and the diagnosis. It quotes evidence, so it is written when the step is given out and not kept with it. |
 | `toolGroups` | `string[]` | no | The groups of tools the step needs, as in TOOL_GROUPS. Left out, it gets the default ones. A client ignores a name it does not know, so that an older extension can still do the step. |
 | `context` | `object` | no | There is a context package for this step. The window asks for it with POST /projects/:key/runs/:id/context. Left out when the step, or the project, does not want one, or when no repository is linked. |
+| `guidelines` | `object` | no | How the project and the person want the work to be done. Nothing checks it. |
+| `rules` | `object[]` | no | The rules that hold now, without the one about secrets. The platform checks them when the step is handed in. |
 
 <details>
 <summary>JSON Schema of HarnessAssignmentSchema</summary>
@@ -46595,6 +48385,270 @@ One phase of a step, as a harness gets it.
         "budget"
       ],
       "additionalProperties": false
+    },
+    "guidelines": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "person": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "project",
+        "person"
+      ],
+      "additionalProperties": false
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "layer": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "project",
+              "person"
+            ]
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "protected_paths"
+                  },
+                  "paths": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "paths"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "commands"
+                  },
+                  "commands": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "commands"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "size"
+                  },
+                  "maxFiles": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "maxFiles"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "dependencies"
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "risky_changes"
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "required_checks"
+                  },
+                  "checks": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "tests_green",
+                        "gate_passed",
+                        "person_approved"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "effect",
+                  "kind",
+                  "checks"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "exceptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        },
+        "required": [
+          "layer",
+          "rule"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
@@ -46718,6 +48772,270 @@ Type: `{ status: "assignment" } | { status: "handoff" } | { status: "wait" } | {
                 "budget"
               ],
               "additionalProperties": false
+            },
+            "guidelines": {
+              "type": "object",
+              "properties": {
+                "project": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "person": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "project",
+                "person"
+              ],
+              "additionalProperties": false
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "layer": {
+                    "type": "string",
+                    "enum": [
+                      "platform",
+                      "project",
+                      "person"
+                    ]
+                  },
+                  "rule": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "note",
+                              "approval",
+                              "block"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "protected_paths"
+                          },
+                          "paths": {
+                            "minItems": 1,
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "effect",
+                          "kind",
+                          "paths"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "note",
+                              "approval",
+                              "block"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "commands"
+                          },
+                          "commands": {
+                            "minItems": 1,
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "effect",
+                          "kind",
+                          "commands"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "note",
+                              "approval",
+                              "block"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "size"
+                          },
+                          "maxFiles": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10000
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "effect",
+                          "kind",
+                          "maxFiles"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "note",
+                              "approval",
+                              "block"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "dependencies"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "effect",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "note",
+                              "approval",
+                              "block"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "risky_changes"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "effect",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "note",
+                              "approval",
+                              "block"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "required_checks"
+                          },
+                          "checks": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "tests_green",
+                                "gate_passed",
+                                "person_approved"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "effect",
+                          "kind",
+                          "checks"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "exceptions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    }
+                  }
+                },
+                "required": [
+                  "layer",
+                  "rule"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -46887,6 +49205,7 @@ The body of POST /projects/:key/runs/:id/assignments/:assignmentId/submit. A pla
 | `toolCalls` | `integer` | no |  |
 | `tokensIn` | `integer` | no |  |
 | `tokensOut` | `integer` | no |  |
+| `checks` | `object` | no | What changed since the run began. Without it the rules count as not checked, and the run stops. |
 | `error` | `string` | no |  |
 
 <details>
@@ -46966,6 +49285,225 @@ The body of POST /projects/:key/runs/:id/assignments/:assignmentId/submit. A pla
       "type": "integer",
       "minimum": 0,
       "maximum": 2147483647
+    },
+    "checks": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "maxItems": 5000,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "oldPath": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "digest": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "path",
+              "oldPath",
+              "digest"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "fileCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "scans": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scan": {
+                "type": "string",
+                "enum": [
+                  "secrets",
+                  "dependencies",
+                  "risky_changes"
+                ]
+              },
+              "problem": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "findings": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "line": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "text": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "fingerprint": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 128
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "line",
+                    "kind",
+                    "text",
+                    "fingerprint"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "scan",
+              "problem",
+              "findings",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "actions": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ruleId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "how": {
+                "type": "string",
+                "enum": [
+                  "prevented",
+                  "detected"
+                ]
+              },
+              "path": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "count": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "ruleId",
+              "how",
+              "path",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "commandsSeen": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "files",
+        "fileCount",
+        "scans",
+        "actions",
+        "commandsSeen"
+      ],
+      "additionalProperties": false
     },
     "error": {
       "type": "string",
@@ -47896,7 +50434,8 @@ The answer of GET /projects/:key/runs.
                     "type": "string",
                     "enum": [
                       "plan",
-                      "approval"
+                      "approval",
+                      "policy"
                     ]
                   },
                   "question": {
@@ -47906,6 +50445,13 @@ The answer of GET /projects/:key/runs.
                     "type": [
                       "string",
                       "null"
+                    ]
+                  },
+                  "answeredBy": {
+                    "type": "string",
+                    "enum": [
+                      "lead",
+                      "starter"
                     ]
                   }
                 },
@@ -48953,7 +51499,8 @@ The answer of GET /me/runs.
                         "type": "string",
                         "enum": [
                           "plan",
-                          "approval"
+                          "approval",
+                          "policy"
                         ]
                       },
                       "question": {
@@ -48963,6 +51510,13 @@ The answer of GET /me/runs.
                         "type": [
                           "string",
                           "null"
+                        ]
+                      },
+                      "answeredBy": {
+                        "type": "string",
+                        "enum": [
+                          "lead",
+                          "starter"
                         ]
                       }
                     },
@@ -49168,6 +51722,7 @@ The answer of GET /projects/:key/runs/:id.
 | `evaluations` | `object[]` | yes |  |
 | `changes` | `object \| null` | yes | Null until the run reports what it changed. |
 | `contexts` | `object[]` | yes | The context packages of its steps, as far as they were recorded. |
+| `policyResults` | `object[]` | yes | What each rule said about each step, in order. Empty for a run from before there were rules. |
 | `feedback` | `object` | yes |  |
 
 <details>
@@ -50003,7 +52558,8 @@ The answer of GET /projects/:key/runs/:id.
                   "type": "string",
                   "enum": [
                     "plan",
-                    "approval"
+                    "approval",
+                    "policy"
                   ]
                 },
                 "question": {
@@ -50013,6 +52569,13 @@ The answer of GET /projects/:key/runs/:id.
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "answeredBy": {
+                  "type": "string",
+                  "enum": [
+                    "lead",
+                    "starter"
                   ]
                 }
               },
@@ -50913,6 +53476,457 @@ The answer of GET /projects/:key/runs/:id.
         "additionalProperties": false
       }
     },
+    "policyResults": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "stepId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "project",
+              "person"
+            ]
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "const": "5ec2e750-0000-4000-8000-000000000001"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "secrets"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "const": "block"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "effect"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "effect": {
+                        "type": "string",
+                        "enum": [
+                          "note",
+                          "approval",
+                          "block"
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "protected_paths"
+                      },
+                      "paths": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "effect",
+                      "kind",
+                      "paths"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "effect": {
+                        "type": "string",
+                        "enum": [
+                          "note",
+                          "approval",
+                          "block"
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "commands"
+                      },
+                      "commands": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "effect",
+                      "kind",
+                      "commands"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "effect": {
+                        "type": "string",
+                        "enum": [
+                          "note",
+                          "approval",
+                          "block"
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "size"
+                      },
+                      "maxFiles": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "effect",
+                      "kind",
+                      "maxFiles"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "effect": {
+                        "type": "string",
+                        "enum": [
+                          "note",
+                          "approval",
+                          "block"
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "dependencies"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "effect",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "effect": {
+                        "type": "string",
+                        "enum": [
+                          "note",
+                          "approval",
+                          "block"
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "risky_changes"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "effect",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "effect": {
+                        "type": "string",
+                        "enum": [
+                          "note",
+                          "approval",
+                          "block"
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "required_checks"
+                      },
+                      "checks": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "tests_green",
+                            "gate_passed",
+                            "person_approved"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "effect",
+                      "kind",
+                      "checks"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "found",
+              "not_checked"
+            ]
+          },
+          "how": {
+            "type": "string",
+            "enum": [
+              "prevented",
+              "detected"
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "line": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "kind": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "text": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fingerprint": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "digest": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "exceptionId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "line",
+                "kind",
+                "text",
+                "fingerprint",
+                "digest",
+                "exceptionId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "runId",
+          "stepId",
+          "layer",
+          "rule",
+          "version",
+          "outcome",
+          "how",
+          "findings",
+          "count",
+          "reason",
+          "decision",
+          "decidedAt",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    },
     "feedback": {
       "default": {
         "up": 0,
@@ -51013,6 +54027,7 @@ The answer of GET /projects/:key/runs/:id.
     "evaluations",
     "changes",
     "contexts",
+    "policyResults",
     "feedback"
   ],
   "additionalProperties": false

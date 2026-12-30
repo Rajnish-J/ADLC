@@ -3,11 +3,15 @@
 The trigger becomes the start and an end becomes the end. Conditions become conditional edges. Every other node becomes
 one or more graph nodes, named after its id and what they do:
 
-    agent         id/plan -> id/plan-wait -> id/approve -> id/execute -> id/execute-wait
-                  id/execute -> id/execute-wait, when nobody has to approve the plan
+    agent         id/plan -> id/plan-wait -> id/approve -> id/execute -> id/execute-wait -> id/policy -> id/policy-wait
+                  id/execute -> ... -> id/policy-wait, when nobody has to approve the plan
     approval      id/ask -> id/wait
     gate, set-variable and goto   id/run
     a step where parallel branches meet   id/join -> id/merge, before its own nodes
+    the end       /end -> /end-check -> /end-wait, once for all ends
+
+The rules of the project (app/policies) are checked in `policy` and at the end. No step hands on what it did, and no run
+ends, before they let it.
 
 A run that tries again from a step goes through the same graph from its start. A step that an earlier run did gives what
 it gave then, and nothing is asked of a harness or a gate. So conditions, loops and joins need no rules of their own.
@@ -56,6 +60,10 @@ Action = Callable[[RunState], Awaitable[Update]]
 CompiledWorkflow = CompiledStateGraph[RunState, None, RunState, RunState]
 
 DEFAULT_STAGE: SdlcStep = "implement"
+RUN_END = "run-end"
+"""The step id of what is asked about the whole run, as RUN_END_STEP_ID in packages/contracts/src/runs.ts."""
+END_CHECK = "/end"
+"""No step can have this name: that of a step begins with its id."""
 
 
 @dataclass(frozen=True)
@@ -100,6 +108,30 @@ class Verdict:
     deleted one day, and the state of a run is not."""
 
 
+@dataclass(frozen=True)
+class PolicyRequest:
+    """A check of the rules."""
+
+    step_id: str | None
+    """None at the end of the run."""
+    label: str
+    steps: tuple[Step, ...]
+    """All steps of the run up to now."""
+
+
+@dataclass(frozen=True)
+class PolicyVerdict:
+    """What the rules say. Without `blocked` and `question`, the run goes on."""
+
+    blocked: str | None = None
+    """Why the run ends here."""
+    question: str | None = None
+    """For a person, who has to say yes before the run goes on."""
+    context: str | None = None
+    """The rules and the files."""
+    answered_by: Literal["lead", "starter"] = "lead"
+
+
 class RunHooks(Protocol):
     """What a run needs from the outside world.
 
@@ -111,11 +143,14 @@ class RunHooks(Protocol):
         """Hands a step to a harness. The run then waits, and is resumed with the result:
 
         - of a plan: `plan`;
-        - of an execution: `output`, `model`, `skillsUsed`, `changedFiles` and `toolCalls`;
+        - of an execution: `output`, `model`, `skillsUsed`, `changedFiles`, `toolCalls` and `checks`;
         - of both: `tokensIn` and `tokensOut`, or `error` when the harness could not do it.
         """
 
     async def evaluate_gate(self, request: GateRequest) -> Verdict: ...
+
+    async def check_policies(self, request: PolicyRequest) -> PolicyVerdict:
+        """Whether the rules let the run go on. When this fails, the run ends: a rule that cannot be checked holds."""
 
 
 def _utc_now() -> datetime:
@@ -197,6 +232,12 @@ def _task(state: RunState, step: Step) -> str:
     return f"{task}\n\nThis is another attempt. What to do differently:\n{retry['instruction']}".strip()
 
 
+def _reached_end(state: RunState) -> bool:
+    """Whether every branch is there. LangGraph starts all nodes that it held back at the same time, and the branch of
+    a join still has to arrive."""
+    return set(state["joining"]) <= {END_CHECK}
+
+
 def _current_step(state: RunState, node: WorkflowNode) -> Step:
     return next(step for step in reversed(state["steps"]) if step["nodeId"] == node.id)
 
@@ -255,8 +296,9 @@ class _Compiler:
             if node.id in self.joins:
                 self._join(node, names[0])
             self._leave(names[-1], node.id)
-        # A step takes at most 5 graph steps, and a join before it 2, or 4 when it has to wait for an earlier one.
-        limit = 10 * (self.spec.budget.max_steps + taken_over + 1)
+        self._end()
+        # A step takes at most 7 graph steps, and a join before it 2, or 4 when it has to wait for an earlier one.
+        limit = 12 * (self.spec.budget.max_steps + taken_over + 1)
         return self.builder.compile(checkpointer=checkpointer).with_config({"recursion_limit": limit})
 
     # Nodes and edges
@@ -286,7 +328,7 @@ class _Compiler:
     def _entry(self, id: str) -> str:
         node = self.graph.nodes[id]
         if isinstance(node, EndNode):
-            return END
+            return END_CHECK
         if id in self.joins:
             return self._name(id, "join")
         if isinstance(node, AgentNode):
@@ -352,6 +394,53 @@ class _Compiler:
         self._add(merge, hold)
         self._go(join, self._always(merge), [merge])
         self._go(merge, lambda state: [join if state["held"][node.id] else entry], [join, entry])
+
+    def _end(self) -> None:
+        """The last nodes of every run. No branch gets around them, because each end leads here."""
+        check, wait = f"{END_CHECK}-check", f"{END_CHECK}-wait"
+
+        async def reached(_state: RunState) -> Update:
+            return {"joining": [END_CHECK]}
+
+        async def look(state: RunState) -> Update:
+            if not _reached_end(state):
+                return {"held": {END_CHECK: True}}
+            request = PolicyRequest(None, "The run", tuple(state["steps"]))
+            verdict = await self._policies(request)
+            if verdict.blocked:
+                return {"held": {END_CHECK: False}, "failure": verdict.blocked}
+            return {"held": {END_CHECK: False}, **self._asked(END_CHECK, verdict)}
+
+        async def answer(state: RunState) -> Update:
+            asked = (state.get("policy") or {}).get(END_CHECK)
+            if not asked:
+                return {}
+            decision, pause = self._ask(state, END_CHECK, RUN_END, "policy", **asked)
+            if decision["approved"]:
+                return pause
+            return {**pause, "failure": _refusal("What the rules found in this run was not approved", decision)}
+
+        self._add(END_CHECK, reached, defer=True)
+        self._add(check, look)
+        self._add(wait, answer)
+        self._go(END_CHECK, self._always(check), [check])
+        self._go(check, lambda state: [END_CHECK if state["held"][END_CHECK] else wait], [END_CHECK, wait])
+        self._go(wait, self._always(END), [])
+
+    async def _policies(self, request: PolicyRequest) -> PolicyVerdict:
+        try:
+            return await self.hooks.check_policies(request)
+        except Exception:
+            logger.exception("The rules could not be checked for %s", request.step_id or "the end of a run")
+            about = f'"{request.label}"' if request.step_id else "this run"
+            return PolicyVerdict(blocked=f"The rules for {about} could not be checked, so the run stopped.")
+
+    def _asked(self, key: str, verdict: PolicyVerdict) -> Update:
+        """Keeps the question for the node that waits, which only waits."""
+        if verdict.question is None:
+            return {"policy": {key: None}}
+        asked = {"question": verdict.question, "context": verdict.context, "answeredBy": verdict.answered_by}
+        return {"policy": {key: asked}, "asked_at": {key: iso(self.clock())}}
 
     # Kinds of steps
 
@@ -451,7 +540,8 @@ class _Compiler:
 
         async def approve(state: RunState) -> Update:
             step = _current_step(state, node)
-            decision, pause = self._ask(state, node, step, "plan", f'Approve the plan for "{label}"?', step["plan"])
+            question = f'Approve the plan for "{label}"?'
+            decision, pause = self._ask(state, node.id, step["stepId"], "plan", question, step["plan"])
             if decision["approved"]:
                 return {**pause, "steps": [{**step, "approval": decision}]}
             message = _refusal(f'The plan for "{label}" was rejected', decision)
@@ -468,46 +558,76 @@ class _Compiler:
             step, result, failed = wait(state, "execute")
             if failed:
                 return failed
-            output = str(result.get("output") or "")
-            done = self._finish(
-                step,
-                output=output,
-                model=result.get("model"),
-                skillsUsed=list(result.get("skillsUsed") or []),
-                changedFiles=list(result.get("changedFiles") or []),
-                toolCalls=result.get("toolCalls"),
-            )
-            return {"steps": [done], "tokens": result["tokens"], "variables": handed_on(state, output)}
-
-        if data.require_plan_approval:
-            return {
-                "plan": plan,
-                "plan-wait": unless_done(plan_wait),
-                "approve": unless_done(approve),
-                "execute": unless_done(execute),
-                "execute-wait": unless_done(execute_wait),
+            work = {
+                **step,
+                "output": str(result.get("output") or ""),
+                "model": result.get("model"),
+                "skillsUsed": list(result.get("skillsUsed") or []),
+                "changedFiles": list(result.get("changedFiles") or []),
+                "toolCalls": result.get("toolCalls"),
             }
-        return {"execute": execute, "execute-wait": unless_done(execute_wait)}
+            return {"steps": [work], "tokens": result["tokens"]}
+
+        def accepted(state: RunState, step: Step) -> Update:
+            """The end of the step. Only now the steps after it get to see what it did."""
+            return {"steps": [self._finish(step)], "variables": handed_on(state, step["output"] or "")}
+
+        async def policy(state: RunState) -> Update:
+            step = _current_step(state, node)
+            verdict = await self._policies(PolicyRequest(step["stepId"], label, tuple(state["steps"])))
+            if verdict.blocked:
+                return self._fail(step, verdict.blocked, "blocked")
+            asked = self._asked(node.id, verdict)
+            return asked if verdict.question else {**asked, **accepted(state, step)}
+
+        async def policy_wait(state: RunState) -> Update:
+            step = _current_step(state, node)
+            asked = (state.get("policy") or {}).get(node.id)
+            if not asked:
+                return {}
+            decision, pause = self._ask(state, node.id, step["stepId"], "policy", **asked)
+            if decision["approved"]:
+                return {**pause, **accepted(state, step)}
+            message = _refusal(f'What the rules found in "{label}" was not approved', decision)
+            return {**pause, **self._fail(step, message, "blocked")}
+
+        phases: dict[str, Action] = {
+            "execute": execute,
+            "execute-wait": unless_done(execute_wait),
+            "policy": unless_done(policy),
+            "policy-wait": unless_done(policy_wait),
+        }
+        if not data.require_plan_approval:
+            return phases
+        return {
+            "plan": plan,
+            "plan-wait": unless_done(plan_wait),
+            "approve": unless_done(approve),
+            **phases,
+            "execute": unless_done(execute),
+        }
 
     def _ask(
         self,
         state: RunState,
-        node: WorkflowNode,
-        step: Step,
-        kind: Literal["plan", "approval"],
+        key: str,
+        step_id: str,
+        kind: Literal["plan", "approval", "policy"],
         question: str,
         context: str | None,
+        **more: str,
     ) -> tuple[dict[str, Any], Update]:
-        """Waits for a person. Gives the decision, and an update with the time it took."""
+        """Waits for a person. Gives the decision, and an update with the time it took. `key` is where `asked_at` has
+        the time of the question."""
         answer: dict[str, Any] = interrupt(
-            {"waitFor": "person", "stepId": step["stepId"], "kind": kind, "question": question, "context": context}
+            {"waitFor": "person", "stepId": step_id, "kind": kind, "question": question, "context": context, **more}
         )
         decision = {
             "approved": answer.get("approved") is True,
             "comment": answer.get("comment"),
             "decidedBy": answer.get("decidedBy"),
         }
-        return decision, {"pauses": [[state["asked_at"][node.id], iso(self.clock())]]}
+        return decision, {"pauses": [[state["asked_at"][key], iso(self.clock())]]}
 
     def _approval(self, node: ApprovalNode) -> dict[str, Action]:
         async def ask(state: RunState) -> Update:
@@ -523,7 +643,7 @@ class _Compiler:
                 return {}
             work = _latest_agent_step(state)
             context = work["output"] if work else None
-            decision, pause = self._ask(state, node, step, "approval", node.data.question, context)
+            decision, pause = self._ask(state, node.id, step["stepId"], "approval", node.data.question, context)
             if not decision["approved"] and not self._handles_no(node):
                 message = _refusal(f'"{node.label or node.id}" was rejected', decision)
                 return {**pause, **self._fail(step, message, "blocked", approval=decision)}

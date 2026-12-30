@@ -25,6 +25,7 @@ from app.db.tables import agents, project_agents, runs, stories, story_tasks, wo
 from app.errors import HttpError, conflict, not_found, unavailable
 from app.harness.assignments import HarnessHooks
 from app.harness.windows import require_allowed, require_harnesses, required_harnesses
+from app.policies.decision import save_decision
 from app.runs.checkpoints import Locks
 from app.runs.notify import Notifier
 from app.runs.retry import RetryRequest, find_start, taken_over, workflow_for
@@ -97,7 +98,8 @@ def look(snapshot: StateSnapshot) -> Look:
     people = sorted(
         (value for value in asked if value["waitFor"] == "person"), key=lambda value: order.get(value["stepId"], 0)
     )
-    question = {name: people[0][name] for name in ("stepId", "kind", "question", "context")} if people else None
+    asked_for = ("stepId", "kind", "question", "context", "answeredBy")
+    question = {name: people[0][name] for name in asked_for if name in people[0]} if people else None
     return Look("waiting", state, question, waiting)
 
 
@@ -289,14 +291,19 @@ class Runner:
 
         await self._act(run_id, record)
 
-    async def decide(self, user_id: str, run_id: str, step_id: str, approved: bool, comment: str | None) -> None:
-        """A person approves or rejects what the run waits for."""
+    async def decide(
+        self, user_id: str, run_id: str, step_id: str, approved: bool, comment: str | None, kind: str | None = None
+    ) -> None:
+        """A person approves or rejects what the run waits for. With `kind`, only when it still waits for that: a step
+        can wait for its plan first, and for a rule later, which someone else may have to decide."""
 
         def check(run: RowMapping) -> None:
             if run["status"] in ENDED:
                 raise _ended(run)
             question = run["pending_approval"]
             if run["status"] != "awaiting_approval" or not question or question["stepId"] != step_id:
+                raise _not_waiting()
+            if kind is not None and question["kind"] != kind:
                 raise _not_waiting()
 
         check(await self._run(run_id))
@@ -308,7 +315,10 @@ class Runner:
                 if run is None:
                     raise _no_run()
                 check(run)
-                drive = await self._answer(run, decision, waitFor="person", stepId=step_id)
+                asked = run["pending_approval"]["kind"]
+                drive = await self._answer(run, decision, waitFor="person", stepId=step_id, kind=asked)
+                if asked == "policy":
+                    await save_decision(connection, run_id, step_id, approved=approved, user_id=user_id)
                 await connection.execute(
                     update(runs)
                     .where(runs.c.id == run_id)

@@ -77,7 +77,8 @@ recorded.
 - **Only when the owner of the project switched it on:** command lines, their output, and what changed in the files.
 - **Never:** the content of files such as `.env`. The values in them are taken out of everything else.
 - **Pause:** click on the line in the status bar. Nothing more is recorded until you click again, and the run shows the
-  pause. Results of steps and tests are still sent, with the files that the agent names. After a pause, what changed in
+  pause. Results of steps and tests are still sent. The rules of the project hold during a pause too, so the names of
+  changed files and where a secret was found are sent as well, but never the secret. After a pause, what changed in
   the files is left out for the rest of the run. The names of the files are not.
 - Another Claude Code session in the same folder is not recorded.
 - Without a connection, everything waits in `.adlc/runs`, without secrets, and is sent later.

@@ -30,8 +30,8 @@ export interface Door {
 export interface DoorOptions {
   /** A new server for every request, as the protocol wants it. */
   mcpServer: (request: Pick<McpRequestContext, 'era'>) => McpServer
-  /** Takes what a hook reports. */
-  onHook?: (input: unknown) => void
+  /** Takes what a hook reports. What it gives back is the answer to the hook. */
+  onHook?: (input: unknown) => object | undefined
 }
 
 interface OpenDoor {
@@ -157,7 +157,7 @@ async function serveMcp(
 }
 
 async function serveHook(
-  onHook: (input: unknown) => void,
+  onHook: (input: unknown) => object | undefined,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
@@ -169,9 +169,9 @@ async function serveHook(
   } catch {
     throw new Refused(400)
   }
-  onHook(input)
   // An empty object: the hook has no opinion on what the harness does.
-  response.writeHead(200, { 'content-type': 'application/json' }).end('{}')
+  const answer = JSON.stringify(onHook(input) ?? {})
+  response.writeHead(200, { 'content-type': 'application/json' }).end(answer)
 }
 
 async function bodyOf(request: IncomingMessage, maxBytes: number): Promise<string> {
