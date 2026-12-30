@@ -129,6 +129,7 @@ export async function listSessions(
     .where(
       and(
         eq(runs.projectId, access.project.id),
+        eq(runs.purpose, 'work'),
         runId ? eq(debugSessions.runId, runId) : undefined,
         status ? eq(debugSessions.status, status) : undefined,
         story ? eq(stories.number, story) : undefined,
@@ -146,11 +147,17 @@ export async function listSessions(
   }
 }
 
-async function findSession(db: Db, { project }: ProjectAccess, sessionId: string): Promise<Found> {
+async function findSession(db: Db, { project, actor }: ProjectAccess, sessionId: string): Promise<Found> {
   // Anything but a uuid would make the database fail.
   const id = DebugSessionSchema.shape.id.safeParse(sessionId)
   const [found] = id.success
-    ? await sessionsOf(db).where(and(eq(debugSessions.id, id.data), eq(runs.projectId, project.id)))
+    ? await sessionsOf(db).where(
+        and(
+          eq(debugSessions.id, id.data),
+          eq(runs.projectId, project.id),
+          can(actor, 'quality.view') ? undefined : eq(runs.purpose, 'work'),
+        ),
+      )
     : []
   if (!found) throw notFound('There is no such debug session.')
   return found
@@ -170,7 +177,14 @@ async function seenBefore(db: Db, { project }: ProjectAccess, { session }: Found
       ),
     )
   const rows = await sessionsOf(db)
-    .where(and(eq(runs.projectId, project.id), ne(debugSessions.runId, session.runId), exists(same)))
+    .where(
+      and(
+        eq(runs.projectId, project.id),
+        eq(runs.purpose, 'work'),
+        ne(debugSessions.runId, session.runId),
+        exists(same),
+      ),
+    )
     .orderBy(desc(sql`${debugSessions.status} = 'resolved'`), desc(debugSessions.createdAt), desc(debugSessions.id))
     .limit(SEEN_BEFORE_MAX)
   return rows.map(({ session, run, story }): SeenBefore => {

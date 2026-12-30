@@ -7,6 +7,7 @@ import {
   EvidenceBatchSchema,
   MyRunListQuerySchema,
   NextAssignmentInputSchema,
+  RateRunInputSchema,
   ReportChangesInputSchema,
   RetryRunInputSchema,
   RunListQuerySchema,
@@ -17,6 +18,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
 import { addEvidence, deleteEvidence, EvidenceAnnouncer, saveChanges } from './evidence.js'
+import { rateRun, unrateRun } from './feedback.js'
 import {
   approveRun,
   cancelRun,
@@ -79,6 +81,16 @@ export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<vo
   app.post<RunRoute>(`${RUN}/approval`, (request) => {
     const input = parse(ApproveRunInputSchema, request.body, 'Say which step you decide, and whether you approve it.')
     return approveRun(deps, callerOf(request), request.params.key, request.params.id, input)
+  })
+
+  app.put<RunRoute>(`${RUN}/feedback`, (request) => {
+    const input = parse(RateRunInputSchema, request.body, 'Say whether the run was good: 1 or -1.')
+    return rateRun(deps, callerOf(request), request.params.key, request.params.id, input)
+  })
+
+  app.delete<RunRoute>(`${RUN}/feedback`, async (request, reply) => {
+    await unrateRun(deps, callerOf(request), request.params.key, request.params.id)
+    return reply.code(204).send()
   })
 
   app.post<RunRoute>(`${RUN}/next`, (request) => {

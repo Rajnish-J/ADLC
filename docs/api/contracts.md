@@ -29,8 +29,10 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [notifications](#notifications)
 - [org](#org)
 - [platform](#platform)
+- [policies](#policies)
 - [profile](#profile)
 - [projects](#projects)
+- [quality](#quality)
 - [rbac](#rbac)
 - [recordings](#recordings)
 - [repositories](#repositories)
@@ -29777,6 +29779,2054 @@ The answer of GET /platform.
 
 </details>
 
+## policies
+
+Source: [`policies.ts`](../../v2/packages/contracts/src/policies.ts)
+
+### POLICY_EFFECTS
+
+What happens when a rule finds something, from the mildest to the strictest.
+
+Values: `note`, `approval`, `block`
+
+### PolicyEffectSchema
+
+Type: `"note" | "approval" | "block"`
+
+<details>
+<summary>JSON Schema of PolicyEffectSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "note",
+    "approval",
+    "block"
+  ]
+}
+```
+
+</details>
+
+### isStricter()
+
+A helper function. See the source for its signature.
+
+### POLICY_LAYERS
+
+Whose rule it is. `platform`: it holds everywhere, and nobody can change it.
+
+Values: `platform`, `project`, `person`
+
+### PolicyLayerSchema
+
+Type: `"platform" | "project" | "person"`
+
+<details>
+<summary>JSON Schema of PolicyLayerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "platform",
+    "project",
+    "person"
+  ]
+}
+```
+
+</details>
+
+### PATTERN_MAX_LENGTH
+
+```json
+300
+```
+
+### PathPatternSchema
+
+Which files a rule is about. One that ends with a slash is a folder with everything in it. `*` stands for any part of a name, `**` for any folders. Without a slash it is the name of a file in any folder. Upper and lower case are the same, as they are for the files of many computers.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of PathPatternSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 300
+}
+```
+
+</details>
+
+### REQUIRED_CHECKS
+
+What has to be true when a run ends.
+
+Values: `tests_green`, `gate_passed`, `person_approved`
+
+### RequiredCheckSchema
+
+Type: `"tests_green" | "gate_passed" | "person_approved"`
+
+<details>
+<summary>JSON Schema of RequiredCheckSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "tests_green",
+    "gate_passed",
+    "person_approved"
+  ]
+}
+```
+
+</details>
+
+### RULE_VALUES_MAX
+
+```json
+50
+```
+
+### POLICY_RULES_MAX
+
+```json
+30
+```
+
+### POLICY_FILES_MAX
+
+```json
+10000
+```
+
+### PolicyRuleSchema
+
+A rule that a person can set.
+
+Type: `{ kind: "protected_paths" } | { kind: "commands" } | { kind: "size" } | { kind: "dependencies" } | { kind: "risky_changes" } | { kind: "required_checks" }`
+
+<details>
+<summary>JSON Schema of PolicyRuleSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "note",
+            "approval",
+            "block"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "protected_paths"
+        },
+        "paths": {
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      },
+      "required": [
+        "id",
+        "effect",
+        "kind",
+        "paths"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "note",
+            "approval",
+            "block"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "commands"
+        },
+        "commands": {
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      },
+      "required": [
+        "id",
+        "effect",
+        "kind",
+        "commands"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "note",
+            "approval",
+            "block"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "size"
+        },
+        "maxFiles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        }
+      },
+      "required": [
+        "id",
+        "effect",
+        "kind",
+        "maxFiles"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "note",
+            "approval",
+            "block"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "dependencies"
+        }
+      },
+      "required": [
+        "id",
+        "effect",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "note",
+            "approval",
+            "block"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "risky_changes"
+        }
+      },
+      "required": [
+        "id",
+        "effect",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "note",
+            "approval",
+            "block"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "required_checks"
+        },
+        "checks": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "tests_green",
+              "gate_passed",
+              "person_approved"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "effect",
+        "kind",
+        "checks"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### SECRETS_RULE_ID
+
+The id of the rule about secrets, which is in the code and in no table.
+
+```json
+"5ec2e750-0000-4000-8000-000000000001"
+```
+
+### SECRETS_RULE
+
+```json
+{
+  "id": "5ec2e750-0000-4000-8000-000000000001",
+  "kind": "secrets",
+  "effect": "block"
+}
+```
+
+### AnyRuleSchema
+
+Any rule, also the one that holds everywhere.
+
+Type: `{ id: "5ec2e750-0000-4000-8000-000000000001" } | { kind: "protected_paths" } | { kind: "commands" } | { kind: "size" } | { kind: "dependencies" } | { kind: "risky_changes" } | { kind: "required_checks" }`
+
+<details>
+<summary>JSON Schema of AnyRuleSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "const": "5ec2e750-0000-4000-8000-000000000001"
+        },
+        "kind": {
+          "type": "string",
+          "const": "secrets"
+        },
+        "effect": {
+          "type": "string",
+          "const": "block"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "effect"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "protected_paths"
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind",
+            "paths"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "commands"
+            },
+            "commands": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind",
+            "commands"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "size"
+            },
+            "maxFiles": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind",
+            "maxFiles"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "dependencies"
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "risky_changes"
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "note",
+                "approval",
+                "block"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "required_checks"
+            },
+            "checks": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "tests_green",
+                  "gate_passed",
+                  "person_approved"
+                ]
+              }
+            }
+          },
+          "required": [
+            "id",
+            "effect",
+            "kind",
+            "checks"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+### DEFAULT_PROJECT_RULES
+
+The rules of a project that never set any, new or old.
+
+```json
+[
+  {
+    "id": "5ec2e750-0000-4000-8000-000000000002",
+    "kind": "dependencies",
+    "effect": "note"
+  },
+  {
+    "id": "5ec2e750-0000-4000-8000-000000000003",
+    "kind": "risky_changes",
+    "effect": "note"
+  }
+]
+```
+
+### PolicySetSchema
+
+The rules of a project, or of a person in a project. They change together, so they have one version.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `rules` | `({ kind: "protected_paths" } \| { kind: "commands" } \| { kind: "size" } \| { kind: "dependencies" } \| { kind: "risky_changes" } \| { kind: "required_checks" })[]` | yes |  |
+| `version` | `integer` | yes | 0 until somebody sets them. |
+| `updatedAt` | `string (date-time) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of PolicySetSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "rules": {
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "protected_paths"
+              },
+              "paths": {
+                "minItems": 1,
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind",
+              "paths"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "commands"
+              },
+              "commands": {
+                "minItems": 1,
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind",
+              "commands"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "size"
+              },
+              "maxFiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind",
+              "maxFiles"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "dependencies"
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "risky_changes"
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "required_checks"
+              },
+              "checks": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "tests_green",
+                    "gate_passed",
+                    "person_approved"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind",
+              "checks"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "updatedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "rules",
+    "version",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SavePoliciesInputSchema
+
+The body of PUT /projects/:key/policies and /projects/:key/policies/mine.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `rules` | `({ kind: "protected_paths" } \| { kind: "commands" } \| { kind: "size" } \| { kind: "dependencies" } \| { kind: "risky_changes" } \| { kind: "required_checks" })[]` | yes |  |
+| `version` | `integer` | yes | The version that was changed, so that nobody overwrites what they have not seen. |
+
+<details>
+<summary>JSON Schema of SavePoliciesInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "rules": {
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "protected_paths"
+              },
+              "paths": {
+                "minItems": 1,
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind",
+              "paths"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "commands"
+              },
+              "commands": {
+                "minItems": 1,
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind",
+              "commands"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "size"
+              },
+              "maxFiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind",
+              "maxFiles"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "dependencies"
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "risky_changes"
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "approval",
+                  "block"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "required_checks"
+              },
+              "checks": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "tests_green",
+                    "gate_passed",
+                    "person_approved"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "effect",
+              "kind",
+              "checks"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "rules",
+    "version"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### GUIDELINES_MAX_LENGTH
+
+```json
+8000
+```
+
+### GuidelinesSchema
+
+Text that agents get with every step. No program can check it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | yes |  |
+| `version` | `integer` | yes |  |
+| `updatedAt` | `string (date-time) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of GuidelinesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "maxLength": 8000
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "updatedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "text",
+    "version",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SaveGuidelinesInputSchema
+
+The body of PUT /projects/:key/guidelines and /projects/:key/guidelines/mine. An empty text removes them.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | yes |  |
+| `version` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of SaveGuidelinesInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "maxLength": 8000
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "text",
+    "version"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### POLICY_OUTCOMES
+
+`not_checked` is never the same as `ok`.
+
+Values: `ok`, `found`, `not_checked`
+
+### PolicyOutcomeSchema
+
+Type: `"ok" | "found" | "not_checked"`
+
+<details>
+<summary>JSON Schema of PolicyOutcomeSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "ok",
+    "found",
+    "not_checked"
+  ]
+}
+```
+
+</details>
+
+### POLICY_HOWS
+
+`prevented`: it was refused before it happened. `detected`: it had happened when it was found.
+
+Values: `prevented`, `detected`
+
+### PolicyHowSchema
+
+Type: `"prevented" | "detected"`
+
+<details>
+<summary>JSON Schema of PolicyHowSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "prevented",
+    "detected"
+  ]
+}
+```
+
+</details>
+
+### PolicyFindingSchema
+
+One thing that a rule found. The value of a secret is never in it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string \| null` | yes | Null when it is about the whole run. |
+| `line` | `integer \| null` | yes |  |
+| `kind` | `string \| null` | yes | What it is, for example `github-token` or `skipped-test`. Null when the rule says it all. |
+| `text` | `string \| null` | yes | More about it for people, for example the name of a package. |
+| `fingerprint` | `string \| null` | yes | Stands for the value of a secret, so that a false alarm can be named. |
+| `digest` | `string \| null` | yes | Stands for the content of the file. Once it changes again, an approval does not hold any more. |
+| `exceptionId` | `string (uuid) \| null` | yes | The exception that holds for it. |
+
+<details>
+<summary>JSON Schema of PolicyFindingSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "line": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 500
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fingerprint": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 128
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "digest": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 128
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "exceptionId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "path",
+    "line",
+    "kind",
+    "text",
+    "fingerprint",
+    "digest",
+    "exceptionId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### POLICY_FINDINGS_MAX
+
+```json
+200
+```
+
+### PolicyResultSchema
+
+What one rule said about one step of a run.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `runId` | `string (uuid)` | yes |  |
+| `stepId` | `string \| null` | yes | Null for a check of the whole run at its end. |
+| `layer` | `"platform" \| "project" \| "person"` | yes |  |
+| `rule` | `{ id: "5ec2e750-0000-4000-8000-000000000001" } \| { kind: "protected_paths" } \| { kind: "commands" } \| { kind: "size" } \| { kind: "dependencies" } \| { kind: "risky_changes" } \| { kind: "required_checks" }` | yes | The rule as it was then, with the version of its layer. |
+| `version` | `integer` | yes |  |
+| `outcome` | `"ok" \| "found" \| "not_checked"` | yes |  |
+| `how` | `"prevented" \| "detected"` | yes |  |
+| `findings` | `object[]` | yes | Not more than POLICY_FINDINGS_MAX. `count` has all. |
+| `count` | `integer` | yes |  |
+| `reason` | `string \| null` | yes | Why it could not be checked. |
+| `decision` | `"approved" \| "rejected" \| null` | yes | What a person decided. Null when nobody was asked, or nobody answered yet. |
+| `decidedAt` | `string (date-time) \| null` | yes |  |
+| `createdAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of PolicyResultSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "runId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "stepId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "layer": {
+      "type": "string",
+      "enum": [
+        "platform",
+        "project",
+        "person"
+      ]
+    },
+    "rule": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "5ec2e750-0000-4000-8000-000000000001"
+            },
+            "kind": {
+              "type": "string",
+              "const": "secrets"
+            },
+            "effect": {
+              "type": "string",
+              "const": "block"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "effect"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "effect": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "approval",
+                    "block"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "protected_paths"
+                },
+                "paths": {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "effect",
+                "kind",
+                "paths"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "effect": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "approval",
+                    "block"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "commands"
+                },
+                "commands": {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "effect",
+                "kind",
+                "commands"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "effect": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "approval",
+                    "block"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "size"
+                },
+                "maxFiles": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                }
+              },
+              "required": [
+                "id",
+                "effect",
+                "kind",
+                "maxFiles"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "effect": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "approval",
+                    "block"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "dependencies"
+                }
+              },
+              "required": [
+                "id",
+                "effect",
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "effect": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "approval",
+                    "block"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "risky_changes"
+                }
+              },
+              "required": [
+                "id",
+                "effect",
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "effect": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "approval",
+                    "block"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "required_checks"
+                },
+                "checks": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "tests_green",
+                      "gate_passed",
+                      "person_approved"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "effect",
+                "kind",
+                "checks"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "found",
+        "not_checked"
+      ]
+    },
+    "how": {
+      "type": "string",
+      "enum": [
+        "prevented",
+        "detected"
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exceptionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "line",
+          "kind",
+          "text",
+          "fingerprint",
+          "digest",
+          "exceptionId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "decision": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "approved",
+            "rejected"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "decidedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "runId",
+    "stepId",
+    "layer",
+    "rule",
+    "version",
+    "outcome",
+    "how",
+    "findings",
+    "count",
+    "reason",
+    "decision",
+    "decidedAt",
+    "createdAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### EXCEPTION_DAYS_MAX
+
+The longest that an exception can hold.
+
+```json
+365
+```
+
+### PolicyExceptionSchema
+
+One place where a rule does not hold for a time. There is none for a whole rule.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `ruleId` | `string (uuid)` | yes |  |
+| `kind` | `"secrets" \| "protected_paths" \| "dependencies" \| "risky_changes"` | yes |  |
+| `path` | `string` | yes |  |
+| `fingerprint` | `string \| null` | yes | For a secret, the one that was found. Another one in the same file is not excepted. |
+| `reason` | `string` | yes |  |
+| `createdBy` | `object \| null` | yes | Null once the person is deleted. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `expiresAt` | `string (date-time)` | yes |  |
+| `endedAt` | `string (date-time) \| null` | yes | When a person ended it early. |
+
+<details>
+<summary>JSON Schema of PolicyExceptionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "ruleId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "secrets",
+        "protected_paths",
+        "dependencies",
+        "risky_changes"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "fingerprint": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "createdBy": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "displayName": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "displayName"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "endedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "ruleId",
+    "kind",
+    "path",
+    "fingerprint",
+    "reason",
+    "createdBy",
+    "createdAt",
+    "expiresAt",
+    "endedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## profile
 
 Source: [`profile.ts`](../../v2/packages/contracts/src/profile.ts)
@@ -29789,7 +31839,7 @@ The answer of GET /me and PATCH /me.
 | --- | --- | --- | --- |
 | `user` | `object` | yes |  |
 | `organization` | `object` | yes |  |
-| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.read" \| "evidence.delete" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
+| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
 | `preferences` | `record<string, any>` | yes | Whatever the clients saved for this person. |
 
 <details>
@@ -29903,6 +31953,11 @@ The answer of GET /me and PATCH /me.
           "code.edit",
           "evidence.read",
           "evidence.delete",
+          "quality.view",
+          "benchmark.manage",
+          "policy.manage",
+          "policy.personal",
+          "policy.except",
           "repo.manage",
           "audit.view"
         ]
@@ -30666,6 +32721,820 @@ A key to start from for a project with this name, for example "Payment Service" 
 
 A helper function. See the source for its signature.
 
+## quality
+
+Source: [`quality.ts`](../../v2/packages/contracts/src/quality.ts)
+
+### QUALITY_MEASURES
+
+Values: `finished`, `first_try`, `gates_passed`, `tests_green`, `rework`, `working_time`, `tool_calls`, `tokens`, `policy_problems`
+
+### QualityMeasureSchema
+
+Type: `"finished" | "first_try" | "gates_passed" | "tests_green" | "rework" | "working_time" | "tool_calls" | "tokens" | "policy_problems"`
+
+<details>
+<summary>JSON Schema of QualityMeasureSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "finished",
+    "first_try",
+    "gates_passed",
+    "tests_green",
+    "rework",
+    "working_time",
+    "tool_calls",
+    "tokens",
+    "policy_problems"
+  ]
+}
+```
+
+</details>
+
+### SCORECARD_RUNS_MIN
+
+Below this many runs with data there is no number.
+
+```json
+10
+```
+
+### MeasuredSchema
+
+A measure of some runs. Too few runs and missing data are kinds of their own, so that nobody can take them for a zero. `runs` is how many runs had data for it.
+
+Type: `{ kind: "value" } | { kind: "too_few" } | { kind: "not_reported" }`
+
+<details>
+<summary>JSON Schema of MeasuredSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "value"
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "kind",
+        "value",
+        "runs"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "too_few"
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "kind",
+        "runs"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "not_reported"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### SCORECARD_GROUPS
+
+What the rows of a scorecard are. There is no way to ask for people.
+
+Values: `harness`, `agent`, `workflow`, `model`
+
+### ScorecardGroupSchema
+
+Type: `"harness" | "agent" | "workflow" | "model"`
+
+<details>
+<summary>JSON Schema of ScorecardGroupSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "harness",
+    "agent",
+    "workflow",
+    "model"
+  ]
+}
+```
+
+</details>
+
+### BENCHMARK_TRIES_DEFAULT
+
+```json
+3
+```
+
+### BENCHMARK_TRIES_MAX
+
+```json
+10
+```
+
+### BENCHMARK_TASKS_MAX
+
+```json
+20
+```
+
+### BENCHMARK_SETUPS_MAX
+
+```json
+4
+```
+
+### BenchmarkTaskContentSchema
+
+What a task is made of. Changing any of it makes a new version.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | yes |  |
+| `text` | `string` | yes | What the agent gets to work on. |
+| `startCommit` | `string` | yes | Each try starts from the files of this commit. |
+| `solutionCommit` | `string` | yes | A commit that solves it. Its tests decide, and the agent cannot see it. |
+| `testFiles` | `string[]` | yes | The files of the solution that hold its tests. They are put in after the agent is done. |
+| `commands` | `string[]` | yes | All of them have to succeed. |
+
+<details>
+<summary>JSON Schema of BenchmarkTaskContentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "startCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "solutionCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "testFiles": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      }
+    },
+    "commands": {
+      "minItems": 1,
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    }
+  },
+  "required": [
+    "title",
+    "text",
+    "startCommit",
+    "solutionCommit",
+    "testFiles",
+    "commands"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### BenchmarkTaskSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `title` | `string` | yes |  |
+| `text` | `string` | yes |  |
+| `startCommit` | `string` | yes |  |
+| `solutionCommit` | `string` | yes |  |
+| `testFiles` | `string[]` | yes |  |
+| `commands` | `string[]` | yes |  |
+| `version` | `integer` | yes |  |
+| `checkedAt` | `string (date-time)` | yes | When its tests failed at the start and passed with the solution. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+| `archivedAt` | `string (date-time) \| null` | yes | Set when it is not offered any more. |
+
+<details>
+<summary>JSON Schema of BenchmarkTaskSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "startCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "solutionCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "testFiles": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      }
+    },
+    "commands": {
+      "minItems": 1,
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    },
+    "version": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "archivedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "text",
+    "startCommit",
+    "solutionCommit",
+    "testFiles",
+    "commands",
+    "version",
+    "checkedAt",
+    "createdAt",
+    "updatedAt",
+    "archivedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### BenchmarkSetupSchema
+
+What is compared.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `label` | `string` | yes |  |
+| `harness` | `string` | yes |  |
+| `workflowId` | `string (uuid) \| null` | yes | Null once the workflow is deleted. |
+| `workflowName` | `string` | yes |  |
+| `workflowVersion` | `integer` | yes |  |
+| `agentsHash` | `string` | yes | Stands for the instructions of the agents of the workflow, as they were when the benchmark was made. |
+| `model` | `string \| null` | yes | What the person says that the agent runs on. Null when it is not known. |
+
+<details>
+<summary>JSON Schema of BenchmarkSetupSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "label": {
+      "type": "string"
+    },
+    "harness": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+    },
+    "workflowId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "workflowName": {
+      "type": "string"
+    },
+    "workflowVersion": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "agentsHash": {
+      "type": "string"
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "label",
+    "harness",
+    "workflowId",
+    "workflowName",
+    "workflowVersion",
+    "agentsHash",
+    "model"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### BENCHMARK_STATUSES
+
+Values: `waiting`, `running`, `stopped`, `finished`
+
+### BenchmarkStatusSchema
+
+Type: `"waiting" | "running" | "stopped" | "finished"`
+
+<details>
+<summary>JSON Schema of BenchmarkStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "waiting",
+    "running",
+    "stopped",
+    "finished"
+  ]
+}
+```
+
+</details>
+
+### BENCHMARK_TRY_STATUSES
+
+`unsolved`: the checks failed. `stopped_by_rule`: a rule ended the run, which counts as unsolved. `broken`: the try itself went wrong, for example because VS Code was closed for too long. It says nothing about the setup.
+
+Values: `waiting`, `running`, `solved`, `unsolved`, `stopped_by_rule`, `broken`, `skipped`
+
+### BenchmarkTryStatusSchema
+
+Type: `"waiting" | "running" | "solved" | "unsolved" | "stopped_by_rule" | "broken" | "skipped"`
+
+<details>
+<summary>JSON Schema of BenchmarkTryStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "waiting",
+    "running",
+    "solved",
+    "unsolved",
+    "stopped_by_rule",
+    "broken",
+    "skipped"
+  ]
+}
+```
+
+</details>
+
+### BenchmarkTrySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `taskId` | `string (uuid)` | yes |  |
+| `setupId` | `string (uuid)` | yes |  |
+| `number` | `integer` | yes | 1 for the first try of the task with the setup. |
+| `status` | `"waiting" \| "running" \| "solved" \| "unsolved" \| "stopped_by_rule" \| "broken" \| "skipped"` | yes |  |
+| `runId` | `string (uuid) \| null` | yes | Null before it starts, and once the run is deleted. |
+| `reason` | `string \| null` | yes | Why it is broken, or which check failed. |
+| `judge` | `object \| null` | yes | What the AI judge said. It never decides. Null when nobody asked it, or it could not answer. |
+| `workingMs` | `integer \| null` | yes | The time from start to end without waiting for people. |
+| `startedAt` | `string (date-time) \| null` | yes |  |
+| `finishedAt` | `string (date-time) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of BenchmarkTrySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "taskId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "setupId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "waiting",
+        "running",
+        "solved",
+        "unsolved",
+        "stopped_by_rule",
+        "broken",
+        "skipped"
+      ]
+    },
+    "runId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "judge": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "pass": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "pass",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "workingMs": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "startedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "finishedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "taskId",
+    "setupId",
+    "number",
+    "status",
+    "runId",
+    "reason",
+    "judge",
+    "workingMs",
+    "startedAt",
+    "finishedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### BenchmarkSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `name` | `string` | yes |  |
+| `status` | `"waiting" \| "running" \| "stopped" \| "finished"` | yes |  |
+| `tries` | `integer` | yes | How often each task is tried with each setup. |
+| `withJudge` | `boolean` | yes |  |
+| `tasks` | `object[]` | yes | The tasks as they were when it was made. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `startedAt` | `string (date-time) \| null` | yes |  |
+| `finishedAt` | `string (date-time) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of BenchmarkSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "waiting",
+        "running",
+        "stopped",
+        "finished"
+      ]
+    },
+    "tries": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "withJudge": {
+      "type": "boolean"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "startCommit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+          },
+          "solutionCommit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+          },
+          "testFiles": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "commands": {
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "title",
+          "text",
+          "startCommit",
+          "solutionCommit",
+          "testFiles",
+          "commands"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "startedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "finishedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "status",
+    "tries",
+    "withJudge",
+    "tasks",
+    "createdAt",
+    "startedAt",
+    "finishedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## rbac
 
 Source: [`rbac.ts`](../../v2/packages/contracts/src/rbac.ts)
@@ -30851,6 +33720,41 @@ Every permission, and what each role may do. The only place that says so.
     "developer": "no",
     "viewer": "no"
   },
+  "quality.view": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "benchmark.manage": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "policy.manage": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
+  "policy.personal": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "own",
+    "viewer": "no"
+  },
+  "policy.except": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
   "repo.manage": {
     "org_admin": "yes",
     "owner": "yes",
@@ -30870,7 +33774,7 @@ Every permission, and what each role may do. The only place that says so.
 
 ### PERMISSIONS
 
-Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `evidence.read`, `evidence.delete`, `repo.manage`, `audit.view`
+Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
 
 ### actorFor()
 
@@ -31181,6 +34085,14 @@ A run, as the list and the comparison show it.
             "web"
           ]
         },
+        "purpose": {
+          "default": "work",
+          "type": "string",
+          "enum": [
+            "work",
+            "benchmark"
+          ]
+        },
         "status": {
           "type": "string",
           "enum": [
@@ -31329,6 +34241,7 @@ A run, as the list and the comparison show it.
         "workflowName",
         "driver",
         "origin",
+        "purpose",
         "status",
         "userId",
         "harness",
@@ -31555,6 +34468,14 @@ The answer of GET /projects/:key/recordings.
                   "web"
                 ]
               },
+              "purpose": {
+                "default": "work",
+                "type": "string",
+                "enum": [
+                  "work",
+                  "benchmark"
+                ]
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -31703,6 +34624,7 @@ The answer of GET /projects/:key/recordings.
               "workflowName",
               "driver",
               "origin",
+              "purpose",
               "status",
               "userId",
               "harness",
@@ -32507,6 +35429,14 @@ The answer of GET /projects/:key/runs/:id/recording/about: everything but the ev
             "web"
           ]
         },
+        "purpose": {
+          "default": "work",
+          "type": "string",
+          "enum": [
+            "work",
+            "benchmark"
+          ]
+        },
         "status": {
           "type": "string",
           "enum": [
@@ -32655,6 +35585,7 @@ The answer of GET /projects/:key/runs/:id/recording/about: everything but the ev
         "workflowName",
         "driver",
         "origin",
+        "purpose",
         "status",
         "userId",
         "harness",
@@ -33709,6 +36640,14 @@ The answer of GET /projects/:key/runs/:id/recording/export: a file for people an
             "web"
           ]
         },
+        "purpose": {
+          "default": "work",
+          "type": "string",
+          "enum": [
+            "work",
+            "benchmark"
+          ]
+        },
         "status": {
           "type": "string",
           "enum": [
@@ -33857,6 +36796,7 @@ The answer of GET /projects/:key/runs/:id/recording/export: a file for people an
         "workflowName",
         "driver",
         "origin",
+        "purpose",
         "status",
         "userId",
         "harness",
@@ -34795,6 +37735,14 @@ The answer of GET /projects/:key/recordings/compare.
                 "web"
               ]
             },
+            "purpose": {
+              "default": "work",
+              "type": "string",
+              "enum": [
+                "work",
+                "benchmark"
+              ]
+            },
             "status": {
               "type": "string",
               "enum": [
@@ -34943,6 +37891,7 @@ The answer of GET /projects/:key/recordings/compare.
             "workflowName",
             "driver",
             "origin",
+            "purpose",
             "status",
             "userId",
             "harness",
@@ -35198,6 +38147,14 @@ The answer of GET /projects/:key/recordings/compare.
                 "web"
               ]
             },
+            "purpose": {
+              "default": "work",
+              "type": "string",
+              "enum": [
+                "work",
+                "benchmark"
+              ]
+            },
             "status": {
               "type": "string",
               "enum": [
@@ -35346,6 +38303,7 @@ The answer of GET /projects/:key/recordings/compare.
             "workflowName",
             "driver",
             "origin",
+            "purpose",
             "status",
             "userId",
             "harness",
@@ -39215,6 +42173,32 @@ Type: `"extension" | "orchestrator"`
 
 </details>
 
+### RUN_PURPOSES
+
+`benchmark`: a try of a benchmark. It counts in no scorecard and is in no list of work.
+
+Values: `work`, `benchmark`
+
+### RunPurposeSchema
+
+Type: `"work" | "benchmark"`
+
+<details>
+<summary>JSON Schema of RunPurposeSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "work",
+    "benchmark"
+  ]
+}
+```
+
+</details>
+
 ### RUN_STEP_STATUSES
 
 Values: `running`, `succeeded`, `failed`, `skipped`, `blocked`
@@ -39359,6 +42343,7 @@ What a paused run waits for.
 | `specSnapshot` | `{ specVersion: 1 }` | yes | The workflow as it was when the run started. Later edits do not affect the run. |
 | `driver` | `"extension" \| "orchestrator"` | yes |  |
 | `origin` | `"extension" \| "server" \| "web"` | yes |  |
+| `purpose` | `"work" \| "benchmark"` | yes |  |
 | `status` | `"requested" \| "queued" \| "running" \| "awaiting_approval" \| "completed" \| "failed" \| "cancelled" \| "expired"` | yes |  |
 | `userId` | `string (uuid) \| null` | yes | Who started it. Null once the user is deleted. |
 | `harness` | `string \| null` | yes | The harness for steps that do not name one. |
@@ -40134,6 +43119,14 @@ What a paused run waits for.
         "web"
       ]
     },
+    "purpose": {
+      "default": "work",
+      "type": "string",
+      "enum": [
+        "work",
+        "benchmark"
+      ]
+    },
     "status": {
       "type": "string",
       "enum": [
@@ -40327,6 +43320,7 @@ What a paused run waits for.
     "specSnapshot",
     "driver",
     "origin",
+    "purpose",
     "status",
     "userId",
     "harness",
@@ -41473,6 +44467,170 @@ One person's opinion of a run.
     "comment",
     "createdAt",
     "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### FEEDBACK_COMMENT_MAX
+
+```json
+2000
+```
+
+### RateRunInputSchema
+
+The body of PUT /projects/:key/runs/:id/feedback. It replaces what the person said before.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `rating` | `1 \| -1` | yes |  |
+| `comment` | `string \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of RateRunInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "rating": {
+      "anyOf": [
+        {
+          "type": "number",
+          "const": 1
+        },
+        {
+          "type": "number",
+          "const": -1
+        }
+      ]
+    },
+    "comment": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "rating",
+    "comment"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RunOpinionsSchema
+
+What people think of a run. It names nobody, because it is about the agent.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `up` | `integer` | yes |  |
+| `down` | `integer` | yes |  |
+| `comments` | `object[]` | yes | What others wrote, newest first. |
+| `mine` | `object \| null` | yes | What the person who asks said. |
+
+<details>
+<summary>JSON Schema of RunOpinionsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "up": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "down": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "comments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 1
+              },
+              {
+                "type": "number",
+                "const": -1
+              }
+            ]
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rating",
+          "comment"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "mine": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "rating": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "const": 1
+                },
+                {
+                  "type": "number",
+                  "const": -1
+                }
+              ]
+            },
+            "comment": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "rating",
+            "comment"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "up",
+    "down",
+    "comments",
+    "mine"
   ],
   "additionalProperties": false
 }
@@ -43142,6 +46300,14 @@ The answer of GET /projects/:key/runs.
               "web"
             ]
           },
+          "purpose": {
+            "default": "work",
+            "type": "string",
+            "enum": [
+              "work",
+              "benchmark"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -43335,6 +46501,7 @@ The answer of GET /projects/:key/runs.
           "specSnapshot",
           "driver",
           "origin",
+          "purpose",
           "status",
           "userId",
           "harness",
@@ -44190,6 +47357,14 @@ The answer of GET /me/runs.
                   "web"
                 ]
               },
+              "purpose": {
+                "default": "work",
+                "type": "string",
+                "enum": [
+                  "work",
+                  "benchmark"
+                ]
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -44383,6 +47558,7 @@ The answer of GET /me/runs.
               "specSnapshot",
               "driver",
               "origin",
+              "purpose",
               "status",
               "userId",
               "harness",
@@ -44470,6 +47646,7 @@ The answer of GET /projects/:key/runs/:id.
 | `evaluations` | `object[]` | yes |  |
 | `changes` | `object \| null` | yes | Null until the run reports what it changed. |
 | `contexts` | `object[]` | yes | The context packages of its steps, as far as they were recorded. |
+| `feedback` | `object` | yes |  |
 
 <details>
 <summary>JSON Schema of RunDetailSchema</summary>
@@ -45230,6 +48407,14 @@ The answer of GET /projects/:key/runs/:id.
             "web"
           ]
         },
+        "purpose": {
+          "default": "work",
+          "type": "string",
+          "enum": [
+            "work",
+            "benchmark"
+          ]
+        },
         "status": {
           "type": "string",
           "enum": [
@@ -45423,6 +48608,7 @@ The answer of GET /projects/:key/runs/:id.
         "specSnapshot",
         "driver",
         "origin",
+        "purpose",
         "status",
         "userId",
         "harness",
@@ -46204,6 +49390,97 @@ The answer of GET /projects/:key/runs/:id.
         ],
         "additionalProperties": false
       }
+    },
+    "feedback": {
+      "default": {
+        "up": 0,
+        "down": 0,
+        "comments": [],
+        "mine": null
+      },
+      "type": "object",
+      "properties": {
+        "up": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "down": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "comments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rating": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": -1
+                  }
+                ]
+              },
+              "comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "rating",
+              "comment"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "mine": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "rating": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 1
+                    },
+                    {
+                      "type": "number",
+                      "const": -1
+                    }
+                  ]
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "rating",
+                "comment"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "up",
+        "down",
+        "comments",
+        "mine"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -46213,7 +49490,8 @@ The answer of GET /projects/:key/runs/:id.
     "eventsTruncated",
     "evaluations",
     "changes",
-    "contexts"
+    "contexts",
+    "feedback"
   ],
   "additionalProperties": false
 }

@@ -111,6 +111,7 @@ const view = (detail: Partial<RunDetail> = {}, role: Actor['projectRole'] = 'lea
         evaluations: [],
         changes: null,
         contexts: [],
+        feedback: { up: 0, down: 0, comments: [], mine: null },
         ...detail,
       },
     }),
@@ -226,6 +227,7 @@ it('links the story, and names people who left', () => {
         evaluations: [],
         changes: null,
         contexts: [],
+        feedback: { up: 0, down: 0, comments: [], mine: null },
       },
     }),
   )

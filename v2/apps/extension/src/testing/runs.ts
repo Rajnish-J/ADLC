@@ -57,6 +57,7 @@ export class FakeRun {
       specSnapshot: SPEC,
       driver: 'orchestrator',
       origin: 'web',
+      purpose: 'work',
       status: 'requested',
       userId: ME.user.id,
       harness: steps[0]?.harness ?? 'claude-code',
@@ -165,6 +166,7 @@ export class FakeRun {
       evaluations: [],
       changes: null,
       contexts: [],
+      feedback: { up: 0, down: 0, comments: [], mine: null },
     }
   }
 }

@@ -34,6 +34,7 @@ import {
   REPO_SYNC_TRIGGERS,
   RUN_DRIVERS,
   RUN_ORIGINS,
+  RUN_PURPOSES,
   RUN_STATUSES,
   RUN_STEP_STATUSES,
   STEP_ASSIGNMENT_STATUSES,
@@ -43,9 +44,14 @@ import {
   STORY_STATUSES,
   TASK_STATUSES,
   type AcceptanceCriterion,
+  type AnyRule,
   type ApprovalDecision,
   type ArtifactKind,
   type AuditClient,
+  type Benchmark,
+  type BenchmarkStatus,
+  type BenchmarkTry,
+  type BenchmarkTryStatus,
   type BoardColumn,
   type Cause,
   type ChangedFile,
@@ -68,6 +74,13 @@ import {
   type NoAiReason,
   type NodeKind,
   type PendingApproval,
+  type PolicyException,
+  type PolicyFinding,
+  type PolicyHow,
+  type PolicyLayer,
+  type PolicyOutcome,
+  type PolicyResult,
+  type PolicyRule,
   type RepoSyncStats,
   type RunCommit,
   type RunEventType,
@@ -111,6 +124,7 @@ export const catalogSource = pgEnum('catalog_source', CATALOG_SOURCES)
 export const executionTarget = pgEnum('execution_target', EXECUTION_TARGETS)
 export const runStatus = pgEnum('run_status', RUN_STATUSES)
 export const runOrigin = pgEnum('run_origin', RUN_ORIGINS)
+export const runPurpose = pgEnum('run_purpose', RUN_PURPOSES)
 export const runDriver = pgEnum('run_driver', RUN_DRIVERS)
 export const runStepStatus = pgEnum('run_step_status', RUN_STEP_STATUSES)
 export const stepPhase = pgEnum('step_phase', STEP_PHASES)
@@ -591,6 +605,8 @@ export const runs = pgTable(
     specSnapshot: jsonb('spec_snapshot').$type<WorkflowSpec>().notNull(),
     driver: runDriver('driver').notNull(),
     origin: runOrigin('origin').notNull(),
+    /** A try of a benchmark is left out of scorecards and of every list of work. */
+    purpose: runPurpose('purpose').notNull().default('work'),
     status: runStatus('status').notNull(),
     userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
     harness: text('harness'),
@@ -617,6 +633,8 @@ export const runs = pgTable(
     index('runs_project_id_status_idx').on(t.projectId, t.status),
     index('runs_project_id_created_at_idx').on(t.projectId, t.createdAt),
     index('runs_user_id_status_idx').on(t.userId, t.status),
+    // The scorecards read the runs of a time span by the day they ended.
+    index('runs_project_id_purpose_finished_at_idx').on(t.projectId, t.purpose, t.finishedAt),
     index('runs_workflow_id_idx').on(t.workflowId),
     index('runs_story_id_idx').on(t.storyId),
     index('runs_task_id_idx').on(t.taskId),
@@ -694,6 +712,8 @@ export const harnessWindows = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     clientId: text('client_id').notNull(),
     harnesses: text('harnesses').array().notNull(),
+    /** What its extension can do that an older one cannot, for example check the rules of a run. */
+    features: text('features').array().notNull().default([]),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
@@ -939,6 +959,204 @@ export const diagnoses = pgTable(
       .on(t.expiresAt)
       .where(sql`${t.expiresAt} is not null`),
     check('diagnoses_model_or_reason', sql`(${t.model} is null) <> (${t.noAiReason} is null)`),
+  ],
+)
+
+// Rules and guidelines (ADR 0013). The rule about secrets is in the code and not here.
+
+/** Null for what belongs to the project, and else the person whose runs it is for. */
+const ofPerson = () => uuid('user_id').references(() => users.id, { onDelete: 'cascade' })
+const ofProject = () =>
+  uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' })
+const byPerson = (name: string) => uuid(name).references(() => users.id, { onDelete: 'set null' })
+
+/** The rules of a project, or of a person in a project. A project without a row has the default ones. */
+export const policies = pgTable(
+  'policies',
+  {
+    id,
+    projectId: ofProject(),
+    userId: ofPerson(),
+    rules: jsonb('rules').$type<PolicyRule[]>().notNull(),
+    version: integer('version').notNull().default(1),
+    updatedBy: byPerson('updated_by'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique('policies_project_id_user_id_unique').on(t.projectId, t.userId).nullsNotDistinct(),
+    index('policies_user_id_idx').on(t.userId),
+  ],
+)
+
+/** Text that agents get with every step. */
+export const guidelines = pgTable(
+  'guidelines',
+  {
+    id,
+    projectId: ofProject(),
+    userId: ofPerson(),
+    text: text('text').notNull(),
+    version: integer('version').notNull().default(1),
+    updatedBy: byPerson('updated_by'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique('guidelines_project_id_user_id_unique').on(t.projectId, t.userId).nullsNotDistinct(),
+    index('guidelines_user_id_idx').on(t.userId),
+  ],
+)
+
+/** What one rule said about one step. It keeps the rule as it was then. */
+export const policyResults = pgTable(
+  'policy_results',
+  {
+    id,
+    runId,
+    /** Null for a check of the whole run at its end. */
+    stepId: text('step_id'),
+    ruleId: uuid('rule_id').notNull(),
+    layer: text('layer').$type<PolicyLayer>().notNull(),
+    rule: jsonb('rule').$type<AnyRule>().notNull(),
+    version: integer('version').notNull(),
+    outcome: text('outcome').$type<PolicyOutcome>().notNull(),
+    how: text('how').$type<PolicyHow>().notNull(),
+    findings: jsonb('findings').$type<PolicyFinding[]>().notNull().default([]),
+    count: integer('count').notNull().default(0),
+    reason: text('reason'),
+    decision: text('decision').$type<NonNullable<PolicyResult['decision']>>(),
+    decidedBy: byPerson('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt,
+  },
+  (t) => [
+    // Checking a step again replaces what was said of it.
+    unique('policy_results_run_id_step_id_rule_id_how_unique')
+      .on(t.runId, t.stepId, t.ruleId, t.how)
+      .nullsNotDistinct(),
+  ],
+)
+
+export const policyExceptions = pgTable(
+  'policy_exceptions',
+  {
+    id,
+    projectId: ofProject(),
+    ruleId: uuid('rule_id').notNull(),
+    kind: text('kind').$type<PolicyException['kind']>().notNull(),
+    path: text('path').notNull(),
+    fingerprint: text('fingerprint'),
+    reason: text('reason').notNull(),
+    createdBy: byPerson('created_by'),
+    createdAt,
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    endedBy: byPerson('ended_by'),
+  },
+  (t) => [
+    index('policy_exceptions_project_id_created_at_idx').on(t.projectId, t.createdAt),
+    check('policy_exceptions_secret_is_named', sql`${t.kind} <> 'secrets' or ${t.fingerprint} is not null`),
+  ],
+)
+
+// Benchmarks (ADR 0013).
+
+export const benchmarkTasks = pgTable(
+  'benchmark_tasks',
+  {
+    id,
+    projectId: ofProject(),
+    title: text('title').notNull(),
+    text: text('text').notNull(),
+    startCommit: text('start_commit').notNull(),
+    solutionCommit: text('solution_commit').notNull(),
+    testFiles: text('test_files').array().notNull().default([]),
+    commands: text('commands').array().notNull(),
+    version: integer('version').notNull().default(1),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
+    createdBy: byPerson('created_by'),
+    createdAt,
+    updatedAt,
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+  },
+  (t) => [index('benchmark_tasks_project_id_created_at_idx').on(t.projectId, t.createdAt)],
+)
+
+export const benchmarks = pgTable(
+  'benchmarks',
+  {
+    id,
+    projectId: ofProject(),
+    name: text('name').notNull(),
+    status: text('status').$type<BenchmarkStatus>().notNull().default('waiting'),
+    tries: smallint('tries').notNull(),
+    withJudge: boolean('with_judge').notNull().default(false),
+    /** The tasks as they were when it was made. */
+    tasks: jsonb('tasks').$type<Benchmark['tasks']>().notNull(),
+    createdBy: byPerson('created_by'),
+    /** The VS Code window that works on it, and when it said so last. */
+    clientId: text('client_id'),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    createdAt,
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('benchmarks_project_id_created_at_idx').on(t.projectId, t.createdAt)],
+)
+
+export const benchmarkSetups = pgTable(
+  'benchmark_setups',
+  {
+    id,
+    benchmarkId: uuid('benchmark_id')
+      .notNull()
+      .references(() => benchmarks.id, { onDelete: 'cascade' }),
+    seq: smallint('seq').notNull(),
+    label: text('label').notNull(),
+    harness: text('harness').notNull(),
+    workflowId: uuid('workflow_id').references(() => workflows.id, { onDelete: 'set null' }),
+    workflowName: text('workflow_name').notNull(),
+    workflowVersion: integer('workflow_version').notNull(),
+    agentsHash: text('agents_hash').notNull(),
+    model: text('model'),
+  },
+  (t) => [
+    unique('benchmark_setups_benchmark_id_seq_unique').on(t.benchmarkId, t.seq),
+    index('benchmark_setups_workflow_id_idx').on(t.workflowId),
+  ],
+)
+
+export const benchmarkTries = pgTable(
+  'benchmark_tries',
+  {
+    id,
+    benchmarkId: uuid('benchmark_id')
+      .notNull()
+      .references(() => benchmarks.id, { onDelete: 'cascade' }),
+    /** A task of the benchmark, as in its `tasks`. The task itself may be gone. */
+    taskId: uuid('task_id').notNull(),
+    setupId: uuid('setup_id')
+      .notNull()
+      .references(() => benchmarkSetups.id, { onDelete: 'cascade' }),
+    number: smallint('number').notNull(),
+    /** The order in which they run. */
+    seq: integer('seq').notNull(),
+    status: text('status').$type<BenchmarkTryStatus>().notNull().default('waiting'),
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'set null' }),
+    reason: text('reason'),
+    judge: jsonb('judge').$type<NonNullable<BenchmarkTry['judge']>>(),
+    workingMs: integer('working_ms'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    unique('benchmark_tries_one_of_each').on(t.benchmarkId, t.taskId, t.setupId, t.number),
+    unique('benchmark_tries_benchmark_id_seq_unique').on(t.benchmarkId, t.seq),
+    unique('benchmark_tries_run_id_unique').on(t.runId),
+    index('benchmark_tries_setup_id_idx').on(t.setupId),
   ],
 )
 

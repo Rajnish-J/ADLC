@@ -53,6 +53,11 @@ const EXPECTED: Record<Permission, string> = {
   'code.edit': 'YYYY--',
   'evidence.read': 'YYYY--',
   'evidence.delete': 'YY----',
+  'quality.view': 'YYY---',
+  'benchmark.manage': 'YYY---',
+  'policy.manage': 'YYY---',
+  'policy.personal': 'YYYo--',
+  'policy.except': 'YYY---',
   'repo.manage': 'YY----',
   'audit.view': 'YYY---',
 }

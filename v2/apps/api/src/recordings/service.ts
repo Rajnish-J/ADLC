@@ -153,7 +153,7 @@ export async function listRecordings(
   query: RecordingListQuery,
 ): Promise<RecordingList> {
   const access = await loadProjectAccess(db, me, key)
-  const ofProject = eq(runs.projectId, access.project.id)
+  const ofProject = and(eq(runs.projectId, access.project.id), eq(runs.purpose, 'work'))
   const { story, agent, workflow, result, file, failedCommand, limit, before } = query
   const path = file && `%${literally(file)}%`
   const filters: (SQL | undefined)[] = [
@@ -434,7 +434,14 @@ export async function getPatterns({ db }: RecordingDeps, me: Me, key: string): P
   const rows = await db
     .select()
     .from(runs)
-    .where(and(eq(runs.projectId, project.id), inArray(runs.status, [...ENDED]), isNotNull(runs.startedAt)))
+    .where(
+      and(
+        eq(runs.projectId, project.id),
+        eq(runs.purpose, 'work'),
+        inArray(runs.status, [...ENDED]),
+        isNotNull(runs.startedAt),
+      ),
+    )
     .orderBy(desc(runs.createdAt), desc(runs.id))
     .limit(PATTERN_RUNS_MAX)
   const recorded = await recordedRuns(db, rows, isPattern)
@@ -507,7 +514,16 @@ export async function getHistory({ db }: RecordingDeps, me: Me, key: string, run
   const earlier = await db
     .select()
     .from(runs)
-    .where(and(eq(runs.projectId, run.projectId), related, ne(runs.id, run.id), isNotNull(runs.startedAt)))
+    .where(
+      and(
+        eq(runs.projectId, run.projectId),
+        // A try of a benchmark must not learn from others, and work has nothing to learn from a try.
+        eq(runs.purpose, 'work'),
+        run.purpose === 'work' ? related : sql`false`,
+        ne(runs.id, run.id),
+        isNotNull(runs.startedAt),
+      ),
+    )
     .orderBy(desc(runs.createdAt), desc(runs.id))
     .limit(HISTORY_RUNS)
   const past = (await recordedRuns(db, [run, ...earlier], isTelling)).map(({ row, ...recorded }): PastRun => ({

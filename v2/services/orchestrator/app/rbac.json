@@ -182,6 +182,41 @@
       "developer": "no",
       "viewer": "no"
     },
+    "quality.view": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "no",
+      "viewer": "no"
+    },
+    "benchmark.manage": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "no",
+      "viewer": "no"
+    },
+    "policy.manage": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "no",
+      "viewer": "no"
+    },
+    "policy.personal": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "own",
+      "viewer": "no"
+    },
+    "policy.except": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "no",
+      "viewer": "no"
+    },
     "repo.manage": {
       "org_admin": "yes",
       "owner": "yes",

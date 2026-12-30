@@ -31,6 +31,11 @@ export const RUN_DRIVERS = ['extension', 'orchestrator'] as const
 export const RunDriverSchema = z.enum(RUN_DRIVERS)
 export type RunDriver = z.infer<typeof RunDriverSchema>
 
+/** `benchmark`: a try of a benchmark. It counts in no scorecard and is in no list of work. */
+export const RUN_PURPOSES = ['work', 'benchmark'] as const
+export const RunPurposeSchema = z.enum(RUN_PURPOSES)
+export type RunPurpose = z.infer<typeof RunPurposeSchema>
+
 export const RUN_STEP_STATUSES = ['running', 'succeeded', 'failed', 'skipped', 'blocked'] as const
 export const RunStepStatusSchema = z.enum(RUN_STEP_STATUSES)
 export type RunStepStatus = z.infer<typeof RunStepStatusSchema>
@@ -72,6 +77,7 @@ export const RunSchema = z.object({
   specSnapshot: WorkflowSpecSchema,
   driver: RunDriverSchema,
   origin: RunOriginSchema,
+  purpose: RunPurposeSchema.default('work'),
   status: RunStatusSchema,
   /** Who started it. Null once the user is deleted. */
   userId: z.uuid().nullable(),
@@ -258,6 +264,26 @@ export const RunFeedbackSchema = z.object({
   updatedAt: z.iso.datetime(),
 })
 export type RunFeedback = z.infer<typeof RunFeedbackSchema>
+
+export const FEEDBACK_COMMENT_MAX = 2_000
+
+/** The body of PUT /projects/:key/runs/:id/feedback. It replaces what the person said before. */
+export const RateRunInputSchema = z.strictObject({
+  rating: RunRatingSchema,
+  comment: z.string().trim().min(1).max(FEEDBACK_COMMENT_MAX).nullable().default(null),
+})
+export type RateRunInput = z.input<typeof RateRunInputSchema>
+
+/** What people think of a run. It names nobody, because it is about the agent. */
+export const RunOpinionsSchema = z.object({
+  up: z.int().nonnegative(),
+  down: z.int().nonnegative(),
+  /** What others wrote, newest first. */
+  comments: z.array(z.object({ rating: RunRatingSchema, comment: z.string() })),
+  /** What the person who asks said. */
+  mine: z.object({ rating: RunRatingSchema, comment: z.string().nullable() }).nullable(),
+})
+export type RunOpinions = z.infer<typeof RunOpinionsSchema>
 
 // The gateway's run endpoints (/api/v1/projects/:key/runs).
 
@@ -494,6 +520,7 @@ export const RunDetailSchema = z.object({
   changes: RunChangesSchema.nullable(),
   /** The context packages of its steps, as far as they were recorded. */
   contexts: z.array(StepContextSchema).default([]),
+  feedback: RunOpinionsSchema.default({ up: 0, down: 0, comments: [], mine: null }),
 })
 export type RunDetail = z.infer<typeof RunDetailSchema>
 

@@ -21,15 +21,15 @@ it, and everything else calls `can()`.
 | --- | --- | --- | --- | --- | --- |
 | `org.manage`, `project.create` | yes | no | no | no | no |
 | `project.update`, `evidence.delete`, `repo.manage` | yes | yes | no | no | no |
-| `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `debug.configure`, `context.manage`, `memory.curate`, `audit.view` | yes | yes | yes | no | no |
+| `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `debug.configure`, `context.manage`, `memory.curate`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.except`, `audit.view` | yes | yes | yes | no | no |
 | `story.pickup`, `code.edit`, `evidence.read` | yes | yes | yes | yes | no |
-| `story.edit`, `story.transition`, `run.start`, `run.cancel`, `work.report`, `debug.run`, `memory.write` | yes | yes | yes | own | no |
+| `story.edit`, `story.transition`, `run.start`, `run.cancel`, `work.report`, `debug.run`, `memory.write`, `policy.personal` | yes | yes | yes | own | no |
 | `project.view` | yes | yes | yes | yes | yes |
 
 - An org admin may do everything in every project of their organization, member or not. Anyone else who is not a member
   of a project may do nothing in it.
 - **Own** means the story is assigned to the person. For `run.cancel` and `debug.run` it means they started
-  the run. For `run.start` without a story, the service passes the caller as the owner. A check without a target is refused.
+  the run. For `policy.personal` it means that the rules are for their own runs. For `run.start` without a story, the service passes the caller as the owner. A check without a target is refused.
 - **Story moves:** a move marked `lead` in `STORY_TRANSITIONS` needs `story.assign`; the others need
   `story.transition`. Use `canTransitionStory()`.
 - **Members:** a lead may add, change or remove only developers and viewers. Use `canChangeMember()`, which checks both

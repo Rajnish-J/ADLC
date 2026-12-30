@@ -37,6 +37,7 @@ import { orchestratorUnavailable, type OrchestratorClient } from '../orchestrato
 import { auditEntry, listProjects, type Caller } from '../projects/service.js'
 import { findStory, numberFrom } from '../stories/common.js'
 import { announceRun } from './announce.js'
+import { opinionsOn } from './opinions.js'
 import { toChanges, toContexts, toEvaluation, toEvent, toRun, toStep } from './present.js'
 
 /** What a change of a run needs. `orchestrator` is null when the API runs without one. */
@@ -46,7 +47,8 @@ export interface RunDeps {
   orchestrator: OrchestratorClient | null
 }
 
-export async function findRun(db: Db, { project }: ProjectAccess, runId: string) {
+/** A run of the project. A try of a benchmark is there only for those who may see benchmarks. */
+export async function findRun(db: Db, { project, actor }: ProjectAccess, runId: string) {
   // Anything but a uuid would make the database fail.
   const id = RunSchema.shape.id.safeParse(runId)
   const [run] = id.success
@@ -55,7 +57,7 @@ export async function findRun(db: Db, { project }: ProjectAccess, runId: string)
         .from(runs)
         .where(and(eq(runs.id, id.data), eq(runs.projectId, project.id)))
     : []
-  if (!run) throw notFound('There is no such run.')
+  if (!run || (run.purpose === 'benchmark' && !can(actor, 'quality.view'))) throw notFound('There is no such run.')
   return run
 }
 
@@ -78,6 +80,7 @@ export async function listRuns(db: Db, me: Me, key: string, query: RunListQuery)
     .where(
       and(
         eq(runs.projectId, project.id),
+        eq(runs.purpose, 'work'),
         status ? eq(runs.status, status) : undefined,
         story ? inArray(runs.storyId, story) : undefined,
         older,
@@ -99,7 +102,7 @@ export async function listMyRuns(db: Db, me: Me, { limit }: MyRunListQuery): Pro
     .select({ run: runs, story: { number: stories.number, title: stories.title } })
     .from(runs)
     .leftJoin(stories, eq(stories.id, runs.storyId))
-    .where(inArray(runs.projectId, [...keys.keys()]))
+    .where(and(inArray(runs.projectId, [...keys.keys()]), eq(runs.purpose, 'work')))
     .orderBy(desc(runs.createdAt), desc(runs.id))
     .limit(limit)
   return {
@@ -117,7 +120,7 @@ export async function listMyRuns(db: Db, me: Me, { limit }: MyRunListQuery): Pro
 export async function getRun(db: Db, me: Me, key: string, runId: string): Promise<RunDetail> {
   const access = await loadProjectAccess(db, me, key)
   const run = await findRun(db, access, runId)
-  const [steps, events, evaluations, [changes], contexts] = await Promise.all([
+  const [steps, events, evaluations, [changes], contexts, feedback] = await Promise.all([
     db.select().from(runSteps).where(eq(runSteps.runId, run.id)).orderBy(asc(runSteps.seq)),
     db
       .select()
@@ -137,6 +140,7 @@ export async function getRun(db: Db, me: Me, key: string, runId: string): Promis
       .from(runEvents)
       .where(and(eq(runEvents.runId, run.id), inArray(runEvents.type, ['context.given', 'context.missing'])))
       .orderBy(asc(runEvents.seq)),
+    opinionsOn(db, run.id, me.user.id),
   ])
   return {
     run: toRun(run),
@@ -146,6 +150,7 @@ export async function getRun(db: Db, me: Me, key: string, runId: string): Promis
     evaluations: evaluations.map(toEvaluation),
     changes: changes ? toChanges(changes, can(access.actor, 'evidence.read')) : null,
     contexts: toContexts(contexts),
+    feedback,
   }
 }
 
