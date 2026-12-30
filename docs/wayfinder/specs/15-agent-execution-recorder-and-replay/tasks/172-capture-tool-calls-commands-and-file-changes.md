@@ -2,7 +2,7 @@
 issue: 172
 title: "[Recorder] Capture tool calls, commands and file changes"
 url: https://github.com/Rajnish-J/ADLC/issues/172
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#170 [Spec] Agent execution recorder and replay"
