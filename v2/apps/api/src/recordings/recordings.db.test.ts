@@ -382,7 +382,7 @@ describe('What can be told from it', () => {
       await addEvents(run.id, [...failing, command('npm test')])
     }
     const { summary, patterns } = await read(RecordingInsightsSchema, `${recordingOf(a.id)}/insights`, viewer)
-    expect(summary).toEqual([{ part: 'wrong', text: '3 commands failed: npm test.', seqs: [0, 1, 2] }])
+    expect(summary).toEqual([{ part: 'wrong', text: '3 commands failed: npm test', seqs: [0, 1, 2] }])
     expect(patterns).toMatchObject([{ kind: 'command_failed_again', agentSlug: 'implementer', seqs: [0, 1, 2] }])
     const again = await read(RecurringPatternListSchema, `${LIST}/patterns`, viewer)
     expect(again.runs).toBe(2)

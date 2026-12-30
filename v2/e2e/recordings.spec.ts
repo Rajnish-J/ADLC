@@ -93,6 +93,8 @@ test('a failed run is played back, tried again from a step and compared', async 
       .getByRole('link', { name: /^Compare / })
       .first()
       .click()
+    // The list before it has links with the same names.
+    await expect(main.getByText('Pick the run to put next to')).toBeVisible()
     await main
       .getByRole('listitem')
       .getByRole('link', { name: /Retry a payment/ })
