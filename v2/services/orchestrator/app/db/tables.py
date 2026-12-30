@@ -290,6 +290,7 @@ runs = Table(
     _reference("parent_run_id", "runs.id", ondelete="SET NULL", nullable=True),
     Column("from_step_id", Text),
     Column("retry_instruction", Text),
+    Column("environment_check", Boolean, nullable=False, server_default=text("false")),
 )
 
 run_steps = Table(

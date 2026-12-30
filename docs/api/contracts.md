@@ -20,6 +20,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [chat](#chat)
 - [codeContext](#codecontext)
 - [debug](#debug)
+- [environments](#environments)
 - [errors](#errors)
 - [events](#events)
 - [evidence](#evidence)
@@ -20341,12 +20342,6 @@ Type: `"vitest" | "jest" | "playwright" | "pytest" | "junit"`
 
 </details>
 
-### staysInFolder()
-
-Whether a path stays below the folder of the project, on every system.
-
-A helper function. See the source for its signature.
-
 ### TEST_COMMANDS_MAX
 
 ```json
@@ -24372,6 +24367,1038 @@ The answer of GET /projects/:key/debug/sessions/:id/evidence/:number: one piece 
     "kind",
     "status",
     "truncated"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### staysInFolder()
+
+A helper function. See the source for its signature.
+
+## environments
+
+Source: [`environments.ts`](../../v2/packages/contracts/src/environments.ts)
+
+### ENVIRONMENT_DRIVERS
+
+How a service may be started. Containers also need the setting of the computer and a yes of the person.
+
+Values: `process`, `container`
+
+### EnvironmentDriverSchema
+
+Type: `"process" | "container"`
+
+<details>
+<summary>JSON Schema of EnvironmentDriverSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "process",
+    "container"
+  ]
+}
+```
+
+</details>
+
+### EnvironmentSettingsSchema
+
+The setting `environment` of a project.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `checkBeforeRun` | `boolean` | yes | Runs wait at their start until the check of the environment passes. |
+| `drivers` | `("process" \| "container")[]` | yes |  |
+
+<details>
+<summary>JSON Schema of EnvironmentSettingsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "checkBeforeRun": {
+      "default": false,
+      "type": "boolean"
+    },
+    "drivers": {
+      "default": [
+        "process"
+      ],
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "process",
+          "container"
+        ]
+      }
+    }
+  },
+  "required": [
+    "checkBeforeRun",
+    "drivers"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### environmentSettingsOf()
+
+What the settings of a project say about environments. Without a setting, or with one that cannot be read, the safe one.
+
+A helper function. See the source for its signature.
+
+### EnvironmentDescriptionSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `version` | `1` | yes |  |
+| `tools` | `object[]` | yes |  |
+| `packages` | `object[]` | yes |  |
+| `envFiles` | `string[]` | yes |  |
+| `variables` | `object[]` | yes | Names only. |
+| `env` | `record<string, string>` | yes | Text that is not secret, with placeholders for ports. |
+| `services` | `object[]` | yes |  |
+| `commands` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of EnvironmentDescriptionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "manager": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "manager",
+          "folder"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "envFiles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "help": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "database": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "required",
+          "help",
+          "database"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "env": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "command": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "compose": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "service"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folder": {
+            "type": "string"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "health": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "env": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "command",
+          "compose",
+          "folder",
+          "port",
+          "health",
+          "after",
+          "env"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "commands": {
+      "type": "object",
+      "properties": {
+        "setup": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "seed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "cleanup": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "setup",
+        "seed",
+        "cleanup"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version",
+    "tools",
+    "packages",
+    "envFiles",
+    "variables",
+    "env",
+    "services",
+    "commands"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### COMPUTER_PLATFORMS
+
+Values: `windows`, `macos`, `linux`, `other`
+
+### ComputerPlatformSchema
+
+Type: `"windows" | "macos" | "linux" | "other"`
+
+<details>
+<summary>JSON Schema of ComputerPlatformSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "windows",
+    "macos",
+    "linux",
+    "other"
+  ]
+}
+```
+
+</details>
+
+### ThisComputerSchema
+
+What VS Code says about the computer it runs on.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `key` | `string (uuid)` | yes | Made up on the computer when ADLC is used there for the first time. It says nothing about the computer. |
+| `name` | `string` | yes | Shown only to the person whose computer it is. |
+| `platform` | `"windows" \| "macos" \| "linux" \| "other"` | yes |  |
+
+<details>
+<summary>JSON Schema of ThisComputerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "windows",
+        "macos",
+        "linux",
+        "other"
+      ]
+    }
+  },
+  "required": [
+    "key",
+    "name",
+    "platform"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### COMPUTER_OFFLINE_SECONDS
+
+A computer is shown as offline after this many seconds without a word from it.
+
+```json
+90
+```
+
+### ComputerSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `name` | `string` | yes |  |
+| `platform` | `"windows" \| "macos" \| "linux" \| "other"` | yes |  |
+| `isOnline` | `boolean` | yes |  |
+| `lastSeenAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of ComputerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "windows",
+        "macos",
+        "linux",
+        "other"
+      ]
+    },
+    "isOnline": {
+      "type": "boolean"
+    },
+    "lastSeenAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "platform",
+    "isOnline",
+    "lastSeenAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CHECK_ITEM_KINDS
+
+Values: `description`, `tool`, `package`, `variable`, `port`, `service`
+
+### CheckItemKindSchema
+
+Type: `"description" | "tool" | "package" | "variable" | "port" | "service"`
+
+<details>
+<summary>JSON Schema of CheckItemKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "description",
+    "tool",
+    "package",
+    "variable",
+    "port",
+    "service"
+  ]
+}
+```
+
+</details>
+
+### CHECK_ITEM_STATUSES
+
+`note`: worth knowing, but it does not stop a run, for example an optional variable that is not set.
+
+Values: `ok`, `missing`, `problem`, `note`
+
+### CheckItemStatusSchema
+
+Type: `"ok" | "missing" | "problem" | "note"`
+
+<details>
+<summary>JSON Schema of CheckItemStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "ok",
+    "missing",
+    "problem",
+    "note"
+  ]
+}
+```
+
+</details>
+
+### CheckItemSchema
+
+One line of a check.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"description" \| "tool" \| "package" \| "variable" \| "port" \| "service"` | yes |  |
+| `name` | `string` | yes | Of the tool, the variable or the service. |
+| `status` | `"ok" \| "missing" \| "problem" \| "note"` | yes |  |
+| `detail` | `string \| null` | yes | What was found, for example "24.1.0, wanted: >=22.13". Never the value of a variable. |
+| `fix` | `string \| null` | yes | What to do next. |
+
+<details>
+<summary>JSON Schema of CheckItemSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "description",
+        "tool",
+        "package",
+        "variable",
+        "port",
+        "service"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "missing",
+        "problem",
+        "note"
+      ]
+    },
+    "detail": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fix": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "kind",
+    "name",
+    "status",
+    "detail",
+    "fix"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### checkPasses()
+
+Whether a run can start: nothing is missing and nothing is wrong.
+
+A helper function. See the source for its signature.
+
+### CHECK_ITEMS_MAX
+
+```json
+300
+```
+
+### FolderNameSchema
+
+The name of a folder, without where it is.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of FolderNameSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 200
+}
+```
+
+</details>
+
+### EnvironmentCheckSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `computerId` | `string (uuid)` | yes |  |
+| `runId` | `string (uuid) \| null` | yes | The run that waited for it. Null when a person or an agent asked. |
+| `folderName` | `string` | yes |  |
+| `passed` | `boolean` | yes |  |
+| `items` | `object[]` | yes |  |
+| `checkedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of EnvironmentCheckSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "computerId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "runId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "folderName": {
+      "type": "string"
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "description",
+              "tool",
+              "package",
+              "variable",
+              "port",
+              "service"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "missing",
+              "problem",
+              "note"
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "status",
+          "detail",
+          "fix"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "computerId",
+    "runId",
+    "folderName",
+    "passed",
+    "items",
+    "checkedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ENVIRONMENT_STATUSES
+
+Values: `starting`, `running`, `failed`, `stopped`
+
+### EnvironmentStatusSchema
+
+Type: `"starting" | "running" | "failed" | "stopped"`
+
+<details>
+<summary>JSON Schema of EnvironmentStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "starting",
+    "running",
+    "failed",
+    "stopped"
+  ]
+}
+```
+
+</details>
+
+### RunningServiceSchema
+
+A service of a running environment.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `status` | `"starting" \| "running" \| "failed" \| "stopped"` | yes |  |
+| `port` | `integer \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of RunningServiceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "starting",
+        "running",
+        "failed",
+        "stopped"
+      ]
+    },
+    "port": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "status",
+    "port"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RunEnvironmentSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `computerId` | `string (uuid)` | yes |  |
+| `runId` | `string (uuid) \| null` | yes | Null when a person started it without a run. |
+| `folderName` | `string` | yes |  |
+| `isOwn` | `boolean` | yes | It has a worktree and ports of its own. |
+| `status` | `"starting" \| "running" \| "failed" \| "stopped"` | yes |  |
+| `services` | `object[]` | yes |  |
+| `sharesDatabase` | `boolean` | yes | Another environment on the computer uses the same database. Found out there, and only the answer is sent. |
+| `startedAt` | `string (date-time)` | yes |  |
+| `stoppedAt` | `string (date-time) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of RunEnvironmentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "computerId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "runId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "folderName": {
+      "type": "string"
+    },
+    "isOwn": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "starting",
+        "running",
+        "failed",
+        "stopped"
+      ]
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "running",
+              "failed",
+              "stopped"
+            ]
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "port"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "sharesDatabase": {
+      "type": "boolean"
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "stoppedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "computerId",
+    "runId",
+    "folderName",
+    "isOwn",
+    "status",
+    "services",
+    "sharesDatabase",
+    "startedAt",
+    "stoppedAt"
   ],
   "additionalProperties": false
 }
@@ -35319,7 +36346,7 @@ The answer of GET /me and PATCH /me.
 | --- | --- | --- | --- |
 | `user` | `object` | yes |  |
 | `organization` | `object` | yes |  |
-| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
+| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "environment.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
 | `preferences` | `record<string, any>` | yes | Whatever the clients saved for this person. |
 
 <details>
@@ -35427,6 +36454,7 @@ The answer of GET /me and PATCH /me.
           "work.report",
           "debug.run",
           "debug.configure",
+          "environment.configure",
           "context.manage",
           "memory.write",
           "memory.curate",
@@ -41723,6 +42751,13 @@ Every permission, and what each role may do. The only place that says so.
     "developer": "no",
     "viewer": "no"
   },
+  "environment.configure": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
   "context.manage": {
     "org_admin": "yes",
     "owner": "yes",
@@ -41819,7 +42854,7 @@ Every permission, and what each role may do. The only place that says so.
 
 ### PERMISSIONS
 
-Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
+Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `environment.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
 
 ### actorFor()
 

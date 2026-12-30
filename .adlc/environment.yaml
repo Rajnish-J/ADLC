@@ -1,0 +1,126 @@
+# What this project needs to run (.adlc/environment.yaml). ADLC checks it, and starts the services in VS Code.
+# It holds names of variables and never their values.
+version: 1
+
+# Programs and their versions.
+tools:
+  node: '^22.13.0 || >=24'
+  python: '>=3.12'
+  uv: '*'
+
+# Folders whose packages have to be installed as their lock file says.
+packages:
+  - manager: npm
+    folder: v2
+  - manager: uv
+    folder: v2/services/orchestrator
+
+# Files that set variables. The check reads which names are in them, and the values stay on the computer.
+envFiles:
+  - v2/.env
+
+# Without a word about it, a variable is required.
+variables:
+  DATABASE_URL:
+    database: true
+    help: 'The URL of a hosted Postgres 16 or later with pgvector, such as Neon.'
+  POSTGRES_USER:
+    required: false
+    help: 'Only for the optional Docker fallback (docker-compose.yml).'
+  POSTGRES_PASSWORD:
+    required: false
+    help: 'Only for the optional Docker fallback (docker-compose.yml).'
+  POSTGRES_DB:
+    required: false
+    help: 'Only for the optional Docker fallback (docker-compose.yml).'
+  POSTGRES_PORT:
+    required: false
+    help: 'Only for the optional Docker fallback (docker-compose.yml).'
+  ORCHESTRATOR_TOKEN:
+    help: 'With NODE_ENV=production it must have at least 32 characters: openssl rand -base64 32'
+  TRUSTED_PROXIES:
+    required: false
+    help: 'The reverse proxies in front of the API, as IP addresses or ranges separated by commas: 10.0.0.5,10.1.0.0/16 The API then takes the address of a client from their X-Forwarded-For.'
+  NODE_ENV:
+    help: dev mode starts only when NODE_ENV is development or test and WEB_URL is http://localhost or http://127.0.0.1.
+  AUTH_MODE:
+    help: 'dev: pick a seeded user (local only).'
+  AUTH_SESSION_SECRET:
+    help: 'Encrypts the web session cookie, at least 32 characters: openssl rand -base64 32'
+  AUTH_SIGNING_KEY:
+    help: The web app signs its calls to the API.
+  AUTH_JWKS:
+    help: The web app signs its calls to the API.
+  GOOGLE_CLIENT_ID:
+    required: false
+    help: 'Set both values of a pair, or neither.'
+  GOOGLE_CLIENT_SECRET:
+    required: false
+    help: 'Set both values of a pair, or neither.'
+  GITHUB_CLIENT_ID:
+    required: false
+    help: 'Set both values of a pair, or neither.'
+  GITHUB_CLIENT_SECRET:
+    required: false
+    help: 'Set both values of a pair, or neither.'
+  AI_BASE_URL:
+    required: false
+    help: 'Set the first three together, or none of them.'
+  AI_API_KEY:
+    required: false
+    help: 'Set the first three together, or none of them.'
+  AI_CHAT_MODEL:
+    required: false
+    help: 'Set the first three together, or none of them.'
+  AI_EMBEDDING_MODEL:
+    required: false
+    help: 'Must return 1536-dimension vectors (EMBEDDING_DIMENSIONS in packages/contracts/src/memory.ts).'
+  AI_CONTEXT_WINDOW:
+    required: false
+    help: 'Must return 1536-dimension vectors (EMBEDDING_DIMENSIONS in packages/contracts/src/memory.ts).'
+  GITHUB_APP_ID:
+    required: false
+    help: Reads the repositories of the owners who install the app.
+  GITHUB_APP_PRIVATE_KEY:
+    required: false
+    help: Reads the repositories of the owners who install the app.
+  GITHUB_WEBHOOK_SECRET:
+    required: false
+    help: 'The secret of the app''s webhook.'
+  REPO_CREDENTIAL_KEY:
+    required: false
+    help: 'Encrypts stored repository tokens: openssl rand -base64 32'
+
+# Set for every service. A port is filled in when the service starts.
+env:
+  ORCHESTRATOR_URL: 'http://127.0.0.1:${port.orchestrator}'
+  API_URL: 'http://127.0.0.1:${port.api}'
+  WEB_URL: 'http://localhost:${port.web}'
+
+# Started in VS Code. A service can use another port only when it gets the port in its command or its env.
+services:
+  api:
+    command: npm run dev:api
+    folder: v2
+    port: 4000
+  web:
+    command: npm run dev:web
+    folder: v2
+    port: 3000
+  orchestrator:
+    command: npm run dev:orchestrator
+    folder: v2
+    port: 4100
+
+# Run only when a person asks for them.
+commands:
+  setup:
+    - command: npm ci
+      folder: v2
+    - command: uv sync --locked
+      folder: v2/services/orchestrator
+  seed:
+    - command: npm run db:migrate
+      folder: v2
+    - command: npm run db:seed
+      folder: v2

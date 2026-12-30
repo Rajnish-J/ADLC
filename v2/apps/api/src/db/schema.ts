@@ -8,11 +8,13 @@ import {
   CODE_INDEX_STATUSES,
   CODE_INDEX_TRIGGERS,
   CODE_SYMBOL_KINDS,
+  COMPUTER_PLATFORMS,
   CONTEXT_CHOICES,
   CONTEXT_PURPOSES,
   DEBUG_SESSION_STATUSES,
   DEBUG_TRIGGERS,
   EMBEDDING_DIMENSIONS,
+  ENVIRONMENT_STATUSES,
   EXECUTION_TARGETS,
   GIT_CONNECTION_KINDS,
   GIT_PROVIDERS,
@@ -57,6 +59,7 @@ import {
   type ChangedFile,
   type ChatAssistant,
   type ChatToolCall,
+  type CheckItem,
   type CodeIndexStats,
   type CodeLanguage,
   type CodeProblem,
@@ -85,6 +88,7 @@ import {
   type RunCommit,
   type RunEventType,
   type RunRating,
+  type RunningService,
   type SkillUse,
   type TestResult,
   type TestRunner,
@@ -131,6 +135,8 @@ export const stepPhase = pgEnum('step_phase', STEP_PHASES)
 export const stepAssignmentStatus = pgEnum('step_assignment_status', STEP_ASSIGNMENT_STATUSES)
 export const debugSessionStatus = pgEnum('debug_session_status', DEBUG_SESSION_STATUSES)
 export const debugTrigger = pgEnum('debug_trigger', DEBUG_TRIGGERS)
+export const computerPlatform = pgEnum('computer_platform', COMPUTER_PLATFORMS)
+export const environmentStatus = pgEnum('environment_status', ENVIRONMENT_STATUSES)
 export const storyStatus = pgEnum('story_status', STORY_STATUSES)
 export const storyPriority = pgEnum('story_priority', STORY_PRIORITIES)
 export const taskStatus = pgEnum('task_status', TASK_STATUSES)
@@ -627,6 +633,8 @@ export const runs = pgTable(
     parentRunId: uuid('parent_run_id').references((): AnyPgColumn => runs.id, { onDelete: 'set null' }),
     fromStepId: text('from_step_id'),
     retryInstruction: text('retry_instruction'),
+    /** It waits at its start until the check of the environment passes. Decided when the run is made. */
+    environmentCheck: boolean('environment_check').notNull().default(false),
   },
   (t) => [
     index('runs_parent_run_id_idx').on(t.parentRunId),
@@ -1732,4 +1740,79 @@ export const contextChoices = pgTable(
     createdAt,
   },
   (t) => [primaryKey({ columns: [t.storyId, t.path, t.symbol] })],
+)
+
+// Environments (docs/adr/0014-environments-of-a-project.md). None of these tables has a value of a variable or a full path.
+
+/** The computers that people use ADLC on. Each one is known only to its person. */
+export const computers = pgTable(
+  'computers',
+  {
+    id,
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Made up on the computer, so it says nothing about it. */
+    key: uuid('key').notNull(),
+    name: text('name').notNull(),
+    platform: computerPlatform('platform').notNull(),
+    createdAt,
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('computers_user_id_key_unique').on(t.userId, t.key)],
+)
+
+const computerId = uuid('computer_id')
+  .notNull()
+  .references(() => computers.id, { onDelete: 'cascade' })
+
+/** What a check of an environment found. */
+export const environmentChecks = pgTable(
+  'environment_checks',
+  {
+    id,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    computerId,
+    /** The run that waited for it. */
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'cascade' }),
+    folderName: text('folder_name').notNull(),
+    passed: boolean('passed').notNull(),
+    items: jsonb('items').$type<CheckItem[]>().notNull(),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('environment_checks_project_id_computer_id_checked_at_idx').on(t.projectId, t.computerId, t.checkedAt),
+    index('environment_checks_computer_id_idx').on(t.computerId),
+    index('environment_checks_run_id_checked_at_idx').on(t.runId, t.checkedAt),
+  ],
+)
+
+/** The services that ADLC started in a folder of a computer. */
+export const runEnvironments = pgTable(
+  'run_environments',
+  {
+    /** Made on the computer, so that a report that is sent twice is one environment. */
+    id: uuid('id').primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    computerId,
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'set null' }),
+    folderName: text('folder_name').notNull(),
+    isOwn: boolean('is_own').notNull().default(false),
+    status: environmentStatus('status').notNull(),
+    services: jsonb('services').$type<RunningService[]>().notNull(),
+    sharesDatabase: boolean('shares_database').notNull().default(false),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    updatedAt,
+  },
+  (t) => [
+    index('run_environments_project_id_computer_id_started_at_idx').on(t.projectId, t.computerId, t.startedAt),
+    index('run_environments_computer_id_idx').on(t.computerId),
+    index('run_environments_run_id_idx').on(t.runId),
+    check('run_environments_stopped', sql`(${t.status} = 'stopped') = (${t.stoppedAt} is not null)`),
+  ],
 )

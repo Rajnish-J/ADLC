@@ -1,7 +1,7 @@
 // Debugging a run: how a project tests itself, what its tests said, and why they failed. The text of a failure is evidence,
 // so the rules of docs/adr/0011-evidence-of-a-run.md hold for it: it is recorded only when the project allows it, and
 // deleted at its end date.
-import { isPlainText, looksSecret } from '@adlc/core'
+import { isPlainText, looksSecret, staysInFolder } from '@adlc/core'
 import { z } from 'zod'
 import { ArtifactKindSchema, EvidenceContentSchema, TestResultSchema } from './evidence.js'
 import { RunClientIdSchema, RunStatusSchema } from './runs.js'
@@ -22,10 +22,7 @@ const line = (max: number) =>
     // eslint-disable-next-line no-control-regex
     .refine((text) => isPlainText(text) && !/[\u0000-\u001f\u007f]/.test(text), 'Write it in one line.')
 
-/** Whether a path stays below the folder of the project, on every system. */
-export function staysInFolder(path: string): boolean {
-  return !/^([\\/]|[A-Za-z]:)/.test(path) && !path.split(/[\\/]/).includes('..')
-}
+export { staysInFolder }
 
 const folderPath = line(500).refine(staysInFolder, 'Give a path inside the project, such as reports/junit.xml.')
 
