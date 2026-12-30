@@ -284,13 +284,19 @@ function workspaceAnswer(
   const sessionId = /^\/debug\/sessions\/([\w-]+)$/.exec(inProject)?.[1]
   if (sessionId) return platform.debugSessions.find(({ session }) => session.id === sessionId)
   const [, runId, action = '', assignmentId = ''] =
-    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments|evidence|changes|test-runs|context)(?:\/([\w-]+)\/submit)?)?$/.exec(
+    /^\/runs\/([\w-]+)(?:\/(claim|next|assignments|evidence|changes|test-runs|context|history)(?:\/([\w-]+)\/submit)?)?$/.exec(
       inProject,
     ) ?? []
   const run = runs.find((one) => one.run.id === runId)
   if (!run) return undefined
   const { clientId = '', harness = '' } = body as { clientId?: string; harness?: string }
-  if (action === 'claim') return run.claim(clientId)
+  if (action === 'history') return { text: 'The payment test failed twice.' }
+  if (action === 'claim') {
+    if (run.run.fromStepId !== null && !(body as { restored?: true }).restored) {
+      throw new PlatformError('unexpected', 'Its files have to be restored first.', 'not_restored')
+    }
+    return run.claim(clientId)
+  }
   if (action === 'next') return run.next(clientId, harness)
   if (action === 'context') {
     StepContextInputSchema.parse(body)

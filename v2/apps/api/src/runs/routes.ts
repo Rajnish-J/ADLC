@@ -8,6 +8,7 @@ import {
   MyRunListQuerySchema,
   NextAssignmentInputSchema,
   ReportChangesInputSchema,
+  RetryRunInputSchema,
   RunListQuerySchema,
   StartRunInputSchema,
   SubmitAssignmentInputSchema,
@@ -24,6 +25,7 @@ import {
   listMyRuns,
   listRuns,
   nextAssignment,
+  retryRun,
   startRun,
   submitAssignment,
   type RunDeps,
@@ -58,6 +60,11 @@ export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<vo
   })
 
   app.get<RunRoute>(RUN, (request) => getRun(deps.db, request.me!, request.params.key, request.params.id))
+
+  app.post<RunRoute>(`${RUN}/retry`, { config: { limit: 'runs' } }, async (request, reply) => {
+    const input = parse(RetryRunInputSchema, request.body, 'Say which step to start at.')
+    return reply.code(201).send(await retryRun(deps, callerOf(request), request.params.key, request.params.id, input))
+  })
 
   app.post<RunRoute>(`${RUN}/claim`, (request) => {
     const input = parse(ClaimRunInputSchema, request.body, 'Say which VS Code window takes the run.')

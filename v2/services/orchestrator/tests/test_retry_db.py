@@ -1,7 +1,7 @@
 """Trying again from a step of an earlier run, in a real Postgres."""
 
 import asyncio
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from live_runs import WINDOW, Hooks, Project, process, project_in
@@ -18,7 +18,7 @@ ROW = in_a_row(agent("plan", plan=True), agent("build", outputVar="Local.Build")
 
 
 async def answer(runner: Runner, run_id: str, step: str, **result: Any) -> None:
-    phase = "plan" if "plan" in result else "execute"
+    phase: Literal["plan", "execute"] = "plan" if "plan" in result else "execute"
     await runner.resume_step(run_id, step, phase, result)
     await runner.idle()
 

@@ -26,6 +26,8 @@ export const memoryFile = (runId: string, id: string) => `${runFolder(runId)}/${
 export const contextFileOf = (runId: string, id: string) => `${runFolder(runId)}/${id}/context.md`
 /** Why the tests failed, for a harness that cannot ask. */
 export const diagnosisFile = (runId: string, id: string) => `${runFolder(runId)}/${id}/diagnosis.md`
+/** What was tried before, for a harness that cannot ask. */
+export const historyFile = (runId: string, id: string) => `${runFolder(runId)}/${id}/history.md`
 export const resultFile = (runId: string, { id, phase }: Pick<HarnessAssignment, 'id' | 'phase'>) =>
   `${runFolder(runId)}/${id}/${phase === 'plan' ? 'plan' : 'done'}.md`
 
@@ -114,11 +116,15 @@ export function toolText(turn: Turn): string {
         `once more after your last change: a gate only counts tests of the code you hand in. When ` +
         `tests fail, ${TOOLS.diagnoseFailure} tells the likely cause with its evidence: ask it before you change code.`
       : ''
+    const history = groups.includes('recordings')
+      ? `\n\nThis story was worked on before. ${TOOLS.runHistory} tells what was tried and how it ended: ask it before ` +
+        'you plan.'
+      : ''
     const code = groups.includes('context')
       ? `\n\n${TOOLS.findCode} finds code, ${TOOLS.getDependencies} tells what uses it and which tests cover it, and ` +
         `${TOOLS.getContext} gathers what matters for a question.`
       : ''
-    return `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.${memory}${code}${tests}`
+    return `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.${memory}${history}${code}${tests}`
   }
   if (turn.kind === 'wait' && !turn.isLong) {
     return `${waitingFor(turn.runStatus)} Call ${TOOLS.nextStep} again now. It waits for you.`

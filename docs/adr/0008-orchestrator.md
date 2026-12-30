@@ -59,9 +59,14 @@ Paths are below `v2/services/orchestrator/app/`.
   belongs to a process that died.
 - **After a restart, waiting runs go on.** Nothing about them is only in memory. A run that was cut off in the middle of a
   step is marked **failed** and is not run again, because the step may already have changed something.
-- **A sweeper** (`runs/sweeper.py`) runs at startup and every 30 seconds, in one process at a time. It puts right the runs
-  whose process died, expires requests that no window picked up within 2 minutes, sends saved results that did not reach
-  their run, fails steps whose window has been offline for 10 minutes, and deletes leftover checkpoints.
+- **A person can try again from an agent step** ([ADR 0012](0012-replay-of-a-run.md)). That is a new run with its own
+  thread, budget, gates and approvals. The graph starts at its beginning and goes through the steps before that one
+  without doing them, with the results that the earlier run recorded (`runs/retry.py`). So a loop or a gate leads the same
+  way as before, and no checkpoint of an ended run is needed.
+- **A sweeper** (`runs/sweeper.py`) runs at startup and every 30 seconds, in one process at a time. It puts right the
+  runs whose process died, expires requests that no window picked up within 2 minutes (15 when a folder has to be
+  restored first), sends saved results that did not reach their run, fails steps whose window has been offline for 10
+  minutes, and deletes leftover checkpoints.
 - **The history stays.** When a run ends, its status is written first and its checkpoints are deleted after. `runs`,
   `run_steps` and `run_events` keep the record.
 

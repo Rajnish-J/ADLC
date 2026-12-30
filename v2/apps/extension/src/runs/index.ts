@@ -118,9 +118,11 @@ export function registerRuns({ connection, ready, memento }: RunsDeps): Runs {
         handleUri: async ({ path, query }) => {
           const parameters = new URLSearchParams(query)
           if (path === '/tests') return tests.openLink(parameters)
-          if (path !== '/run') return
+          const [project, run] = [parameters.get('project'), parameters.get('run')]
+          if (path !== '/run' && path !== '/restore') return
           await connected()
-          await manager.openLink(parameters.get('project'), parameters.get('run'))
+          if (path === '/run') await manager.openLink(project, run)
+          else await manager.openRestoreLink(project, run, parameters.get('step'))
         },
       }),
       vscode.extensions.onDidChange(beat),

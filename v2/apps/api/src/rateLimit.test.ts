@@ -150,6 +150,7 @@ it('limits the expensive routes', async () => {
     'memory: PATCH /api/v1/projects/:key/memory/:id',
     'memory: POST /api/v1/projects/:key/memory',
     'runs: POST /api/v1/projects/:key/runs',
+    'runs: POST /api/v1/projects/:key/runs/:id/retry',
     'sync: POST /api/v1/projects/:key/context/rebuild',
     `sync: POST ${REPOSITORY}`,
     `sync: POST ${REPOSITORY}/sync`,

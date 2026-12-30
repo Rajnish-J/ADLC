@@ -27,6 +27,7 @@ import {
   PlatformSchema,
   ProjectListSchema,
   RunDetailSchema,
+  RunHistorySchema,
   RunSchema,
   SkillListSchema,
   SkillSchema,
@@ -63,6 +64,7 @@ import {
   type PlatformEvent,
   type ProjectList,
   type Run,
+  type RunHistory,
   type RunDetail,
   type Skill,
   type ReportChangesInput,
@@ -153,8 +155,15 @@ export class PlatformClient {
     return this.send('POST', `${projectPath(projectKey)}/runs`, input, RunSchema)
   }
 
-  async claimRun(projectKey: string, runId: string, clientId: string): Promise<Run> {
-    return this.send('POST', `${runPath(projectKey, runId)}/claim`, { clientId }, RunSchema)
+  /** @param isRestored The folder has the files that a run needs which tries again from a step. */
+  async claimRun(projectKey: string, runId: string, clientId: string, isRestored = false): Promise<Run> {
+    const input = { clientId, ...(isRestored ? { restored: true } : {}) }
+    return this.send('POST', `${runPath(projectKey, runId)}/claim`, input, RunSchema)
+  }
+
+  /** What was tried before, for the coding agent of a run. */
+  async runHistory(projectKey: string, runId: string): Promise<RunHistory> {
+    return this.read(`${runPath(projectKey, runId)}/history`, RunHistorySchema)
   }
 
   async nextAssignment(projectKey: string, runId: string, input: NextAssignmentInput): Promise<NextAssignment> {

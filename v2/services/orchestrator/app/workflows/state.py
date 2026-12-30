@@ -109,8 +109,7 @@ def initial_state(
     task: str, now: datetime, variables: Mapping[str, Any] | None = None, retry: Retry | None = None
 ) -> RunState:
     """The input of a new run. `task` is what the first agent gets to work on."""
-    return {
-        **({"retry": retry} if retry else {}),
+    state: RunState = {
         "variables": {**(variables or {}), LAST_OUTPUT: task},
         "steps": [],
         "failure": None,
@@ -120,3 +119,6 @@ def initial_state(
         "pauses": [],
         "held": {},
     }
+    if retry:
+        state["retry"] = retry
+    return state

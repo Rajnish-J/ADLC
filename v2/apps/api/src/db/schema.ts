@@ -102,7 +102,6 @@ import {
   uniqueIndex,
   uuid,
   vector,
-  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 
 export const orgRole = pgEnum('org_role', ORG_ROLES)

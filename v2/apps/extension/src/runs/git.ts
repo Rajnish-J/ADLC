@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { RUN_COMMITS_MAX, type ChangedFile, type RunCommit } from '@adlc/contracts'
 import { looksSecret } from '@adlc/core'
@@ -17,6 +17,15 @@ const STATE_TIMEOUT_MS = 30_000
 /** What a command may print. The changes of a large step are longer than the default of 1 MB. */
 const OUTPUT_MAX_BYTES = 32 * 1024 * 1024
 const MESSAGE_MAX = 1_000
+/** Puts all files of a repository into a new folder. */
+const RESTORE_TIMEOUT_MS = 120_000
+/** Whoever works here may not have told git a name yet, and the commit is not theirs. */
+const SAVED_BY = Object.fromEntries(
+  ['AUTHOR', 'COMMITTER'].flatMap((who) => [
+    [`GIT_${who}_NAME`, 'ADLC'],
+    [`GIT_${who}_EMAIL`, 'adlc@localhost'],
+  ]),
+)
 
 /** Never a program that the person set up for showing changes. */
 const DIFF = ['diff-tree', '-r', '-M', '--relative', '--no-ext-diff', '--no-textconv', '--no-color']
@@ -178,6 +187,104 @@ export class GitFiles {
     } finally {
       await folder.remove(scratch).catch(() => {})
     }
+  }
+
+  /** The same for another folder on this computer. */
+  at(folder: string): GitFiles {
+    return new GitFiles(folder, this.git)
+  }
+
+  /**
+   * Keeps a state in the repository under the name of a ref. The files, the index, the branch and the stash stay as they
+   * are. False when it could not be kept, or when the files are not those of the state any more.
+   */
+  async save(
+    scratch: string,
+    ref: string,
+    { treeHash, message }: { treeHash: string; message: string },
+  ): Promise<boolean> {
+    const own = await this.apart(scratch)
+    const head = await this.run('rev-parse', '--verify', 'HEAD')
+    // A folder can only be made from a commit.
+    if (!own || head.code !== 0) return false
+    // The objects go to the repository this time, so the index has to be another one too.
+    const env = { GIT_INDEX_FILE: join(scratch, 'saved-index') }
+    try {
+      await copyFile(own.index, env.GIT_INDEX_FILE).catch(() => {})
+      const added = await this.runWith(env, STATE_TIMEOUT_MS, 'add', '--all', '--', ':/')
+      const tree = added.code === 0 ? await this.runWith(env, STATE_TIMEOUT_MS, 'write-tree') : null
+      if (tree?.code !== 0 || tree.output !== treeHash) return false
+      const commit = await this.runWith(SAVED_BY, TIMEOUT_MS, 'commit-tree', treeHash, '-p', head.output, '-m', message)
+      return commit.code === 0 && (await this.run('update-ref', ref, commit.output)).code === 0
+    } finally {
+      await rm(env.GIT_INDEX_FILE, { force: true })
+    }
+  }
+
+  /** The refs that start so, with the time they were made. */
+  async saved(prefix: string): Promise<{ ref: string; at: Date }[]> {
+    if (!isInRepository(this.folder)) return []
+    const { code, output } = await this.run('for-each-ref', '--format=%(refname) %(committerdate:unix)', prefix)
+    if (code !== 0 || !output) return []
+    return output.split(/\r?\n/).map((line) => {
+      const [ref = '', seconds] = line.split(' ')
+      return { ref, at: new Date(Number(seconds) * 1000) }
+    })
+  }
+
+  /** Git deletes the objects by itself later. */
+  async forget(refs: readonly string[]): Promise<void> {
+    for (const ref of refs) await this.run('update-ref', '-d', ref)
+  }
+
+  /** The files of a state that was kept, as one hash. Null when there is none with this name. */
+  async treeOf(ref: string): Promise<string | null> {
+    const { code, output } = await this.run('rev-parse', '--verify', '--quiet', `${ref}^{tree}`)
+    return code === 0 && output ? output : null
+  }
+
+  /** Git keeps only the commit of a submodule, and not the files in it. */
+  async hasSubmodules(ref: string): Promise<boolean> {
+    return (await this.run('cat-file', '-e', `${ref}:.gitmodules`)).code === 0
+  }
+
+  /** The folder that the other working folders of the repository belong to. */
+  async mainFolder(): Promise<string | null> {
+    const { code, raw } = await this.run('worktree', 'list', '--porcelain')
+    const path = /^worktree (.+?)\r?$/m.exec(raw)?.[1]
+    return code === 0 && path ? resolve(path) : null
+  }
+
+  /**
+   * Makes another working folder with the files of a state. They are changes there, as they were when it was kept.
+   * False when git could not do it. Then nothing is left behind.
+   */
+  async restore(ref: string, path: string, branch: string): Promise<boolean> {
+    // Never the branch of someone else.
+    if ((await this.treeOf(`refs/heads/${branch}`)) !== null) return false
+    const added = await this.runWith(
+      {},
+      RESTORE_TIMEOUT_MS,
+      ...['worktree', 'add', '--no-checkout', '-b', branch, path, `${ref}^`],
+    )
+    if (added.code !== 0) {
+      // Git makes the branch before the folder.
+      await this.run('branch', '--quiet', '-D', branch)
+      return false
+    }
+    const there = this.at(path)
+    const files = await there.runWith({}, RESTORE_TIMEOUT_MS, 'read-tree', '--reset', '-u', ref)
+    // Only the index goes back to the commit, so that the changes show.
+    if (files.code === 0 && (await there.runWith({}, STATE_TIMEOUT_MS, 'reset', '--quiet')).code === 0) return true
+    await this.removeWorktree(path, branch)
+    return false
+  }
+
+  /** Deletes a working folder with everything in it. @param branch Deleted as well. */
+  async removeWorktree(path: string, branch: string | null): Promise<boolean> {
+    const { code } = await this.runWith({}, RESTORE_TIMEOUT_MS, 'worktree', 'remove', '--force', path)
+    if (code === 0 && branch) await this.run('branch', '--quiet', '-D', branch)
+    return code === 0
   }
 
   /** Makes git write to a folder of its own, and read from the repository as well. Null without a repository. */
