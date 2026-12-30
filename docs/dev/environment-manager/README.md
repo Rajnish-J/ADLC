@@ -26,13 +26,17 @@ Paths without a folder in front are in `v2/`.
 | #189 Research | `e1fa3a9` | A comparison of Dev Containers, Compose, devbox, mise and others. An own small file is needed, and the GitHub App needs two rights to read |
 | #190 Scope | `fd3f6c5` | ADR 0014: where the feature stops, drivers, isolation, secrets and who sees what |
 | #191 Description | `1cc690a` | Reader, validator and proposal for `.adlc/environment.yaml` in `packages/core/src/environment/`, contracts, migration `0029`, the permission `environment.configure`, and the file of this repository |
-| #192 VS Code | `1052b83`, `7723ca7` | Check, start, stop, own environments, the register of started processes, the view and the status bar in `apps/extension/src/environment/`, and the CI job for Windows |
+| #192 VS Code | `1052b83`, `7723ca7`, `728120d`, `b34750d` | Check, start, stop, own environments, the register of started processes, the view and the status bar in `apps/extension/src/environment/`, and the CI job for Windows |
 | #193 Run | `fa08031` | Endpoints in `apps/api/src/environments/`, three tools for agents, the wait before the first step, and a failed check as a cause in a diagnosis |
 | #194 GitHub | `42f6f88` | CI runs and deployments in `apps/api/src/repos/delivery.ts`, webhooks, and debug sessions from a failed CI run |
 | #195 Page | `f686b43` | The page, its settings, and the notice on a run that waits |
 
-`7723ca7` came from the check before the pull request. Node 24 calls its main thread "MainThread", and the check showed that name
-for the program behind a port.
+Four commits came from the checks for the pull request:
+
+- `7723ca7`: Node 24 calls its main thread "MainThread", and ADLC showed that name for the program behind a port.
+- `b34750d`: ADLC said that a port such as 80 was in use, when the person only had no right to open it.
+- `728120d`: an older test made a file with quotation marks in its name, which Windows does not allow.
+- `87a5ef2`: the secret scan now knows three made-up values of the tests (#191, #193).
 
 ## How the parts fit
 
@@ -132,7 +136,7 @@ Agents get `adlc_check_environment`, `adlc_start_services` and `adlc_get_service
 | 21 | #192 | A crash of VS Code leaves no process behind that cannot be found and stopped later. | `register.ts` | `services.test.ts`: finds what is left and stops it | Done |
 | 22 | #192 | A process that ADLC did not start is never stopped. | `register.ts`, `computer.ts` | `services.test.ts`: never stops a process that only has the same number | Done |
 | 23 | #192 | No container starts without the setting and a yes. | `services.ts`, `desk.ts` | `window.test.ts`: containers, with a fake program | Done |
-| 24 | #192 | It is tested on Windows and Linux. | CI jobs *Windows* and *Node* | Linux: passed. Windows: waits for the first run of the CI job | Partial |
+| 24 | #192 | It is tested on Windows and Linux. | CI jobs *Windows* and *Node* | Linux: passed. Windows: waits for a green run of the CI job | Partial |
 | 25 | #193 | A run whose check fails stops before the first agent step, and says what to fix. | `environments/check.py`, `compiler.py` | `test_environment_check_db.py`, `test_workflow_compiler.py`: starts no step | Done |
 | 26 | #193 | After the fix, the same run goes on. | `runner.py` | `test_environment_check_db.py`: the same run goes on after the fix | Done |
 | 27 | #193 | A person sees only checks and environments of their own computers. | `environments/service.ts` | `environments.db.test.ts`: shown only to their person | Done |
@@ -159,14 +163,14 @@ against the criterion.
 | Check | Result |
 | --- | --- |
 | `npm run lint` (ESLint, Prettier) and `npm run typecheck` | Passed |
-| `npm test` | 3,099 passed, 1 skipped, in 188 files (70 s) |
+| `npm test` | 3,101 passed, 1 skipped, in 188 files (70 s) |
 | `npm run test:db` | 677 passed in 55 files (58 s) |
 | `pytest` | 738 passed (71 s, in four parts) |
 | `ruff` and `mypy` | Passed |
 | `npm run build` | Passed (39 s) |
 | `npm run test:e2e` | 21 passed (5.5 min), one after another as in CI |
 | `docs:lint`, `docs:api:check`, `rbac:check`, `vendor:check`, and `db:generate` without a difference | Passed |
-| Windows (CI) | Has not run yet. The job starts with the pull request |
+| Windows (CI) | First run: 873 passed, 4 skipped, and 1 older test failed, which `728120d` corrects. The next run has to show it |
 
 **Run the browser tests one after another.** With three copies of the suite at the same time, a click on a link of a recording
 was sometimes lost, in `recordings.spec.ts` and `story.spec.ts`, and also on `develop` without this feature.
