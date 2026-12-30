@@ -36,7 +36,7 @@ What stays off without its settings:
 | Dashboard, Work items | Your stories, tasks and recent runs, across projects |
 | Projects | A home for each project, with its board, workflows, agents, skills, memory, code, members, activity and settings |
 | Workflows, in a project | Edit a workflow on a canvas, follow its runs, and approve or reject what a run asks |
-| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky. **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). The other pages are still being built |
+| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky. **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). **Quality** shows leads and owners how good each coding agent is on your own runs (*Scorecards*), and compares two setups on the same tasks (*Benchmarks*). The other pages are still being built |
 | Code | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches |
 | Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it |
 | Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens |

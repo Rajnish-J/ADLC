@@ -65,6 +65,25 @@ export class VsCodeWindow {
     return run.id
   }
 
+  /** Does one try of a benchmark, up to what the tests of the task say about it. */
+  async doTry(id: string, tryId: string, outcome: 'passed' | 'failed'): Promise<void> {
+    await this.client.windowOpen(this.clientId, [HARNESS], [...WINDOW_FEATURES])
+    const { run } = await this.client.startTry(this.projectKey, { id, tryId, clientId: this.clientId })
+    await this.client.claimRun(this.projectKey, run.id, this.clientId)
+    const end = Date.now() + 2 * STEP_TIMEOUT_MS
+    for (;;) {
+      const next = await this.next(run.id)
+      if (next.status === 'assignment') {
+        const { assignment } = next
+        await this.submit(run.id, assignment, assignment.phase === 'plan' ? { plan: 'Try' } : { output: 'Done' })
+      } else if (next.status !== 'wait') break
+      if (Date.now() > end) throw new Error('The run of the try does not come to its end.')
+      await wait(250)
+    }
+    const reason = outcome === 'passed' ? null : '"npm test" ended with code 1.'
+    await this.client.finishTry(this.projectKey, { id, tryId, checks: { outcome, reason } })
+  }
+
   next(runId: string): Promise<NextAssignment> {
     return this.client.nextAssignment(this.projectKey, runId, { clientId: this.clientId, harness: HARNESS })
   }

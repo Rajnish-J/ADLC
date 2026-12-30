@@ -96,7 +96,7 @@ export const BenchmarkChangedEventSchema = z.object({
   type: z.literal('benchmark.changed'),
   projectKey: z.string().regex(PROJECT_KEY_PATTERN),
   benchmarkId: z.uuid(),
-  /** What happened: created, started, stopped, try_started, try_finished or try_skipped. */
+  /** What happened: created, started, stopped, try_started, try_finished, try_skipped or try_repeated. */
   action: z.string().min(1),
   /** Null when the platform did it. */
   actorId: z.uuid().nullable(),

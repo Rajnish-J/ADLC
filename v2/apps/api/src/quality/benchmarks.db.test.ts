@@ -147,6 +147,7 @@ it('is only for those who lead the project', async () => {
     ['POST', `${of(0)}/start`, WINDOW],
     ['POST', `${of(0)}/finish`, {}],
     ['POST', `${of(0)}/skip`],
+    ['POST', `${of(0)}/again`],
   ]
   for (const [method, path, body] of calls) {
     for (const [person, status] of [
@@ -313,6 +314,32 @@ it('can be stopped, continued, and leave tries out', async () => {
   expect(skipped).toMatchObject({ benchmark: { status: 'finished' }, tries: [{}, { status: 'skipped' }] })
   expect(asked.at(-1)!.path).toBe(`/runs/${second.run.id}/cancel`)
   expect(code(await lead.call('POST', `${of(1)}/skip`))).toBe('try_over')
+})
+
+it('does a try again that does not count, and no other', async () => {
+  const { id, tries, of, startOf } = await running()
+  expect(code(await lead.call('POST', `${of(0)}/again`))).toBe('try_counts')
+  const first = await startOf(0)
+  await end(first.run.id, 'cancelled')
+  await lead.call('POST', `${of(0)}/finish`, {})
+  await lead.call('POST', `${of(1)}/skip`)
+  expect(await detail(id)).toMatchObject({ benchmark: { status: 'finished' } })
+
+  const again = BenchmarkDetailSchema.parse((await lead.call('POST', `${of(0)}/again`)).json())
+  expect(again).toMatchObject({
+    benchmark: { status: 'stopped', finishedAt: null },
+    tries: [
+      { number: tries[0]!.number, status: 'waiting', runId: null, reason: null, startedAt: null, finishedAt: null },
+      { status: 'skipped' },
+    ],
+  })
+  // The window of the old one must not take the new one for its own.
+  expect(again.tries[0]!.id).not.toBe(tries[0]!.id)
+  expect((await lead.call('POST', `${of(0)}/again`)).statusCode).toBe(404)
+
+  await lead.call('POST', `${LIST}/${id}/start`)
+  const started = await lead.call('POST', `${LIST}/${id}/tries/${again.tries[0]!.id}/start`, WINDOW)
+  expect(started.statusCode).toBe(200)
 })
 
 it('gives a try back when its run could not start, or when nobody heard of it again', async () => {

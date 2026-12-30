@@ -17,6 +17,7 @@ import {
   getBenchmark,
   listBenchmarks,
   setRunning,
+  repeatTry,
   skipTry,
   startTry,
   type BenchmarkDeps,
@@ -88,4 +89,5 @@ export async function benchmarkRoutes(app: FastifyInstance, deps: BenchmarkDeps)
     return finishTry(deps, callerOf(request), ...idsOf(request), input)
   })
   app.post<TryRoute>(`${TRY}/skip`, (request) => skipTry(deps, callerOf(request), ...idsOf(request)))
+  app.post<TryRoute>(`${TRY}/again`, (request) => repeatTry(deps, callerOf(request), ...idsOf(request)))
 }

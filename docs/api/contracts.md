@@ -24934,7 +24934,7 @@ A benchmark or one of its tries changed. Clients of people who may not see bench
 | `type` | `"benchmark.changed"` | yes |  |
 | `projectKey` | `string` | yes |  |
 | `benchmarkId` | `string (uuid)` | yes |  |
-| `action` | `string` | yes | What happened: created, started, stopped, try_started, try_finished or try_skipped. |
+| `action` | `string` | yes | What happened: created, started, stopped, try_started, try_finished, try_skipped or try_repeated. |
 | `actorId` | `string (uuid) \| null` | yes | Null when the platform did it. |
 
 <details>
@@ -51093,6 +51093,12 @@ A helper function. See the source for its signature.
 ### testsLinkFor()
 
 Runs the tests again for a run that goes on in a window of VS Code. The extension asks the person first.
+
+A helper function. See the source for its signature.
+
+### benchmarkLinkFor()
+
+Runs a benchmark, or goes on with it. The extension shows first what will run, and asks the person.
 
 A helper function. See the source for its signature.
 

@@ -14,6 +14,7 @@ import {
   type Me,
   type StartedBenchmarkTry,
 } from '@adlc/contracts'
+import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { AiClient } from '../ai/client.js'
@@ -363,6 +364,14 @@ const CHANGED: Partial<Record<BenchmarkChange['kind'], string>> = {
   agents_changed: 'The instructions of its agents were changed',
 }
 
+/** Tries that are done with something else cannot be compared with those before. */
+async function assertSame(tx: Transaction, access: ProjectAccess, setups: Awaited<ReturnType<typeof setupsOf>>) {
+  const [change] = await changedSetups(tx, access.project.id, setups)
+  if (!change) return
+  const why = `${CHANGED[change.kind]} since "${change.name}" was put into this benchmark, so its tries would not be alike any more.`
+  throw new HttpError(409, 'setup_changed', `${why} Make a new benchmark.`)
+}
+
 /** Starts the run of a try for the window that asks. One try at a time. */
 export async function startTry(
   deps: BenchmarkDeps,
@@ -389,11 +398,7 @@ export async function startTry(
       throw new HttpError(409, 'try_over', 'This try is over already.')
     }
     const setups = await setupsOf(tx, id)
-    const [change] = await changedSetups(tx, access.project.id, setups)
-    if (change) {
-      const why = `${CHANGED[change.kind]} since "${change.name}" was put into this benchmark, so its tries would not be alike any more.`
-      throw new HttpError(409, 'setup_changed', `${why} Make a new benchmark.`)
-    }
+    await assertSame(tx, access, setups)
     await tx
       .update(benchmarkTries)
       .set({ status: 'running', runId: null, startedAt: now, finishedAt: null, reason: null })
@@ -563,4 +568,46 @@ export async function skipTry(
   if (runId) await cancelRun(deps, caller, key, runId, { reason: 'Its try was skipped.' }).catch(() => {})
   announce(deps, access, id, 'try_skipped', caller.me)
   return detailOf(db, row)
+}
+
+/**
+ * Puts a try that does not count back into the queue. One that counts stays as it is: whoever could repeat those would
+ * choose the result.
+ */
+export async function repeatTry(
+  deps: BenchmarkDeps,
+  caller: Caller,
+  key: string,
+  id: string,
+  tryId: string,
+): Promise<BenchmarkDetail> {
+  const { access, row } = await deps.db.transaction(async (tx) => {
+    const { access, row, tries } = await lock(tx, caller, key, id)
+    const { status } = tryIn(tries, tryId)
+    if (status !== 'broken' && status !== 'skipped') {
+      throw new HttpError(409, 'try_counts', 'Only a try that is broken or skipped can be done again.')
+    }
+    await assertSame(tx, access, await setupsOf(tx, id))
+    // With an id of its own, VS Code makes a new folder for it. The run of the old one stays where it is.
+    const again = randomUUID()
+    const empty = { runId: null, reason: null, judge: null, workingMs: null, startedAt: null, finishedAt: null }
+    await tx
+      .update(benchmarkTries)
+      .set({ id: again, status: 'waiting', ...empty })
+      .where(eq(benchmarkTries.id, tryId))
+    const [now] =
+      row.status === 'finished'
+        ? await tx
+            .update(benchmarks)
+            .set({ status: 'stopped', finishedAt: null })
+            .where(eq(benchmarks.id, id))
+            .returning()
+        : [row]
+    const target = { action: 'benchmark.try.repeated', targetType: 'benchmark', targetId: id }
+    const change = { before: { tryId, status }, after: { tryId: again, status: 'waiting' } }
+    await recordAudit(tx, auditEntry(caller, access.project, { ...target, ...change }))
+    return { access, row: now! }
+  })
+  announce(deps, access, id, 'try_repeated', caller.me)
+  return detailOf(deps.db, row)
 }

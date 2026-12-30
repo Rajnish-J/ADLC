@@ -313,6 +313,11 @@ export function testsLinkFor(projectKey: string, runId: string, name?: string): 
   return `vscode://${EXTENSION_ID}/tests?${query.join('&')}`
 }
 
+/** Runs a benchmark, or goes on with it. The extension shows first what will run, and asks the person. */
+export function benchmarkLinkFor(projectKey: string, id: string): string {
+  return `vscode://${EXTENSION_ID}/benchmark?project=${encodeURIComponent(projectKey)}&id=${encodeURIComponent(id)}`
+}
+
 /** The VS Code window a run is for. */
 export const RunClientIdSchema = z.string().regex(/^[\w-]{8,64}$/)
 
