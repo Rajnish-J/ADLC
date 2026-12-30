@@ -16,7 +16,7 @@ import { TimedLines } from '../debug/logs.js'
 import { Output, start, untilEnd, type Running } from '../debug/process.js'
 import { isHealthy } from '../debug/server.js'
 import { healthUrlOf, holderText, worksIn, type KnownService } from './check.js'
-import { freePortAfter, isAnswering, isPortFree } from './computer.js'
+import { forbiddenText, freePortAfter, isAnswering, stateOfPort } from './computer.js'
 import type { KnownProcess, Register, StartedService, StopContainer } from './register.js'
 
 const LOG_KEPT = 100_000
@@ -165,7 +165,9 @@ export class ServiceGroup {
     const services: Service[] = []
     for (const described of order) {
       const { name, port } = described
-      if (port === null || (await isPortFree(port))) {
+      const state = port === null ? 'free' : await stateOfPort(port)
+      // A container gets its port from the program that runs containers, which has the right.
+      if (port === null || state === 'free' || (state === 'forbidden' && described.compose)) {
         services.push(new Service(described, port))
         continue
       }
@@ -183,7 +185,8 @@ export class ServiceGroup {
       if (free === null) {
         const why = canMove(described)
           ? 'and no other one is free'
-          : `and ${name} is not told its port, so it has to be free`
+          : `and ${name} is not told its port, so it cannot use another one`
+        if (state === 'forbidden') throw new CommandProblem(`${forbiddenText(port)}, ${why}.`)
         throw new CommandProblem(
           `Port ${port} is in use by ${holderText(holder)}${holder ? ` (process ${holder.pid})` : ''}, ${why}.`,
         )

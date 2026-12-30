@@ -16,7 +16,7 @@ import { cleanEnv, launchOf } from '../debug/command.js'
 import { Output, start, untilEnd } from '../debug/process.js'
 import { isHealthy } from '../debug/server.js'
 import type { WorkFolder } from '../runs/folder.js'
-import { Computer, isAnswering, isPortFree, type PortHolder } from './computer.js'
+import { Computer, forbiddenText, isAnswering, stateOfPort, type PortHolder } from './computer.js'
 import { LocalVariables } from './variables.js'
 
 const VERSION_MS = 15_000
@@ -265,7 +265,22 @@ async function checkService(
     if (answers) return item('service', name, 'ok', 'Answers')
     return item('service', name, 'note', 'Not started')
   }
-  if (await isPortFree(port)) return item('service', name, 'note', `Not started. Port ${port} is free`)
+  const state = await stateOfPort(port)
+  // A container gets its port from the program that runs containers, which has the right.
+  if (state === 'free' || (state === 'forbidden' && service.compose)) {
+    return item('service', name, 'note', `Not started. Port ${port} is free`)
+  }
+  if (state === 'forbidden') {
+    const text = forbiddenText(port)
+    if (canMove(service)) return item('port', name, 'note', `${text}. ADLC starts ${name} on another port`)
+    return item(
+      'port',
+      name,
+      'problem',
+      text,
+      `Give ${name} a port from 1024 on that nobody uses, such as ${port + 8_000}.`,
+    )
+  }
   const holder = await computer.holderOf(port)
   const isOurs = worksIn(holder, folder.root)
   // A health address says that it is the right one. A port alone does not, unless its program works in this folder.

@@ -4,6 +4,7 @@ import { parseEnvironment } from '@adlc/core/environment'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { WorkFolder } from '../runs/folder.js'
 import { tempFolder, type TempFolder } from '../testing/folder.js'
+import { forbidPort } from '../testing/ports.js'
 import { checkEnvironment, worksIn } from './check.js'
 import { Computer } from './computer.js'
 
@@ -121,6 +122,19 @@ it('names the program that uses a port, and what can be done', async () => {
     fix: expect.stringContaining(`process ${process.pid}`),
   })
   const movable = await check(service(port, `    env:\n      PORT: \${port.api}\n`))
+  expect(movable.api).toMatchObject({ kind: 'port', status: 'note', detail: expect.stringContaining('another port') })
+})
+
+it('says when a port needs rights, and not that a program uses it', async () => {
+  forbidPort(81)
+  expect((await check(service(81))).api).toEqual({
+    kind: 'port',
+    name: 'api',
+    status: 'problem',
+    detail: 'Port 81 needs administrator rights',
+    fix: 'Give api a port from 1024 on that nobody uses, such as 8081.',
+  })
+  const movable = await check(service(81, `    env:\n      PORT: \${port.api}\n`))
   expect(movable.api).toMatchObject({ kind: 'port', status: 'note', detail: expect.stringContaining('another port') })
 })
 

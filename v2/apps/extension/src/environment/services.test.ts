@@ -5,6 +5,7 @@ import { createServer, type AddressInfo } from 'node:net'
 import { parseEnvironment } from '@adlc/core/environment'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder, type TempFolder } from '../testing/folder.js'
+import { forbidPort } from '../testing/ports.js'
 import { isAnswering } from './computer.js'
 import { Register, type EnvironmentRecord } from './register.js'
 import { ServiceGroup, type GroupDeps } from './services.js'
@@ -118,6 +119,15 @@ describe('services', () => {
     expect(await isAnswering(port)).toBe(true)
   })
 
+  it('do not need a port that only administrators may open', async () => {
+    forbidPort(81)
+    const fixed = group(`services:\n  api:\n    command: node server.mjs api 81\n    port: 81\n`)
+    await expect(fixed.start()).rejects.toThrow('Port 81 needs administrator rights')
+    const moved = group(`services:\n${movable('api', 81)}`)
+    await moved.start()
+    expect(moved.known[0]!.port).toBeGreaterThanOrEqual(8_081)
+  })
+
   it('stop again when one of them fails, and keep its log', async () => {
     const port = await freePort()
     const bad = '  web:\n    command: node -e "console.log(\'no key\'); process.exit(3)"\n    after: [api]\n'
@@ -137,7 +147,8 @@ describe('services', () => {
   })
 
   it('can be stopped while they start', async () => {
-    const services = group(`services:\n  api:\n    command: node -e "setTimeout(() => {}, 60000)"\n    port: 1\n`)
+    const port = await freePort()
+    const services = group(`services:\n  api:\n    command: node -e "setTimeout(() => {}, 60000)"\n    port: ${port}\n`)
     const starting = services.start()
     const refused = expect(starting).rejects.toThrow('were stopped before')
     await vi.waitFor(() => expect(services.started).toHaveLength(1), 20_000)

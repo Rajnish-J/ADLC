@@ -174,14 +174,18 @@ async function linuxHolder(port: number): Promise<PortHolder | null> {
 
 // Ports.
 
-const listens = (port: number, host: string) =>
-  new Promise<boolean>((done) => {
+/** `forbidden`: nobody uses it, but the system does not let this person open it. */
+export type PortState = 'free' | 'used' | 'forbidden'
+
+const tryPort = (port: number, host: string) =>
+  new Promise<PortState>((done) => {
     const server = createServer()
-    server.once('error', (error: NodeJS.ErrnoException) => {
+    server.once('error', ({ code }: NodeJS.ErrnoException) => {
+      if (code === 'EACCES') return done('forbidden')
       // A computer without IPv6 has no such address, so nobody uses it.
-      done(error.code === 'EADDRNOTAVAIL' || error.code === 'EAFNOSUPPORT')
+      done(code === 'EADDRNOTAVAIL' || code === 'EAFNOSUPPORT' ? 'free' : 'used')
     })
-    server.listen({ port, host, exclusive: true }, () => server.close(() => done(true)))
+    server.listen({ port, host, exclusive: true }, () => server.close(() => done('free')))
   })
 
 /** How many milliseconds an address needs to take a connection. Null when it does not. */
@@ -204,19 +208,30 @@ export async function isAnswering(port: number): Promise<boolean> {
   return answers.some((answer) => answer !== null)
 }
 
-/** Whether a service could listen there now. */
-export async function isPortFree(port: number): Promise<boolean> {
+/** Whether a service could listen there now, and if not, why. */
+export async function stateOfPort(port: number): Promise<PortState> {
   // Some systems let two programs have one port, on different addresses.
-  if (await isAnswering(port)) return false
-  return (await listens(port, '127.0.0.1')) && (await listens(port, '::'))
+  if (await isAnswering(port)) return 'used'
+  const state = await tryPort(port, '127.0.0.1')
+  return state === 'free' ? tryPort(port, '::') : state
 }
+
+export const isPortFree = async (port: number): Promise<boolean> => (await stateOfPort(port)) === 'free'
+
+/** Linux and macOS keep the ports below for administrators. */
+const FIRST_OPEN_PORT = 1024
+
+export const forbiddenText = (port: number) =>
+  port < FIRST_OPEN_PORT
+    ? `Port ${port} needs administrator rights`
+    : `This computer does not let you open port ${port}`
 
 const TRIES = 200
 
 /** The first free port after one, so that people recognise it. Leaves out those that are given away already. */
 export async function freePortAfter(port: number, taken: ReadonlySet<number> = new Set()): Promise<number | null> {
-  // Ten further for 4000, so that it does not take the place of its neighbour 4001.
-  for (let next = port + 10, tries = 0; tries < TRIES; tries++, next++) {
+  // Ten further for 4000, so that it does not take the place of its neighbour 4001. And 8080 for 80.
+  for (let next = port + (port < FIRST_OPEN_PORT ? 8_000 : 10), tries = 0; tries < TRIES; tries++, next++) {
     if (next > 65_535) next = 10_000
     if (!taken.has(next) && (await isPortFree(next))) return next
   }
