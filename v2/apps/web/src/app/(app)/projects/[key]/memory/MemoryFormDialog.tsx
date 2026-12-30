@@ -65,16 +65,18 @@ export function EditMemoryDialog({ projectKey, item }: { projectKey: string; ite
 }
 
 type MemoryFormProps = { projectKey: string; onDone: () => void } & (
-  { item: MemoryItem; actor?: never; stories?: never } | { item?: never; actor: Actor; stories: StoryRef[] }
+  | { item: MemoryItem; actor?: never; stories?: never; draft?: never }
+  /** `draft`: what a new item starts with. */
+  | { item?: never; actor: Actor; stories: StoryRef[]; draft?: Partial<MemoryFormValues> }
 )
 
-export function MemoryForm({ projectKey, item, actor, stories, onDone }: MemoryFormProps) {
+export function MemoryForm({ projectKey, item, actor, stories, draft, onDone }: MemoryFormProps) {
   const id = useId()
   const { busy, run } = useApiAction()
   // As it was when the form opened, so that a refresh does not change what counts as an edit.
   const [base] = useState(item)
   const scopes = actor ? writableScopes(actor, stories) : []
-  const [values, setValues] = useState(() => valuesOf(base ?? null, scopes[0]))
+  const [values, setValues] = useState(() => ({ ...valuesOf(base ?? null, scopes[0]), ...draft }))
   const [tried, setTried] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const result = base ? toUpdateInput(values, base) : toCreateInput(values)

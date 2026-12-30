@@ -36,7 +36,7 @@ What stays off without its settings:
 | Dashboard, Work items | Your stories, tasks and recent runs, across projects |
 | Projects | A home for each project, with its board, workflows, agents, skills, memory, code, members, activity and settings |
 | Workflows, in a project | Edit a workflow on a canvas, follow its runs, and approve or reject what a run asks |
-| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky. **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). The other pages are still being built |
+| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky. **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). The other pages are still being built |
 | Code | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches |
 | Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it |
 | Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens |
@@ -94,6 +94,27 @@ On the page of a run, each step links to exactly what it got, and to what it did
 
 Code goes to the AI provider only after an owner switches on **Also find code by its meaning** under **Health**. The page
 says there how many files and pieces that is.
+
+## Look back at a run
+
+The page **Insights → Recordings** of a project lists what coding agents did. The pages of a run and of a story lead
+there too.
+
+| To | Do this |
+| --- | --- |
+| See what happened | Open a run. A failed one opens at the failure. Use the arrow keys, or **Back**, **Next** and **Next failure**. Search for a file, a command or a test |
+| Show it to someone | Pick a line, then **Copy a link to this moment** |
+| Find out why one run worked and another did not | Select **Compare** and pick the second run. The first difference is on top |
+| Get the files of a step back | Pick the step, then **Only restore the files**. VS Code asks, then opens them in a new folder. Your open folder stays as it is |
+| Start again from a step | Pick the step, then **Try again from here**, and say what to do differently. The agent may do something else this time. Plans are approved again, and gates check again |
+| Keep agents from the same mistake | See **Mistakes that come back**. Add what to do instead to the memory, or improve the instructions of the agent |
+
+- Files can be restored for 30 days, and only on the computer where the run worked. Databases, services, installed
+  packages and files that git ignores, such as `.env`, do not go back.
+- Command lines, output and changes in files are there only when an owner switched on their recording, under **Recording
+  of runs** in the settings of the project.
+- A summary of each run is written by rules. It goes to the AI provider only when you select **Write it with AI**, and
+  only in a project whose owner allows that.
 
 ## Demo data
 

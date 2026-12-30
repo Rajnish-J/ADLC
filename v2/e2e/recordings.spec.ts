@@ -58,6 +58,12 @@ test('a failed run is played back, tried again from a step and compared', async 
     await expect(details.getByRole('heading', { name: 'Step ended: failed' })).toBeHidden()
   })
 
+  await test.step('the run in short says what went wrong', async () => {
+    await main.getByText('The run in short').click()
+    await expect(main.getByText('What went wrong')).toBeVisible()
+    await expect(main.getByText(/The tests fail\./).first()).toBeVisible()
+  })
+
   await test.step('a link to a moment opens exactly there, with its output', async () => {
     await main.getByLabel('Search').fill('retries payment')
     await main.getByRole('treeitem', { name: /Checkout > retries a payment: failed/ }).click()

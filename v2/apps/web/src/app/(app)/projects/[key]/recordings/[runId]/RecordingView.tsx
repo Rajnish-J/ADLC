@@ -1,9 +1,10 @@
 // One recording: what the run was, how complete the recording is, and the timeline to play it back.
-import { API_BASE_PATH, type Project, type RecordingAbout } from '@adlc/contracts'
+import { API_BASE_PATH, type Project, type RecordingAbout, type RecordingInsights } from '@adlc/contracts'
 import Link from 'next/link.js'
 import { RunStatusBadge } from '../../../../../../components/RunChips.tsx'
 import { Button } from '../../../../../../components/ui/button.tsx'
 import { minute, words } from '../../../../../../lib/format.ts'
+import type { PatternHelp } from '../PatternActions.tsx'
 import { compareHref, factsOf, gapsOf, recordingHref, titleOf } from '../recordings.ts'
 import type { Place } from '../timeline.ts'
 import { Player } from './Player.tsx'
@@ -13,11 +14,14 @@ interface RecordingViewProps {
   about: RecordingAbout
   /** Where to open it. Null for the beginning, or for a failed run, the failure. */
   place: Place | null
+  /** Null while the run goes on. */
+  insights: RecordingInsights | null
+  help: PatternHelp
 }
 
 const LINK = 'underline underline-offset-4 hover:no-underline'
 
-export function RecordingView({ project, about, place }: RecordingViewProps) {
+export function RecordingView({ project, about, place, insights, help }: RecordingViewProps) {
   const { key } = project
   const { run, story, steps, retries, completeness } = about
   const gaps = gapsOf(completeness)
@@ -110,7 +114,14 @@ export function RecordingView({ project, about, place }: RecordingViewProps) {
         )}
       </div>
       {/* Once evidence is deleted, nothing that was loaded before may stay. */}
-      <Player key={`${run.id} ${completeness.isDeleted}`} project={project} about={about} place={place} />
+      <Player
+        key={`${run.id} ${completeness.isDeleted}`}
+        project={project}
+        about={about}
+        place={place}
+        insights={insights}
+        help={help}
+      />
     </>
   )
 }

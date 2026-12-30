@@ -82,6 +82,23 @@ recorded.
 - Another Claude Code session in the same folder is not recorded.
 - Without a connection, everything waits in `.adlc/runs`, without secrets, and is sent later.
 
+### Going back to a step
+
+At the start of each agent step, ADLC saves the files of the folder in your local git repository, under `refs/adlc`. Your
+files, branches and stash stay as they are. The page **Recordings** of the web app then offers two things for a step:
+
+- **Only restore the files:** VS Code asks, makes a new folder next to your repository, in `<repository>-adlc/`, and opens
+  it. Your open folder stays as it is.
+- **Try again from here:** the same, and a new run starts there. The agent may do something else this time. Plans are
+  approved again, and gates check again.
+
+What to know:
+
+- **It does not go back:** databases, services, installed packages, and files that git ignores, such as `.env`.
+- **It needs** git with at least one commit, and works only on this computer. The folders of submodules are empty.
+- **Saved files are deleted after 30 days.** ADLC asks before it deletes a folder that it made.
+- A normal `git push` does not send the saved files. `git push --mirror` does.
+
 ## Tests
 
 **ADLC: Run Tests** runs a test command of the project during a run, and sends the results to the run. The commands are in

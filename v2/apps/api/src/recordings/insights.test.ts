@@ -151,13 +151,10 @@ describe('Tests that are gone', () => {
     })
     expect(patternsOf(recording).map(({ text, seqs }) => [text, seqs])).toEqual([
       ['The file with tests src/old.test.ts was deleted.', [1]],
-      ['src/a.test.ts has 1 test fewer than before, and 1 test more that is skipped.', [0]],
+      ['src/a.test.ts has 1 test fewer than before, and 1 more skipped test.', [0]],
     ])
     const { part, text } = summaryOf(recording).at(-1)!
-    expect([part, text]).toEqual([
-      'wrong',
-      'src/a.test.ts has 1 test fewer than before, and 1 test more that is skipped.',
-    ])
+    expect([part, text]).toEqual(['wrong', 'src/a.test.ts has 1 test fewer than before, and 1 more skipped test.'])
   })
 
   it('are told from the numbers when the content was not recorded', () => {

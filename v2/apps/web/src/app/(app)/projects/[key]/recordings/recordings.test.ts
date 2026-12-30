@@ -1,18 +1,26 @@
 import {
   RecordingAboutSchema,
+  RUN_PATTERNS,
   RunComparisonSchema,
+  type Actor,
   type RecordingAbout,
+  type RecordingInsights,
   type RecordingSummary,
+  type RecurringPattern,
   type RunComparison,
+  type RunPattern,
   type RunStep,
 } from '@adlc/contracts'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { toCreateInput, valuesOf } from '../memory/memory.ts'
+import { Insights } from './[runId]/Insights.tsx'
 import { RecordingView } from './[runId]/RecordingView.tsx'
 import { TryAgain } from './[runId]/TryAgain.tsx'
 import { isOtherStep, namesOf, stepText, testsText } from './compare/compare.ts'
 import { CompareView } from './compare/CompareView.tsx'
+import { besidePatterns, draftOf } from './patterns.ts'
 import { RecordingRows } from './RecordingRows.tsx'
 import {
   agentChoices,
@@ -27,6 +35,7 @@ import {
   recordingHref,
   retryChance,
 } from './recordings.ts'
+import { RecurringPatterns } from './RecurringPatterns.tsx'
 
 vi.mock('next/navigation.js', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }))
 
@@ -34,6 +43,11 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 const [RUN, OTHER] = [uuid(1), uuid(2)]
 const TIME = '2026-12-01T10:00:00.000Z'
 const project = { key: 'DEMO', settings: {} }
+const HELP = {
+  actor: { userId: uuid(6), orgRole: 'member', projectRole: 'owner' } as Actor,
+  stories: [],
+  agents: { implementer: uuid(50) },
+}
 
 const step = (more: Partial<RunStep> = {}): RunStep => ({
   runId: RUN,
@@ -244,7 +258,9 @@ describe('the pages', () => {
       { retries: [{ id: uuid(3), fromStepId: 'build', status: 'completed' }] },
       { parentRunId: OTHER, fromStepId: 'build', retryInstruction: 'Keep the check.' },
     )
-    const html = renderToStaticMarkup(createElement(RecordingView, { project, about, place: null }))
+    const html = renderToStaticMarkup(
+      createElement(RecordingView, { project, about, place: null, insights: null, help: HELP }),
+    )
     expect(html).toContain('Tried again from Build')
     expect(html).toContain('Keep the check.')
     for (const [a, b] of [
@@ -328,5 +344,104 @@ describe('the comparison', () => {
     expect(stepText({ ...done, gatePass: false })).toBe('succeeded, gate not passed, 1 min 5 s')
     expect(stepText(null)).toBe('Not reached')
     expect(testsText({ runs: 1, passed: 3, failed: 0, skipped: 1 })).toBe('3 passed, 0 failed, 1 skipped')
+  })
+})
+
+describe('mistakes', () => {
+  const removed: RunPattern = {
+    kind: 'tests_removed',
+    subject: 'src/pay.test.ts',
+    text: 'The file with tests src/pay.test.ts was deleted.',
+    agentSlug: 'implementer',
+    seqs: [],
+  }
+  const again: RunPattern = {
+    kind: 'command_failed_again',
+    subject: 'npm test',
+    text: 'The same command failed 3 times: npm test',
+    agentSlug: 'deleted-agent',
+    seqs: [4, 9, 12],
+  }
+  const INSIGHTS: RecordingInsights = {
+    summary: [
+      { part: 'done', text: '2 files changed: a.ts, b.ts.', seqs: [3] },
+      { part: 'wrong', text: again.text, seqs: again.seqs },
+    ],
+    patterns: [removed, again],
+  }
+  const view = (more: Partial<Parameters<typeof Insights>[0]> = {}) =>
+    renderToStaticMarkup(
+      createElement(Insights, {
+        project,
+        about: aboutWith({}, { status: 'completed' }),
+        insights: INSIGHTS,
+        help: HELP,
+        onPick: () => {},
+        ...more,
+      }),
+    )
+  const viewer = { ...HELP, actor: { ...HELP.actor, projectRole: 'viewer' } as Actor }
+
+  it('shows removed tests also when the run succeeded and no event names them', () => {
+    const html = view()
+    expect(html).toContain('tests removed or skipped')
+    // Before what can be folded.
+    expect(html.indexOf(removed.text)).toBeLessThan(html.indexOf('<details'))
+    expect(html).toContain('nothing went wrong, 1 mistake to learn from')
+  })
+
+  it('says each thing once, and leads to its events', () => {
+    expect(besidePatterns(INSIGHTS).map(({ part }) => part)).toEqual(['done'])
+    const html = view()
+    expect(html.split(again.text)).toHaveLength(2)
+    expect(html).toContain('Show it')
+    expect(html).toContain('Show 1 of 3')
+  })
+
+  it('offers the memory and the instructions to those who can use them', () => {
+    const html = view()
+    expect(html).toContain('Add to memory')
+    expect(html).toContain(`href="/projects/DEMO/agents/${uuid(50)}"`)
+    expect(html).not.toContain('Instructions of deleted-agent')
+    expect(view({ help: viewer })).not.toContain('Add to memory')
+  })
+
+  it('offers AI only when the project sends evidence to it and the person may read output', () => {
+    const on = { key: 'DEMO', settings: { evidenceToAi: true } }
+    expect(view()).not.toContain('Write it with AI')
+    expect(view({ project: on })).toContain('Write it with AI')
+    expect(view({ project: on, about: aboutWith({ canReadOutput: false }) })).not.toContain('Write it with AI')
+  })
+
+  it('makes a memory item that the API takes, from every kind of mistake', () => {
+    for (const kind of RUN_PATTERNS) {
+      const draft = draftOf({ kind, subject: `npm\n${'x'.repeat(200)}`, text: 'It failed.' })
+      expect(toCreateInput({ ...valuesOf(null), ...draft }).errors, kind).toBeUndefined()
+      expect(draft.content).toContain('It failed.')
+    }
+  })
+
+  it('lists what came back in several runs, with agents and workflows and without people', () => {
+    const { seqs, agentSlug, ...same } = again
+    void [seqs, agentSlug]
+    const runs = Array.from({ length: 7 }, (_, at) => ({ id: uuid(100 + at), seq: at || null, createdAt: TIME }))
+    const pattern: RecurringPattern = {
+      ...same,
+      agentSlugs: ['implementer'],
+      harnesses: ['claude-code'],
+      workflows: ['Delivery'],
+      runs,
+    }
+    const list = (patterns: RecurringPattern[], count = 50) =>
+      renderToStaticMarkup(
+        createElement(RecurringPatterns, { projectKey: 'DEMO', list: { runs: count, patterns }, ...HELP }),
+      )
+    const html = list([pattern])
+    expect(html).toContain('in 7 of 50 runs, agent implementer, Claude Code, workflow Delivery')
+    expect(html).toContain(`href="/projects/DEMO/recordings/${uuid(101)}?at=1"`)
+    expect(html).toContain(`href="/projects/DEMO/recordings/${uuid(100)}"`)
+    expect(html).toContain('and 2 more')
+    expect(list([])).toContain('No mistake came back')
+    expect(list([], 0)).toContain('It needs runs that are over')
   })
 })

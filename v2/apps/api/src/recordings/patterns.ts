@@ -118,7 +118,7 @@ function removedTests({ events, changes, testRuns }: RecordedRun): Found[] {
     if (deleted.some((file) => file.path === path)) continue
     const what = [
       ...(removed > 0 ? [`${counted(removed, 'test')} fewer than before`] : []),
-      ...(skipped > 0 ? [`${counted(skipped, 'test')} more that ${skipped === 1 ? 'is' : 'are'} skipped`] : []),
+      ...(skipped > 0 ? [counted(skipped, 'more skipped test')] : []),
     ]
     found.push(from('tests_removed', path, `${path} has ${what.join(', and ')}.`, eventsOf(path)))
   }

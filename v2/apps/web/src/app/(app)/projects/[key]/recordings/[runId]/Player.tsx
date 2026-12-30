@@ -1,6 +1,6 @@
 'use client'
 // Plays a recording back: the timeline, how to move through it, and the details of one moment. It runs nothing.
-import type { Project, RecordingAbout } from '@adlc/contracts'
+import type { Project, RecordingAbout, RecordingInsights } from '@adlc/contracts'
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChoiceSelect } from '../../../../../../components/ChoiceSelect.tsx'
 import { RowListSkeleton } from '../../../../../../components/RowList.tsx'
@@ -9,6 +9,7 @@ import { Input } from '../../../../../../components/ui/input.tsx'
 import { Label } from '../../../../../../components/ui/label.tsx'
 import { cn } from '../../../../../../lib/utils.ts'
 import { Problem } from '../../context/SearchView.tsx'
+import type { PatternHelp } from '../PatternActions.tsx'
 import { counted, isActive, recordingHref } from '../recordings.ts'
 import {
   EVENT_KINDS,
@@ -26,6 +27,7 @@ import {
   type Row,
 } from '../timeline.ts'
 import { Details } from './Details.tsx'
+import { Insights } from './Insights.tsx'
 import { Timeline } from './Timeline.tsx'
 import { useRecording } from './useRecording.ts'
 
@@ -41,9 +43,11 @@ interface PlayerProps {
   project: Pick<Project, 'key' | 'settings'>
   about: RecordingAbout
   place: Place | null
+  insights: RecordingInsights | null
+  help: PatternHelp
 }
 
-export function Player({ project, about, place }: PlayerProps) {
+export function Player({ project, about, place, insights, help }: PlayerProps) {
   const { run, steps } = about
   const { events, isComplete, problem, retry } = useRecording(project.key, run.id, about.events)
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set())
@@ -96,6 +100,13 @@ export function Player({ project, about, place }: PlayerProps) {
     pick({ seq: failure.seq })
   }
 
+  /** Shows an event that something else on the page names. A search that hides it is cleared. */
+  function show(seq: number) {
+    const all = rowsOf(sections, reveal(sections, turned, seq) ?? turned, look)
+    if (!all.some((each) => each.key === keyOf({ seq }))) setLook(NO_LOOK)
+    pick({ seq })
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const act = {
@@ -125,6 +136,7 @@ export function Player({ project, about, place }: PlayerProps) {
   if (events.length === 0) return <Said>{isActive(run) ? 'Nothing has happened yet.' : 'Nothing was recorded.'}</Said>
   return (
     <section aria-label="Timeline" className="min-w-0 space-y-3">
+      {insights && <Insights project={project} about={about} insights={insights} help={help} onPick={show} />}
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-0 grow flex-col gap-2 sm:max-w-64">
           <Label htmlFor="recording-search">Search</Label>
@@ -200,7 +212,7 @@ export function Player({ project, about, place }: PlayerProps) {
               <Button variant="outline" size="sm" className="float-right ml-2 lg:hidden" onClick={() => pick(null)}>
                 Close
               </Button>
-              <Details key={row.key} project={project} about={about} row={row} onPick={(seq) => pick({ seq })} />
+              <Details key={row.key} project={project} about={about} row={row} onPick={show} />
             </>
           ) : (
             <>
