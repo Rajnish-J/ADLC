@@ -132,6 +132,8 @@ it('says nothing without a repository or without git', async () => {
 })
 
 it('knows everything that changed in the whole repository since the run began, for its rules', async () => {
+  // Git writes such a name with escapes. Windows does not allow the quotation marks.
+  const special = process.platform === 'win32' ? 'with ü.ts' : 'with "quote" and ü.ts'
   await repository()
   await folder.write('part/a.ts', 'a\n')
   await folder.write('.gitattributes', '*.lock -diff\n')
@@ -141,7 +143,7 @@ it('knows everything that changed in the whole repository since the run began, f
   await tracker.beginStep('one')
   await folder.write('part/a.ts', 'a\nb\n++ c\n')
   await folder.write('kept.ts', 'zero\none\ntwo\nthree')
-  await folder.write('with "quote" and ü.ts', 'z\n')
+  await folder.write(special, 'z\n')
   await folder.write('two words.ts', 'y\n')
   await folder.write('a.lock', 'locked\n')
   await folder.write('picture.bin', '\0\x01\0')
@@ -158,7 +160,7 @@ it('knows everything that changed in the whole repository since the run began, f
     'part/a.ts': [null, false],
     'picture.bin': [null, true],
     'two words.ts': [null, false],
-    'with "quote" and ü.ts': [null, false],
+    [special]: [null, false],
   })
   expect(Object.fromEntries(facts.added!.map(({ path, parts }) => [path, parts]))).toEqual({
     'kept.ts': [
@@ -167,7 +169,7 @@ it('knows everything that changed in the whole repository since the run began, f
     ],
     'part/a.ts': [{ line: 2, text: 'b\n++ c' }],
     'two words.ts': [{ line: 1, text: 'y' }],
-    'with "quote" and ü.ts': [{ line: 1, text: 'z' }],
+    [special]: [{ line: 1, text: 'z' }],
   })
   expect(await facts.addedIn(['a.lock'])).toEqual([
     { path: 'a.lock', parts: [{ line: 1, text: 'locked' }], removed: [] },
