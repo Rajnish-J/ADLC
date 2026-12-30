@@ -9,6 +9,7 @@ import {
   SubmitAssignmentInputSchema,
   RUN_STATUSES,
   RunCommitSchema,
+  environmentLinkFor,
   runLinkFor,
   testsLinkFor,
   RunDriverSchema,
@@ -157,5 +158,7 @@ it('makes links that open a run in the extension, or run its tests again', () =>
   expect([again.host, again.pathname]).toEqual([EXTENSION_ID, '/tests'])
   expect(Object.fromEntries(again.searchParams)).toEqual({ project: 'DEMO', run: event.runId, name: 'Unit & more' })
   expect(new URL(testsLinkFor('DEMO', event.runId)).searchParams.has('name')).toBe(false)
+  expect(environmentLinkFor('A&stop=x')).toBe('vscode://adlc.adlc-extension/environment?project=A%26stop%3Dx')
+  expect(environmentLinkFor('DEMO', '1')).toBe('vscode://adlc.adlc-extension/environment?project=DEMO&stop=1')
   expect(runLinkFor('A&run=x', '1#2')).toBe('vscode://adlc.adlc-extension/run?project=A%26run%3Dx&run=1%232')
 })

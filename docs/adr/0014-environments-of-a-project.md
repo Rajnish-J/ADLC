@@ -1,9 +1,9 @@
 # 0014: Environments of a project: check, start, stop and look
 
-**Status:** proposed, 2026-12-30 ([#190](https://github.com/Rajnish-J/ADLC/issues/190), spec
+**Status:** accepted, 2026-12-30 ([#190](https://github.com/Rajnish-J/ADLC/issues/190), spec
 [#188](https://github.com/Rajnish-J/ADLC/issues/188)). The repo owner decided the scope on 2026-12-29. The research is in
 [#189](../research/189-environment-descriptions-and-isolation.md). [#191](https://github.com/Rajnish-J/ADLC/issues/191) to
-[#195](https://github.com/Rajnish-J/ADLC/issues/195) build it.
+[#195](https://github.com/Rajnish-J/ADLC/issues/195) built it.
 
 ## Context
 
@@ -61,7 +61,7 @@ owners change the settings of the project.
 
 - A project without the file works as before. The page then explains how to make one.
 - The GitHub App needs two more permissions, *Actions: read* and *Deployments: read*. Without them, the page says so and
-  everything else works. [ADR 0009](0009-github-integration.md) gets them with #194.
+  everything else works. [ADR 0009](0009-github-integration.md) names them.
 - Projects with fixed ports can be checked and started, but not twice at the same time.
 - Two runs can still disturb each other's data. The warning is all there is in the first version.
 - Windows has no polite stop for a process tree. Services there are ended at once.

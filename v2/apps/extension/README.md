@@ -172,6 +172,9 @@ The check then runs before the first step. When something is missing, ADLC tells
 then, and the same run goes on. Agents get tools to check the environment, start the services and read their logs. You
 still agree to the commands first.
 
+**In the web app,** the page **Insights > Environments** of a project shows your computers, what runs on them, and the state of
+CI and deployments. Its links check this computer or stop services here. ADLC asks you before it stops anything.
+
 **What the platform gets** is the name of this computer, the name of the folder, what a check found and which services
 run. Never the value of a variable. Only you see it, not your leads or administrators.
 

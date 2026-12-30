@@ -39,6 +39,7 @@ const WITH_FILES = 'Make it and copy the files'
 const WITHOUT_FILES = 'Make it without them'
 const OWN = 'Make a folder of its own'
 const HERE = 'Start here'
+const CHECK = 'Check'
 
 const { window } = vscode
 
@@ -100,6 +101,8 @@ export interface Environment {
   runChanged: (run: { runId: string; projectKey: string } | null) => Promise<void>
   /** False when the person wants the next run in another folder, or not at all. */
   canStartHere: () => Promise<boolean>
+  /** Checks or stops an environment for a link of the web app. Any page can have such a link, so the person is asked. */
+  openLink: (parameters: URLSearchParams) => Promise<void>
   disposables: vscode.Disposable[]
 }
 
@@ -342,6 +345,38 @@ export function registerEnvironment(access: EnvironmentAccess): Environment {
     .then((records) => Promise.all(records.map((record) => tell(() => offerToStop(record)))))
     .catch(() => {})
 
+  const stopById = async (id: string) => {
+    const { state } = desk
+    if (state?.id === id && (state.status === 'running' || state.status === 'starting')) {
+      const names = state.services.map(({ name }) => name).join(', ')
+      const options = { modal: true, detail: names }
+      if ((await window.showWarningMessage('Stop the services of this window?', options, STOP)) === STOP) {
+        await desk.stop()
+      }
+      return
+    }
+    const left = (await desk.leftovers()).find((record) => record.id === id)
+    if (left) return offerToStop(left)
+    const other = await desk.inOtherWindow(id)
+    throw new CommandProblem(
+      other
+        ? `These services belong to the window of the folder ${basename(other.root)}. Go there and run "ADLC: Stop Services".`
+        : `These services do not run on this computer any more. When they run on another one, open the link there.`,
+    )
+  }
+
+  const checkFor = async (key: string) => {
+    const folder = place()?.folder.root
+    if (!folder) throw new CommandProblem('Open the folder of the project and trust it. Then use the link again.')
+    if ((await project()) !== key) {
+      const question = `Check the folder ${basename(folder)} for the project ${key}?`
+      const detail = `The web app then shows the checks of this folder under ${key}, only to you.`
+      if ((await window.showInformationMessage(question, { modal: true, detail }, CHECK)) !== CHECK) return
+      await access.memento.update(PROJECT_KEY, key)
+    }
+    await check()
+  }
+
   const command = <Args extends unknown[]>(id: string, work: (...args: Args) => Promise<unknown>) =>
     vscode.commands.registerCommand(id, (...args: Args) => tell(() => work(...args)))
   return {
@@ -352,6 +387,12 @@ export function registerEnvironment(access: EnvironmentAccess): Environment {
       await desk.runChanged(run)
     },
     canStartHere,
+    openLink: (parameters) =>
+      tell(async () => {
+        const [key, stop] = [parameters.get('project'), parameters.get('stop')]
+        if (stop) await stopById(stop)
+        else if (key) await checkFor(key)
+      }),
     disposables: [
       tree,
       item,

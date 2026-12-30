@@ -36,6 +36,8 @@ const RUNS = { projectKey: 'DEMO', runs: 'all' }
 const RUN = { projectKey: 'DEMO', runs: runId }
 const MEMORY = { projectKey: 'DEMO', memory: true }
 const CODE = { projectKey: 'DEMO', repo: true }
+const ENVIRONMENT = { projectKey: 'DEMO', environment: true }
+const environment: PlatformEvent = { type: 'environment.changed', projectKey: 'DEMO', ...by }
 const OTHER_RUN = { projectKey: 'DEMO', runs: crypto.randomUUID() }
 
 it.each<[string, LiveScope, PlatformEvent, boolean]>([
@@ -85,6 +87,11 @@ it.each<[string, LiveScope, PlatformEvent, boolean]>([
   ['run with its sessions, a step', { ...RUN, debug: runId }, step, true],
   ['run, a session', RUN, debug, false],
   ['board, a session', BOARD, debug, false],
+  ['environments, a check', ENVIRONMENT, environment, true],
+  ['environments, one elsewhere', { ...ENVIRONMENT, projectKey: 'OPS' }, environment, false],
+  ['environments, CI', ENVIRONMENT, repo, true],
+  ['environments, a run', ENVIRONMENT, run, false],
+  ['board, a check', BOARD, environment, false],
   ['every repository, one of them', { repo: true }, repo, true],
   ['every repository, a story', { repo: true }, story('DEMO', 1), false],
   ['run, a new connection', RUN, { type: 'ready' }, true],

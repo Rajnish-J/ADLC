@@ -594,6 +594,12 @@ export class EnvironmentDesk {
     return this.deps.register.leftovers()
   }
 
+  /** What another window on this computer runs under this id. Null when there is no such window. */
+  async inOtherWindow(id: string): Promise<EnvironmentRecord | null> {
+    const records = await this.deps.register.live()
+    return records.find((record) => record.id === id && record.services.length > 0) ?? null
+  }
+
   /** False when something still runs. */
   async stopLeftover(record: EnvironmentRecord): Promise<boolean> {
     const { containerProgram, env, register } = this.deps

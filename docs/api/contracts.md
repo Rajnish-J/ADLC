@@ -56377,6 +56377,12 @@ Runs a benchmark, or goes on with it. The extension shows first what will run, a
 
 A helper function. See the source for its signature.
 
+### environmentLinkFor()
+
+Checks the environment of the open folder for a project. With an id, it stops that one after a question.
+
+A helper function. See the source for its signature.
+
 ### RunClientIdSchema
 
 The VS Code window a run is for.

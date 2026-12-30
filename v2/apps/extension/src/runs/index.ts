@@ -160,9 +160,10 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
           const parameters = new URLSearchParams(query)
           if (path === '/tests') return tests.openLink(parameters)
           const [project, run] = [parameters.get('project'), parameters.get('run')]
-          if (!['/run', '/restore', '/benchmark'].includes(path)) return
+          if (!['/run', '/restore', '/benchmark', '/environment'].includes(path)) return
           await connected()
           if (path === '/benchmark') return benchmarks.openLink(parameters)
+          if (path === '/environment') return environment.openLink(parameters)
           if (path === '/run') await manager.openLink(project, run)
           else await manager.openRestoreLink(project, run, parameters.get('step'))
         },

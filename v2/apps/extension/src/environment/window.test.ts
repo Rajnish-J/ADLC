@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createServer, type AddressInfo } from 'node:net'
+import { environmentLinkFor } from '@adlc/contracts'
 import { ENVIRONMENT_FILE } from '@adlc/core/environment'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOLS } from '../mcp/tools.js'
@@ -233,6 +234,40 @@ describe('services', () => {
     here.start()
     await vi.waitFor(() => expect(here.shown.slice(shown).join()).toContain('still run: api'))
     await vi.waitFor(async () => expect(await isAnswering(port)).toBe(false), 20_000)
+  })
+})
+
+describe('a link of the web app', () => {
+  it('stops the services of this window after a yes', async () => {
+    await describeProject()
+    here.reply('Start the services', 'Run')
+    here.start()
+    await run('startServices')
+    const [file] = await filesOf()
+    const id = file!.replace('.json', '')
+    await vscode.openLink(environmentLinkFor('DEMO', id))
+    expect(asked('Stop the services of this window?')).toHaveLength(1)
+    expect(await isAnswering(port)).toBe(true)
+    here.reply('Stop the services', 'Stop them')
+    await vscode.openLink(environmentLinkFor('DEMO', id))
+    await vi.waitFor(async () => expect(await isAnswering(port)).toBe(false), 20_000)
+  })
+
+  it('says so when they are not on this computer', async () => {
+    here.start()
+    await vscode.openLink(environmentLinkFor('DEMO', crypto.randomUUID()))
+    await here.says('do not run on this computer any more')
+  })
+
+  it('checks the folder, and asks when it does not know that the folder belongs to the project', async () => {
+    await describeProject()
+    here.start()
+    await vscode.openLink(environmentLinkFor('OTHER'))
+    expect(asked('Check the folder')).toHaveLength(1)
+    expect(asked('Environment: ')).toEqual([])
+    here.reply('Check the folder', 'Check')
+    await vscode.openLink(environmentLinkFor('OTHER'))
+    await here.says('Environment: ')
   })
 })
 

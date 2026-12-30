@@ -321,6 +321,13 @@ export function benchmarkLinkFor(projectKey: string, id: string): string {
   return `vscode://${EXTENSION_ID}/benchmark?project=${encodeURIComponent(projectKey)}&id=${encodeURIComponent(id)}`
 }
 
+/** Checks the environment of the open folder for a project. With an id, it stops that one after a question. */
+export function environmentLinkFor(projectKey: string, stopId?: string): string {
+  const query = [`project=${encodeURIComponent(projectKey)}`]
+  if (stopId) query.push(`stop=${encodeURIComponent(stopId)}`)
+  return `vscode://${EXTENSION_ID}/environment?${query.join('&')}`
+}
+
 /** The VS Code window a run is for. */
 export const RunClientIdSchema = z.string().regex(/^[\w-]{8,64}$/)
 
