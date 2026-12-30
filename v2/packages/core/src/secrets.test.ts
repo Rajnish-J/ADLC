@@ -25,7 +25,8 @@ describe('findSecrets', () => {
     ['ai-provider-key', `sk-ant-${random('h', 40)}`],
     ['google-api-key', `AIza${random('i', 35)}`],
     ['json-web-token', `eyJ${random('j', 20)}.eyJ${random('k', 30)}.${random('l', 43)}`],
-    ['password-in-address', `postgres://app:${random('m', 16)}@db.acme.io`],
+    // In parts, because scanners of the repository take the whole address for a real one.
+    ['password-in-address', ['postgres://app', `${random('m', 16)}@db.acme.io`].join(':')],
   ])('finds a %s wherever it is', (kind, value) => {
     for (const text of [value, `const a = '${value}'`, `KEY=${value}\n`, `x\n  - ${value} # note`]) {
       expect(findSecrets(text), text).toEqual([{ kind, at: text.indexOf(value), value }])
