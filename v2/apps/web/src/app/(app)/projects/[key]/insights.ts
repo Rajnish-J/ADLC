@@ -41,8 +41,8 @@ export const INSIGHTS = [
     icon: History,
     question: 'What did the agent do?',
     about:
-      'This page will show each run step by step: tools, commands, changed files and tests. You will be able to go back ' +
-      'to a step and try again from there. The first recording will come from the first run of a workflow.',
+      'This page plays each run back, step by step: tools, commands, changed files and tests. You can compare two runs, ' +
+      'and try again from a step. The first recording comes from the first run of a workflow.',
     ofRun: 'What the agent did',
   },
   {

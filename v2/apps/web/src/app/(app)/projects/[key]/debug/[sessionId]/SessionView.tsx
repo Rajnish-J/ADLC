@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { Button } from '../../../../../../components/ui/button.tsx'
 import { duration, minute } from '../../../../../../lib/format.ts'
 import { Part } from '../../stories/[number]/Part.tsx'
+import { recordingHref } from '../../recordings/recordings.ts'
 import { LongText } from '../../workflow/runs/[runId]/LongText.tsx'
 import {
   flakyText,
@@ -45,6 +46,8 @@ export function SessionView({ project, actor, detail, people }: SessionViewProps
   const path = `/projects/${key}/debug/sessions/${session.id}` as const
   const page = `/projects/${key}` as const
   const diagnosis = diagnoses[0]
+  // The recording opens where it failed: at the last failed test that the diagnosis names.
+  const moment = diagnosis?.timeline.findLast(({ source, seq }) => source === 'test' && seq !== null)?.seq ?? undefined
   const personOf = (id: string | null) => (id && people[id]) || 'someone who is not a member now'
   const notAgain = testRun && whyNotAgain(run.status, run.userId === actor.userId)
   return (
@@ -88,7 +91,9 @@ export function SessionView({ project, actor, detail, people }: SessionViewProps
           <Button
             variant="outline"
             nativeButton={false}
-            render={<Link href={`${page}/recordings?run=${session.runId}`} />}
+            render={
+              <Link href={recordingHref(key, session.runId, moment === undefined ? undefined : { seq: moment })} />
+            }
           >
             Open the recording
           </Button>

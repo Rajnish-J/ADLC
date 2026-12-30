@@ -13,7 +13,7 @@ import {
 } from '@adlc/contracts'
 import { words } from '../../../../../../../lib/format.ts'
 
-const EVENTS: Record<RunEventType, string> = {
+export const EVENTS: Record<RunEventType, string> = {
   'session.started': 'Session started',
   'harness.opened': 'Harness opened',
   'step.started': 'Step started',
@@ -55,7 +55,7 @@ const CONTENT_STATUS: Record<EvidenceContent['status'], string> = {
 }
 
 /** How a command, a test or a request ended, and what became of its output. */
-function outcomeOf({ type, data }: RunEvent): string[] {
+export function outcomeOf({ type, data }: RunEvent): string[] {
   const parts: string[] = []
   if (type === 'command.finished') {
     if (typeof data.exitCode === 'number') parts.push(`exit code ${data.exitCode}`)

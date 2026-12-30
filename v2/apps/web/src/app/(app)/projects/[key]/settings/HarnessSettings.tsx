@@ -9,14 +9,7 @@ import { Checkbox } from '../../../../../components/ui/checkbox.tsx'
 import { Input } from '../../../../../components/ui/input.tsx'
 import { Label } from '../../../../../components/ui/label.tsx'
 import { useApiAction } from '../../../../../hooks/use-api-action.ts'
-
-/** Offered to everyone. A project can allow others by their id. */
-const KNOWN: Record<string, string> = {
-  'claude-code': 'Claude Code',
-  copilot: 'GitHub Copilot',
-  codex: 'Codex',
-}
-const nameOf = (id: string) => KNOWN[id] ?? id
+import { harnessName, KNOWN_HARNESSES } from '../../../../../lib/harnesses.ts'
 
 export function HarnessSettings({ project, actor }: { project: Project; actor: Actor }) {
   const { busy, run } = useApiAction()
@@ -28,7 +21,7 @@ export function HarnessSettings({ project, actor }: { project: Project; actor: A
   const [other, setOther] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const chosen = draft ?? saved
-  const offered = [...new Set([...Object.keys(KNOWN), ...saved, ...added])]
+  const offered = [...new Set([...Object.keys(KNOWN_HARNESSES), ...saved, ...added])]
 
   function addOther() {
     const id = other.trim().toLowerCase()
@@ -70,7 +63,7 @@ export function HarnessSettings({ project, actor }: { project: Project; actor: A
         <Can
           actor={actor}
           permission="project.update"
-          fallback={<p>{saved.length > 0 ? saved.map(nameOf).join(', ') : 'Every harness is allowed.'}</p>}
+          fallback={<p>{saved.length > 0 ? saved.map(harnessName).join(', ') : 'Every harness is allowed.'}</p>}
         >
           <form onSubmit={save} className="space-y-4">
             <fieldset className="space-y-3" disabled={busy}>
@@ -84,7 +77,7 @@ export function HarnessSettings({ project, actor }: { project: Project; actor: A
                       setDraft(checked ? [...chosen, id] : chosen.filter((one) => one !== id))
                     }
                   />
-                  {nameOf(id)}
+                  {harnessName(id)}
                 </Label>
               ))}
             </fieldset>

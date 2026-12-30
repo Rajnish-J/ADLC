@@ -223,7 +223,15 @@ const QUIET: ReadonlySet<RunEvent['type']> = new Set([
   'log.captured',
   'files.saved',
 ])
-export const isQuiet = ({ type }: Pick<RunEvent, 'type'>): boolean => QUIET.has(type)
+export const isQuiet = (event: Pick<RunEvent, 'type' | 'tool' | 'path'>): boolean =>
+  QUIET.has(event.type) && !isAgentEdit(event)
+
+/** The tools with which coding agents change a file. */
+export const EDIT_TOOLS: readonly string[] = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit']
+
+/** Whether the agent changed this file itself, as it says. Git says it once more at the end of the step. */
+export const isAgentEdit = ({ type, tool, path }: Pick<RunEvent, 'type' | 'tool' | 'path'>): boolean =>
+  type === 'tool.called' && path !== null && tool !== null && EDIT_TOOLS.includes(tool)
 
 /** Whether the event says that something went wrong. */
 export function isFailure({ type, data }: Pick<RunEvent, 'type' | 'data'>): boolean {

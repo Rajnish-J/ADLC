@@ -1,10 +1,14 @@
 import { can } from '@adlc/contracts'
 import type { Actor, Member, StoryActivityPage, StoryDetails, StoryTask } from '@adlc/contracts'
+import { History } from 'lucide-react'
+import Link from 'next/link.js'
 import type { ReactNode } from 'react'
 import { PriorityBadge, StatusBadge } from '../../../../../../components/StoryChips.tsx'
 import { Badge } from '../../../../../../components/ui/badge.tsx'
+import { Button } from '../../../../../../components/ui/button.tsx'
 import { day } from '../../../../../../lib/format.ts'
 import { ContextLink } from '../../context/ContextLink.tsx'
+import { listHref } from '../../recordings/recordings.ts'
 import { EditStoryDialog } from '../../StoryFormDialog.tsx'
 import { Assignee } from './Assignee.tsx'
 import { Criteria } from './Criteria.tsx'
@@ -39,6 +43,13 @@ export function StoryView({ projectKey, actor, story, links, tasks, activity, me
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ContextLink projectKey={projectKey} story={story.number} />
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href={listHref(projectKey, { story: story.number })} />}
+          >
+            <History aria-hidden /> Recordings
+          </Button>
           {canEdit && <EditStoryDialog projectKey={projectKey} actor={actor} story={story} />}
           <StoryActions projectKey={projectKey} actor={actor} story={story} />
         </div>

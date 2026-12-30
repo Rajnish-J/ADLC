@@ -2,6 +2,7 @@
 // who may read output get it (ADR 0011).
 import {
   can,
+  EDIT_TOOLS,
   EvidenceContentSchema,
   evidenceSettingsOf,
   PATTERN_RUNS_MAX,
@@ -34,7 +35,7 @@ import { HttpError, notFound } from '../errors.js'
 import { toChanges, toEvent, toRun, toStep } from '../runs/present.js'
 import { findRun, ownerOf } from '../runs/service.js'
 import { COMPARED, compareRuns, type Side } from './compare.js'
-import { EDIT_TOOLS, ENDED, isOwn, type RecordedRun } from './facts.js'
+import { ENDED, isOwn, type RecordedRun } from './facts.js'
 import { historyText, type PastRun } from './history.js'
 import { patternsOf, recurring } from './patterns.js'
 import { summaryOf, writtenSummary } from './summary.js'

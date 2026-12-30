@@ -1,5 +1,6 @@
 // Two runs next to each other: their steps and files, and the first thing that they did not do alike.
 import {
+  isAgentEdit,
   type ChangedFile,
   type RunComparison,
   type RunEvent,
@@ -7,7 +8,7 @@ import {
   type RunStatus,
   type RunStep,
 } from '@adlc/contracts'
-import { ENDED, isAgentEdit, isOwn, labelOf } from './facts.js'
+import { ENDED, isOwn, labelOf } from './facts.js'
 
 export interface Side {
   status: RunStatus

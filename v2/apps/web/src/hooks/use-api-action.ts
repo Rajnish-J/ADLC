@@ -13,7 +13,7 @@ interface Action<T> {
   optimistic?: () => void
   /** What the toast says. */
   success?: string | ((data: T) => string)
-  onSuccess?: () => void
+  onSuccess?: (data: T) => void
   /** Instead of a toast. */
   onProblem?: (problem: string) => void
 }
@@ -39,7 +39,7 @@ export function useApiAction() {
           return
         }
         if (success) toast.success(typeof success === 'string' ? success : success(result.data))
-        onSuccess?.()
+        onSuccess?.(result.data)
         router.refresh()
       })
     })

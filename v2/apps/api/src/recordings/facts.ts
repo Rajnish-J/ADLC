@@ -1,5 +1,5 @@
 // What the rules about recordings look at, and the names that they share.
-import type { RunChanges, RunEvent, RunStatus, RunStep } from '@adlc/contracts'
+import { isAgentEdit, type RunChanges, type RunEvent, type RunStatus, type RunStep } from '@adlc/contracts'
 
 export const ENDED: ReadonlySet<RunStatus> = new Set(['completed', 'failed', 'cancelled', 'expired'])
 
@@ -25,13 +25,6 @@ export interface RecordedRun {
   /** In their order. */
   testRuns: readonly TestTotals[]
 }
-
-/** The tools with which coding agents change a file. */
-export const EDIT_TOOLS: readonly string[] = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit']
-
-/** Whether the agent changed this file itself, as it says. Git says it once more at the end of the step. */
-export const isAgentEdit = ({ type, tool, path }: Fact): boolean =>
-  type === 'tool.called' && path !== null && tool !== null && EDIT_TOOLS.includes(tool)
 
 /** The changes of files, each told by the source that knows more: the agent, or else git. */
 export function editsOf(events: readonly Fact[]): (Fact & { path: string })[] {

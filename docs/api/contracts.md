@@ -34629,6 +34629,18 @@ The answer of GET /projects/:key/runs/:id/recording/export: a file for people an
 
 A helper function. See the source for its signature.
 
+### EDIT_TOOLS
+
+The tools with which coding agents change a file.
+
+Values: `Edit`, `MultiEdit`, `Write`, `NotebookEdit`
+
+### isAgentEdit()
+
+Whether the agent changed this file itself, as it says. Git says it once more at the end of the step.
+
+A helper function. See the source for its signature.
+
 ### isFailure()
 
 Whether the event says that something went wrong.
