@@ -75,6 +75,8 @@ class Material:
     logs: tuple[Log, ...] = ()
     changes: tuple[tuple[str, int | None], ...] = ()
     """The files that the run changed, each with its event."""
+    environment: Note | None = None
+    """What the last check of the environment before the failure found wrong. None when it passed, or without one."""
     healthy: bool | None = None
     """Whether the server of the project answered after the tests. None when nobody asked."""
     expires_at: datetime | None = None

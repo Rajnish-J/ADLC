@@ -9,11 +9,14 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { Db } from '../db/client.js'
 import { describeFailure, HttpError, parse } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
+import type { OrchestratorClient } from '../orchestrator/client.js'
 import type { Caller } from '../projects/service.js'
 import { clearRepositoryCatalog } from './catalogImport.js'
 import { discardDraft, listDrafts, listFolder, readFile, reviewDraft, saveDraft } from './code.js'
+import { debugCiRun } from './ciReport.js'
 import { commitDrafts, createBranch } from './commit.js'
 import { createTokenConnection, deleteGitConnection, listGitConnections } from './connections.js'
+import { getDelivery, type DeliveryReader } from './delivery.js'
 import type { RepoSyncRunner } from './jobs.js'
 import {
   getLinkedRepository,
@@ -34,6 +37,9 @@ export interface RepoRouteOptions {
   bus: EventBus
   /** Null when the API runs no syncs: nothing can then be connected, linked or synced. */
   sync: RepoSyncRunner | null
+  /** Null in the same case. */
+  delivery: DeliveryReader | null
+  orchestrator: OrchestratorClient | null
 }
 
 type ProjectRoute = { Params: { key: string } }
@@ -46,11 +52,32 @@ const callerOf = ({ me, authMethod, auditClient }: FastifyRequest): Caller => ({
 
 const PROJECT = '/projects/:key/repository'
 
-export async function repoRoutes(app: FastifyInstance, { db, bus, sync }: RepoRouteOptions): Promise<void> {
+export async function repoRoutes(
+  app: FastifyInstance,
+  { db, bus, sync, delivery, orchestrator }: RepoRouteOptions,
+): Promise<void> {
   const syncs = () => {
     if (sync) return sync
     throw new HttpError(503, 'repo_sync_unavailable', 'Repository syncs are not running on the server.')
   }
+
+  const reader = () => {
+    if (delivery) return delivery
+    throw new HttpError(503, 'repo_sync_unavailable', 'Repository syncs are not running on the server.')
+  }
+
+  app.get<ProjectRoute>('/projects/:key/delivery', (request) =>
+    getDelivery(db, reader, request.me!, request.params.key),
+  )
+
+  app.post<{ Params: { key: string; id: string } }>(
+    '/projects/:key/delivery/ci-runs/:id/debug',
+    { config: { limit: 'diagnosis' } },
+    async (request, reply) => {
+      const { key, id } = request.params
+      return reply.code(201).send(await debugCiRun({ db, bus, orchestrator }, reader(), callerOf(request), key, id))
+    },
+  )
 
   app.get('/me/github-authorization', (request) => getGitHubAuthorization(db, request.me!))
 

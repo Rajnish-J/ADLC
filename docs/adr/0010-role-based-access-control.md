@@ -17,14 +17,14 @@ already in the database: `users.org_role` and `project_members.role`.
 `PERMISSION_MATRIX` in `v2/packages/contracts/src/rbac.ts` is the only place that says what a role may do. `can()` reads
 it, and everything else calls `can()`.
 
-| Permission | org_admin | owner | lead | developer | viewer |
-| --- | --- | --- | --- | --- | --- |
-| `org.manage`, `project.create` | yes | no | no | no | no |
-| `project.update`, `evidence.delete`, `repo.manage` | yes | yes | no | no | no |
-| `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `debug.configure`, `context.manage`, `memory.curate`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.except`, `audit.view` | yes | yes | yes | no | no |
-| `story.pickup`, `code.edit`, `evidence.read` | yes | yes | yes | yes | no |
-| `story.edit`, `story.transition`, `run.start`, `run.cancel`, `work.report`, `debug.run`, `memory.write`, `policy.personal` | yes | yes | yes | own | no |
-| `project.view` | yes | yes | yes | yes | yes |
+| Permission                                                                                                                                                                                                                                                                                   | org_admin | owner | lead | developer | viewer |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ----- | ---- | --------- | ------ |
+| `org.manage`, `project.create`                                                                                                                                                                                                                                                               | yes       | no    | no   | no        | no     |
+| `project.update`, `evidence.delete`, `repo.manage`                                                                                                                                                                                                                                           | yes       | yes   | no   | no        | no     |
+| `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `debug.configure`, `environment.configure`, `context.manage`, `memory.curate`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.except`, `audit.view` | yes       | yes   | yes  | no        | no     |
+| `story.pickup`, `code.edit`, `evidence.read`                                                                                                                                                                                                                                                 | yes       | yes   | yes  | yes       | no     |
+| `story.edit`, `story.transition`, `run.start`, `run.cancel`, `work.report`, `debug.run`, `memory.write`, `policy.personal`                                                                                                                                                                   | yes       | yes   | yes  | own       | no     |
+| `project.view`                                                                                                                                                                                                                                                                               | yes       | yes   | yes  | yes       | yes    |
 
 - An org admin may do everything in every project of their organization, member or not. Anyone else who is not a member
   of a project may do nothing in it.
@@ -73,7 +73,9 @@ could never refuse anyone.
   syncs in the same way, with no signed-in person, and holds only what it read in their files. Whatever calls
   `CodeIndexRunner.enqueue()` has to check the caller first ([#165](https://github.com/Rajnish-J/ADLC/issues/165)). `makePackage()` (`context/packages.ts`) stores
   what a search found. It is part of reading the code, so whatever calls it has to check that the caller may do that. The writer (`audit/record.ts`) only adds the entry of a change that its caller has already
-  checked. The test looks at whole files, so a second unchecked function in a file that has a check still needs a
+  checked. What VS Code reports about a computer (`environments/computers.ts` and `environments/service.ts`,
+  [#193](https://github.com/Rajnish-J/ADLC/issues/193)) is the person's own too: every query is limited to them, a report
+  about a project needs access to it, and one for a run needs their own run. The test looks at whole files, so a second unchecked function in a file that has a check still needs a
   reviewer.
 - Every service that changes something also calls `recordAudit()` in the same transaction
   ([#16](https://github.com/Rajnish-J/ADLC/issues/16)). `auditCoverage.test.ts` fails when a file writes to the database
@@ -83,6 +85,8 @@ could never refuse anyone.
   in the transaction of the audited change that causes it, such as a new access token, and marking them seen changes
   only the person's own. The code index (`context/indexer.ts`) and the context packages (`context/packages.ts`)
   are exceptions as well: the platform makes them from the files, and can make them again. That a person asked for a new index is recorded.
+  So is what VS Code says about a computer (`environments/computers.ts` and `environments/service.ts`): it is a state that
+  comes every few seconds, and only its person sees it. The settings for environments are recorded.
 - #20 must also keep the last owner of a project from being removed. The matrix does not cover that.
 - `loadProjectAccess()` does not find archived projects. Restoring one needs its own query.
 - The Python orchestrator checks catalog changes with the same rules ([#31](https://github.com/Rajnish-J/ADLC/issues/31)). They are

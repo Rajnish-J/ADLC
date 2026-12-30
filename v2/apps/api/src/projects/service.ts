@@ -35,7 +35,7 @@ import { cancelRunsWithoutAccess } from '../runs/revoke.js'
 export type Caller = { me: Me } & RequestOrigin
 
 export type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
-type ProjectRow = typeof projects.$inferSelect
+export type ProjectRow = typeof projects.$inferSelect
 
 const toDetails = ({ project, actor }: ProjectAccess): ProjectDetails => ({
   project: {

@@ -94,6 +94,51 @@
         "category": "ADLC"
       },
       {
+        "command": "adlc.checkEnvironment",
+        "title": "Check Environment",
+        "category": "ADLC",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "adlc.startServices",
+        "title": "Start Services",
+        "category": "ADLC",
+        "icon": "$(play)"
+      },
+      {
+        "command": "adlc.stopServices",
+        "title": "Stop Services",
+        "category": "ADLC",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "adlc.showServiceLog",
+        "title": "Show Log of a Service",
+        "category": "ADLC",
+        "icon": "$(output)"
+      },
+      {
+        "command": "adlc.proposeEnvironment",
+        "title": "Propose Environment",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.prepareEnvironment",
+        "title": "Set Up Project or Fill Database",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.makeEnvironment",
+        "title": "Make Environment of Its Own",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.deleteEnvironment",
+        "title": "Delete Environment",
+        "category": "ADLC",
+        "icon": "$(trash)"
+      },
+      {
         "command": "adlc.openStory",
         "title": "Open Story in Browser",
         "category": "ADLC",
@@ -128,6 +173,12 @@
           "name": "Agents and Skills",
           "contextualTitle": "ADLC",
           "icon": "media/adlc.svg"
+        },
+        {
+          "id": "adlc.environment",
+          "name": "Environment",
+          "contextualTitle": "ADLC",
+          "icon": "media/adlc.svg"
         }
       ]
     },
@@ -151,10 +202,50 @@
         "view": "adlc.definitions",
         "when": "workspaceFolderCount != 0",
         "contents": "This folder defines no agents or skills.\n\nADLC reads .claude/agents, .claude/skills, .github/agents, AGENTS.md, agent.yaml and .cursor/rules."
+      },
+      {
+        "view": "adlc.environment",
+        "when": "!isWorkspaceTrusted || workspaceFolderCount == 0",
+        "contents": "Open a folder that you trust to see whether this computer has what its project needs."
+      },
+      {
+        "view": "adlc.environment",
+        "when": "isWorkspaceTrusted && workspaceFolderCount != 0",
+        "contents": "See whether this computer has what the project needs. The check changes nothing.\n[Check Environment](command:adlc.checkEnvironment)"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "adlc.checkEnvironment",
+          "when": "view == adlc.environment && isWorkspaceTrusted",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adlc.startServices",
+          "when": "view == adlc.environment && isWorkspaceTrusted && !adlc.servicesRun",
+          "group": "navigation@2"
+        },
+        {
+          "command": "adlc.stopServices",
+          "when": "view == adlc.environment && isWorkspaceTrusted && adlc.servicesRun",
+          "group": "navigation@2"
+        },
+        {
+          "command": "adlc.prepareEnvironment",
+          "when": "view == adlc.environment && isWorkspaceTrusted",
+          "group": "1_more@1"
+        },
+        {
+          "command": "adlc.makeEnvironment",
+          "when": "view == adlc.environment && isWorkspaceTrusted",
+          "group": "1_more@2"
+        },
+        {
+          "command": "adlc.proposeEnvironment",
+          "when": "view == adlc.environment && isWorkspaceTrusted",
+          "group": "1_more@3"
+        },
         {
           "command": "adlc.syncCatalog",
           "when": "view == adlc.definitions",
@@ -186,6 +277,16 @@
           "command": "adlc.openStory",
           "when": "view == adlc.stories && viewItem == story",
           "group": "inline@2"
+        },
+        {
+          "command": "adlc.showServiceLog",
+          "when": "view == adlc.environment && viewItem == service",
+          "group": "inline@1"
+        },
+        {
+          "command": "adlc.deleteEnvironment",
+          "when": "view == adlc.environment && viewItem == ownEnvironment",
+          "group": "inline@1"
         }
       ],
       "commandPalette": [
@@ -207,6 +308,38 @@
         },
         {
           "command": "adlc.makeBenchmarkTask",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.checkEnvironment",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.startServices",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.stopServices",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.showServiceLog",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.proposeEnvironment",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.prepareEnvironment",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.makeEnvironment",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.deleteEnvironment",
           "when": "isWorkspaceTrusted"
         },
         {
@@ -239,7 +372,18 @@
         "id": "adlc.run",
         "label": "ADLC Run"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "ADLC",
+      "properties": {
+        "adlc.allowContainers": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "markdownDescription": "Lets ADLC start containers with Docker Compose on this computer, for projects that allow it. You are still asked before the first start, and again when something changes."
+        }
+      }
+    }
   },
   "capabilities": {
     "untrustedWorkspaces": {

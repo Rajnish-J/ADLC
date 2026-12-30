@@ -1,5 +1,7 @@
 // Stands in for the `vscode` module, which exists only inside VS Code. It has only what the extension uses, and
 // vitest.config.ts puts it in place.
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import picomatch from 'picomatch'
 import { vi } from 'vitest'
 
@@ -81,6 +83,8 @@ const fakeStatusBarItem = () => ({
 export const statusBarItem = fakeStatusBarItem()
 /** The one that shows a benchmark. */
 export const benchmarkItem = fakeStatusBarItem()
+/** The one that shows the services of the project. */
+export const environmentItem = fakeStatusBarItem()
 /** The one that says that a run is recorded. */
 export const recordingItem = fakeStatusBarItem()
 
@@ -139,7 +143,13 @@ export const window = {
     return { dispose: () => void (uriHandler = undefined) }
   },
   createStatusBarItem: (id: string) =>
-    id === 'adlc.recording' ? recordingItem : id === 'adlc.benchmark' ? benchmarkItem : statusBarItem,
+    id === 'adlc.recording'
+      ? recordingItem
+      : id === 'adlc.environment'
+        ? environmentItem
+        : id === 'adlc.benchmark'
+          ? benchmarkItem
+          : statusBarItem,
   createOutputChannel: () => outputChannel,
   showTextDocument: vi.fn(async () => {}),
   onDidChangeWindowState: windowState.event,
@@ -190,9 +200,14 @@ const existing = ({ path }: FakeUri): Uint8Array => {
   return bytes
 }
 
+/** The settings of VS Code on this computer. */
+export const configuration = new Map<string, unknown>()
 const trusted = new Emitter<void>()
 export const workspace = {
   isTrusted: true,
+  getConfiguration: (section: string) => ({
+    get: (key: string, fallback: unknown) => configuration.get(`${section}.${key}`) ?? fallback,
+  }),
   onDidGrantWorkspaceTrust: trusted.event,
   workspaceFolders: undefined as FakeFolder[] | undefined,
   onDidChangeWorkspaceFolders: foldersChanged.event,
@@ -389,7 +404,11 @@ export class FakeSecrets {
 }
 
 /** The parts of an ExtensionContext the extension uses. */
-export function fakeContext(secrets = new FakeSecrets(), shared?: Map<string, unknown>) {
+export function fakeContext(
+  secrets = new FakeSecrets(),
+  shared?: Map<string, unknown>,
+  storage = join(tmpdir(), 'adlc-extension-storage'),
+) {
   const state = new Map<string, unknown>()
   const mementoOf = (state: Map<string, unknown>) => ({
     get: (key: string, fallback?: unknown) => (state.has(key) ? state.get(key) : fallback),
@@ -403,6 +422,7 @@ export function fakeContext(secrets = new FakeSecrets(), shared?: Map<string, un
     subscriptions: [] as { dispose(): unknown }[],
     /** That of every window, when a test has more than one. */
     globalState: shared ? mementoOf(shared) : memento,
+    globalStorageUri: { fsPath: storage },
     workspaceState: memento,
     /** Everything the extension kept outside secret storage. */
     savedState: state,

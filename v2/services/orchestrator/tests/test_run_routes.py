@@ -45,6 +45,7 @@ EVIDENCE = f"{RUN}/evidence"
 EVENT = {"id": "0b6f3c1e-5d0a-4f4e-9a52-2f7c7f0e8a11", "at": "2026-01-01T00:00:00Z", "type": "file.changed"}
 SESSION = "/debug-sessions/0b6f3c1e-5d0a-4f4e-9a52-2f7c7f0e8a11"
 TEST_RUN = f"{RUN}/test-runs"
+CI_TEST_RUN = f"{RUN}/ci-test-runs"
 BATCH = {"clientId": "window-1234", "keepDays": 30, "events": [EVENT]}
 
 
@@ -58,6 +59,7 @@ BATCH = {"clientId": "window-1234", "keepDays": 30, "events": [EVENT]}
         ("POST", EVIDENCE),
         ("DELETE", EVIDENCE),
         ("POST", TEST_RUN),
+        ("POST", CI_TEST_RUN),
         ("POST", f"{RUN}/debug-sessions"),
         ("POST", f"{SESSION}/diagnose"),
         ("POST", f"{SESSION}/rating"),
@@ -75,6 +77,8 @@ def test_only_the_gateway_may_use_the_harness_routes(method: str, path: str) -> 
         ("PUT", WINDOW, {"harnesses": []}, "harnesses"),
         ("POST", TEST_RUN, {"clientId": "window-1234", "exitCode": 2**40}, "exitCode"),
         ("POST", TEST_RUN, {"clientId": "window-1234", "output": "x"}, "output"),
+        ("POST", TEST_RUN, {}, "clientId"),
+        ("POST", CI_TEST_RUN, {"clientId": "window-1234"}, "clientId"),
         ("POST", f"{RUN}/debug-sessions", {"trigger": "tests_failed"}, "trigger"),
         ("POST", f"{SESSION}/rating", {"diagnosisId": "x", "verdict": "right"}, "diagnosisId"),
         ("POST", f"{SESSION}/close", {"status": "diagnosed"}, "status"),

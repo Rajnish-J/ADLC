@@ -8,7 +8,7 @@ import { debugActions, diagnosisText, type AgentClient } from './agent.js'
 import { CommandProblem } from './command.js'
 import type { RunTestsInput, SentOutcome } from './desk.js'
 import { factsOnly, reportOf } from './report.js'
-import type { ReportedTest } from './reports.js'
+import type { ReportedTest } from '@adlc/core/reports'
 import type { TestOutcome } from './testRun.js'
 
 const RUN = uuid(1)

@@ -9,6 +9,8 @@ import { isInstalled } from './openHarness.js'
 
 export interface StartDeps extends PlatformAccess {
   runs: RunManager
+  /** Offers another folder when somebody works with this repository already. False when the run should not start here. */
+  canStartHere: () => Promise<boolean>
 }
 export type StoryRef = Pick<Story, 'key' | 'number' | 'title'>
 type Item<Value> = vscode.QuickPickItem & { value: Value }
@@ -47,6 +49,7 @@ export async function startRun(deps: StartDeps, story?: StoryRef, instructions?:
     if (!harness) return
     const prompt = instructions?.trim() || (chosen ? undefined : await askForFix())
     if (!chosen && !prompt) return
+    if (!(await deps.canStartHere())) return
     isStarted = await runs.start(
       key,
       {

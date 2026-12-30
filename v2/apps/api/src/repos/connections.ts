@@ -16,7 +16,7 @@ import { gitConnections, projectRepositories, projects } from '../db/schema.js'
 import { HttpError, notFound, parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
 import { needsRewrite, type CredentialBinding, type CredentialCipher } from './cipher.js'
-import type { GitHubClient } from './github.js'
+import type { GitHubClient, ReadRight } from './github.js'
 
 export interface ProviderDeps {
   db: Db
@@ -205,10 +205,22 @@ export async function markRevoked(db: Db, row: ConnectionRow): Promise<void> {
   })
 }
 
-/** The token git reads a repository with, or null for an anonymous read. It is never stored or logged. */
+/** How the platform reads a repository. Null: without an account. */
+export async function connectionKind(
+  db: Db,
+  repository: typeof projectRepositories.$inferSelect,
+): Promise<GitConnection['kind'] | null> {
+  return (await pickConnection(db, repository))?.kind ?? null
+}
+
+/**
+ * The token git reads a repository with, or null for an anonymous read. It is never stored or logged.
+ * @param right For what is not a file: CI or deployments.
+ */
 export async function repositoryToken(
   { db, github, cipher }: ProviderDeps,
   repository: typeof projectRepositories.$inferSelect,
+  right?: ReadRight,
 ): Promise<string | null> {
   const connection = await pickConnection(db, repository)
   if (!connection) return null
@@ -222,7 +234,8 @@ export async function repositoryToken(
     if (needsRewrite(connection.credentialEnc!)) rewritten = vault.encrypt(token, bindingOf(connection.id))
   } else {
     try {
-      token = await github.installationToken(connection.installationId!)
+      const id = connection.installationId!
+      token = await (right ? github.readToken(id, right) : github.installationToken(id))
     } catch (error) {
       if (error instanceof HttpError && error.code === 'installation_not_found') await markRevoked(db, connection)
       throw error

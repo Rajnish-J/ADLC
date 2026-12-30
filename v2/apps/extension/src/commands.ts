@@ -24,6 +24,15 @@ export const COMMANDS = {
   stopBenchmark: 'adlc.stopBenchmark',
   skipTry: 'adlc.skipTry',
   makeBenchmarkTask: 'adlc.makeBenchmarkTask',
+  // Registered in environment/index.ts.
+  checkEnvironment: 'adlc.checkEnvironment',
+  startServices: 'adlc.startServices',
+  stopServices: 'adlc.stopServices',
+  showServiceLog: 'adlc.showServiceLog',
+  proposeEnvironment: 'adlc.proposeEnvironment',
+  prepareEnvironment: 'adlc.prepareEnvironment',
+  makeEnvironment: 'adlc.makeEnvironment',
+  deleteEnvironment: 'adlc.deleteEnvironment',
   // Registered in views/stories.ts.
   openStory: 'adlc.openStory',
   refreshStories: 'adlc.refreshStories',

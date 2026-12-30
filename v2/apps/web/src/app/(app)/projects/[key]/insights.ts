@@ -61,8 +61,8 @@ export const INSIGHTS = [
     icon: Container,
     question: 'Is everything running that the work needs?',
     about:
-      'This page will show the services this project needs on your computer, and the builds and deployments of its ' +
-      'repository on GitHub.',
+      'This page shows what this project needs on your computer and whether it is there, and the builds and deployments ' +
+      'of its repository on GitHub.',
     ofRun: null,
   },
 ] as const satisfies readonly Insight[]

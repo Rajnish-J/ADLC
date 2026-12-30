@@ -8,6 +8,7 @@ one or more graph nodes, named after its id and what they do:
     approval      id/ask -> id/wait
     gate, set-variable and goto   id/run
     a step where parallel branches meet   id/join -> id/merge, before its own nodes
+    the start     /environment -> /environment-wait, only for a run that waits until its environment is ready
     the end       /end -> /end-check -> /end-wait, once for all ends
 
 The rules of the project (app/policies) are checked in `policy` and at the end. No step hands on what it did, and no run
@@ -64,6 +65,8 @@ RUN_END = "run-end"
 """The step id of what is asked about the whole run, as RUN_END_STEP_ID in packages/contracts/src/runs.ts."""
 END_CHECK = "/end"
 """No step can have this name: that of a step begins with its id."""
+ENVIRONMENT = "/environment"
+"""The wait for the environment. It is no step of the run, and has a name like the end for the same reason."""
 BY_PLATFORM = {
     "approved": True,
     "comment": "Approved by the platform, because this run is a try of a benchmark.",
@@ -172,6 +175,7 @@ def compile_workflow(
     clock: Callable[[], datetime] = _utc_now,
     taken_over: int = 0,
     unattended: bool = False,
+    waits_for_environment: bool = False,
 ) -> CompiledWorkflow:
     """The graph of a run. Start it with `initial_state()`. `taken_over` is how many steps an earlier run did: they do
     not count for the budget, but the graph goes through them.
@@ -179,10 +183,13 @@ def compile_workflow(
     An `unattended` run waits for no person. The platform approves its plans and the approvals of the workflow, and the
     run says so. What a rule would ask a person ends the run.
 
+    A run that `waits_for_environment` stops before its first step. Resume it with `ready`, and with `reason` when it
+    is not and nobody is there to do something about it.
+
     Compiling the same spec again gives the same graph, so a run can go on in another process. Interrupts hold
-    `waitFor`: "harness" (with `stepId`, `nodeId`, `phase` and `harness`) or "person" (with the fields of
-    PendingApprovalSchema). Resume the first with a result as described at `RunHooks`, and the second with an
-    ApprovalDecisionSchema.
+    `waitFor`: "harness" (with `stepId`, `nodeId`, `phase` and `harness`), "person" (with the fields of
+    PendingApprovalSchema) or "environment". Resume the first with a result as described at `RunHooks`, and the second
+    with an ApprovalDecisionSchema.
 
     Raises an InvalidWorkflowError when the workflow cannot run. Whether the project has the agents is not checked
     here: call `validate_workflow` before a run starts.
@@ -190,7 +197,8 @@ def compile_workflow(
     problems = graph_problems(spec)
     if problems:
         raise InvalidWorkflowError(problems)
-    return _Compiler(spec, hooks, default_harness, clock, unattended).compile(checkpointer, taken_over)
+    compiler = _Compiler(spec, hooks, default_harness, clock, unattended)
+    return compiler.compile(checkpointer, taken_over, waits_for_environment)
 
 
 def new_step(state: RunState, node: WorkflowNode, now: datetime) -> Step:
@@ -288,8 +296,10 @@ class _Compiler:
         }
         self.builder: StateGraph[RunState, None, RunState, RunState] = StateGraph(RunState)
 
-    def compile(self, checkpointer: BaseCheckpointSaver[Any], taken_over: int = 0) -> CompiledWorkflow:
-        self._leave(START, self.trigger)
+    def compile(
+        self, checkpointer: BaseCheckpointSaver[Any], taken_over: int = 0, waits_for_environment: bool = False
+    ) -> CompiledWorkflow:
+        self._leave(self._environment() if waits_for_environment else START, self.trigger)
         for node in self.spec.nodes:
             match node:
                 case AgentNode():
@@ -410,6 +420,24 @@ class _Compiler:
         self._add(merge, hold)
         self._go(join, self._always(merge), [merge])
         self._go(merge, lambda state: [join if state["held"][node.id] else entry], [join, entry])
+
+    def _environment(self) -> str:
+        """The wait before the first step. Gives the last of its nodes."""
+        wait = f"{ENVIRONMENT}-wait"
+
+        async def begin(_state: RunState) -> Update:
+            return {"asked_at": {ENVIRONMENT: iso(self.clock())}}
+
+        async def until_ready(state: RunState) -> Update:
+            answer: dict[str, Any] = interrupt({"waitFor": "environment", "stepId": ENVIRONMENT})
+            pause: Update = {"pauses": [[state["asked_at"][ENVIRONMENT], iso(self.clock())]]}
+            return pause if answer.get("ready") is True else {**pause, "failure": str(answer["reason"])}
+
+        self._add(ENVIRONMENT, begin)
+        self._add(wait, until_ready)
+        self._go(START, self._always(ENVIRONMENT), [ENVIRONMENT])
+        self._go(ENVIRONMENT, self._always(wait), [wait])
+        return wait
 
     def _end(self) -> None:
         """The last nodes of every run. No branch gets around them, because each end leads here."""

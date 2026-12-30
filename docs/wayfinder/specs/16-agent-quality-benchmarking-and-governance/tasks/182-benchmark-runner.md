@@ -2,7 +2,7 @@
 issue: 182
 title: "[Quality] Benchmark runner"
 url: https://github.com/Rajnish-J/ADLC/issues/182
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#178 [Spec] Agent quality, benchmarking and governance"

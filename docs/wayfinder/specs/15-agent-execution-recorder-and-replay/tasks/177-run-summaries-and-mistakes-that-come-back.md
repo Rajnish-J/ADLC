@@ -2,7 +2,7 @@
 issue: 177
 title: "[Recorder] Run summaries and mistakes that come back"
 url: https://github.com/Rajnish-J/ADLC/issues/177
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#170 [Spec] Agent execution recorder and replay"

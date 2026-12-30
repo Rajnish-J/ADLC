@@ -35,6 +35,11 @@ The deciding facts:
 
 - **Permissions:** Account → Email addresses (read), Repository → Metadata (read) and Contents (read and write).
   Nothing else until a feature needs it (for example, Pull requests: write when v2 opens pull requests).
+- **Added for CI and deployments** ([#194](https://github.com/Rajnish-J/ADLC/issues/194)): Repository → **Actions (read)** and
+  **Deployments (read)**, and the events *Workflow run* and *Deployment status*. The platform never writes either. Each is
+  asked for in a token of its own, because GitHub refuses a token as a whole when one right is missing. So an app without
+  them still syncs, and the page says which right is missing. The owner of an installation has to accept new permissions
+  at GitHub. A fine-grained PAT needs the same two, and cannot get webhooks: its page is up to a minute old.
 - **Writes use the user's token.** GitHub then enforces the user's own repository rights and branch protection, and
   commits are attributed to the user. When refresh fails, the user re-authorizes. There is no fallback to the
   installation token for writes.

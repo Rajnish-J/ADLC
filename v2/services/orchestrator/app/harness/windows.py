@@ -21,6 +21,8 @@ FORGOTTEN = timedelta(days=1)
 
 CHECKS, GIT = "checks", "git"
 """The features a window needs for any run, as WINDOW_FEATURES in packages/contracts/src/runs.ts."""
+ENVIRONMENT = "environment"
+"""The feature it needs only for a run that waits until its environment is ready."""
 
 
 async def heartbeat(
@@ -90,7 +92,12 @@ async def require_allowed(connection: AsyncConnection, project_id: str, required
 
 
 async def require_harnesses(
-    connection: AsyncConnection, user_id: str, client_id: str | None, required: frozenset[str]
+    connection: AsyncConnection,
+    user_id: str,
+    client_id: str | None,
+    required: frozenset[str],
+    *,
+    checks_environment: bool = False,
 ) -> None:
     """Answers 409 unless one online window of the user has them all and can check the rules of the project: that
     window, when the run is meant for one."""
@@ -115,8 +122,15 @@ async def require_harnesses(
         )
     # Better now than after the work: without them, the first step would be stopped.
     able = [set(window.features or ()) for window in windows if required.issubset(window.harnesses)]
-    if any({CHECKS, GIT} <= features for features in able):
+    needed = {CHECKS, GIT, ENVIRONMENT} if checks_environment else {CHECKS, GIT}
+    if any(needed <= features for features in able):
         return
+    if any({CHECKS, GIT} <= features for features in able):
+        raise conflict(
+            "extension_outdated",
+            "This run waits until the environment of the project is ready, and the ADLC extension in this VS Code "
+            "window is too old to check that. Update it and try again.",
+        )
     if any(CHECKS in features for features in able):
         raise conflict(
             "no_git",

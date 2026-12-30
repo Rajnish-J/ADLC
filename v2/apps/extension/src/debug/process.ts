@@ -44,6 +44,8 @@ export class Output {
 }
 
 export interface Running {
+  /** Undefined when it never started. Elsewhere than on Windows it also stands for the group. */
+  pid: number | undefined
   /** Resolves when it ended. The code is null when it was stopped. Rejects when it never started. */
   ended: Promise<number | null>
   /** Ends it and everything it started. */
@@ -58,7 +60,7 @@ export interface StartOptions {
 }
 
 /** Windows has no groups of processes. Its own tool ends a program with everything below it. */
-const taskkill = (pid: number, env: NodeJS.ProcessEnv) =>
+export const taskkill = (pid: number, env: NodeJS.ProcessEnv) =>
   new Promise<void>((done) => {
     const root = env.SystemRoot ?? env.SYSTEMROOT ?? 'C:\\Windows'
     const args = ['/PID', String(pid), '/T', '/F']
@@ -127,7 +129,7 @@ export function start(
     }
     await ended.catch(() => {})
   }
-  return { ended, stop }
+  return { pid: child.pid, ended, stop }
 }
 
 export type Ending = 'ended' | 'cancelled' | 'timeout'

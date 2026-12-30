@@ -11,6 +11,7 @@ from collections.abc import Awaitable, Callable
 
 from app.diagnosis.service import Diagnoser
 from app.diagnosis.store import expire_debug_content
+from app.environments.check import resend_checks
 from app.harness.assignments import fail_offline_steps, resend_results
 from app.harness.windows import forget_windows
 from app.runs.evidence import expire_artifacts, expire_patches
@@ -34,6 +35,7 @@ async def sweep(runner: Runner, diagnoser: Diagnoser | None = None) -> None:
         await _each(stale, runner.expire)
         await _each(active, runner.recover)
         await resend_results(runner)
+        await resend_checks(runner)
         await fail_offline_steps(runner)
         async with runner.engine.begin() as connection:
             await forget_windows(connection)

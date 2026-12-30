@@ -37,12 +37,9 @@ class ResultBody(_Body):
     signature: Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")] | None = None
 
 
-class TestRunBody(_Body):
-    """What the gateway makes of TestReportSchema in packages/contracts/src/debug.ts."""
+class CiTestRunBody(_Body):
+    """What the gateway makes of a test report from CI."""
 
-    __test__ = False
-
-    client_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{8,64}$")]
     keep_days: Annotated[int, Field(ge=1, le=90, strict=True)]
     id: UUID
     step_id: Short | None = None
@@ -62,6 +59,14 @@ class TestRunBody(_Body):
     started_at: AwareDatetime
     finished_at: AwareDatetime
     results: Annotated[list[ResultBody], Field(max_length=2_000)]
+
+
+class TestRunBody(CiTestRunBody):
+    """What the gateway makes of TestReportSchema in packages/contracts/src/debug.ts."""
+
+    __test__ = False
+
+    client_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{8,64}$")]
 
 
 class SessionBody(_Body):
@@ -92,10 +97,20 @@ Service = Annotated[Runtime, Depends(_runtime)]
 
 @router.post("/runs/{run_id}/test-runs")
 async def test_run(run_id: UUID, body: TestRunBody, caller: Who, service: Service) -> dict[str, str | None]:
-    values = body.model_dump(exclude={"client_id", "keep_days", "id", "results"})
-    results = [result.model_dump() for result in body.results]
-    report = TestReport(str(body.id), str(run_id), values, results)
+    report = _report(run_id, body)
     return {"sessionId": await service.diagnoser.report(caller.user_id, body.client_id, body.keep_days, report)}
+
+
+@router.post("/runs/{run_id}/ci-test-runs")
+async def ci_test_run(run_id: UUID, body: CiTestRunBody, caller: Who, service: Service) -> dict[str, str | None]:
+    """CI tests a commit long after the run ended, and any person who may debug the run can ask for this."""
+    report = _report(run_id, body)
+    return {"sessionId": await service.diagnoser.report(caller.user_id, None, body.keep_days, report)}
+
+
+def _report(run_id: UUID, body: CiTestRunBody) -> TestReport:
+    values = body.model_dump(exclude={"client_id", "keep_days", "id", "results"})
+    return TestReport(str(body.id), str(run_id), values, [result.model_dump() for result in body.results])
 
 
 @router.post("/runs/{run_id}/debug-sessions", status_code=201)

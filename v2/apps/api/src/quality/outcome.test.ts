@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { BROKEN_REASONS, outcomeOf, type EndedRun } from './outcome.js'
+import { BROKEN_REASONS, NOT_READY, outcomeOf, type EndedRun } from './outcome.js'
 
 const run = (values: Partial<EndedRun> = {}): EndedRun => ({
   status: 'completed',
@@ -32,8 +32,13 @@ it('knows why a run did not come to its end, whatever the checks say', () => {
 })
 
 it('knows the words of the orchestrator for what broke', () => {
-  const source = ['harness/assignments.py', 'runs/runner.py', 'workflows/compiler.py']
+  const source = ['environments/check.py', 'harness/assignments.py', 'runs/runner.py', 'workflows/compiler.py']
     .map((file) => readFileSync(new URL(`../../../../services/orchestrator/app/${file}`, import.meta.url), 'utf8'))
     .join('\n')
-  for (const reason of BROKEN_REASONS) expect(source).toContain(reason)
+  for (const reason of [...BROKEN_REASONS, NOT_READY]) expect(source).toContain(reason)
+})
+
+it('skips a try whose environment was not ready, with the reason', () => {
+  const error = 'The environment is not ready. Missing or wrong: 1 tool.'
+  expect(outcomeOf(run({ status: 'failed', error }), undefined)).toEqual({ status: 'skipped', reason: error })
 })

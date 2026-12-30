@@ -36,7 +36,7 @@ What stays off without its settings:
 | Dashboard, Work items | Your stories, tasks and recent runs, across projects |
 | Projects | A home for each project, with its board, workflows, agents, skills, memory, code, members, activity and settings |
 | Workflows, in a project | Edit a workflow on a canvas, follow its runs, and approve or reject what a run asks |
-| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky (see [find out why a test failed](#find-out-why-a-test-failed)). **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). **Quality** shows leads and owners how good each coding agent is on your own runs (*Scorecards*), and compares two setups on the same tasks (*Benchmarks*, see [compare coding agents](#compare-coding-agents)). It shows everyone the rules that runs have to keep, what was found and which exceptions hold (*Governance*, see [set rules](#set-rules-for-runs)), and which coding agents may work in the project. *Environments* is still being built |
+| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky (see [find out why a test failed](#find-out-why-a-test-failed)). **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). **Quality** shows leads and owners how good each coding agent is on your own runs (*Scorecards*), and compares two setups on the same tasks (*Benchmarks*, see [compare coding agents](#compare-coding-agents)). It shows everyone the rules that runs have to keep, what was found and which exceptions hold (*Governance*, see [set rules](#set-rules-for-runs)), and which coding agents may work in the project. **Environments** shows what the project needs, your computers, and the state of CI and deployments (see [check the computer](#check-the-computer-before-a-run)) |
 | Code | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches |
 | Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it |
 | Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens |
@@ -216,6 +216,27 @@ and whom to ask. After an exception, you can try again from that step.
 - **Rules need git.** A run in a folder without it does not start.
 - **They do not replace a review.** What they know comes from the computer of the person who runs the agent.
   [ADR 0013](adr/0013-quality-measures-and-policies.md) says what each rule can and cannot promise.
+
+## Check the computer before a run
+
+The page **Insights → Environments** says what a project needs to run, and what is missing on your computers. It is there in
+every project.
+
+| To | Do this |
+| --- | --- |
+| Describe what the project needs | In VS Code, run **ADLC: Propose Environment**, correct the file `.adlc/environment.yaml`, save it and commit it |
+| See what is missing | Run **ADLC: Check Environment**. Each problem says what to do |
+| Start and stop the services | **ADLC: Start Services** and **ADLC: Stop Services**. You agree to the exact commands first |
+| Make runs wait until everything is there | Owners and leads tick **Check the computer before each run** on the page. A workflow can decide it for itself |
+| Work on two runs at once | **ADLC: Make Environment of Its Own** makes a folder with its own ports. The database stays the same one |
+| See CI and what is deployed | The page has the newest runs of the default branch, and for each environment the commit, the time and the stories |
+
+- **The values of variables stay on your computer.** The platform gets only names.
+- **Only you see your computers,** not your leads or administrators.
+- **CI and deployments need two more rights** of the GitHub App: *Actions: read* and *Deployments: read*. Without them, the page
+  says so.
+
+The [extension README](../v2/apps/extension/README.md#environment) has the details.
 
 ## Demo data
 

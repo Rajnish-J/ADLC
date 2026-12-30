@@ -8,6 +8,7 @@ from fastapi import Depends, Path, Request
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from app.environments.check import environment_checked
 from app.harness.assignments import next_assignment, submit
 from app.harness.windows import heartbeat, sign_off
 from app.runs.evidence import Content, Evidence, add_evidence, save_changes
@@ -184,6 +185,16 @@ async def result(run_id: UUID, assignment_id: UUID, body: ResultBody, caller: Wh
         # As it came: what is null in it was looked for and not found.
         given["checks"] = body.checks.model_dump(mode="json", by_alias=True)
     await submit(service.runner, caller.user_id, str(run_id), str(assignment_id), body.client_id, given)
+
+
+class CheckBody(_Body):
+    client_id: ClientId
+    check_id: UUID
+
+
+@router.post("/runs/{run_id}/environment-check", status_code=204)
+async def environment(run_id: UUID, body: CheckBody, caller: Who, service: Service) -> None:
+    await environment_checked(service.runner, caller.user_id, str(run_id), str(body.check_id), body.client_id)
 
 
 @router.post("/runs/{run_id}/evidence")

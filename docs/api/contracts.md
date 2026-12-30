@@ -20,6 +20,9 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [chat](#chat)
 - [codeContext](#codecontext)
 - [debug](#debug)
+- [delivery](#delivery)
+- [environmentReports](#environmentreports)
+- [environments](#environments)
 - [errors](#errors)
 - [events](#events)
 - [evidence](#evidence)
@@ -3722,6 +3725,9 @@ Whether a project uses an agent.
             "maxTokens"
           ],
           "additionalProperties": false
+        },
+        "checkEnvironment": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -4801,6 +4807,9 @@ The body of POST /projects/:key/workflows. The name and description are those of
             "maxTokens"
           ],
           "additionalProperties": false
+        },
+        "checkEnvironment": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -5506,6 +5515,9 @@ The body of PATCH /projects/:key/workflows/:id.
             "maxTokens"
           ],
           "additionalProperties": false
+        },
+        "checkEnvironment": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -6679,6 +6691,9 @@ A workflow as a project sees it: the answer of GET /projects/:key/workflows/:id.
             "maxTokens"
           ],
           "additionalProperties": false
+        },
+        "checkEnvironment": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -12651,6 +12666,18 @@ What the data of a draft must look like before it can be submitted.
                   }
                 },
                 "type": "object"
+              },
+              "checkEnvironment": {
+                "def": {
+                  "type": "optional",
+                  "innerType": {
+                    "def": {
+                      "type": "boolean"
+                    },
+                    "type": "boolean"
+                  }
+                },
+                "type": "optional"
               }
             },
             "catchall": {
@@ -20341,12 +20368,6 @@ Type: `"vitest" | "jest" | "playwright" | "pytest" | "junit"`
 
 </details>
 
-### staysInFolder()
-
-Whether a path stays below the folder of the project, on every system.
-
-A helper function. See the source for its signature.
-
 ### TEST_COMMANDS_MAX
 
 ```json
@@ -24379,6 +24400,3445 @@ The answer of GET /projects/:key/debug/sessions/:id/evidence/:number: one piece 
 
 </details>
 
+### staysInFolder()
+
+A helper function. See the source for its signature.
+
+## delivery
+
+Source: [`delivery.ts`](../../v2/packages/contracts/src/delivery.ts)
+
+### DELIVERY_PROBLEMS
+
+Why the platform cannot say something. An empty answer is none of these.
+
+Values: `missing_rights`, `not_found`, `token_rejected`, `rate_limited`, `unreachable`, `not_configured`
+
+### DeliveryProblemSchema
+
+Type: `"missing_rights" | "not_found" | "token_rejected" | "rate_limited" | "unreachable" | "not_configured"`
+
+<details>
+<summary>JSON Schema of DeliveryProblemSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "missing_rights",
+    "not_found",
+    "token_rejected",
+    "rate_limited",
+    "unreachable",
+    "not_configured"
+  ]
+}
+```
+
+</details>
+
+### CI_STATES
+
+`waiting`: a person has to approve it at GitHub.
+
+Values: `running`, `waiting`, `passed`, `failed`, `cancelled`, `skipped`
+
+### CiStateSchema
+
+Type: `"running" | "waiting" | "passed" | "failed" | "cancelled" | "skipped"`
+
+<details>
+<summary>JSON Schema of CiStateSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "running",
+    "waiting",
+    "passed",
+    "failed",
+    "cancelled",
+    "skipped"
+  ]
+}
+```
+
+</details>
+
+### CiRunIdSchema
+
+Of a run at GitHub.
+
+Type: `integer`
+
+<details>
+<summary>JSON Schema of CiRunIdSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "integer",
+  "exclusiveMinimum": 0,
+  "maximum": 9007199254740991
+}
+```
+
+</details>
+
+### CiRunSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `workflow` | `string` | yes |  |
+| `title` | `string` | yes | What the commit or the pull request is called. |
+| `branch` | `string \| null` | yes |  |
+| `sha` | `string` | yes |  |
+| `state` | `"running" \| "waiting" \| "passed" \| "failed" \| "cancelled" \| "skipped"` | yes |  |
+| `url` | `string (uri)` | yes |  |
+| `startedAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+| `by` | `string \| null` | yes | The GitHub account that caused it. |
+| `run` | `object \| null` | yes | The run of the platform that made the commit. Null for a commit that is not from one. |
+
+<details>
+<summary>JSON Schema of CiRunSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "workflow": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "running",
+        "waiting",
+        "passed",
+        "failed",
+        "cancelled",
+        "skipped"
+      ]
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "run": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "workflowName": {
+              "type": "string"
+            },
+            "canDebug": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "workflowName",
+            "canDebug"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "workflow",
+    "title",
+    "branch",
+    "sha",
+    "state",
+    "url",
+    "startedAt",
+    "updatedAt",
+    "by",
+    "run"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CiSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `problem` | `"missing_rights" \| "not_found" \| "token_rejected" \| "rate_limited" \| "unreachable" \| "not_configured" \| null` | yes |  |
+| `state` | `"running" \| "waiting" \| "passed" \| "failed" \| "cancelled" \| "skipped" \| null` | yes | Of the default branch, from the newest run of each of its workflows. Null when none ran, or with a problem. |
+| `runs` | `object[]` | yes | The newest run of each workflow on the default branch. |
+| `failures` | `object[]` | yes | The newest failed runs of the other branches. |
+
+<details>
+<summary>JSON Schema of CiSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "problem": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "missing_rights",
+            "not_found",
+            "token_rejected",
+            "rate_limited",
+            "unreachable",
+            "not_configured"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "state": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "running",
+            "waiting",
+            "passed",
+            "failed",
+            "cancelled",
+            "skipped"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40,64}$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "waiting",
+              "passed",
+              "failed",
+              "cancelled",
+              "skipped"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "workflowName": {
+                    "type": "string"
+                  },
+                  "canDebug": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "workflowName",
+                  "canDebug"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "workflow",
+          "title",
+          "branch",
+          "sha",
+          "state",
+          "url",
+          "startedAt",
+          "updatedAt",
+          "by",
+          "run"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40,64}$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "waiting",
+              "passed",
+              "failed",
+              "cancelled",
+              "skipped"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "workflowName": {
+                    "type": "string"
+                  },
+                  "canDebug": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "workflowName",
+                  "canDebug"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "workflow",
+          "title",
+          "branch",
+          "sha",
+          "state",
+          "url",
+          "startedAt",
+          "updatedAt",
+          "by",
+          "run"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "problem",
+    "state",
+    "runs",
+    "failures"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DEPLOYMENT_STATES
+
+`inactive`: something else took its place, or it was taken down.
+
+Values: `active`, `running`, `failed`, `inactive`
+
+### DeploymentStateSchema
+
+Type: `"active" | "running" | "failed" | "inactive"`
+
+<details>
+<summary>JSON Schema of DeploymentStateSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "active",
+    "running",
+    "failed",
+    "inactive"
+  ]
+}
+```
+
+</details>
+
+### DeploymentSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `state` | `"active" \| "running" \| "failed" \| "inactive"` | yes |  |
+| `sha` | `string` | yes |  |
+| `ref` | `string` | yes | The branch or tag, as whoever deployed it named it. |
+| `since` | `string (date-time)` | yes | When it got this state. |
+| `by` | `string \| null` | yes | The GitHub account that deployed it. |
+| `url` | `string (uri) \| null` | yes | Where it runs, or its log. |
+
+<details>
+<summary>JSON Schema of DeploymentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "state": {
+      "type": "string",
+      "enum": [
+        "active",
+        "running",
+        "failed",
+        "inactive"
+      ]
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
+    "ref": {
+      "type": "string"
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "url": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "state",
+    "sha",
+    "ref",
+    "since",
+    "by",
+    "url"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DeployedStorySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `key` | `string` | yes |  |
+| `number` | `integer` | yes |  |
+| `title` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of DeployedStorySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "key",
+    "number",
+    "title"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DeployedEnvironmentSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `current` | `object \| null` | yes | What is deployed. Null when nothing is. |
+| `latest` | `object \| null` | yes | The newest attempt, when it is not what is deployed: it still runs, or it failed. |
+| `stories` | `object[] \| null` | yes | Stories whose runs made one of the last commits in it. Null when the commits could not be read. |
+
+<details>
+<summary>JSON Schema of DeployedEnvironmentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "current": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "active",
+                "running",
+                "failed",
+                "inactive"
+              ]
+            },
+            "sha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40,64}$"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "since": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "sha",
+            "ref",
+            "since",
+            "by",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "latest": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "active",
+                "running",
+                "failed",
+                "inactive"
+              ]
+            },
+            "sha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40,64}$"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "since": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "sha",
+            "ref",
+            "since",
+            "by",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stories": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "number",
+              "title"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "current",
+    "latest",
+    "stories"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DeliverySchema
+
+The answer of GET /projects/:key/delivery.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repository` | `object \| null` | yes | Null when the project has none. Everything else is empty then. |
+| `checkedAt` | `string (date-time)` | yes | When GitHub was asked. |
+| `ci` | `object` | yes |  |
+| `deployments` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of DeliverySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "repository": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "defaultBranch": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "connection": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "app_installation",
+                    "pat"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "owner",
+            "name",
+            "defaultBranch",
+            "connection"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "ci": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "missing_rights",
+                "not_found",
+                "token_rejected",
+                "rate_limited",
+                "unreachable",
+                "not_configured"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "running",
+                "waiting",
+                "passed",
+                "failed",
+                "cancelled",
+                "skipped"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "workflow": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sha": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40,64}$"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "passed",
+                  "failed",
+                  "cancelled",
+                  "skipped"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "startedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "run": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "workflowName": {
+                        "type": "string"
+                      },
+                      "canDebug": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "workflowName",
+                      "canDebug"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "workflow",
+              "title",
+              "branch",
+              "sha",
+              "state",
+              "url",
+              "startedAt",
+              "updatedAt",
+              "by",
+              "run"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "workflow": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sha": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40,64}$"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "passed",
+                  "failed",
+                  "cancelled",
+                  "skipped"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "startedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "run": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "workflowName": {
+                        "type": "string"
+                      },
+                      "canDebug": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "workflowName",
+                      "canDebug"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "workflow",
+              "title",
+              "branch",
+              "sha",
+              "state",
+              "url",
+              "startedAt",
+              "updatedAt",
+              "by",
+              "run"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "state",
+        "runs",
+        "failures"
+      ],
+      "additionalProperties": false
+    },
+    "deployments": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "missing_rights",
+                "not_found",
+                "token_rejected",
+                "rate_limited",
+                "unreachable",
+                "not_configured"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "environments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "current": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "active",
+                          "running",
+                          "failed",
+                          "inactive"
+                        ]
+                      },
+                      "sha": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40,64}$"
+                      },
+                      "ref": {
+                        "type": "string"
+                      },
+                      "since": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "by": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "url": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "sha",
+                      "ref",
+                      "since",
+                      "by",
+                      "url"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "latest": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "active",
+                          "running",
+                          "failed",
+                          "inactive"
+                        ]
+                      },
+                      "sha": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40,64}$"
+                      },
+                      "ref": {
+                        "type": "string"
+                      },
+                      "since": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "by": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "url": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "sha",
+                      "ref",
+                      "since",
+                      "by",
+                      "url"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "stories": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "number",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "current",
+              "latest",
+              "stories"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "environments"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "repository",
+    "checkedAt",
+    "ci",
+    "deployments"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CiDebugReceiptSchema
+
+The answer of POST /projects/:key/delivery/ci-runs/:id/debug.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sessionId` | `string (uuid)` | yes |  |
+
+<details>
+<summary>JSON Schema of CiDebugReceiptSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sessionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "sessionId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### explainDeliveryProblem()
+
+What is wrong, and what to do about it.
+
+A helper function. See the source for its signature.
+
+## environmentReports
+
+Source: [`environmentReports.ts`](../../v2/packages/contracts/src/environmentReports.ts)
+
+### ReportCheckInputSchema
+
+The body of POST /projects/:key/environment/checks.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `computer` | `object` | yes |  |
+| `folderName` | `string` | yes |  |
+| `items` | `object[]` | yes |  |
+| `run` | `object` | no | The run that waits for it, or that an agent works on, with the window that has that run. |
+
+<details>
+<summary>JSON Schema of ReportCheckInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "computer": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "windows",
+            "macos",
+            "linux",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "platform"
+      ],
+      "additionalProperties": false
+    },
+    "folderName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "items": {
+      "minItems": 1,
+      "maxItems": 300,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "description",
+              "tool",
+              "package",
+              "variable",
+              "port",
+              "service"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "missing",
+              "problem",
+              "note"
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "status",
+          "detail",
+          "fix"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "clientId": {
+          "type": "string",
+          "pattern": "^[\\w-]{8,64}$"
+        }
+      },
+      "required": [
+        "id",
+        "clientId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "computer",
+    "folderName",
+    "items"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ReportEnvironmentInputSchema
+
+The body of PUT /projects/:key/environment/running/:id. The id is made on the computer.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `computer` | `object` | yes |  |
+| `runId` | `string (uuid) \| null` | yes |  |
+| `folderName` | `string` | yes |  |
+| `isOwn` | `boolean` | yes |  |
+| `status` | `"starting" \| "running" \| "failed" \| "stopped"` | yes |  |
+| `services` | `object[]` | yes |  |
+| `sharesDatabase` | `boolean` | yes |  |
+| `startedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of ReportEnvironmentInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "computer": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "windows",
+            "macos",
+            "linux",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "platform"
+      ],
+      "additionalProperties": false
+    },
+    "runId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "folderName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "isOwn": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "starting",
+        "running",
+        "failed",
+        "stopped"
+      ]
+    },
+    "services": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "running",
+              "failed",
+              "stopped"
+            ]
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "port"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "sharesDatabase": {
+      "type": "boolean"
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "computer",
+    "runId",
+    "folderName",
+    "isOwn",
+    "status",
+    "services",
+    "sharesDatabase",
+    "startedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### StillRunningInputSchema
+
+The body of PUT /me/computers/running: every environment that still runs on the computer. The others that the platform knows from there are gone, for example after a crash.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `computer` | `object` | yes |  |
+| `ids` | `(string (uuid))[]` | yes |  |
+
+<details>
+<summary>JSON Schema of StillRunningInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "computer": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "windows",
+            "macos",
+            "linux",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "platform"
+      ],
+      "additionalProperties": false
+    },
+    "ids": {
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    }
+  },
+  "required": [
+    "computer",
+    "ids"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MyComputersSchema
+
+The answer of GET /projects/:key/environment/computers: only those of the person who asks.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `computers` | `object[]` | yes |  |
+| `environments` | `object[]` | yes | The newest first: all that run, and those that stopped in the last days. |
+
+<details>
+<summary>JSON Schema of MyComputersSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "computers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "windows",
+              "macos",
+              "linux",
+              "other"
+            ]
+          },
+          "isOnline": {
+            "type": "boolean"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "lastCheck": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "computerId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "runId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "folderName": {
+                    "type": "string"
+                  },
+                  "passed": {
+                    "type": "boolean"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "description",
+                            "tool",
+                            "package",
+                            "variable",
+                            "port",
+                            "service"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "missing",
+                            "problem",
+                            "note"
+                          ]
+                        },
+                        "detail": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "fix": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "status",
+                        "detail",
+                        "fix"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "checkedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "computerId",
+                  "runId",
+                  "folderName",
+                  "passed",
+                  "items",
+                  "checkedAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "platform",
+          "isOnline",
+          "lastSeenAt",
+          "lastCheck"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "environments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "computerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folderName": {
+            "type": "string"
+          },
+          "isOwn": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "running",
+              "failed",
+              "stopped"
+            ]
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "starting",
+                    "running",
+                    "failed",
+                    "stopped"
+                  ]
+                },
+                "port": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 65535
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "status",
+                "port"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "sharesDatabase": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "stoppedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "computerId",
+          "runId",
+          "folderName",
+          "isOwn",
+          "status",
+          "services",
+          "sharesDatabase",
+          "startedAt",
+          "stoppedAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "computers",
+    "environments"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DESCRIPTION_STATUSES
+
+`no_repository`: none is linked. `not_loaded`: its files are not here yet. `missing`: it has no description. `invalid`: the description has mistakes.
+
+Values: `no_repository`, `not_loaded`, `missing`, `invalid`, `found`
+
+### ProjectEnvironmentSchema
+
+The answer of GET /projects/:key/environment/description, from the default branch.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `status` | `"no_repository" \| "not_loaded" \| "missing" \| "invalid" \| "found"` | yes |  |
+| `branch` | `string \| null` | yes |  |
+| `url` | `string \| null` | yes | On GitHub. |
+| `description` | `{ version: 1 } \| null` | yes |  |
+| `problems` | `object[]` | yes |  |
+| `proposal` | `string \| null` | yes | A description made from the files of the project, when it has none. |
+
+<details>
+<summary>JSON Schema of ProjectEnvironmentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "no_repository",
+        "not_loaded",
+        "missing",
+        "invalid",
+        "found"
+      ]
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number",
+              "const": 1
+            },
+            "tools": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "packages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "manager": {
+                    "type": "string"
+                  },
+                  "folder": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "manager",
+                  "folder"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "envFiles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "variables": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "help": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "database": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "required",
+                  "help",
+                  "database"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "env": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "services": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "compose": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "file": {
+                            "type": "string"
+                          },
+                          "service": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "file",
+                          "service"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "folder": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "health": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "after": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "env": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "command",
+                  "compose",
+                  "folder",
+                  "port",
+                  "health",
+                  "after",
+                  "env"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "commands": {
+              "type": "object",
+              "properties": {
+                "setup": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "seed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "cleanup": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "setup",
+                "seed",
+                "cleanup"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "version",
+            "tools",
+            "packages",
+            "envFiles",
+            "variables",
+            "env",
+            "services",
+            "commands"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "proposal": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "status",
+    "branch",
+    "url",
+    "description",
+    "problems",
+    "proposal"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## environments
+
+Source: [`environments.ts`](../../v2/packages/contracts/src/environments.ts)
+
+### ENVIRONMENT_DRIVERS
+
+How a service may be started. Containers also need the setting of the computer and a yes of the person.
+
+Values: `process`, `container`
+
+### EnvironmentDriverSchema
+
+Type: `"process" | "container"`
+
+<details>
+<summary>JSON Schema of EnvironmentDriverSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "process",
+    "container"
+  ]
+}
+```
+
+</details>
+
+### EnvironmentSettingsSchema
+
+The setting `environment` of a project.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `checkBeforeRun` | `boolean` | yes | Runs wait at their start until the check of the environment passes. |
+| `drivers` | `("process" \| "container")[]` | yes |  |
+
+<details>
+<summary>JSON Schema of EnvironmentSettingsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "checkBeforeRun": {
+      "default": false,
+      "type": "boolean"
+    },
+    "drivers": {
+      "default": [
+        "process"
+      ],
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "process",
+          "container"
+        ]
+      }
+    }
+  },
+  "required": [
+    "checkBeforeRun",
+    "drivers"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### environmentSettingsOf()
+
+What the settings of a project say about environments. Without a setting, or with one that cannot be read, the safe one.
+
+A helper function. See the source for its signature.
+
+### EnvironmentDescriptionSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `version` | `1` | yes |  |
+| `tools` | `object[]` | yes |  |
+| `packages` | `object[]` | yes |  |
+| `envFiles` | `string[]` | yes |  |
+| `variables` | `object[]` | yes | Names only. |
+| `env` | `record<string, string>` | yes | Text that is not secret, with placeholders for ports. |
+| `services` | `object[]` | yes |  |
+| `commands` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of EnvironmentDescriptionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "manager": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "manager",
+          "folder"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "envFiles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "help": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "database": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "required",
+          "help",
+          "database"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "env": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "command": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "compose": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "service"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folder": {
+            "type": "string"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "health": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "env": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "command",
+          "compose",
+          "folder",
+          "port",
+          "health",
+          "after",
+          "env"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "commands": {
+      "type": "object",
+      "properties": {
+        "setup": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "seed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "cleanup": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "setup",
+        "seed",
+        "cleanup"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version",
+    "tools",
+    "packages",
+    "envFiles",
+    "variables",
+    "env",
+    "services",
+    "commands"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### COMPUTER_PLATFORMS
+
+Values: `windows`, `macos`, `linux`, `other`
+
+### ComputerPlatformSchema
+
+Type: `"windows" | "macos" | "linux" | "other"`
+
+<details>
+<summary>JSON Schema of ComputerPlatformSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "windows",
+    "macos",
+    "linux",
+    "other"
+  ]
+}
+```
+
+</details>
+
+### ThisComputerSchema
+
+What VS Code says about the computer it runs on.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `key` | `string (uuid)` | yes | Made up on the computer when ADLC is used there for the first time. It says nothing about the computer. |
+| `name` | `string` | yes | Shown only to the person whose computer it is. |
+| `platform` | `"windows" \| "macos" \| "linux" \| "other"` | yes |  |
+
+<details>
+<summary>JSON Schema of ThisComputerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "windows",
+        "macos",
+        "linux",
+        "other"
+      ]
+    }
+  },
+  "required": [
+    "key",
+    "name",
+    "platform"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### COMPUTER_OFFLINE_SECONDS
+
+A computer is shown as offline after this many seconds without a word from it.
+
+```json
+90
+```
+
+### ComputerSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `name` | `string` | yes |  |
+| `platform` | `"windows" \| "macos" \| "linux" \| "other"` | yes |  |
+| `isOnline` | `boolean` | yes |  |
+| `lastSeenAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of ComputerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "windows",
+        "macos",
+        "linux",
+        "other"
+      ]
+    },
+    "isOnline": {
+      "type": "boolean"
+    },
+    "lastSeenAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "platform",
+    "isOnline",
+    "lastSeenAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CHECK_ITEM_KINDS
+
+Values: `description`, `tool`, `package`, `variable`, `port`, `service`
+
+### CheckItemKindSchema
+
+Type: `"description" | "tool" | "package" | "variable" | "port" | "service"`
+
+<details>
+<summary>JSON Schema of CheckItemKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "description",
+    "tool",
+    "package",
+    "variable",
+    "port",
+    "service"
+  ]
+}
+```
+
+</details>
+
+### CHECK_ITEM_STATUSES
+
+`note`: worth knowing, but it does not stop a run, for example an optional variable that is not set.
+
+Values: `ok`, `missing`, `problem`, `note`
+
+### CheckItemStatusSchema
+
+Type: `"ok" | "missing" | "problem" | "note"`
+
+<details>
+<summary>JSON Schema of CheckItemStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "ok",
+    "missing",
+    "problem",
+    "note"
+  ]
+}
+```
+
+</details>
+
+### CheckItemSchema
+
+One line of a check.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"description" \| "tool" \| "package" \| "variable" \| "port" \| "service"` | yes |  |
+| `name` | `string` | yes | Of the tool, the variable or the service. |
+| `status` | `"ok" \| "missing" \| "problem" \| "note"` | yes |  |
+| `detail` | `string \| null` | yes | What was found, for example "24.1.0, wanted: >=22.13". Never the value of a variable. |
+| `fix` | `string \| null` | yes | What to do next. |
+
+<details>
+<summary>JSON Schema of CheckItemSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "description",
+        "tool",
+        "package",
+        "variable",
+        "port",
+        "service"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "missing",
+        "problem",
+        "note"
+      ]
+    },
+    "detail": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fix": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "kind",
+    "name",
+    "status",
+    "detail",
+    "fix"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### checkPasses()
+
+Whether a run can start: nothing is missing and nothing is wrong.
+
+A helper function. See the source for its signature.
+
+### CHECK_ITEMS_MAX
+
+```json
+300
+```
+
+### FolderNameSchema
+
+The name of a folder, without where it is.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of FolderNameSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 200
+}
+```
+
+</details>
+
+### EnvironmentCheckSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `computerId` | `string (uuid)` | yes |  |
+| `runId` | `string (uuid) \| null` | yes | The run that waited for it. Null when a person or an agent asked. |
+| `folderName` | `string` | yes |  |
+| `passed` | `boolean` | yes |  |
+| `items` | `object[]` | yes |  |
+| `checkedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of EnvironmentCheckSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "computerId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "runId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "folderName": {
+      "type": "string"
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "description",
+              "tool",
+              "package",
+              "variable",
+              "port",
+              "service"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "missing",
+              "problem",
+              "note"
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "status",
+          "detail",
+          "fix"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "computerId",
+    "runId",
+    "folderName",
+    "passed",
+    "items",
+    "checkedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ENVIRONMENT_STATUSES
+
+Values: `starting`, `running`, `failed`, `stopped`
+
+### EnvironmentStatusSchema
+
+Type: `"starting" | "running" | "failed" | "stopped"`
+
+<details>
+<summary>JSON Schema of EnvironmentStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "starting",
+    "running",
+    "failed",
+    "stopped"
+  ]
+}
+```
+
+</details>
+
+### RunningServiceSchema
+
+A service of a running environment.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `status` | `"starting" \| "running" \| "failed" \| "stopped"` | yes |  |
+| `port` | `integer \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of RunningServiceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "starting",
+        "running",
+        "failed",
+        "stopped"
+      ]
+    },
+    "port": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "status",
+    "port"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RunEnvironmentSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `computerId` | `string (uuid)` | yes |  |
+| `runId` | `string (uuid) \| null` | yes | Null when a person started it without a run. |
+| `folderName` | `string` | yes |  |
+| `isOwn` | `boolean` | yes | It has a worktree and ports of its own. |
+| `status` | `"starting" \| "running" \| "failed" \| "stopped"` | yes |  |
+| `services` | `object[]` | yes |  |
+| `sharesDatabase` | `boolean` | yes | Another environment on the computer uses the same database. Found out there, and only the answer is sent. |
+| `startedAt` | `string (date-time)` | yes |  |
+| `stoppedAt` | `string (date-time) \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of RunEnvironmentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "computerId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "runId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "folderName": {
+      "type": "string"
+    },
+    "isOwn": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "starting",
+        "running",
+        "failed",
+        "stopped"
+      ]
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "running",
+              "failed",
+              "stopped"
+            ]
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "port"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "sharesDatabase": {
+      "type": "boolean"
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "stoppedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "computerId",
+    "runId",
+    "folderName",
+    "isOwn",
+    "status",
+    "services",
+    "sharesDatabase",
+    "startedAt",
+    "stoppedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## errors
 
 Source: [`errors.ts`](../../v2/packages/contracts/src/errors.ts)
@@ -24807,7 +28267,7 @@ The repository of a project was linked or unlinked, or a sync of it or a job of 
 | --- | --- | --- | --- |
 | `type` | `"repo.changed"` | yes |  |
 | `projectKey` | `string` | yes |  |
-| `action` | `string` | yes | What happened: linked, unlinked, synced, sync_failed, code_indexed or code_index_failed. |
+| `action` | `string` | yes | What happened: linked, unlinked, synced, sync_failed, code_indexed, code_index_failed, or for CI and deployments, delivery_changed. |
 | `actorId` | `string (uuid) \| null` | yes | Null when the platform did it. |
 
 <details>
@@ -24988,11 +28448,67 @@ A benchmark or one of its tries changed. Clients of people who may not see bench
 
 </details>
 
+### EnvironmentChangedEventSchema
+
+Something about the environments of the caller changed: a check, or what runs on a computer. Only the person whose computer it is gets this.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `"environment.changed"` | yes |  |
+| `projectKey` | `string` | yes |  |
+| `action` | `string` | yes | What happened: checked, starting, running, failed or stopped. |
+| `actorId` | `string (uuid) \| null` | yes | Null when the platform did it. |
+
+<details>
+<summary>JSON Schema of EnvironmentChangedEventSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "environment.changed"
+    },
+    "projectKey": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+    },
+    "action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actorId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "projectKey",
+    "action",
+    "actorId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### PlatformEventSchema
 
 Everything the stream sends. The tasks that add endpoints add their events here.
 
-Type: `{ type: "ready" } | { type: "project.changed" } | { type: "story.changed" } | { type: "memory.changed" } | { type: "run.changed" } | { type: "step.changed" } | { type: "repo.changed" } | { type: "debug.changed" } | { type: "benchmark.changed" }`
+Type: `{ type: "ready" } | { type: "project.changed" } | { type: "story.changed" } | { type: "memory.changed" } | { type: "run.changed" } | { type: "step.changed" } | { type: "repo.changed" } | { type: "debug.changed" } | { type: "benchmark.changed" } | { type: "environment.changed" }`
 
 <details>
 <summary>JSON Schema of PlatformEventSchema</summary>
@@ -25357,6 +28873,42 @@ Type: `{ type: "ready" } | { type: "project.changed" } | { type: "story.changed"
         "type",
         "projectKey",
         "benchmarkId",
+        "action",
+        "actorId"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "environment.changed"
+        },
+        "projectKey": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actorId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "projectKey",
         "action",
         "actorId"
       ],
@@ -35319,7 +38871,7 @@ The answer of GET /me and PATCH /me.
 | --- | --- | --- | --- |
 | `user` | `object` | yes |  |
 | `organization` | `object` | yes |  |
-| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
+| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "environment.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
 | `preferences` | `record<string, any>` | yes | Whatever the clients saved for this person. |
 
 <details>
@@ -35427,6 +38979,7 @@ The answer of GET /me and PATCH /me.
           "work.report",
           "debug.run",
           "debug.configure",
+          "environment.configure",
           "context.manage",
           "memory.write",
           "memory.curate",
@@ -41250,6 +44803,9 @@ A try whose run waits for the window that asked for it.
                 "maxTokens"
               ],
               "additionalProperties": false
+            },
+            "checkEnvironment": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -41473,6 +45029,10 @@ A try whose run waits for the window that asked for it.
             "string",
             "null"
           ]
+        },
+        "environmentCheck": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [
@@ -41504,7 +45064,8 @@ A try whose run waits for the window that asked for it.
         "updatedAt",
         "parentRunId",
         "fromStepId",
-        "retryInstruction"
+        "retryInstruction",
+        "environmentCheck"
       ],
       "additionalProperties": false
     }
@@ -41723,6 +45284,13 @@ Every permission, and what each role may do. The only place that says so.
     "developer": "no",
     "viewer": "no"
   },
+  "environment.configure": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
   "context.manage": {
     "org_admin": "yes",
     "owner": "yes",
@@ -41819,7 +45387,7 @@ Every permission, and what each role may do. The only place that says so.
 
 ### PERMISSIONS
 
-Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
+Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `environment.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
 
 ### actorFor()
 
@@ -42274,6 +45842,10 @@ A run, as the list and the comparison show it.
             "string",
             "null"
           ]
+        },
+        "environmentCheck": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [
@@ -42302,7 +45874,8 @@ A run, as the list and the comparison show it.
         "updatedAt",
         "parentRunId",
         "fromStepId",
-        "retryInstruction"
+        "retryInstruction",
+        "environmentCheck"
       ],
       "additionalProperties": false
     },
@@ -42657,6 +46230,10 @@ The answer of GET /projects/:key/recordings.
                   "string",
                   "null"
                 ]
+              },
+              "environmentCheck": {
+                "default": false,
+                "type": "boolean"
               }
             },
             "required": [
@@ -42685,7 +46262,8 @@ The answer of GET /projects/:key/recordings.
               "updatedAt",
               "parentRunId",
               "fromStepId",
-              "retryInstruction"
+              "retryInstruction",
+              "environmentCheck"
             ],
             "additionalProperties": false
           },
@@ -43619,6 +47197,10 @@ The answer of GET /projects/:key/runs/:id/recording/about: everything but the ev
             "string",
             "null"
           ]
+        },
+        "environmentCheck": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [
@@ -43647,7 +47229,8 @@ The answer of GET /projects/:key/runs/:id/recording/about: everything but the ev
         "updatedAt",
         "parentRunId",
         "fromStepId",
-        "retryInstruction"
+        "retryInstruction",
+        "environmentCheck"
       ],
       "additionalProperties": false
     },
@@ -44413,7 +47996,8 @@ The answer of GET /projects/:key/runs/:id/recording.
               "context.given",
               "context.missing",
               "files.saved",
-              "step.taken_over"
+              "step.taken_over",
+              "environment.checked"
             ]
           },
           "stepId": {
@@ -44834,6 +48418,10 @@ The answer of GET /projects/:key/runs/:id/recording/export: a file for people an
             "string",
             "null"
           ]
+        },
+        "environmentCheck": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [
@@ -44862,7 +48450,8 @@ The answer of GET /projects/:key/runs/:id/recording/export: a file for people an
         "updatedAt",
         "parentRunId",
         "fromStepId",
-        "retryInstruction"
+        "retryInstruction",
+        "environmentCheck"
       ],
       "additionalProperties": false
     },
@@ -44953,7 +48542,8 @@ The answer of GET /projects/:key/runs/:id/recording/export: a file for people an
               "context.given",
               "context.missing",
               "files.saved",
-              "step.taken_over"
+              "step.taken_over",
+              "environment.checked"
             ]
           },
           "stepId": {
@@ -45929,6 +49519,10 @@ The answer of GET /projects/:key/recordings/compare.
                 "string",
                 "null"
               ]
+            },
+            "environmentCheck": {
+              "default": false,
+              "type": "boolean"
             }
           },
           "required": [
@@ -45957,7 +49551,8 @@ The answer of GET /projects/:key/recordings/compare.
             "updatedAt",
             "parentRunId",
             "fromStepId",
-            "retryInstruction"
+            "retryInstruction",
+            "environmentCheck"
           ],
           "additionalProperties": false
         },
@@ -46341,6 +49936,10 @@ The answer of GET /projects/:key/recordings/compare.
                 "string",
                 "null"
               ]
+            },
+            "environmentCheck": {
+              "default": false,
+              "type": "boolean"
             }
           },
           "required": [
@@ -46369,7 +49968,8 @@ The answer of GET /projects/:key/recordings/compare.
             "updatedAt",
             "parentRunId",
             "fromStepId",
-            "retryInstruction"
+            "retryInstruction",
+            "environmentCheck"
           ],
           "additionalProperties": false
         },
@@ -46718,7 +50318,8 @@ The answer of GET /projects/:key/recordings/compare.
                         "context.given",
                         "context.missing",
                         "files.saved",
-                        "step.taken_over"
+                        "step.taken_over",
+                        "environment.checked"
                       ]
                     },
                     "stepId": {
@@ -46838,7 +50439,8 @@ The answer of GET /projects/:key/recordings/compare.
                         "context.given",
                         "context.missing",
                         "files.saved",
-                        "step.taken_over"
+                        "step.taken_over",
+                        "environment.checked"
                       ]
                     },
                     "stepId": {
@@ -49945,11 +53547,11 @@ Source: [`runEvents.ts`](../../v2/packages/contracts/src/runEvents.ts)
 
 ### RUN_EVENT_TYPES
 
-Values: `session.started`, `harness.opened`, `step.started`, `plan.submitted`, `approval.requested`, `approval.decided`, `step.completed`, `agent.started`, `agent.stopped`, `skill.used`, `tool.called`, `tool.failed`, `file.changed`, `memory.read`, `memory.written`, `gate.evaluated`, `turn.stopped`, `nudge`, `usage`, `command.finished`, `test.finished`, `log.captured`, `browser.console`, `browser.request`, `capture.paused`, `capture.resumed`, `evidence.deleted`, `context.given`, `context.missing`, `files.saved`, `step.taken_over`
+Values: `session.started`, `harness.opened`, `step.started`, `plan.submitted`, `approval.requested`, `approval.decided`, `step.completed`, `agent.started`, `agent.stopped`, `skill.used`, `tool.called`, `tool.failed`, `file.changed`, `memory.read`, `memory.written`, `gate.evaluated`, `turn.stopped`, `nudge`, `usage`, `command.finished`, `test.finished`, `log.captured`, `browser.console`, `browser.request`, `capture.paused`, `capture.resumed`, `evidence.deleted`, `context.given`, `context.missing`, `files.saved`, `step.taken_over`, `environment.checked`
 
 ### RunEventTypeSchema
 
-Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" | "approval.requested" | "approval.decided" | "step.completed" | "agent.started" | "agent.stopped" | "skill.used" | "tool.called" | "tool.failed" | "file.changed" | "memory.read" | "memory.written" | "gate.evaluated" | "turn.stopped" | "nudge" | "usage" | "command.finished" | "test.finished" | "log.captured" | "browser.console" | "browser.request" | "capture.paused" | "capture.resumed" | "evidence.deleted" | "context.given" | "context.missing" | "files.saved" | "step.taken_over"`
+Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" | "approval.requested" | "approval.decided" | "step.completed" | "agent.started" | "agent.stopped" | "skill.used" | "tool.called" | "tool.failed" | "file.changed" | "memory.read" | "memory.written" | "gate.evaluated" | "turn.stopped" | "nudge" | "usage" | "command.finished" | "test.finished" | "log.captured" | "browser.console" | "browser.request" | "capture.paused" | "capture.resumed" | "evidence.deleted" | "context.given" | "context.missing" | "files.saved" | "step.taken_over" | "environment.checked"`
 
 <details>
 <summary>JSON Schema of RunEventTypeSchema</summary>
@@ -49989,7 +53591,8 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
     "context.given",
     "context.missing",
     "files.saved",
-    "step.taken_over"
+    "step.taken_over",
+    "environment.checked"
   ]
 }
 ```
@@ -50003,7 +53606,7 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
 | `runId` | `string (uuid)` | yes |  |
 | `seq` | `integer` | yes | The position in the log. Reporting the same number twice has no effect. |
 | `at` | `string (date-time)` | yes |  |
-| `type` | `"session.started" \| "harness.opened" \| "step.started" \| "plan.submitted" \| "approval.requested" \| "approval.decided" \| "step.completed" \| "agent.started" \| "agent.stopped" \| "skill.used" \| "tool.called" \| "tool.failed" \| "file.changed" \| "memory.read" \| "memory.written" \| "gate.evaluated" \| "turn.stopped" \| "nudge" \| "usage" \| "command.finished" \| "test.finished" \| "log.captured" \| "browser.console" \| "browser.request" \| "capture.paused" \| "capture.resumed" \| "evidence.deleted" \| "context.given" \| "context.missing" \| "files.saved" \| "step.taken_over"` | yes |  |
+| `type` | `"session.started" \| "harness.opened" \| "step.started" \| "plan.submitted" \| "approval.requested" \| "approval.decided" \| "step.completed" \| "agent.started" \| "agent.stopped" \| "skill.used" \| "tool.called" \| "tool.failed" \| "file.changed" \| "memory.read" \| "memory.written" \| "gate.evaluated" \| "turn.stopped" \| "nudge" \| "usage" \| "command.finished" \| "test.finished" \| "log.captured" \| "browser.console" \| "browser.request" \| "capture.paused" \| "capture.resumed" \| "evidence.deleted" \| "context.given" \| "context.missing" \| "files.saved" \| "step.taken_over" \| "environment.checked"` | yes |  |
 | `stepId` | `string \| null` | yes |  |
 | `agentName` | `string \| null` | yes |  |
 | `skill` | `string \| null` | yes |  |
@@ -50068,7 +53671,8 @@ Type: `"session.started" | "harness.opened" | "step.started" | "plan.submitted" 
         "context.given",
         "context.missing",
         "files.saved",
-        "step.taken_over"
+        "step.taken_over",
+        "environment.checked"
       ]
     },
     "stepId": {
@@ -50454,6 +54058,7 @@ What a paused run waits for.
 | `parentRunId` | `string (uuid) \| null` | yes | The run it tries again from. Null for any other run, and once that run is deleted. |
 | `fromStepId` | `string \| null` | yes | The step of that run it starts at. The steps before it are taken over. Null for any other run. |
 | `retryInstruction` | `string \| null` | yes | What the person wants to be different this time. |
+| `environmentCheck` | `boolean` | yes | It waits at its start until the environment of the project is ready. |
 
 <details>
 <summary>JSON Schema of RunSchema</summary>
@@ -51184,6 +54789,9 @@ What a paused run waits for.
             "maxTokens"
           ],
           "additionalProperties": false
+        },
+        "checkEnvironment": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -51407,6 +55015,10 @@ What a paused run waits for.
         "string",
         "null"
       ]
+    },
+    "environmentCheck": {
+      "default": false,
+      "type": "boolean"
     }
   },
   "required": [
@@ -51438,7 +55050,8 @@ What a paused run waits for.
     "updatedAt",
     "parentRunId",
     "fromStepId",
-    "retryInstruction"
+    "retryInstruction",
+    "environmentCheck"
   ],
   "additionalProperties": false
 }
@@ -52764,6 +56377,12 @@ Runs a benchmark, or goes on with it. The extension shows first what will run, a
 
 A helper function. See the source for its signature.
 
+### environmentLinkFor()
+
+Checks the environment of the open folder for a project. With an id, it stops that one after a question.
+
+A helper function. See the source for its signature.
+
 ### RunClientIdSchema
 
 The VS Code window a run is for.
@@ -52965,9 +56584,9 @@ The body of POST /projects/:key/runs/:id/approval.
 
 ### WINDOW_FEATURES
 
-What a window needs so that the rules can be checked. `checks`: the extension knows how. `git`: the open folder is in a git repository, which says what changed. No run starts without them.
+What a window needs so that the rules can be checked. `checks`: the extension knows how. `git`: the open folder is in a git repository, which says what changed. No run starts without them. `environment`: the extension can check the environment of the project. Only a run that waits for that check needs it.
 
-Values: `checks`, `git`
+Values: `checks`, `git`, `environment`
 
 ### HarnessWindowInputSchema
 
@@ -52977,6 +56596,7 @@ The body of PUT /harness-windows/:clientId, sent every 15 seconds.
 | --- | --- | --- | --- |
 | `harnesses` | `string[]` | yes |  |
 | `features` | `string[]` | no | Left out by an older version of the extension. |
+| `computer` | `object` | no | The computer of the window, so that its person sees that it is there. Left out by an older version too. |
 
 <details>
 <summary>JSON Schema of HarnessWindowInputSchema</summary>
@@ -53003,6 +56623,36 @@ The body of PUT /harness-windows/:clientId, sent every 15 seconds.
         "maxLength": 100,
         "pattern": "^[a-z0-9][a-z0-9-]*$"
       }
+    },
+    "computer": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "windows",
+            "macos",
+            "linux",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "platform"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -53086,9 +56736,9 @@ The body of POST /projects/:key/runs/:id/next: the harness that asks, in the win
 
 ### TOOL_GROUPS
 
-The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested. `context` finds code. A step gets it with its context package. `recordings` tells what was tried before. A step gets it when there is something to tell.
+The groups of platform tools a coding agent can get. `run` is what it needs to work on a run at all, so every step has it. `debug` runs the tests of the project and explains failures. A step gets it when the project says how it is tested. `context` finds code. A step gets it with its context package. `recordings` tells what was tried before. A step gets it when there is something to tell. `environment` checks what the project needs and starts its services. The extension adds it when the repository describes that.
 
-Values: `run`, `memory`, `debug`, `context`, `recordings`
+Values: `run`, `memory`, `debug`, `context`, `recordings`, `environment`
 
 ### DEFAULT_TOOL_GROUPS
 
@@ -53916,6 +57566,10 @@ Type: `{ status: "assignment" } | { status: "handoff" } | { status: "wait" } | {
             "cancelled",
             "expired"
           ]
+        },
+        "waitsFor": {
+          "type": "string",
+          "const": "environment"
         }
       },
       "required": [
@@ -55154,6 +58808,9 @@ The answer of GET /projects/:key/runs.
                   "maxTokens"
                 ],
                 "additionalProperties": false
+              },
+              "checkEnvironment": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -55377,6 +59034,10 @@ The answer of GET /projects/:key/runs.
               "string",
               "null"
             ]
+          },
+          "environmentCheck": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -55408,7 +59069,8 @@ The answer of GET /projects/:key/runs.
           "updatedAt",
           "parentRunId",
           "fromStepId",
-          "retryInstruction"
+          "retryInstruction",
+          "environmentCheck"
         ],
         "additionalProperties": false
       }
@@ -56219,6 +59881,9 @@ The answer of GET /me/runs.
                       "maxTokens"
                     ],
                     "additionalProperties": false
+                  },
+                  "checkEnvironment": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -56442,6 +60107,10 @@ The answer of GET /me/runs.
                   "string",
                   "null"
                 ]
+              },
+              "environmentCheck": {
+                "default": false,
+                "type": "boolean"
               }
             },
             "required": [
@@ -56473,7 +60142,8 @@ The answer of GET /me/runs.
               "updatedAt",
               "parentRunId",
               "fromStepId",
-              "retryInstruction"
+              "retryInstruction",
+              "environmentCheck"
             ],
             "additionalProperties": false
           },
@@ -56545,6 +60215,7 @@ The answer of GET /projects/:key/runs/:id.
 | `contexts` | `object[]` | yes | The context packages of its steps, as far as they were recorded. |
 | `policyResults` | `object[]` | yes | What each rule said about each step, in order. Empty for a run from before there were rules. |
 | `feedback` | `object` | yes |  |
+| `environmentWait` | `object \| null` | yes | Set while the run waits for its environment. `check` is the latest one, and null before the first and for everyone but the person whose computer it is about. |
 
 <details>
 <summary>JSON Schema of RunDetailSchema</summary>
@@ -57278,6 +60949,9 @@ The answer of GET /projects/:key/runs/:id.
                 "maxTokens"
               ],
               "additionalProperties": false
+            },
+            "checkEnvironment": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -57501,6 +61175,10 @@ The answer of GET /projects/:key/runs/:id.
             "string",
             "null"
           ]
+        },
+        "environmentCheck": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [
@@ -57532,7 +61210,8 @@ The answer of GET /projects/:key/runs/:id.
         "updatedAt",
         "parentRunId",
         "fromStepId",
-        "retryInstruction"
+        "retryInstruction",
+        "environmentCheck"
       ],
       "additionalProperties": false
     },
@@ -57877,7 +61556,8 @@ The answer of GET /projects/:key/runs/:id.
               "context.given",
               "context.missing",
               "files.saved",
-              "step.taken_over"
+              "step.taken_over",
+              "environment.checked"
             ]
           },
           "stepId": {
@@ -58838,6 +62518,143 @@ The answer of GET /projects/:key/runs/:id.
         "mine"
       ],
       "additionalProperties": false
+    },
+    "environmentWait": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "check": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "computerId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "runId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "folderName": {
+                      "type": "string"
+                    },
+                    "passed": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "description",
+                              "tool",
+                              "package",
+                              "variable",
+                              "port",
+                              "service"
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ok",
+                              "missing",
+                              "problem",
+                              "note"
+                            ]
+                          },
+                          "detail": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "fix": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name",
+                          "status",
+                          "detail",
+                          "fix"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "computerId",
+                    "runId",
+                    "folderName",
+                    "passed",
+                    "items",
+                    "checkedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "check"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -58849,7 +62666,8 @@ The answer of GET /projects/:key/runs/:id.
     "changes",
     "contexts",
     "policyResults",
-    "feedback"
+    "feedback",
+    "environmentWait"
   ],
   "additionalProperties": false
 }
@@ -62776,6 +66594,7 @@ Limits that stop a run that loops or hangs.
 | `nodes` | `({ kind: "trigger" } \| { kind: "agent" } \| { kind: "gate" } \| { kind: "approval" } \| { kind: "condition" } \| { kind: "set-variable" } \| { kind: "goto" } \| { kind: "end" })[]` | yes |  |
 | `edges` | `object[]` | yes |  |
 | `budget` | `object` | yes |  |
+| `checkEnvironment` | `boolean` | no | The run waits at its start until the environment of the project is ready. Left out, the project decides. |
 
 <details>
 <summary>JSON Schema of WorkflowSpecSchema</summary>
@@ -63442,6 +67261,9 @@ Limits that stop a run that loops or hangs.
         "maxTokens"
       ],
       "additionalProperties": false
+    },
+    "checkEnvironment": {
+      "type": "boolean"
     }
   },
   "required": [

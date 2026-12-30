@@ -1,10 +1,11 @@
 // A run that goes on in this window, with everything that is there only for it: the doors of its harnesses, their
 // settings and their step files. All of that is gone when the run is.
-import { TOOL_GROUPS, type PendingApproval, type Run, type RunStatus } from '@adlc/contracts'
+import { TOOL_GROUPS, type CheckItem, type PendingApproval, type Run, type RunStatus } from '@adlc/contracts'
 import { HookActivity } from '../mcp/hooks.js'
 import type { Door, LoopbackServer } from '../mcp/server.js'
 import { toolServer } from '../mcp/tools.js'
 import { debugActions, type AgentDeps } from '../debug/agent.js'
+import { environmentActions, EnvironmentGate, type RunEnvironment } from '../environment/agent.js'
 import type { PlatformClient } from '../platform/client.js'
 import { openingPrompt, stepFile } from './brief.js'
 import { StepFiles } from './checkpoints.js'
@@ -48,6 +49,8 @@ export interface RunUi {
   offerContinue(run: ActiveRunInfo, harness: Harness): Promise<boolean>
   /** True when the person wants the harness to work with step files. */
   offerFiles(run: ActiveRunInfo, harness: Harness): Promise<boolean>
+  /** The run waits, because of these problems. True when the person wants to check again. */
+  offerCheck(run: ActiveRunInfo, problems: CheckItem[]): Promise<boolean>
   showEnd(run: ActiveRunInfo, status: RunStatus): void
   /** Null when nothing is recorded any more. */
   showRecording(recording: Recording | null): void
@@ -65,9 +68,12 @@ export interface ActiveRunDeps {
   ui: RunUi
   /** Runs the tests of the project, for the run of this window. */
   runTests: AgentDeps['runTests']
+  environment: RunEnvironment
   version: string
   times?: Partial<SessionTimes>
   recorderTimes?: Partial<RecorderTimes>
+  /** How often a run that waits for its environment looks whether it is ready. */
+  environmentMs?: number
   /** How often the result files are looked at. */
   filePollMs?: number
 }
@@ -118,8 +124,16 @@ export class ActiveRun implements SessionHost {
     private readonly onClosed: () => void,
     isResumed: boolean,
   ) {
-    const { call, clientId, folder, git, times, recorderTimes, runTests } = deps
+    const { call, clientId, folder, git, times, recorderTimes, runTests, environment, environmentMs } = deps
     const { projectKey, runId } = info
+    // Nobody attends a try of a benchmark, so nobody can fix something or agree to a command.
+    const isAttended = run.purpose === 'work'
+    const gate = new EnvironmentGate({
+      environment,
+      ask: isAttended ? (problems) => deps.ui.offerCheck(info, problems) : null,
+      onAgain: () => void this.session.refresh(),
+      ...(environmentMs === undefined ? {} : { everyMs: environmentMs }),
+    })
     this.changes = new ChangeTracker(git, folder, runId)
     this.security = new SecurityChecks(run.projectId)
     this.recorder = new Recorder({
@@ -151,6 +165,8 @@ export class ActiveRun implements SessionHost {
         changed: () => this.changes.paths(),
         record: (event) => this.recorder.add(event),
       }),
+      ...(isAttended ? { environment: environmentActions(environment) } : {}),
+      prepareEnvironment: () => gate.look(),
       treeHash: async () => this.treeHash ?? (await git.stateIn(folder)).treeHash,
       // Also while the recording is paused: the rules hold then too.
       checks: async (harness) => {

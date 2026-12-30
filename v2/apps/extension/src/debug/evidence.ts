@@ -5,7 +5,7 @@ import { PlatformError, type PlatformClient } from '../platform/client.js'
 import { readyToSend } from '../runs/evidence.js'
 import type { CallPlatform } from '../runs/material.js'
 import { allowed, batches, whileAway } from '../runs/sending.js'
-import { cut, type ReportedTest } from './reports.js'
+import { cut, type ReportedTest } from '@adlc/core/reports'
 import type { TestOutcome } from './testRun.js'
 
 /** Of one test run. Each is a line in the history of the run, so a large suite must not bury everything else. */

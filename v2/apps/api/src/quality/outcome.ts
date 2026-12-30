@@ -14,6 +14,9 @@ export const BROKEN_REASONS = [
   '" could not be evaluated.',
 ]
 
+/** How the reason of a run begins that never started, because its environment was not ready. The setup did not get a try. */
+export const NOT_READY = 'The environment is not ready'
+
 const REASON_MAX = 2_000
 
 export interface EndedRun {
@@ -37,6 +40,7 @@ export function outcomeOf(
         ? { status: 'solved', reason: null }
         : { status: 'unsolved', reason: checks.reason }
     case 'failed':
+      if (why?.startsWith(NOT_READY)) return { status: 'skipped', reason: why }
       if (why && BROKEN_REASONS.some((reason) => why.includes(reason))) return { status: 'broken', reason: why }
       return { status: run.isStoppedByRule ? 'stopped_by_rule' : 'unsolved', reason: why }
     case 'cancelled':

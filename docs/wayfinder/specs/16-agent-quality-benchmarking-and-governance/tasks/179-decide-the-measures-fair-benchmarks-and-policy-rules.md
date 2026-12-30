@@ -2,7 +2,7 @@
 issue: 179
 title: "[Quality] Decide the measures, fair benchmarks and policy rules"
 url: https://github.com/Rajnish-J/ADLC/issues/179
-state: open
+state: closed
 labels: [wayfinder:grilling]
 assignees: []
 parent: "#178 [Spec] Agent quality, benchmarking and governance"

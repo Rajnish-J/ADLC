@@ -6,7 +6,7 @@ session with a free lock belongs to a process that died, and the sweeper starts 
 
 import asyncio
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -32,7 +32,7 @@ from app.diagnosis.store import (
 )
 from app.errors import HttpError, conflict, not_found
 from app.runs.checkpoints import Locks
-from app.runs.evidence import lock_for_evidence
+from app.runs.evidence import lock_for_ci, lock_for_evidence
 from app.runs.notify import Change, Notifier
 from app.runs.store import find_run
 
@@ -67,10 +67,17 @@ class Diagnoser:
         self.start(session_id)
         return session_id
 
-    async def report(self, user_id: str, client_id: str, keep_days: int, report: TestReport) -> str | None:
-        """Keeps a test run. When it did not pass, a session about it starts, and this gives its id."""
+    async def report(self, user_id: str, client_id: str | None, keep_days: int, report: TestReport) -> str | None:
+        """Keeps a test run. When it did not pass, a session about it starts, and this gives its id.
+
+        Without a client id it comes from CI, and the gateway has checked who asks for it.
+        """
         async with self.engine.begin() as connection:
-            now: datetime = await lock_for_evidence(connection, user_id, report.run_id, client_id)
+            now = await (
+                lock_for_ci(connection, report.run_id)
+                if client_id is None
+                else lock_for_evidence(connection, user_id, report.run_id, client_id)
+            )
             if not await add_test_run(connection, report, now + timedelta(days=keep_days)):
                 return await session_of_test_run(connection, report.id)
             if report.passed:

@@ -71,6 +71,9 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `code_index_jobs` | None | API | |
 | `context_packages` | None | API | |
 | `context_choices` | None | API | |
+| `computers` | None | API | |
+| `environment_checks` | `environment_checks` | API | #193 |
+| `run_environments` | None | API | |
 
 `db:seed` in the API also writes the built-in agents and the workflow templates.
 

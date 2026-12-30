@@ -1111,6 +1111,102 @@
           "maxTokens": null
         }
       }
+    },
+    {
+      "name": "a run that waits until its environment is ready",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": "off"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        },
+        "checkEnvironment": true
+      },
+      "parsed": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "off",
+              "outputVar": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        },
+        "checkEnvironment": true
+      }
     }
   ],
   "rejected": [
@@ -3117,6 +3213,100 @@
           "timeoutMs": 300000,
           "maxTokens": null
         }
+      }
+    },
+    {
+      "name": "a check of the environment that is null",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": "off"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        },
+        "checkEnvironment": null
+      }
+    },
+    {
+      "name": "a check of the environment that is text",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "work",
+            "kind": "agent",
+            "label": "Work",
+            "data": {
+              "agentSlug": "implementer",
+              "context": "off"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "work"
+          },
+          {
+            "source": "work",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        },
+        "checkEnvironment": "yes"
       }
     }
   ]

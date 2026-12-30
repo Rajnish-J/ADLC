@@ -1,5 +1,6 @@
 // Tells the platform that this window is open and which harnesses it has, so that runs can start here. A window that
 // is not heard from for a while counts as closed.
+import type { ThisComputer } from '@adlc/contracts'
 import type { PlatformClient } from '../platform/client.js'
 import type { CallPlatform } from './material.js'
 
@@ -20,6 +21,8 @@ export class HarnessWindow {
     private readonly harnesses: () => string[],
     /** What the window can do, of WINDOW_FEATURES. */
     private readonly features: () => Promise<string[]>,
+    /** The computer it is on, for its person. */
+    private readonly computer?: () => ThisComputer,
     private readonly beatMs = BEAT_MS,
   ) {}
 
@@ -51,7 +54,7 @@ export class HarnessWindow {
     const harnesses = this.harnesses()
     if (harnesses.length === 0) return this.signOff()
     const features = await this.features()
-    await this.call((client) => client.windowOpen(this.id, harnesses, features))
+    await this.call((client) => client.windowOpen(this.id, harnesses, features, this.computer?.()))
     this.isOnline = true
   }
 

@@ -82,6 +82,8 @@ export interface ManagerDeps extends Omit<ActiveRunDeps, 'clientId' | 'ui' | 'fo
   isFocused: () => boolean
   state: () => ConnectionState
   memento: { get(key: string): unknown; update(key: string, value: unknown): PromiseLike<void> }
+  /** Called when this window begins to work on a run, or goes on with one after a restart. */
+  onRunStarted?: (run: ActiveRunInfo) => void
   /** Called when a run is over and this window is done with it. */
   onRunEnded?: () => void
 }
@@ -442,6 +444,7 @@ export class RunManager {
       isResumed,
     )
     this.active = active
+    this.deps.onRunStarted?.(info)
     if (!isResumed) await this.cleanFolders(info.runId, place)
     await active.start()
   }

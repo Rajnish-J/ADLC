@@ -27,6 +27,9 @@ export const TOOLS = {
   findCode: 'adlc_find_code',
   getDependencies: 'adlc_get_dependencies',
   runHistory: 'adlc_get_run_history',
+  checkEnvironment: 'adlc_check_environment',
+  startServices: 'adlc_start_services',
+  serviceLogs: 'adlc_get_service_logs',
 } as const
 
 /** What the platform takes for a plan or an output. */
@@ -82,8 +85,19 @@ export interface ContextActions {
   getDependencies(path: string, symbol: string | undefined): Promise<string>
 }
 
+/** What the tools for the environment do. Only the person can agree to commands that are new. */
+export interface EnvironmentActions {
+  /** Whether the project says what it needs. Without that, a step does not get these tools. */
+  isDescribed(): Promise<boolean>
+  checkEnvironment(): Promise<string>
+  /** Waits a while until the services answer. */
+  startServices(signal: AbortSignal): Promise<string>
+  getServiceLogs(name: string | undefined): Promise<string>
+}
+
 /** What the tools do. Each answers with a text for the harness. */
-export interface ToolActions extends Omit<DebugActions, 'latestDiagnosis'>, ContextActions {
+export interface ToolActions
+  extends Omit<DebugActions, 'latestDiagnosis'>, ContextActions, Omit<EnvironmentActions, 'isDescribed'> {
   /** Waits a while for a step when there is none. */
   nextStep(signal: AbortSignal): Promise<string>
   submitPlan(assignmentId: string, plan: string): Promise<string>
@@ -302,12 +316,52 @@ const addRecordingTools: AddGroup = (server, actions, answer) => {
   )
 }
 
+const addEnvironmentTools: AddGroup = (server, actions, answer) => {
+  server.registerTool(
+    TOOLS.checkEnvironment,
+    {
+      title: 'Check environment',
+      description:
+        'Tells whether this computer has what the project needs: tools, packages, variables, ports and services, each ' +
+        'with what to do about it. Call it when something fails that has little to do with your code.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    () => answer(actions.checkEnvironment()),
+  )
+  server.registerTool(
+    TOOLS.startServices,
+    {
+      title: 'Start services',
+      description:
+        'Starts the services of the project, such as its server, and waits until they answer. Use it instead of ' +
+        'starting them yourself. The person may have to agree first. It can wait up to a minute: when it says that ' +
+        'they are not ready yet, call it again.',
+      inputSchema: z.object({}),
+    },
+    (_input, { mcpReq }) => answer(actions.startServices(mcpReq.signal)),
+  )
+  server.registerTool(
+    TOOLS.serviceLogs,
+    {
+      title: 'Get service logs',
+      description: 'Shows the last lines that a service wrote, when ADLC started it.',
+      inputSchema: z.object({
+        name: text.max(100).optional().describe('The name of the service, when there are several.'),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ name }) => answer(actions.getServiceLogs(name)),
+  )
+}
+
 const GROUPS: Record<ToolGroup, AddGroup> = {
   run: addRunTools,
   memory: addMemoryTools,
   debug: addDebugTools,
   context: addContextTools,
   recordings: addRecordingTools,
+  environment: addEnvironmentTools,
 }
 
 /** @param explain The text for a harness about something that went wrong. */

@@ -15,6 +15,8 @@ export interface LiveScope {
   benchmark?: 'all' | (string & {}) | undefined
   /** For the repository of a project, or with no project, for every repository. */
   repo?: boolean | undefined
+  /** For the environments of a project: the computers of the person, and what GitHub says about its repository. */
+  environment?: boolean | undefined
 }
 
 /** Several changes at once, such as those of an assistant, load the page only once. */
@@ -26,7 +28,7 @@ const CLOSED = 2
 
 /** Whether the page has to load again. After every (re)connection it does: events missed until then are not repeated. */
 export function concerns(
-  { projectKey, storyNumber, runs, memory, debug, benchmark, repo }: LiveScope,
+  { projectKey, storyNumber, runs, memory, debug, benchmark, repo, environment }: LiveScope,
   event: PlatformEvent,
 ): boolean {
   if (event.type === 'ready') return true
@@ -34,6 +36,10 @@ export function concerns(
     // Stories change often and say nothing about code.
     if (projectKey !== undefined && event.projectKey !== projectKey) return false
     return event.type === 'repo.changed' || event.type === 'project.changed'
+  }
+  if (environment) {
+    if (event.projectKey !== projectKey) return false
+    return ['environment.changed', 'repo.changed', 'project.changed'].includes(event.type)
   }
   if (projectKey === undefined) return ['story.changed', 'project.changed', 'run.changed'].includes(event.type)
   if (event.projectKey !== projectKey) return false

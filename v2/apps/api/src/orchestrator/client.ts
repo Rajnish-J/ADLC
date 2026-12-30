@@ -80,6 +80,11 @@ export class OrchestratorClient {
     await this.send('run', 'POST', userId, path, body)
   }
 
+  /** POST /runs/:id/environment-check: the run goes on when the check passed and it waited for that. */
+  async environmentChecked(userId: string, runId: string, body: object): Promise<void> {
+    await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/environment-check`, body)
+  }
+
   /** POST /runs/:id/evidence. */
   async addEvidence(userId: string, runId: string, body: object): Promise<EvidenceReceipt> {
     const answer = await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/evidence`, body)
@@ -102,8 +107,14 @@ export class OrchestratorClient {
   }
 
   /** POST /runs/:id/test-runs. Returns the id of the session that looks for the cause, when there is one. */
-  async addTestRun(userId: string, runId: string, body: object): Promise<string | null> {
-    const answer = await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/test-runs`, body)
+  /** @param from `ci-test-runs` for a report that comes from CI and not from the window of the run. */
+  async addTestRun(
+    userId: string,
+    runId: string,
+    body: object,
+    from: 'test-runs' | 'ci-test-runs' = 'test-runs',
+  ): Promise<string | null> {
+    const answer = await this.send('run', 'POST', userId, `/runs/${encodeURIComponent(runId)}/${from}`, body)
     const sessionId = RunSchema.shape.id.nullable().safeParse((answer as { sessionId?: unknown } | null)?.sessionId)
     if (!sessionId.success) throw badAnswer()
     return sessionId.data

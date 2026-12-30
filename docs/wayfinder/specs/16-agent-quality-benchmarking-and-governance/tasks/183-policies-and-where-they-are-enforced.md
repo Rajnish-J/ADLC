@@ -2,7 +2,7 @@
 issue: 183
 title: "[Quality] Policies and where they are enforced"
 url: https://github.com/Rajnish-J/ADLC/issues/183
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#178 [Spec] Agent quality, benchmarking and governance"

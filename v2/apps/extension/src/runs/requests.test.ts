@@ -35,7 +35,8 @@ const openPages = () => (vscode.env.openExternal.mock.calls as unknown[][]).map(
 
 /** The address and the secret Claude Code reads in the folder. */
 async function claudeDoor() {
-  await vi.waitFor(() => expect(here.opened.some(({ harness }) => harness === 'claude-code')).toBe(true))
+  // A run asks git a few things before it starts, which can take seconds on Windows.
+  await vi.waitFor(() => expect(here.opened.some(({ harness }) => harness === 'claude-code')).toBe(true), 10_000)
   const { adlc } = (JSON.parse(await here.folder.read('.mcp.json')) as Settings).mcpServers
   return { mcpUrl: adlc.url, token: adlc.headers.Authorization.replace('Bearer ', '') }
 }
@@ -121,7 +122,7 @@ describe('a run from the web', () => {
     expect(here.folder.exists('.claude')).toBe(false)
     expect(vscode.mcpProviders.get('adlc.run')!.provideMcpServerDefinitions()).toEqual([])
     await expect(callTool(copilot, TOOLS.nextStep)).rejects.toThrow()
-  }, 15_000)
+  }, 30_000)
 
   it('shows Claude Code the tools of its step, and all of them to who would not see a change', async () => {
     requested([

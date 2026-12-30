@@ -13,4 +13,7 @@ regexes = [
   '''^sdlc_pat_abc-DEF_123$''',
   '''^(x-access-token:)?ghp_SECRET123456$''',
   '''^adlc_wrong$''',
+  '''^zq8Kw2Lx9Rt4Vb7N$''',
+  '''^sk_live_zq8Kw2Lx9Rt4Vb7Npq3$''',
+  '''^3f0f3c58-6a3c-4e0b-9d5c-0a4d1a6f6f01$''',
 ]

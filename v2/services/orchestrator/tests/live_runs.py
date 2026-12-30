@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from app.db.engine import sqlalchemy_url
 from app.db.tables import (
     agents,
+    environment_checks,
     project_agents,
     projects,
     run_events,
@@ -138,6 +139,18 @@ class Project:
 
     async def add_task(self, story_id: str) -> str:
         return await self._add(story_tasks, story_id=story_id, number=1, title="Form", description="With two fields")
+
+    async def add_check(self, run_id: str, *wrong: str) -> str:
+        """What the gateway stores of a check. `wrong` are the kinds of what it found missing. Gives its id."""
+        items = [{"kind": kind, "name": "X", "status": "missing", "detail": None, "fix": "Add it"} for kind in wrong]
+        async with self.engine.begin() as connection:
+            query = text(
+                "INSERT INTO computers (user_id, key, name, platform) VALUES (:user, gen_random_uuid(), 'pc', 'linux')"
+                " RETURNING id"
+            )
+            computer = (await connection.execute(query, {"user": self.user_id})).scalar_one()
+        about = {"project_id": self.id, "computer_id": str(computer), "folder_name": "shop"}
+        return await self._add(environment_checks, **about, run_id=run_id, passed=not wrong, items=items)
 
     async def add_workflow(self, spec: WorkflowSpec | dict[str, Any]) -> str:
         body = spec if isinstance(spec, dict) else spec.model_dump(mode="json", by_alias=True, exclude_none=False)

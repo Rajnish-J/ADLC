@@ -21,6 +21,9 @@ const actions = () =>
     findCode: vi.fn(async () => 'a place'),
     getDependencies: vi.fn(async () => 'who uses it'),
     runHistory: vi.fn(async () => 'tried before'),
+    checkEnvironment: vi.fn(async () => 'ready'),
+    startServices: vi.fn(async () => 'they run'),
+    getServiceLogs: vi.fn(async () => 'the log'),
   }) satisfies ToolActions
 const explain = (error: unknown) => `Explained: ${(error as Error).message}`
 
@@ -208,6 +211,17 @@ describe('the groups of tools', () => {
     expect(tools.getEvidence).toHaveBeenCalledWith(2, undefined)
     const bad = await rpc(door, 'tools/call', { name: TOOLS.getEvidence, arguments: { number: 0 } })
     expect(bad.error ?? bad.result?.isError).toBeTruthy()
+  })
+
+  it('has the tools for the environment in a step that gets them', async () => {
+    const tools = actions()
+    const door = await server.open({ mcpServer: () => toolServer(tools, '1.0.0', explain, ['run', 'environment']) })
+    doors.push(door)
+    const call = async (name: string, input: Record<string, unknown>) => (await callTool(door, name, input)).text
+    expect(await call(TOOLS.checkEnvironment, {})).toBe('ready')
+    expect(await call(TOOLS.startServices, {})).toBe('they run')
+    expect(await call(TOOLS.serviceLogs, { name: 'api' })).toBe('the log')
+    expect(tools.getServiceLogs).toHaveBeenCalledWith('api')
   })
 
   it('has the tools for code in a step with context', async () => {

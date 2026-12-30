@@ -3,7 +3,16 @@
 import type { HarnessAssignment } from '@adlc/contracts'
 import { TEXT_MAX, type CompletedStep } from '../mcp/tools.js'
 import { pause } from '../platform/liveEvents.js'
-import { diagnosisFile, fileText, historyFile, memoryFile, resultFile, stepFile, type PreparedFile } from './brief.js'
+import {
+  diagnosisFile,
+  environmentFile,
+  fileText,
+  historyFile,
+  memoryFile,
+  resultFile,
+  stepFile,
+  type PreparedFile,
+} from './brief.js'
 import type { WorkFolder } from './folder.js'
 import { ignoreRunsFolder } from './material.js'
 import { StepRefused, type RunSession } from './session.js'
@@ -43,7 +52,7 @@ export class StepFiles {
   constructor(
     private readonly session: Pick<
       RunSession,
-      'runId' | 'next' | 'submitPlan' | 'complete' | 'memoryFor' | 'diagnosisFor' | 'historyFor'
+      'runId' | 'next' | 'submitPlan' | 'complete' | 'memoryFor' | 'diagnosisFor' | 'historyFor' | 'environmentFor'
     >,
     private readonly harness: string,
     private readonly folder: WorkFolder,
@@ -104,7 +113,12 @@ export class StepFiles {
       historyFile(runId, assignment.id),
       'what was tried before on this story and how it ended. Read it before you plan.',
     )
-    return (await Promise.all([memory, history, diagnosis])).filter((file) => file !== null)
+    const environment = this.prepareFile(
+      this.session.environmentFor(assignment),
+      environmentFile(runId, assignment.id),
+      'whether this computer has what the project needs, and what to do about the rest.',
+    )
+    return (await Promise.all([memory, history, diagnosis, environment])).filter((file) => file !== null)
   }
 
   private async prepareFile(asked: Promise<string | null>, path: string, about: string): Promise<PreparedFile | null> {

@@ -73,7 +73,7 @@ export const StepChangedEventSchema = z.object({
 export const RepoChangedEventSchema = z.object({
   type: z.literal('repo.changed'),
   projectKey: z.string().regex(PROJECT_KEY_PATTERN),
-  /** What happened: linked, unlinked, synced, sync_failed, code_indexed or code_index_failed. */
+  /** What happened: linked, unlinked, synced, sync_failed, code_indexed, code_index_failed, or for CI and deployments, delivery_changed. */
   action: z.string().min(1),
   /** Null when the platform did it. */
   actorId: z.uuid().nullable(),
@@ -102,6 +102,19 @@ export const BenchmarkChangedEventSchema = z.object({
   actorId: z.uuid().nullable(),
 })
 
+/**
+ * Something about the environments of the caller changed: a check, or what runs on a computer. Only the person whose
+ * computer it is gets this.
+ */
+export const EnvironmentChangedEventSchema = z.object({
+  type: z.literal('environment.changed'),
+  projectKey: z.string().regex(PROJECT_KEY_PATTERN),
+  /** What happened: checked, starting, running, failed or stopped. */
+  action: z.string().min(1),
+  /** Null when the platform did it. */
+  actorId: z.uuid().nullable(),
+})
+
 /** Everything the stream sends. The tasks that add endpoints add their events here. */
 export const PlatformEventSchema = z.discriminatedUnion('type', [
   ReadyEventSchema,
@@ -113,6 +126,7 @@ export const PlatformEventSchema = z.discriminatedUnion('type', [
   RepoChangedEventSchema,
   DebugChangedEventSchema,
   BenchmarkChangedEventSchema,
+  EnvironmentChangedEventSchema,
 ])
 export type PlatformEvent = z.infer<typeof PlatformEventSchema>
 

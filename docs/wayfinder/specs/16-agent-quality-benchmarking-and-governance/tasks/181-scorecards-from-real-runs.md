@@ -2,7 +2,7 @@
 issue: 181
 title: "[Quality] Scorecards from real runs"
 url: https://github.com/Rajnish-J/ADLC/issues/181
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#178 [Spec] Agent quality, benchmarking and governance"

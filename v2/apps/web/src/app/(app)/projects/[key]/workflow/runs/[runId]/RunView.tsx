@@ -24,6 +24,7 @@ import { stoppedBy, waitingFor } from '../../../quality/governance/governance.ts
 import { compareHref, recordingHref } from '../../../recordings/recordings.ts'
 import { Part } from '../../../stories/[number]/Part.tsx'
 import { ApprovalCard } from './ApprovalCard.tsx'
+import { EnvironmentWait } from './EnvironmentWait.tsx'
 import { Feedback } from './Feedback.tsx'
 import { LongText } from './LongText.tsx'
 import { RulesOfRun } from './RulesOfRun.tsx'
@@ -46,7 +47,18 @@ const LINK = 'underline underline-offset-4 hover:no-underline'
 const nameOf = (step: RunStep) => step.label || step.nodeId
 
 export function RunView({ projectKey, actor, detail, story, members, debugSessions }: RunViewProps) {
-  const { run, steps, events, eventsTruncated, evaluations, changes, contexts, feedback, policyResults } = detail
+  const {
+    run,
+    steps,
+    events,
+    eventsTruncated,
+    evaluations,
+    changes,
+    contexts,
+    feedback,
+    policyResults,
+    environmentWait,
+  } = detail
   const names = new Map(members.map(({ user }) => [user.id, user.displayName]))
   const personOf = (id: string | null) => (id && names.get(id)) || 'someone who is not a member now'
   const pending = run.pendingApproval
@@ -106,6 +118,9 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
           </p>
         )}
       </div>
+      {environmentWait && !isOver && (
+        <EnvironmentWait projectKey={projectKey} actor={actor} run={run} check={environmentWait.check} />
+      )}
       {pending && (
         <ApprovalCard
           key={`${pending.stepId} ${pending.kind}`}

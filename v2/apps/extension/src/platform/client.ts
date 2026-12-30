@@ -19,6 +19,7 @@ import {
   SimilarFailuresSchema,
   type SimilarFailures,
   DebugSessionListSchema,
+  EnvironmentCheckSchema,
   EvidenceDetailSchema,
   EvidenceReceiptSchema,
   MemoryItemSchema,
@@ -59,6 +60,7 @@ import {
   type CreateMemoryInput,
   type DebugSessionDetail,
   type DebugSessionList,
+  type EnvironmentCheck,
   type EvidenceBatch,
   type EvidenceDetail,
   type EvidenceReceipt,
@@ -79,17 +81,21 @@ import {
   type Scorecard,
   type Skill,
   type ReportChangesInput,
+  type ReportCheckInput,
+  type ReportEnvironmentInput,
   type SkillList,
   type StartDebugSessionInput,
   type StartedBenchmarkTry,
   type StartRunInput,
   type StepContextInput,
+  type StillRunningInput,
   type StoryDetails,
   type StoryList,
   type SubmitAssignmentInput,
   type SyncCatalogInput,
   type TestReport,
   type TestReportReceipt,
+  type ThisComputer,
   type WorkflowList,
 } from '@adlc/contracts'
 import { readEvents } from './eventStream.js'
@@ -235,12 +241,28 @@ export class PlatformClient {
   }
 
   /** Says that a window is open, which harnesses it has, and what it can do (WINDOW_FEATURES). */
-  async windowOpen(clientId: string, harnesses: string[], features: string[]): Promise<void> {
-    await this.call('PUT', `/harness-windows/${encodeURIComponent(clientId)}`, { body: { harnesses, features } })
+  async windowOpen(clientId: string, harnesses: string[], features: string[], computer?: ThisComputer): Promise<void> {
+    const body = { harnesses, features, ...(computer ? { computer } : {}) }
+    await this.call('PUT', `/harness-windows/${encodeURIComponent(clientId)}`, { body })
   }
 
   async windowClosed(clientId: string): Promise<void> {
     await this.call('DELETE', `/harness-windows/${encodeURIComponent(clientId)}`)
+  }
+
+  /** Tells what a check of the environment found. A run that waited for it goes on when it passed. */
+  async reportCheck(projectKey: string, input: ReportCheckInput): Promise<EnvironmentCheck> {
+    return this.send('POST', `${projectPath(projectKey)}/environment/checks`, input, EnvironmentCheckSchema)
+  }
+
+  /** Tells how the services of an environment are now. */
+  async reportEnvironment(projectKey: string, id: string, input: ReportEnvironmentInput): Promise<void> {
+    await this.call('PUT', `${projectPath(projectKey)}/environment/running/${encodeURIComponent(id)}`, { body: input })
+  }
+
+  /** Tells which environments still run on this computer. The others from here are gone. */
+  async reportStillRunning(input: StillRunningInput): Promise<void> {
+    await this.call('PUT', '/me/computers/running', { body: input })
   }
 
   /** The stories assigned to the person. */

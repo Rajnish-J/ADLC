@@ -52,8 +52,9 @@ export async function eventRoutes(app: FastifyInstance, options: EventRouteOptio
     }
 
     // The database is asked every time: a session, token, role or membership can end while the stream is open.
-    const unsubscribe = bus.subscribe(({ orgId, projectId, event }) => {
+    const unsubscribe = bus.subscribe(({ orgId, projectId, userId, event }) => {
       if (orgId !== request.me!.organization.id) return
+      if (userId !== undefined && userId !== request.me!.user.id) return
       enqueue(async () => {
         const me = await currentCaller(db, request)
         if (!me) return void end()

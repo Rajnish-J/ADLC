@@ -2,7 +2,7 @@
 issue: 178
 title: "[Spec] Agent quality, benchmarking and governance"
 url: https://github.com/Rajnish-J/ADLC/issues/178
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"

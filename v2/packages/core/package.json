@@ -17,6 +17,14 @@
     "./discovery": {
       "types": "./dist/discovery/index.d.ts",
       "default": "./dist/discovery/index.js"
+    },
+    "./environment": {
+      "types": "./dist/environment/index.d.ts",
+      "default": "./dist/environment/index.js"
+    },
+    "./reports": {
+      "types": "./dist/reports/index.d.ts",
+      "default": "./dist/reports/index.js"
     }
   },
   "files": [
@@ -28,7 +36,8 @@
   },
   "dependencies": {
     "js-yaml": "^5.5.1",
-    "picomatch": "^4.0.7"
+    "picomatch": "^4.0.7",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/picomatch": "^4.0.3"

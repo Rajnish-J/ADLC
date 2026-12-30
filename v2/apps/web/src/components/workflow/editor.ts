@@ -23,6 +23,18 @@ export const nameOf = (node: WorkflowNode) => node.label.trim() || node.id
 export const findNode = (spec: WorkflowSpec, id: string) => spec.nodes.find((node) => node.id === id)
 export const sameSpec = (a: WorkflowSpec, b: WorkflowSpec) => JSON.stringify(a) === JSON.stringify(b)
 
+/** Whether a run waits for the check of the environment. `project`: its settings decide. */
+export type EnvironmentChoice = 'project' | 'always' | 'never'
+
+export const environmentChoiceOf = ({ checkEnvironment }: WorkflowSpec): EnvironmentChoice =>
+  checkEnvironment === undefined ? 'project' : checkEnvironment ? 'always' : 'never'
+
+export function withEnvironmentChoice(spec: WorkflowSpec, choice: EnvironmentChoice): WorkflowSpec {
+  const { checkEnvironment, ...rest } = spec
+  void checkEnvironment
+  return choice === 'project' ? rest : { ...rest, checkEnvironment: choice === 'always' }
+}
+
 /** A trigger that leads to an end. */
 export const blankWorkflow = (): WorkflowSpec => ({
   specVersion: 1,

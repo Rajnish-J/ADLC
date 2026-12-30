@@ -1,8 +1,13 @@
 // Reads what test runners report: Vitest, Jest, Playwright, pytest and any other that writes JUnit XML. What each report
 // says, and where it misleads, is in docs/research/154-test-reports-and-evidence-sources.md.
-import type { TestResult, TestRunner } from '@adlc/contracts'
 import { z } from 'zod'
+import { failureSignature } from '../failure.js'
+import { redactText } from '../redact.js'
 import { parseXml, type XmlElement } from './xml.js'
+
+/** The same names as in @adlc/contracts, which needs this package and so cannot be used here. */
+export type TestResult = 'passed' | 'failed' | 'skipped'
+export type TestRunner = 'vitest' | 'jest' | 'playwright' | 'pytest' | 'junit'
 
 /** One test, as its report has it. */
 export interface ReportedTest {
@@ -351,4 +356,93 @@ export function countsOf(tests: readonly ReportedTest[]): Counts {
   const counts: Counts = { passed: 0, failed: 0, skipped: 0, broken: 0 }
   for (const { name, status } of tests) counts[name === null ? 'broken' : status]++
   return counts
+}
+
+/** One test as it is sent: without secrets, and with what stands for its failure. */
+export interface CleanTest {
+  name: string | null
+  file: string | null
+  line: number | null
+  status: TestResult
+  durationMs: number | null
+  retries: number
+  error?: string
+  stack?: string
+  signature?: string
+}
+
+/** Together they stay below what the platform takes in one request, also in a script that needs three bytes a sign. */
+const FACTS_MAX_CHARS = 250_000
+const TEXTS_MAX_CHARS = 250_000
+/** A name that has a secret in it, or that is not text. */
+export const HIDDEN = '***'
+
+/** Cut first and again after it, because what stands for a secret can be longer than the secret. */
+export const cleanText = (text: string | null, max: number, secrets: readonly string[]) =>
+  cut(redactText(cut(text ?? '', max), secrets) ?? '', max)
+
+const failedFirst = (tests: readonly ReportedTest[]) => {
+  const isTelling = ({ status, retries }: ReportedTest) => status === 'failed' || retries > 0
+  return [...tests.filter(isTelling), ...tests.filter((test) => !isTelling(test))]
+}
+
+/**
+ * The tests without their secrets, those that failed first, and not more than fits into one request.
+ * @param secrets Values that must not be in any text, beside those that look like a secret.
+ * @param root The folder of the project, which is another one on every computer.
+ */
+export function cleanTests(
+  tests: readonly ReportedTest[],
+  { secrets, root, max }: { secrets: readonly string[]; root: string; max: number },
+): CleanTest[] {
+  const clean = (text: string | null, length: number) => cleanText(text, length, secrets)
+  const cleanName = (text: string | null) => (text === null ? null : clean(text, NAME_MAX) || HIDDEN)
+  const results: CleanTest[] = []
+  let facts = 0
+  let texts = 0
+  for (const test of failedFirst(tests).slice(0, max)) {
+    const { line, status, durationMs, retries } = test
+    const error = clean(test.error, ERROR_MAX)
+    const stack = clean(test.stack, STACK_MAX)
+    const about = { name: cleanName(test.name), file: cleanName(test.file) }
+    const result: CleanTest = {
+      ...about,
+      line,
+      status,
+      durationMs: durationMs === null ? null : Math.round(durationMs),
+      retries,
+      ...(error ? { signature: failureSignature({ ...about, error, ...(stack ? { stack } : {}) }, root) } : {}),
+    }
+    facts += JSON.stringify(result).length
+    if (facts > FACTS_MAX_CHARS) break
+    const size = JSON.stringify([error, stack]).length
+    if (texts + size <= TEXTS_MAX_CHARS) {
+      texts += size
+      if (error) result.error = error
+      if (stack) result.stack = stack
+    }
+    results.push(result)
+  }
+  return results
+}
+
+/**
+ * The runner that wrote a report, as far as its form tells it. Null for a file that is no report. Vitest writes the form
+ * of Jest without some of its fields.
+ */
+export function runnerOf(fileName: string, text: string): TestRunner | null {
+  if (/\.xml$/i.test(fileName)) {
+    if (!/<testsuites?[\s>]/.test(text.slice(0, 2_000))) return null
+    return /<testsuite\b[^>]*\sname="pytest"/.test(text.slice(0, 2_000)) ? 'pytest' : 'junit'
+  }
+  if (!/\.json$/i.test(fileName)) return null
+  let report: unknown
+  try {
+    report = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (typeof report !== 'object' || report === null) return null
+  if ('testResults' in report) return 'numRuntimeErrorTestSuites' in report ? 'jest' : 'vitest'
+  return 'suites' in report && 'config' in report ? 'playwright' : null
 }

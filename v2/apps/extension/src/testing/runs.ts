@@ -34,6 +34,8 @@ const SPEC: Run['specSnapshot'] = {
 }
 
 export class FakeRun {
+  /** It waits at its start until a check of the environment passes. */
+  waitsForEnvironment = false
   readonly submitted: { id: string; input: SubmitAssignmentInput }[] = []
   readonly run: Run
   private at = 0
@@ -68,6 +70,7 @@ export class FakeRun {
       parentRunId: null,
       fromStepId: null,
       retryInstruction: null,
+      environmentCheck: false,
       pendingApproval: null,
       error: null,
       tokensIn: 0,
@@ -117,6 +120,9 @@ export class FakeRun {
   next(clientId: string, harness: string): NextAssignment {
     if (this.run.clientId !== clientId) throw refuse('other_window')
     if (this.isEnded) return { status: 'done', runStatus: this.run.status }
+    if (this.waitsForEnvironment && this.run.status === 'running') {
+      return { status: 'wait', runStatus: 'running', waitsFor: 'environment' }
+    }
     const { assignment } = this
     if (!assignment) return { status: 'wait', runStatus: this.run.status }
     if (assignment.harness !== harness) return { status: 'handoff', harness: assignment.harness }
@@ -170,6 +176,7 @@ export class FakeRun {
       contexts: [],
       feedback: { up: 0, down: 0, comments: [], mine: null },
       policyResults: [],
+      environmentWait: null,
     }
   }
 }

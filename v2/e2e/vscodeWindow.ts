@@ -5,6 +5,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import {
   POLICY_SCANS,
   WINDOW_FEATURES,
+  type CheckItem,
   type ContextPackageWithTexts,
   type HarnessAssignment,
   type NextAssignment,
@@ -43,6 +44,8 @@ interface FailedTest {
 export class VsCodeWindow {
   private readonly clientId = `e2e-${randomUUID()}`
   private readonly client: PlatformClient
+  /** Another one for each window, as if each had its own. */
+  private readonly computer = { key: randomUUID(), name: 'Laptop of the test', platform: 'linux' as const }
 
   constructor(
     readonly token: string,
@@ -84,6 +87,26 @@ export class VsCodeWindow {
     }
     const reason = outcome === 'passed' ? null : '"npm test" ended with code 1.'
     await this.client.finishTry(this.projectKey, { id, tryId, checks: { outcome, reason } })
+  }
+
+  /** Tells what a check of this computer found, for the run that waits for it when there is one. */
+  async checked(items: CheckItem[], runId?: string): Promise<void> {
+    const run = runId ? { run: { id: runId, clientId: this.clientId } } : {}
+    await this.client.reportCheck(this.projectKey, { computer: this.computer, folderName: 'shop', items, ...run })
+  }
+
+  /** Tells that a service runs on this computer. */
+  async servicesRun(id: string, runId: string): Promise<void> {
+    await this.client.reportEnvironment(this.projectKey, id, {
+      computer: this.computer,
+      runId,
+      folderName: 'shop',
+      isOwn: false,
+      status: 'running',
+      services: [{ name: 'api', status: 'running', port: 4100 }],
+      sharesDatabase: false,
+      startedAt: new Date().toISOString(),
+    })
   }
 
   next(runId: string): Promise<NextAssignment> {

@@ -24,6 +24,9 @@ import {
   updateNode,
   type AgentChoice,
   type FieldError,
+  environmentChoiceOf,
+  withEnvironmentChoice,
+  type EnvironmentChoice,
 } from '../../../../../../components/workflow/editor.ts'
 import { KINDS } from '../../../../../../components/workflow/kinds.ts'
 import { cn } from '../../../../../../lib/utils.ts'
@@ -149,6 +152,17 @@ function WorkflowSettings({ spec, errorOf, onChange }: SettingsProps & Pick<Insp
         placeholder="No limit"
         error={errorOf('maxTokens')}
         onChange={(maxTokens) => setBudget({ maxTokens }, 'maxTokens')}
+      />
+      <ChoiceField
+        label="Check the environment first"
+        value={environmentChoiceOf(spec)}
+        choices={[
+          { value: 'project', label: 'As the project says' },
+          { value: 'always', label: 'Always' },
+          { value: 'never', label: 'Never' },
+        ]}
+        hint="A run waits before its first step until the computer has what the project needs."
+        onChange={(choice) => onChange(withEnvironmentChoice(spec, choice as EnvironmentChoice), 'checkEnvironment')}
       />
     </div>
   )

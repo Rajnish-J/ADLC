@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from app.diagnosis.model import Cause, Confidence, Material, Piece, clean
 from app.diagnosis.reading import frames_of, same_file
+from app.diagnosis.timeline import ENVIRONMENT
 
 CAUSES_MAX = 5
 CITED_MAX = 6
@@ -306,6 +307,7 @@ def find_causes(pieces: list[Piece], material: Material) -> list[Cause]:
         scored.append((rule.weight * nearness, _cause(rule, title, cited, _sure(rule.weight, nearness))))
     scored += _from_answers(pieces, material)
     scored += _from_code(pieces, material)
+    scored += _from_environment(pieces, material)
     scored.sort(key=lambda entry: -entry[0])
     return _without_doubles([cause for _, cause in scored])[:CAUSES_MAX]
 
@@ -383,9 +385,30 @@ def _from_answers(pieces: list[Piece], material: Material) -> list[tuple[float, 
         causes.append((weight * near, _cause(rule, title, _around([piece], pieces), _sure(weight, near))))
     if material.healthy is False:
         rule = next(rule for rule in RULES if rule.kind == "server_unreachable")
-        cited = [piece.number for piece in pieces if piece.source == "health"]
+        cited = [piece.number for piece in pieces if piece.source == "health" and not _is_environment(piece)]
         causes.append((rule.weight * 0.8, _cause(rule, rule.title, cited, "medium")))
     return causes
+
+
+def _is_environment(piece: Piece) -> bool:
+    return piece.source == "health" and piece.text.startswith(ENVIRONMENT)
+
+
+def _from_environment(pieces: list[Piece], material: Material) -> list[tuple[float, Cause]]:
+    """A check that failed before the tests. It may not matter for this failure, so it is never the surest cause."""
+    if material.environment is None:
+        return []
+    cited = [piece.number for piece in pieces if _is_environment(piece)]
+    rule = Rule(
+        "environment",
+        f"{ENVIRONMENT} when this failed",
+        f"The last check before it found something that the project needs. {material.environment.text}. That can fail "
+        "a test although the code is right.",
+        "Check the environment again, fix what it says, and run the tests once more before you change code.",
+        7,
+        (),
+    )
+    return [(rule.weight * 0.9, _cause(rule, rule.title, cited, _sure(rule.weight, 0.9)))]
 
 
 def _answer(status: int | None, name: str) -> tuple[str, str, str, str, int]:

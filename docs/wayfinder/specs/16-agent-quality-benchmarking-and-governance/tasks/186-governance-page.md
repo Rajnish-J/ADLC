@@ -2,7 +2,7 @@
 issue: 186
 title: "[Quality] Governance page"
 url: https://github.com/Rajnish-J/ADLC/issues/186
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#178 [Spec] Agent quality, benchmarking and governance"
