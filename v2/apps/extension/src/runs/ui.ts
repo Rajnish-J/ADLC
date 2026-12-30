@@ -113,7 +113,11 @@ export function runUi(
     offerReview: (run, { kind }) =>
       void inBrowser(
         window.showInformationMessage(
-          kind === 'plan' ? `A plan of ${run.name} waits for approval.` : `${run.name} waits for a decision.`,
+          kind === 'plan'
+            ? `A plan of ${run.name} waits for approval.`
+            : kind === 'policy'
+              ? `${run.name} waits: a rule needs approval for something that it did.`
+              : `${run.name} waits for a decision.`,
           REVIEW,
         ),
         run,

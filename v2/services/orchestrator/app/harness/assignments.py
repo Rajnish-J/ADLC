@@ -8,7 +8,7 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import RowMapping, and_, func, not_, select, update
+from sqlalchemy import RowMapping, and_, func, not_, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -19,8 +19,10 @@ from app.errors import HttpError, conflict, not_found
 from app.gates.evaluator import GateEvaluator
 from app.gates.policy import DEFAULT_POLICY, GatePolicy
 from app.gates.tests_check import command_names
+from app.policies.rules import exceptions_of, for_window, guidelines_of, rules_of
+from app.policies.service import PolicyChecker
 from app.runs.store import ACTIVE, ENDED, OPEN_ASSIGNMENTS, UNCLAIMED, find_run
-from app.workflows.compiler import GateRequest, StepRequest, Verdict
+from app.workflows.compiler import GateRequest, PolicyRequest, PolicyVerdict, StepRequest, Verdict
 
 if TYPE_CHECKING:
     from app.runs.runner import Runner
@@ -41,6 +43,7 @@ class HarnessHooks:
         self.engine = engine
         self.run_id = run_id
         self.gate = GateEvaluator(engine, run_id, policy, ai)
+        self.policies = PolicyChecker(engine, run_id)
 
     async def request_step(self, request: StepRequest) -> None:
         """Creates the assignment. Asking again for the same step and phase changes nothing."""
@@ -48,6 +51,7 @@ class HarnessHooks:
             run = await find_run(connection, self.run_id, lock=True)
             if run is None or run["status"] in ENDED:
                 return
+            guidelines = await guidelines_of(connection, run)
             values = {
                 "run_id": self.run_id,
                 "step_id": request.step_id,
@@ -61,7 +65,8 @@ class HarnessHooks:
                     "approvedPlan": request.approved_plan,
                     **await _tool_groups(connection, run, request),
                     **({"findings": request.findings} if request.findings else {}),
-                    **_context(request),
+                    **({} if run["purpose"] == "benchmark" else _context(request)),
+                    **({"guidelines": guidelines} if guidelines else {}),
                 },
             }
             once = ["run_id", "step_id", "phase"]
@@ -72,6 +77,10 @@ class HarnessHooks:
     async def evaluate_gate(self, request: GateRequest) -> Verdict:
         """Checks the work, by the policy of the stage (app/gates/policy.py) and the setting of the gate."""
         return await self.gate.evaluate(request)
+
+    async def check_policies(self, request: PolicyRequest) -> PolicyVerdict:
+        """Checks what changed against the rules of the project and of the person (app/policies)."""
+        return await self.policies.check(request)
 
 
 def _context(request: StepRequest) -> dict[str, Any]:
@@ -89,10 +98,15 @@ def _context(request: StepRequest) -> dict[str, Any]:
 
 async def _tool_groups(connection: AsyncConnection, run: RowMapping, request: StepRequest) -> dict[str, list[str]]:
     """The step gets the tools for tests when the project says how it is tested, and the one for recordings when there
-    was an attempt before it. Otherwise the default ones do."""
+    was an attempt before it. Otherwise the default ones do.
+
+    A try of a benchmark gets nothing that knows the later work of the project, because the solution of its task can be
+    in there: not the memory, not the code index, and no recordings."""
     query = select(projects.c.settings).where(projects.c.id == run["project_id"])
     has_tests = bool(command_names((await connection.execute(query)).scalar_one_or_none()))
     more = ["debug"] if has_tests and request.phase == "execute" else []
+    if run["purpose"] == "benchmark":
+        return {"toolGroups": ["run", *more]}
     if await _was_tried(connection, run, request):
         more.append("recordings")
     return {"toolGroups": ["run", "memory", *more]} if more else {}
@@ -162,6 +176,10 @@ async def next_assignment(
         # Read now and not kept with the step: a diagnosis quotes evidence, which is deleted at its end date.
         if findings := payload.pop("findings", None):
             payload["findings"] = await findings_text(connection, findings)
+        # The rules as they are now, also when they changed since the step was made.
+        exceptions = await exceptions_of(connection, str(run["project_id"]))
+        if rules := for_window(await rules_of(connection, run), exceptions):
+            payload["rules"] = rules
     assignment = {"id": str(mine["id"]), "stepId": mine["step_id"], "nodeId": mine["node_id"], "phase": mine["phase"]}
     return {"status": "assignment", "assignment": {**assignment, "harness": mine["harness"], **payload}}
 
@@ -210,7 +228,11 @@ async def _resume(runner: "Runner", run_id: str, step_id: str, phase: Any, resul
 
 async def resend_results(runner: "Runner") -> None:
     """Gives runs the results that are saved but did not reach their graph."""
-    taken = and_(step_assignments.c.phase == "plan", run_steps.c.plan.is_not(None))
+    # A step keeps running while a person decides what the rules found in it.
+    taken = or_(
+        and_(step_assignments.c.phase == "plan", run_steps.c.plan.is_not(None)),
+        and_(step_assignments.c.phase == "execute", run_steps.c.output.is_not(None)),
+    )
     query = (
         select(step_assignments)
         .join(runs, runs.c.id == step_assignments.c.run_id)

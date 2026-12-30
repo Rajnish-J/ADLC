@@ -20,10 +20,13 @@ import { WorkflowCanvas } from '../../../../../../../components/workflow/Workflo
 import { duration, minute, words } from '../../../../../../../lib/format.ts'
 import { contextHref } from '../../../context/context.ts'
 import { INSIGHTS } from '../../../insights.ts'
+import { stoppedBy, waitingFor } from '../../../quality/governance/governance.ts'
 import { compareHref, recordingHref } from '../../../recordings/recordings.ts'
 import { Part } from '../../../stories/[number]/Part.tsx'
 import { ApprovalCard } from './ApprovalCard.tsx'
+import { Feedback } from './Feedback.tsx'
 import { LongText } from './LongText.tsx'
+import { RulesOfRun } from './RulesOfRun.tsx'
 import { describeChange, describeContext, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
 import { WhyItFailed } from './WhyItFailed.tsx'
 
@@ -43,12 +46,16 @@ const LINK = 'underline underline-offset-4 hover:no-underline'
 const nameOf = (step: RunStep) => step.label || step.nodeId
 
 export function RunView({ projectKey, actor, detail, story, members, debugSessions }: RunViewProps) {
-  const { run, steps, events, eventsTruncated, evaluations, changes, contexts } = detail
+  const { run, steps, events, eventsTruncated, evaluations, changes, contexts, feedback, policyResults } = detail
   const names = new Map(members.map(({ user }) => [user.id, user.displayName]))
   const personOf = (id: string | null) => (id && names.get(id)) || 'someone who is not a member now'
   const pending = run.pendingApproval
   const statusOf = (step: RunStep): NodeStatus => (step.stepId === pending?.stepId ? 'waiting' : step.status)
   const verdicts = evaluationsByStep(steps, evaluations)
+  const isOver = run.status === 'completed' || run.status === 'failed'
+  /** Then the rules come first, because they say why. */
+  const isStopped = run.status === 'failed' && stoppedBy(policyResults).length > 0
+  const rules = <RulesOfRun projectKey={projectKey} actor={actor} run={run} results={policyResults} members={members} />
   return (
     <>
       <div className="min-w-0 space-y-2">
@@ -101,12 +108,15 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
       </div>
       {pending && (
         <ApprovalCard
-          key={pending.stepId}
+          key={`${pending.stepId} ${pending.kind}`}
           path={`/projects/${projectKey}/runs/${run.id}`}
           actor={actor}
           pending={pending}
+          starterId={run.userId}
+          results={waitingFor(policyResults, pending.stepId)}
         />
       )}
+      {isStopped && rules}
       <WhyItFailed projectKey={projectKey} actor={actor} run={run} sessions={debugSessions} />
       <WorkflowCanvas spec={run.specSnapshot} statuses={statusByNode(steps, pending)} />
       <div className="grid items-start gap-4 lg:grid-cols-3">
@@ -168,6 +178,7 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
               ))}
             </Part>
           )}
+          {!isStopped && rules}
           {changes && <Changes changes={changes} />}
         </div>
         <div className="min-w-0 space-y-4">
@@ -194,6 +205,7 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
               )}
             </dl>
           </Part>
+          {isOver && <Feedback path={`/projects/${projectKey}/runs/${run.id}`} feedback={feedback} />}
           <Part title="Insights">
             <ul className="space-y-2 text-sm">
               {INSIGHTS.map(

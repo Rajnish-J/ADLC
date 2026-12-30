@@ -19,6 +19,8 @@ interface SearchSelectProps {
   placeholder: string
   /** Shown when nothing matches. */
   empty: string
+  /** Shows only so many. Left out, it shows all. */
+  limit?: number
   disabled?: boolean
   invalid?: boolean
   className?: string
@@ -28,12 +30,13 @@ const BUTTON =
   'grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'
 
 export function SearchSelect(props: SearchSelectProps) {
-  const { id, what, items, value, onChange, placeholder, empty, disabled, invalid, className } = props
+  const { id, what, items, value, onChange, placeholder, empty, limit = -1, disabled, invalid, className } = props
   return (
     <Combobox.Root
       items={items}
       value={value}
       onValueChange={onChange}
+      limit={limit}
       isItemEqualToValue={(a, b) => a.value === b.value}
       disabled={disabled}
     >

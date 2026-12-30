@@ -283,17 +283,20 @@ describe('One recording', () => {
       changes: { patch: 'secret work' },
       canReadOutput: true,
       canRetry: true,
+      canSeeScores: false,
     })
     expect(about.steps.map(({ stepId }) => stepId)).toEqual(['build-1'])
     expect(await read(RecordingAboutSchema, `${recordingOf(run.id)}/about`, viewer)).toMatchObject({
       changes: { patch: null },
       canReadOutput: false,
       canRetry: false,
+      canSeeScores: false,
     })
     const colleague = await api.person('developer', projectId)
     expect(await read(RecordingAboutSchema, `${recordingOf(run.id)}/about`, colleague)).toMatchObject({
       canReadOutput: true,
       canRetry: false,
+      canSeeScores: false,
     })
   })
 

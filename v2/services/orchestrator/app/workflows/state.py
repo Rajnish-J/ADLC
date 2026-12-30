@@ -65,6 +65,8 @@ class RunState(TypedDict):
     """The joins that were reached in the step before this one. LangGraph clears it after every step."""
     held: Annotated[dict[str, bool], merge]
     """By join: whether it has to wait for an earlier one."""
+    policy: NotRequired[Annotated[dict[str, Any], merge]]
+    """By node: the question that the rules of the project ask a person. None when they ask nothing."""
     retry: NotRequired[Retry | None]
     """Set for a run that tries again from a step of another one."""
 
@@ -118,6 +120,7 @@ def initial_state(
         "asked_at": {},
         "pauses": [],
         "held": {},
+        "policy": {},
     }
     if retry:
         state["retry"] = retry

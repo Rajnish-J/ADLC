@@ -62,13 +62,15 @@ test('an admin adds a member, changes their role, limits the harnesses and archi
   await page.getByRole('button', { name: 'Remove member' }).click()
   await expect(row).toHaveCount(0)
 
-  // Settings.
+  // Settings. The allowed coding agents moved to the other rules.
   await tabs.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('link', { name: 'Insights, Quality, Governance' }).click()
   await page.getByRole('checkbox', { name: 'GitHub Copilot' }).click()
   await page.getByRole('button', { name: 'Save harnesses' }).click()
   await expect(page.getByText('Allowed harnesses updated')).toBeVisible()
   await page.reload()
   await expect(page.getByRole('checkbox', { name: 'GitHub Copilot' })).toBeChecked()
+  await tabs.getByRole('link', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Archive project' }).click()
   const archive = page.getByRole('dialog', { name: /Archive/ })
   await expect(archive.getByRole('button', { name: 'Archive' })).toBeDisabled()

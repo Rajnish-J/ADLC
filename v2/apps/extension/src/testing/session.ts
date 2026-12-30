@@ -42,6 +42,7 @@ export async function openWindow() {
   const secrets = new vscode.FakeSecrets()
   secrets.values.set('adlc.credentials', JSON.stringify({ url: platform.url, webUrl: WEB_URL, token: TOKEN }))
   let context = vscode.fakeContext(secrets)
+  let shared: Map<string, unknown> | undefined
   const start = () => void activate(context as unknown as ExtensionContext)
   const stop = async () => {
     await deactivate()
@@ -64,11 +65,19 @@ export async function openWindow() {
           throw new Error(`Nobody said "${text}". Said: ${JSON.stringify(shown.map(([message]) => message))}`)
         }
       }),
+    /** Closes the window and opens another folder in it. What belongs to the computer stays, and the rest does not. */
+    reopenIn: async (path: string, ofComputer: Map<string, unknown>) => {
+      await stop()
+      shared = ofComputer
+      context = vscode.fakeContext(secrets, shared)
+      vscode.openRealFolder('work', path)
+      start()
+    },
     /** Closes the window and opens it again. */
     restart: async () => {
       await stop()
       const { savedState } = context
-      context = vscode.fakeContext(secrets)
+      context = vscode.fakeContext(secrets, shared)
       for (const [key, value] of savedState) context.savedState.set(key, value)
       start()
     },

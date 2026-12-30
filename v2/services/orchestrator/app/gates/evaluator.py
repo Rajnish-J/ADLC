@@ -1,4 +1,6 @@
-"""The checks of a quality gate: the AI judge and the tests of the project. Their verdicts are in run_evaluations."""
+"""The checks of a quality gate: the AI judge, the tests of the project and its rules. Their verdicts are in
+run_evaluations.
+"""
 
 import asyncio
 import json
@@ -13,8 +15,18 @@ from app.ai.client import AiClient
 from app.ai.wire import AiError, Message
 from app.db.tables import run_evaluations
 from app.diagnosis.store import OPEN
-from app.gates.policy import RUBRICS, TESTS_PASS, EvaluatorRule, GatePolicy, rules_for
+from app.gates.policy import (
+    FACT_CHECKS,
+    RUBRICS,
+    SECURITY_CHECKS,
+    TESTS_PASS,
+    EvaluatorName,
+    EvaluatorRule,
+    GatePolicy,
+    rules_for,
+)
 from app.gates.tests_check import Judged, check_tests, session_about
+from app.policies.gate import check_rules
 from app.runs.store import ENDED, find_run
 from app.runs.task import describe_task
 from app.workflows.compiler import GateRequest, Verdict
@@ -61,9 +73,9 @@ class GateEvaluator:
         if stored:
             return _verdict(stored)
         rules = rules_for(self.policy, request.stage, request.tests)
-        judged = tuple(rule for rule in rules if rule.name != TESTS_PASS)
+        judged = tuple(rule for rule in rules if rule.name not in FACT_CHECKS)
         scores = iter(await self._judge(judged, request.output) if judged else [])
-        results = [await self._tests() if rule.name == TESTS_PASS else next(scores) for rule in rules]
+        results = [await self._fact(rule.name) if rule.name in FACT_CHECKS else next(scores) for rule in rules]
         rows = [
             {
                 "run_id": self.run_id,
@@ -78,7 +90,7 @@ class GateEvaluator:
                 "tokens_out": result.tokens_out or None,
                 "details": {
                     "stage": request.stage,
-                    **({} if rule.name == TESTS_PASS else {"model": self.ai.chat_model if self.ai else None}),
+                    **({} if rule.name in FACT_CHECKS else {"model": self.ai.chat_model if self.ai else None}),
                     **result.facts,
                 },
             }
@@ -121,6 +133,15 @@ class GateEvaluator:
             return self._unchecked(NO_SCORE, **used)
         score, reason = found
         return _Result(score, score >= (rule.threshold or 0), _clean(reason), **used)
+
+    async def _fact(self, name: EvaluatorName) -> _Result:
+        if name == TESTS_PASS:
+            return await self._tests()
+        async with self.engine.connect() as connection:
+            found = await check_rules(connection, self.run_id, only_security=name == SECURITY_CHECKS)
+        if not found.checked:
+            return replace(self._unchecked(found.reason), facts={"checked": False})
+        return _Result(None, found.passed, _clean(found.reason), facts={"checked": True})
 
     async def _tests(self) -> _Result:
         async with self.engine.connect() as connection:
@@ -181,11 +202,17 @@ def _was_checked(row: dict[str, Any]) -> bool:
 
 
 def _findings(rows: list[dict[str, Any]], passed: bool) -> dict[str, Any] | None:
-    """For the step that has to fix the tests."""
-    if passed:
+    """For the step that has to fix the tests, or what broke a rule."""
+    failed = {row["evaluator"]: row for row in rows if row["evaluator"] in FACT_CHECKS and not row["pass"]}
+    if passed or not failed:
         return None
-    tests = next((row for row in rows if row["evaluator"] == TESTS_PASS and not row["pass"]), None)
-    return {"reason": tests["reason"], "sessionId": tests["details"].get("sessionId")} if tests else None
+    tests = failed.pop(TESTS_PASS, None)
+    # Both checks of the rules can say the same.
+    rules = "\n".join(dict.fromkeys(row["reason"] for row in failed.values() if row["reason"]))
+    return {
+        **({"reason": tests["reason"], "sessionId": tests["details"].get("sessionId")} if tests else {}),
+        **({"rules": rules} if rules else {}),
+    }
 
 
 def _verdict(rows: list[dict[str, Any]]) -> Verdict:

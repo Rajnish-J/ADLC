@@ -18,6 +18,7 @@ export interface FakeStep {
   needsApproval?: boolean
   toolGroups?: string[]
   context?: HarnessAssignment['context']
+  rules?: HarnessAssignment['rules']
 }
 export const uuid = (number: number) => `3f0f3c58-6a3c-4e0b-9d5c-${number.toString(16).padStart(12, '0')}`
 const TIME = '2026-12-01T08:00:00.000Z'
@@ -57,6 +58,7 @@ export class FakeRun {
       specSnapshot: SPEC,
       driver: 'orchestrator',
       origin: 'web',
+      purpose: 'work',
       status: 'requested',
       userId: ME.user.id,
       harness: steps[0]?.harness ?? 'claude-code',
@@ -101,6 +103,7 @@ export class FakeRun {
       approvedPlan: this.phase === 'execute' ? this.plan : null,
       ...(step.toolGroups ? { toolGroups: step.toolGroups } : {}),
       ...(step.context ? { context: step.context } : {}),
+      ...(step.rules ? { rules: step.rules } : {}),
     }
   }
 
@@ -165,6 +168,8 @@ export class FakeRun {
       evaluations: [],
       changes: null,
       contexts: [],
+      feedback: { up: 0, down: 0, comments: [], mine: null },
+      policyResults: [],
     }
   }
 }

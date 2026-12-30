@@ -1,7 +1,7 @@
 # Use ADLC v2
 
-This covers the day-to-day work on a development copy: running the services, taking a story through a run, the demo data,
-changing the schema and the contracts, and running the checks. Set up the copy with [INSTALL](INSTALL.md) first. Every
+This covers the day-to-day work on a development copy: running the services, taking a story through a run, the pages below
+**Insights**, the demo data, changing the schema and the contracts, and running the checks. Set up the copy with [INSTALL](INSTALL.md) first. Every
 command runs from `v2/` unless the text says otherwise.
 
 ## Run the services
@@ -36,7 +36,7 @@ What stays off without its settings:
 | Dashboard, Work items | Your stories, tasks and recent runs, across projects |
 | Projects | A home for each project, with its board, workflows, agents, skills, memory, code, members, activity and settings |
 | Workflows, in a project | Edit a workflow on a canvas, follow its runs, and approve or reject what a run asks |
-| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky. **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). The other pages are still being built |
+| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky (see [find out why a test failed](#find-out-why-a-test-failed)). **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). **Quality** shows leads and owners how good each coding agent is on your own runs (*Scorecards*), and compares two setups on the same tasks (*Benchmarks*, see [compare coding agents](#compare-coding-agents)). It shows everyone the rules that runs have to keep, what was found and which exceptions hold (*Governance*, see [set rules](#set-rules-for-runs)), and which coding agents may work in the project. *Environments* is still being built |
 | Code | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches |
 | Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it |
 | Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens |
@@ -77,6 +77,50 @@ The web app has no button that starts a run, but the **Runs** assistant in its c
 whether to take it, and has two minutes to do so. The [smoke test](SMOKE_TEST.md) has this path in detail, with what to
 expect at each step.
 
+### The same story with every feature
+
+Every project, new or old, has the pages below **Insights**. Nothing has to be installed or switched on to open them, and
+none of this needs an AI provider. This is how they work together. Steps 1 to 3 are done once for a project, by its owner
+or a lead:
+
+1. **Say how the project is tested.** On the **Settings** page, under **Tests**, select **Add command**, enter for example
+   `npm test`, give it a name and save.
+2. **Link the repository** on the **Code** tab, so that agents get the code that matters for a story.
+3. **Protect what agents should leave alone.** On **Insights → Quality → Governance**, select **Protect a folder**, pick the
+   folder with your migrations, choose **Ask a person**, and select **Save the rules**.
+4. **Look before you start.** Open a story, select **Context**, then **Show the package**. You see what the agent will know.
+5. **Start the run** from VS Code with the workflow **Implement, test and fix**, and approve the plan in the browser.
+6. **When a test fails,** the page of the run names the most likely cause under **Why something failed**. The gate sends the
+   work back, and the agent gets the same cause and its evidence.
+7. **When the agent changes the protected folder,** the run waits. A lead, an owner or an organization admin sees the rule
+   and the files under **A rule needs your decision**, and approves or rejects it.
+8. **When the run is complete,** select **Open the recording** to see all of this in order.
+9. **After some runs,** owners and leads find on **Insights → Quality → Scorecards** how often a run finished, and how often
+   work was sent back. Below 10 runs it says "Too few runs", because a number would mislead.
+
+Each page leads to the others: the box **Insights** on the page of a run has all of them for that run.
+
+## Find out why a test failed
+
+The page **Insights → Debug** of a project lists each failure of a run, the newest first. The page of the run leads there
+too. It needs the test commands of the project, under **Tests** in its settings, and results that came through **ADLC: Run
+Tests** or the test tools of the coding agent.
+
+| To | Do this |
+| --- | --- |
+| See the most likely cause | Open the failure. Each cause says how sure it is. Select the number of a piece of evidence to read it |
+| See what happened around it | Look at **Timeline**, from the first request to the failed test. **Open the recording** shows what the agent did just before |
+| Try the tests again | Select **Run the tests again in VS Code**. VS Code asks you first |
+| Say whether it was right | Select **This was the cause** next to the right one, or **None of these was the cause** |
+| Keep the answer | Select **Solved** and say what solved it. When the same failure comes back, people and coding agents see it under **Seen before** |
+| Find tests that fail only sometimes | Open the view **Flaky tests** |
+
+- **Without an AI provider** fixed rules look for the cause, and the page says "No AI analysis".
+- **With one,** it orders and explains the causes. It only gets evidence after an owner switched on **The AI provider may
+  read what was recorded** in the settings. It can only name causes that cite evidence that exists.
+- Logs and error texts are there only when an owner switched on **Also record commands, output and logs**. Without them,
+  the page still says which tests failed and which files had changed.
+
 ## See what an agent knows
 
 Before a step, a coding agent gets the few pieces of code, tests and decisions that most likely matter for its task. The
@@ -115,6 +159,63 @@ there too.
   of runs** in the settings of the project.
 - A summary of each run is written by rules. It goes to the AI provider only when you select **Write it with AI**, and
   only in a project whose owner allows that.
+
+## Compare coding agents
+
+The page **Insights → Quality** has two ways to do it. Both are for owners, leads and organization admins. Both are about
+agents and never about people.
+
+### Scorecards: your own runs
+
+Choose how far back to look and what to compare: coding agents, agents, workflows or models.
+
+- **The question mark** next to a measure says what exactly it counts.
+- **Select a number** to see how it changed over time, and each run behind it. For an agent, you also see it before and
+  after its instructions changed.
+- **"Too few runs"** means fewer than 10 runs with data. **"Not reported"** means that the runs do not say it, for example
+  because a coding agent does not tell its tokens. It never means zero.
+- **Different work makes different numbers.** If one agent gets the hard stories, it looks worse. For a fair comparison,
+  make a benchmark.
+
+### Benchmarks: the same tasks for each setup
+
+1. **Make tasks.** In VS Code, run **ADLC: Make Benchmark Task from a Merged Change**. Pick a merged change and its tests,
+   and write what an agent should be told. ADLC checks that the tests fail before the change and pass with it.
+2. **Make the benchmark.** On **Quality → Benchmarks**, select **New benchmark**, pick the tasks and at least two setups. A
+   setup is a coding agent with a workflow. The last step says how many runs that is.
+3. **Run it.** In VS Code, run **ADLC: Run or Continue Benchmark**. It does one try after the other, each in a folder of its
+   own, and goes on after you closed VS Code.
+4. **Read the result.** The first sentence says what can be concluded, and what cannot. A difference that could be chance is
+   called that. Each try leads to its recording.
+
+Each try is a real run and uses your subscription of the coding agent. The [guide of the
+extension](../v2/apps/extension/README.md#benchmarks) has the details.
+
+## Set rules for runs
+
+The page **Insights → Quality → Governance** has the rules that no run gets past. Everyone in the project can read them.
+Owners, leads and organization admins change them.
+
+| To | Do this |
+| --- | --- |
+| Start quickly | **Start from a template**: *Careful*, *Balanced* or *Notes only*. With the last one nothing stops, so you first see what the rules would find |
+| Keep agents out of a folder | **Protect a folder**, and pick it from the repository |
+| Set another rule | **Add another rule**: commands, new packages, risky changes, the number of files, or what has to be true at the end |
+| See what a rule would do | **Try it on earlier runs**, before you save |
+| Be stricter with your own runs | Add rules under **My rules**. They hold on top of those of the project and cannot loosen them |
+| Tell agents how you like to work | Write it under **Guidelines**. Agents get the text with every step, but no program can check it |
+| Let one place through | Under **Problems**, select **Make an exception**, with a reason and an end. **End now** takes it back |
+
+Each rule either **stops the run**, **asks a person** or only **notes** it. When a run stops, its page says which rule, why,
+and whom to ask. After an exception, you can try again from that step.
+
+- **Secrets always stop a run,** in every project. Nobody can switch that off. For a false alarm, make an exception.
+- **What was refused and what was found later:** Claude Code is refused before it changes a protected file. With other
+  coding agents, the change is found when the step is handed in. The files on your computer have changed by then, but the
+  run does not go on. The page says for each rule which of the two holds.
+- **Rules need git.** A run in a folder without it does not start.
+- **They do not replace a review.** What they know comes from the computer of the person who runs the agent.
+  [ADR 0013](adr/0013-quality-measures-and-policies.md) says what each rule can and cannot promise.
 
 ## Demo data
 

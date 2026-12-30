@@ -82,15 +82,17 @@ export interface ManagerDeps extends Omit<ActiveRunDeps, 'clientId' | 'ui' | 'fo
   isFocused: () => boolean
   state: () => ConnectionState
   memento: { get(key: string): unknown; update(key: string, value: unknown): PromiseLike<void> }
+  /** Called when a run is over and this window is done with it. */
+  onRunEnded?: () => void
 }
 
 /** A run, as `GET /me/runs` gives it. */
 type FoundRun = MyRunList['runs'][number]
 
 /** Why something about a run cannot be done here. Its message is for the person. */
-class NotHere extends Error {}
+export class NotHere extends Error {}
 
-const reasonOf = (error: unknown) =>
+export const reasonOf = (error: unknown) =>
   error instanceof PlatformError || error instanceof NotHere ? error.message : 'Something went wrong. Try again.'
 
 /** Without brackets: a notice of VS Code makes a link of `[text](command:…)`, and anybody can name a workflow. */
@@ -206,6 +208,9 @@ export class RunManager {
       const user = this.signedIn()
       const { run } = await this.deps.call((client) => client.run(link.projectKey, link.runId))
       if (run.userId !== user) throw new NotHere('This run was started by someone else.')
+      if (run.purpose === 'benchmark') {
+        throw new NotHere('This run is a try of a benchmark. It starts by itself, in the folder of the try.')
+      }
       if (run.status !== 'requested' && run.status !== 'queued') {
         throw new NotHere('This run does not wait for VS Code any more. Start a new one.')
       }
@@ -295,6 +300,33 @@ export class RunManager {
     })
   }
 
+  /** The run that is at work here, after one from before a restart was taken up again. */
+  async resumed(): Promise<ActiveRunInfo | null> {
+    await this.inTurn(() => this.resume())
+    return this.activeRun
+  }
+
+  /**
+   * Works on a try of a benchmark. The person said yes to all of them before, so nobody is asked.
+   * @param find Gives the run, or asks for it, once this window can take one.
+   */
+  take(projectKey: string, find: (clientId: string) => Promise<Run>): Promise<void> {
+    return this.inTurn(async () => {
+      this.signedIn()
+      this.checkFree()
+      const { window, memento } = this.deps
+      // Also a window that closes in the next moment has to know later that the run is its own.
+      await memento.update(WINDOW_KEY, window.id)
+      await window.beat()
+      await this.claim(await find(window.id), { projectKey, story: null })
+    })
+  }
+
+  /** Lets go of the run of this window at once, for one that nobody wants any more. */
+  async leave(): Promise<void> {
+    await this.active?.close()
+  }
+
   /** Puts the folder back as it was. The run is taken up again by the next start of VS Code. */
   async dispose(): Promise<void> {
     this.isDisposed = true
@@ -348,6 +380,8 @@ export class RunManager {
         ({ run, isPossible }) =>
           isPossible &&
           (run.status === 'requested' || run.status === 'queued') &&
+          // The benchmark takes its own.
+          run.purpose === 'work' &&
           run.driver === 'orchestrator' &&
           run.userId === state.me.user.id &&
           // One for no window in particular is asked about where the person is.
@@ -454,7 +488,10 @@ export class RunManager {
   private forget(run: ActiveRun): void {
     if (this.active !== run) return
     this.active = null
-    if (run.session.isEnded) void this.deps.memento.update(ACTIVE_KEY, undefined)
+    if (run.session.isEnded) {
+      void this.deps.memento.update(ACTIVE_KEY, undefined)
+      this.deps.onRunEnded?.()
+    }
     // After signing in again the run goes on.
     else this.isResumed = false
     if (!this.isDisposed) void this.look()

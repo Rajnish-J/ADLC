@@ -2,7 +2,7 @@
 issue: 166
 title: "[Context] Search, ranking and context packages"
 url: https://github.com/Rajnish-J/ADLC/issues/166
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#162 [Spec] Context engineering for coding agents"

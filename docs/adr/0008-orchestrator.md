@@ -80,6 +80,8 @@ Paths are below `v2/services/orchestrator/app/`.
   evaluators and thresholds of each stage have defaults in code (`gates/policy.py`), which the JSON file named in
   `GATE_POLICY_FILE` can replace. By default a gate **fails closed**: it does not pass when a required evaluator could not
   be checked, for example because AI is not configured.
+- **Two more checks need no AI** ([#184](https://github.com/Rajnish-J/ADLC/issues/184)): `policy_clean` and
+  `security_checks` go by what the [rules of the project](0013-quality-measures-and-policies.md) found.
 - **One check of a gate needs no AI** ([#159](https://github.com/Rajnish-J/ADLC/issues/159)): `tests_pass`
   (`gates/tests_check.py`) looks at the tests that ran, not at what the agent says about them.
   - The window sends a hash of all files, the Git tree, with each test run and with each result of a step. Only test runs

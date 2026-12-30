@@ -17,6 +17,8 @@ import { ignoreRunsFolder, Materials, type CallPlatform } from './material.js'
 import { Recorder, type RecorderTimes } from './recorder.js'
 import { refOf } from './restore.js'
 import { explainToHarness, RunSession, type SessionHost, type SessionTimes } from './session.js'
+import { SecurityChecks } from '../security/checks.js'
+import { Guard } from '../security/guard.js'
 import { WiringProblem, type WiredHarness, type Wiring } from './wiring.js'
 
 export interface ActiveRunInfo {
@@ -100,6 +102,9 @@ export class ActiveRun implements SessionHost {
   private closing: Promise<void> | null = null
   private readonly recorder: Recorder
   private readonly changes: ChangeTracker
+  private readonly security: SecurityChecks
+  /** Where the folder is in its repository. */
+  private place: Awaited<ReturnType<GitFiles['place']>> = null
   /** The code after the latest step, when that is known. */
   private treeHash: string | null = null
   /** Working out what changed, for the platform. */
@@ -116,6 +121,7 @@ export class ActiveRun implements SessionHost {
     const { call, clientId, folder, git, times, recorderTimes, runTests } = deps
     const { projectKey, runId } = info
     this.changes = new ChangeTracker(git, folder, runId)
+    this.security = new SecurityChecks(run.projectId)
     this.recorder = new Recorder({
       call,
       folder,
@@ -146,6 +152,12 @@ export class ActiveRun implements SessionHost {
         record: (event) => this.recorder.add(event),
       }),
       treeHash: async () => this.treeHash ?? (await git.stateIn(folder)).treeHash,
+      // Also while the recording is paused: the rules hold then too.
+      checks: async (harness) => {
+        const facts = await this.changes.facts()
+        const seen = harness === 'claude-code' ? this.doors.get(harness)?.activity.seenActions : undefined
+        return facts && this.security.of(facts, seen)
+      },
       onStepStarted: (stepId) => this.stepStarted(stepId),
       onStepEnded: (stepId) => this.stepEnded(stepId),
       activityOf: (harness) => (harness === 'claude-code' ? this.doors.get(harness)?.activity : undefined),
@@ -160,6 +172,7 @@ export class ActiveRun implements SessionHost {
     void this.recorder.look()
     // The first step waits for it.
     void this.changes.start()
+    this.place = await this.deps.git.place()
     await this.session.start()
   }
 
@@ -301,6 +314,8 @@ export class ActiveRun implements SessionHost {
           const { stepId } = this.session
           this.recorder.add({ ...seen, ...(stepId ? { stepId } : {}) })
         },
+        new Guard(() => this.session.rules),
+        () => this.place,
       )
       const door = await server.open({
         // The older protocol has no way here to say that the list changed.

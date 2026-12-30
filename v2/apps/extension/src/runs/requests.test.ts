@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
-import { restoreLinkFor, runLinkFor, testsLinkFor } from '@adlc/contracts'
+import { QUALITY_MEASURES, restoreLinkFor, runLinkFor, testsLinkFor, type Score } from '@adlc/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOLS } from '../mcp/tools.js'
 import { callTool, NEW_PROTOCOL, OLD_PROTOCOL, rpc } from '../testing/mcpClient.js'
@@ -315,6 +315,40 @@ describe('Start Run', () => {
     await vscode.commands.executeCommand('adlc.startRun')
     expect(here.platform.runs[0]!.run).toMatchObject({ prompt: 'Rename it', harness: 'copilot', storyId: null })
     expect(here.opened[0]!.harness).toBe('copilot')
+  })
+
+  it('says how good each coding agent was here, to those who may see it', async () => {
+    const finished = { kind: 'value' as const, value: 0.824, runs: 40 }
+    const nothing = { kind: 'too_few' as const, runs: 2 }
+    const score = (value: typeof finished | typeof nothing) => ({
+      ended: { completed: 0, failed: 0, cancelled: 0, expired: 0 },
+      measures: Object.fromEntries(QUALITY_MEASURES.map((name) => [name, value])) as Score['measures'],
+      runsWithLostTests: 0,
+      problems: { note: 0, approval: 0, block: 0 },
+    })
+    const rows = [
+      { name: 'claude-code', ...score(finished) },
+      { name: 'copilot', ...score(nothing) },
+    ]
+    here.platform.scorecard = { days: 90, by: 'harness', all: score(finished), rows }
+    const details = async (role: 'lead' | 'developer') => {
+      here.platform.projects[0]!.role = role
+      vscode.window.showQuickPick.mockClear()
+      vscode.window.showQuickPick.mockResolvedValueOnce(undefined)
+      await vscode.commands.executeCommand('adlc.startRun', { story: storyWith(12, 'Fix') })
+      const items = vscode.window.showQuickPick.mock.lastCall![0] as { label: string; detail: string }[]
+      return Object.fromEntries(items.map(({ label, detail }) => [label, detail]))
+    }
+    here.start()
+    await online()
+    expect(await details('lead')).toMatchObject({
+      'Claude Code': 'Finished 82% of 40 runs in 90 days.',
+      'GitHub Copilot': 'Too few runs here to say how good it is.',
+    })
+    expect(new Set(Object.values(await details('developer')))).toEqual(new Set(['']))
+    // Nobody has to wait for a hint that does not come.
+    here.platform.scorecard = undefined
+    expect(new Set(Object.values(await details('lead')))).toEqual(new Set(['']))
   })
 
   it('offers only the harnesses the project allows', async () => {

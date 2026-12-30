@@ -1,6 +1,7 @@
 import {
   ApproveRunInputSchema,
   CONTEXT_MISSING,
+  RUN_END_STEP_ID,
   RUN_EVENT_TYPES,
   type Actor,
   type Member,
@@ -14,9 +15,9 @@ import {
 } from '@adlc/contracts'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { duration } from '../../../../../../../lib/format.ts'
-import { decisionOn } from './ApprovalCard.tsx'
+import { decisionOn, mayAnswer } from './ApprovalCard.tsx'
 import { describeChange, describeContext, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
 import { RunView } from './RunView.tsx'
 
@@ -111,6 +112,8 @@ const view = (detail: Partial<RunDetail> = {}, role: Actor['projectRole'] = 'lea
         evaluations: [],
         changes: null,
         contexts: [],
+        feedback: { up: 0, down: 0, comments: [], mine: null },
+        policyResults: [],
         ...detail,
       },
     }),
@@ -226,6 +229,8 @@ it('links the story, and names people who left', () => {
         evaluations: [],
         changes: null,
         contexts: [],
+        feedback: { up: 0, down: 0, comments: [], mine: null },
+        policyResults: [],
       },
     }),
   )
@@ -292,10 +297,50 @@ it.each<[Actor['projectRole'], boolean]>([
 })
 
 it('sends the step that is on the screen, and a comment only when there is one', () => {
-  expect(decisionOn(pending, true, ' ')).toEqual({ stepId: 'ask-3', approved: true })
+  expect(decisionOn(pending, true, ' ')).toEqual({ stepId: 'ask-3', kind: pending.kind, approved: true })
   const rejected = decisionOn(pending, false, ' Too big ')
-  expect(rejected).toEqual({ stepId: 'ask-3', approved: false, comment: 'Too big' })
+  expect(rejected).toEqual({ stepId: 'ask-3', kind: pending.kind, approved: false, comment: 'Too big' })
   expect(ApproveRunInputSchema.safeParse(rejected).success).toBe(true)
+})
+
+describe('a question about a rule', () => {
+  const asked = (answeredBy: PendingApproval['answeredBy'], stepId = 'build-1'): PendingApproval => ({
+    stepId,
+    kind: 'policy',
+    question: '"Build" did something that needs approval. Go on?',
+    context: 'Rule of the project\n- db/1.sql',
+    answeredBy,
+  })
+  const actor = (projectRole: Actor['projectRole'], userId = 'me'): Actor => ({
+    userId,
+    orgRole: 'member',
+    projectRole,
+  })
+
+  it('is answered by the person who started the run only when just their own rules ask', () => {
+    expect(mayAnswer(actor('developer'), asked('starter'), 'me')).toBe(true)
+    expect(mayAnswer(actor('developer'), asked('starter'), 'another')).toBe(false)
+    expect(mayAnswer(actor('developer'), asked('lead'), 'me')).toBe(false)
+    expect(mayAnswer(actor('developer'), asked(undefined), 'me')).toBe(false)
+    expect(mayAnswer(actor('developer'), { ...asked('starter'), kind: 'plan' }, 'me')).toBe(false)
+    // Someone who may not work on the project any more.
+    expect(mayAnswer(actor('viewer'), asked('starter'), 'me')).toBe(false)
+    expect(mayAnswer(actor('lead', 'lead'), asked('starter'), 'me')).toBe(true)
+  })
+
+  const show = (pendingApproval: PendingApproval, role: Actor['projectRole']) =>
+    view({ ...waiting, run: run({ status: 'awaiting_approval', pendingApproval }) }, role)
+
+  it('says what was found, who decides, and how long an approval holds', () => {
+    const html = show(asked('lead'), 'lead')
+    for (const text of ['A rule needs your decision', 'What the rules found', 'db/1.sql', 'the run asks again']) {
+      expect(html).toContain(text)
+    }
+    expect(show(asked('lead'), 'viewer')).toContain('Waiting for a lead, an owner or an org admin')
+    expect(show(asked('starter'), 'viewer')).toContain('Waiting for the person who started the run')
+    // At the end of a run there is no more work that could change them.
+    expect(show(asked('lead', RUN_END_STEP_ID), 'lead')).not.toContain('the run asks again')
+  })
 })
 
 it.each(RUN_EVENT_TYPES)('describes %s', (type) => {
@@ -381,4 +426,26 @@ it('offers to open a waiting run in VS Code, to the person who started it', () =
   expect(view({ run: run(mine) })).toContain(link)
   expect(view({ run: run({ ...mine, userId: 'ada' }) })).not.toContain('vscode://')
   expect(view({ run: run({ ...mine, status: 'running' }) })).not.toContain('vscode://')
+})
+
+it('asks what people think once the run is over, and shows what others wrote', () => {
+  const feedback = {
+    up: 1,
+    down: 2,
+    comments: [{ rating: -1 as const, comment: 'It removed a <b>test</b>.' }],
+    mine: null,
+  }
+  expect(view({ feedback })).not.toContain('Was this run good?')
+  expect(view({ run: run({ status: 'cancelled' }), feedback })).not.toContain('Was this run good?')
+  const asked = view({ run: run({ status: 'completed' }), feedback }, 'viewer')
+  expect(asked).toContain('1 good, 2 not good')
+  expect(asked).toContain('It removed a &lt;b&gt;test&lt;/b&gt;.')
+  expect(asked).not.toContain('aria-pressed="true"')
+  // The comment comes after the thumb.
+  expect(asked).not.toContain('Save comment')
+  const mine = { rating: -1 as const, comment: 'Slow' }
+  const answered = view({ run: run({ status: 'failed' }), feedback: { ...feedback, mine } })
+  expect(answered.match(/aria-pressed="true"/g)).toHaveLength(1)
+  expect(answered).toContain('>Slow</textarea>')
+  expect(answered).toContain('Save comment')
 })

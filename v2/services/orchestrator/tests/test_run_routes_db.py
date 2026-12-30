@@ -10,7 +10,7 @@ from typing import Any
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from live_runs import WINDOW
+from live_runs import CHECKS, WINDOW
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from workflow_specs import agent, in_a_row, node
@@ -80,7 +80,10 @@ class Service:
         org = self.one("INSERT INTO organizations (name, slug) VALUES ('O', 'o') RETURNING id")["id"]
         user = "INSERT INTO users (org_id, email, display_name) VALUES (%s, 'a@example.com', 'A') RETURNING id"
         self.user_id = str(self.one(user, org)["id"])
-        window = "INSERT INTO harness_windows (user_id, client_id, harnesses) VALUES (%s, %s, '{claude-code,copilot}')"
+        window = (
+            "INSERT INTO harness_windows (user_id, client_id, harnesses, features)"
+            " VALUES (%s, %s, '{claude-code,copilot}', '{checks,git}')"
+        )
         self.db.execute(window, (self.user_id, WINDOW))
         project = self.one("INSERT INTO projects (org_id, key, name) VALUES (%s, 'DEMO', 'D') RETURNING id", org)["id"]
         body = Jsonb(spec.model_dump(mode="json", by_alias=True, exclude={"nodes": {"__all__": {"position"}}}))
@@ -186,7 +189,8 @@ def test_a_window_carries_a_run_out(database: str) -> None:
 
         headers = {TOKEN_HEADER: TOKEN, USER_HEADER: service.user_id}
         window = f"/harness-windows/{WINDOW}"
-        assert client.put(window, json={"harnesses": ["copilot"]}, headers=headers).status_code == 204
+        opened = {"harnesses": ["copilot"], "features": ["checks", "git"]}
+        assert client.put(window, json=opened, headers=headers).status_code == 204
         run_id = service.post(client, "/runs", body).json()["runId"]
         assert service.post(client, f"/runs/{run_id}/claim", {"clientId": WINDOW}).status_code == 204
 
@@ -206,6 +210,7 @@ def test_a_window_carries_a_run_out(database: str) -> None:
             "toolCalls": 2,
             "tokensIn": 5,
             "tokensOut": 6,
+            "checks": CHECKS,
         }
         assert service.post(client, path, done).status_code == 204
         until(lambda: service.status(run_id) == "completed")

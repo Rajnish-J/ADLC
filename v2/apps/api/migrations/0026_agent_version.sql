@@ -1,0 +1,2 @@
+ALTER TABLE "run_steps" ADD COLUMN "agent_version" text;--> statement-breakpoint
+CREATE INDEX "run_events_waiting_idx" ON "run_events" USING btree ("run_id","seq") WHERE "run_events"."type" in ('approval.requested', 'approval.decided');

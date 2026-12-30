@@ -18,6 +18,8 @@ export class HarnessWindow {
     private readonly call: CallPlatform<WindowClient>,
     /** What can work here now. Nothing without a trusted folder. */
     private readonly harnesses: () => string[],
+    /** What the window can do, of WINDOW_FEATURES. */
+    private readonly features: () => Promise<string[]>,
     private readonly beatMs = BEAT_MS,
   ) {}
 
@@ -48,7 +50,8 @@ export class HarnessWindow {
     if (!this.timer) return
     const harnesses = this.harnesses()
     if (harnesses.length === 0) return this.signOff()
-    await this.call((client) => client.windowOpen(this.id, harnesses))
+    const features = await this.features()
+    await this.call((client) => client.windowOpen(this.id, harnesses, features))
     this.isOnline = true
   }
 

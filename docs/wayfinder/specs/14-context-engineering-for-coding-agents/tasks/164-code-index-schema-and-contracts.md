@@ -2,7 +2,7 @@
 issue: 164
 title: "[Context] Code index schema and contracts"
 url: https://github.com/Rajnish-J/ADLC/issues/164
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#162 [Spec] Context engineering for coding agents"

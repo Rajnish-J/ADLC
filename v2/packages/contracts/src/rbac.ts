@@ -38,6 +38,11 @@ export const PERMISSION_MATRIX = {
   'code.edit': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'yes', viewer: 'no' },
   'evidence.read': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'yes', viewer: 'no' },
   'evidence.delete': { org_admin: 'yes', owner: 'yes', lead: 'no', developer: 'no', viewer: 'no' },
+  'quality.view': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
+  'benchmark.manage': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
+  'policy.manage': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
+  'policy.personal': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'own', viewer: 'no' },
+  'policy.except': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'repo.manage': { org_admin: 'yes', owner: 'yes', lead: 'no', developer: 'no', viewer: 'no' },
   'audit.view': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
 } as const satisfies Record<string, Record<Role, Grant>>

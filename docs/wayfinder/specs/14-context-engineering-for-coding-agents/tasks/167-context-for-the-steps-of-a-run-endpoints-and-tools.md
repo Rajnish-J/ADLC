@@ -2,7 +2,7 @@
 issue: 167
 title: "[Context] Context for the steps of a run, endpoints and tools"
 url: https://github.com/Rajnish-J/ADLC/issues/167
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#162 [Spec] Context engineering for coding agents"

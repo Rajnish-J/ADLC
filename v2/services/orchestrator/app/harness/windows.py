@@ -19,13 +19,32 @@ ONLINE = timedelta(seconds=45)
 FORGOTTEN = timedelta(days=1)
 
 
-async def heartbeat(connection: AsyncConnection, user_id: str, client_id: str, harnesses: Collection[str]) -> None:
-    values = {"user_id": user_id, "client_id": client_id, "harnesses": sorted(set(harnesses))}
+CHECKS, GIT = "checks", "git"
+"""The features a window needs for any run, as WINDOW_FEATURES in packages/contracts/src/runs.ts."""
+
+
+async def heartbeat(
+    connection: AsyncConnection,
+    user_id: str,
+    client_id: str,
+    harnesses: Collection[str],
+    features: Collection[str] = (),
+) -> None:
+    values = {
+        "user_id": user_id,
+        "client_id": client_id,
+        "harnesses": sorted(set(harnesses)),
+        "features": sorted(set(features)),
+    }
     statement = insert(harness_windows).values(values)
     await connection.execute(
         statement.on_conflict_do_update(
             index_elements=["user_id", "client_id"],
-            set_={"harnesses": statement.excluded.harnesses, "last_seen_at": func.now()},
+            set_={
+                "harnesses": statement.excluded.harnesses,
+                "features": statement.excluded.features,
+                "last_seen_at": func.now(),
+            },
         )
     )
 
@@ -73,15 +92,17 @@ async def require_allowed(connection: AsyncConnection, project_id: str, required
 async def require_harnesses(
     connection: AsyncConnection, user_id: str, client_id: str | None, required: frozenset[str]
 ) -> None:
-    """Answers 409 unless one online window of the user has them all: that window, when the run is meant for one."""
+    """Answers 409 unless one online window of the user has them all and can check the rules of the project: that
+    window, when the run is meant for one."""
     if not required:  # A workflow without agent steps needs no harness.
         return
-    query = select(harness_windows.c.harnesses).where(
+    query = select(harness_windows.c.harnesses, harness_windows.c.features).where(
         harness_windows.c.user_id == user_id, harness_windows.c.last_seen_at > func.now() - ONLINE
     )
     if client_id is not None:
         query = query.where(harness_windows.c.client_id == client_id)
-    lacking = [required.difference(harnesses) for harnesses in (await connection.execute(query)).scalars()]
+    windows = (await connection.execute(query)).all()
+    lacking = [required.difference(window.harnesses) for window in windows]
     # The window that comes closest says what to add.
     closest: frozenset[str] = min(lacking, key=lambda names: len(names), default=required)
     missing = sorted(closest)
@@ -92,3 +113,18 @@ async def require_harnesses(
             f"{where} not have every harness this workflow needs. Missing: {', '.join(missing)}.",
             {"missing": missing},
         )
+    # Better now than after the work: without them, the first step would be stopped.
+    able = [set(window.features or ()) for window in windows if required.issubset(window.harnesses)]
+    if any({CHECKS, GIT} <= features for features in able):
+        return
+    if any(CHECKS in features for features in able):
+        raise conflict(
+            "no_git",
+            "The folder that is open in VS Code is not in a git repository, or VS Code cannot find git. The rules of "
+            "the project are checked with git. Install git, run `git init` in the folder, and try again.",
+        )
+    raise conflict(
+        "extension_outdated",
+        "The ADLC extension in this VS Code window is too old to check the rules of the project. Update it and try "
+        "again.",
+    )

@@ -5,8 +5,10 @@ import {
   SlugSchema,
   type CreateMemoryInput,
   type HarnessAssignment,
+  type LayeredRule,
   type PendingApproval,
   type Run,
+  type RunChecks,
   type RunStatus,
   type SkillUse,
   type SubmitAssignmentInput,
@@ -124,6 +126,8 @@ export interface SessionOptions {
   }
   /** Stands for every file as it is now. Null when that is not known. */
   treeHash?: () => Promise<string | null>
+  /** What changed in the run, and what was found in it, for the rules of the project. Null when it is not known. */
+  checks?: (harness: string) => Promise<RunChecks | null>
   /** A step begins. The harness gets it after this. */
   onStepStarted?: (stepId: string) => Promise<void>
   /** A step is about to be handed in. Gives the files that changed in it, whoever changed them. */
@@ -168,6 +172,11 @@ export class RunSession {
   /** The step that a harness works on now. */
   get stepId(): string | null {
     return this.given?.stepId ?? null
+  }
+
+  /** The rules that hold for that step. */
+  get rules(): readonly LayeredRule[] {
+    return this.given?.rules ?? []
   }
 
   get isEnded(): boolean {
@@ -283,9 +292,11 @@ export class RunSession {
     const log = this.options.activityOf?.(harness)
     const found = (await this.options.onStepEnded?.(assignment.stepId).catch(() => [])) ?? []
     const treeHash = summary === undefined ? null : await this.codeAfter(assignment)
+    const checks = summary === undefined ? null : await this.checksAfter(harness)
     await this.submit(assignment, {
       ...(summary === undefined ? { error: error! } : { output: summary }),
       ...(treeHash ? { treeHash } : {}),
+      ...(checks ? { checks } : {}),
       ...workOf(step, log, found),
     })
     log?.reset()
@@ -296,6 +307,14 @@ export class RunSession {
     // Only a project that says how it is tested has the tools for it. For any other this would be time lost.
     if (!toolGroupsOf(toolGroups).includes('debug')) return null
     return (await this.options.treeHash?.().catch(() => null)) ?? null
+  }
+
+  /** Without it, the platform stops the run. So it is tried again: git can be busy for a moment. */
+  private async checksAfter(harness: string): Promise<RunChecks | null> {
+    const { checks } = this.options
+    if (!checks) return null
+    const look = () => checks(harness).catch(() => null)
+    return (await look()) ?? (await look())
   }
 
   /** The groups of tools for the step of a harness. The default ones before it has a step. */
@@ -339,10 +358,13 @@ export class RunSession {
         await this.complete(harness, step)
         return 'The result is handed in. Call adlc_next_step now.'
       },
-      searchMemory: async (query, limit) =>
-        (await this.findMemory(query, limit, 'Search for something narrower, or with a lower limit.')) ??
-        'Nothing was found.',
+      searchMemory: async (query, limit) => {
+        this.needs(harness, 'memory')
+        const found = await this.findMemory(query, limit, 'Search for something narrower, or with a lower limit.')
+        return found ?? 'Nothing was found.'
+      },
       addMemory: async (note) => {
+        this.needs(harness, 'memory')
         await call((client) => client.addMemory(projectKey, memoryOf(note, run)))
         return 'The team will see it after it is checked, if that is needed.'
       },
@@ -360,6 +382,16 @@ export class RunSession {
     }
   }
 
+  /**
+   * Refuses a tool that the step is meant to work without. Most harnesses show the tools of every group, and in a try of
+   * a benchmark the memory can hold the solution.
+   */
+  private needs(harness: string, group: ToolGroup): void {
+    if (this.toolGroupsFor(harness).includes(group)) return
+    const what = group === 'memory' ? 'the memory of the project' : 'the tools for code. Search the files yourself'
+    throw new StepRefused(`This step works without ${what}.`)
+  }
+
   /** A harness that works with the tests is at work, also when it is long until it hands something in. */
   private tests(harness: string): DebugActions {
     this.heard(harness)
@@ -372,10 +404,7 @@ export class RunSession {
     this.heard(harness)
     const { context } = this.options
     if (!context) throw new StepRefused('Code cannot be searched in this window.')
-    // Most harnesses show the tools of every group, also in a step that is meant to work without them.
-    if (!this.toolGroupsFor(harness).includes('context')) {
-      throw new StepRefused('This step works without the tools for code. Search the files yourself.')
-    }
+    this.needs(harness, 'context')
     return context
   }
 

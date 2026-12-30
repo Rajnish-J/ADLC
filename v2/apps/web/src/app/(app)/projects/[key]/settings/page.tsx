@@ -3,7 +3,7 @@ import { openProject, projectMetadata, projectPath, type ProjectPageProps } from
 import { ProjectFrame } from '../ProjectFrame.tsx'
 import { ArchiveProject } from './ArchiveProject.tsx'
 import { EvidenceSettings } from './EvidenceSettings.tsx'
-import { HarnessSettings } from './HarnessSettings.tsx'
+import { HarnessesMoved } from './HarnessesMoved.tsx'
 import { ProjectView } from './ProjectView.tsx'
 import { TestSettings } from './TestSettings.tsx'
 
@@ -15,7 +15,7 @@ export default async function SettingsPage({ params }: ProjectPageProps) {
   return (
     <ProjectFrame project={project} actor={actor} tab="Settings">
       <ProjectView project={project} actor={actor} />
-      <HarnessSettings project={project} actor={actor} />
+      <HarnessesMoved project={project} />
       <TestSettings project={project} actor={actor} />
       <EvidenceSettings project={project} actor={actor} />
       <ArchiveProject project={project} actor={actor} />

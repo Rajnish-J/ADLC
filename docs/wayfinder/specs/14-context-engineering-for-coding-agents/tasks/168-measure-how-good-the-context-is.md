@@ -2,7 +2,7 @@
 issue: 168
 title: "[Context] Measure how good the context is"
 url: https://github.com/Rajnish-J/ADLC/issues/168
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#162 [Spec] Context engineering for coding agents"

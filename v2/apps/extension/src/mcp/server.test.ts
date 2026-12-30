@@ -26,7 +26,7 @@ const explain = (error: unknown) => `Explained: ${(error as Error).message}`
 
 let server: LoopbackServer
 let doors: Door[]
-const open = async (tools: ToolActions = actions(), onHook?: (input: unknown) => void) => {
+const open = async (tools: ToolActions = actions(), onHook?: (input: unknown) => object | undefined) => {
   const door = await server.open({
     mcpServer: () => toolServer(tools, '1.0.0', explain),
     ...(onHook ? { onHook } : {}),
@@ -300,6 +300,9 @@ describe('hooks', () => {
     const answer = await send('{"hook_event_name":"Stop"}')
     expect([answer.status, await answer.json()]).toEqual([200, {}])
     expect(onHook).toHaveBeenCalledExactlyOnceWith({ hook_event_name: 'Stop' })
+    onHook.mockReturnValueOnce({ hookSpecificOutput: { permissionDecision: 'deny' } })
+    const refused = await send('{"hook_event_name":"PreToolUse"}')
+    expect(await refused.json()).toEqual({ hookSpecificOutput: { permissionDecision: 'deny' } })
     expect((await send('{')).status).toBe(400)
     // A hook repeats whole files.
     expect((await send(JSON.stringify('x'.repeat(2 * 1024 * 1024)))).status).toBe(200)

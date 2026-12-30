@@ -19,6 +19,11 @@ export const COMMANDS = {
   toggleRecording: 'adlc.toggleRecording',
   // Registered in debug/index.ts.
   runTests: 'adlc.runTests',
+  // Registered in benchmarks/index.ts.
+  runBenchmark: 'adlc.runBenchmark',
+  stopBenchmark: 'adlc.stopBenchmark',
+  skipTry: 'adlc.skipTry',
+  makeBenchmarkTask: 'adlc.makeBenchmarkTask',
   // Registered in views/stories.ts.
   openStory: 'adlc.openStory',
   refreshStories: 'adlc.refreshStories',

@@ -2,7 +2,7 @@
 issue: 163
 title: "[Context] Research code parsing and retrieval"
 url: https://github.com/Rajnish-J/ADLC/issues/163
-state: open
+state: closed
 labels: [wayfinder:research]
 assignees: []
 parent: "#162 [Spec] Context engineering for coding agents"

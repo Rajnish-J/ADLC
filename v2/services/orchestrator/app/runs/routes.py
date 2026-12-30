@@ -35,6 +35,7 @@ class StartBody(_Body):
     prompt: Annotated[str, Field(min_length=1)] | None = None
     model: str | None = None
     client_id: ClientId | None = None
+    purpose: Literal["work", "benchmark"] = "work"
 
 
 class RetryBody(_Body):
@@ -56,6 +57,7 @@ class CancelBody(_Body):
 
 class ApprovalBody(_Body):
     step_id: Annotated[str, Field(min_length=1, max_length=200)]
+    kind: Literal["plan", "approval", "policy"] | None = None
     approved: Annotated[bool, Field(strict=True)]
     comment: str | None = None
 
@@ -83,6 +85,7 @@ async def start(body: StartBody, caller: Who, service: Service) -> dict[str, str
             prompt=body.prompt,
             model=body.model,
             client_id=body.client_id,
+            purpose=body.purpose,
         ),
     )
     return {"runId": run_id}
@@ -105,7 +108,7 @@ async def cancel(run_id: UUID, body: CancelBody, caller: Who, service: Service) 
 
 @router.post("/runs/{run_id}/approval", status_code=204)
 async def approval(run_id: UUID, body: ApprovalBody, caller: Who, service: Service) -> None:
-    await service.runner.decide(caller.user_id, str(run_id), body.step_id, body.approved, body.comment)
+    await service.runner.decide(caller.user_id, str(run_id), body.step_id, body.approved, body.comment, body.kind)
 
 
 @router.delete("/runs/{run_id}/evidence")

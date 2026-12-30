@@ -5,6 +5,9 @@ import {
   API_BASE_PATH,
   ApiErrorSchema,
   AUDIT_CLIENT_HEADER,
+  BenchmarkDetailSchema,
+  BenchmarkListSchema,
+  BenchmarkTaskSchema,
   BoardDetailsSchema,
   CatalogSyncResultSchema,
   ChatSessionSchema,
@@ -29,15 +32,21 @@ import {
   RunDetailSchema,
   RunHistorySchema,
   RunSchema,
+  ScorecardSchema,
+  StartedBenchmarkTrySchema,
   SkillListSchema,
   SkillSchema,
   StoryDetailsSchema,
   StoryListSchema,
   TestReportReceiptSchema,
   WorkflowListSchema,
+  type AddBenchmarkTaskInput,
   type AgentDetail,
   type AgentList,
   type AnswerApprovalInput,
+  type BenchmarkDetail,
+  type BenchmarkList,
+  type BenchmarkTask,
   type BoardDetails,
   type CatalogSyncResult,
   type ChatSession,
@@ -53,6 +62,7 @@ import {
   type EvidenceBatch,
   type EvidenceDetail,
   type EvidenceReceipt,
+  type FinishBenchmarkTryInput,
   type Me,
   type MakeContextInput,
   type MemoryItem,
@@ -66,10 +76,12 @@ import {
   type Run,
   type RunHistory,
   type RunDetail,
+  type Scorecard,
   type Skill,
   type ReportChangesInput,
   type SkillList,
   type StartDebugSessionInput,
+  type StartedBenchmarkTry,
   type StartRunInput,
   type StepContextInput,
   type StoryDetails,
@@ -85,6 +97,8 @@ import { readEvents } from './eventStream.js'
 const TIMEOUT_MS = 10_000
 /** A sync sends every file, and the API may itself wait 30 seconds for the orchestrator. */
 const SYNC_TIMEOUT_MS = 60_000
+/** The AI provider reads a whole change. */
+const JUDGE_TIMEOUT_MS = 120_000
 /** An open stream says something at least every 15 seconds. One that is silent for longer is dead. */
 const SILENCE_MS = 45_000
 /** A run is asked for within minutes of its start, so it is among the newest. */
@@ -220,9 +234,9 @@ export class PlatformClient {
     return this.read(`${sessionPath(projectKey, sessionId)}/similar`, SimilarFailuresSchema)
   }
 
-  /** Says that a window is open, and which harnesses it has. */
-  async windowOpen(clientId: string, harnesses: string[]): Promise<void> {
-    await this.call('PUT', `/harness-windows/${encodeURIComponent(clientId)}`, { body: { harnesses } })
+  /** Says that a window is open, which harnesses it has, and what it can do (WINDOW_FEATURES). */
+  async windowOpen(clientId: string, harnesses: string[], features: string[]): Promise<void> {
+    await this.call('PUT', `/harness-windows/${encodeURIComponent(clientId)}`, { body: { harnesses, features } })
   }
 
   async windowClosed(clientId: string): Promise<void> {
@@ -244,6 +258,53 @@ export class PlatformClient {
 
   async workflows(projectKey: string): Promise<WorkflowList> {
     return this.read(`${projectPath(projectKey)}/workflows`, WorkflowListSchema)
+  }
+
+  /** How good each coding agent was on the runs of the project. Only for those who lead it. */
+  async scorecard(projectKey: string): Promise<Scorecard> {
+    return this.read(`${projectPath(projectKey)}/quality/scorecard?by=harness`, ScorecardSchema)
+  }
+
+  /** The benchmarks of a project, the newest first. This and what follows is only for those who lead it. */
+  async benchmarks(projectKey: string): Promise<BenchmarkList> {
+    return this.read(`${projectPath(projectKey)}/quality/benchmarks`, BenchmarkListSchema)
+  }
+
+  async benchmark(projectKey: string, id: string): Promise<BenchmarkDetail> {
+    return this.read(benchmarkPath(projectKey, id), BenchmarkDetailSchema)
+  }
+
+  /** Lets the tries go on, or stops after the one that is at work. */
+  async setBenchmark(projectKey: string, id: string, action: 'start' | 'stop'): Promise<BenchmarkDetail> {
+    return this.send('POST', `${benchmarkPath(projectKey, id)}/${action}`, {}, BenchmarkDetailSchema)
+  }
+
+  /** Asks for the run of a try. */
+  async startTry(
+    projectKey: string,
+    { id, tryId, clientId }: { id: string; tryId: string; clientId: string },
+  ): Promise<StartedBenchmarkTry> {
+    const path = `${benchmarkPath(projectKey, id)}/tries/${encodeURIComponent(tryId)}/start`
+    return this.send('POST', path, { clientId }, StartedBenchmarkTrySchema)
+  }
+
+  /** Says how a try went. The platform can ask its AI provider for an opinion meanwhile. */
+  async finishTry(
+    projectKey: string,
+    { id, tryId, ...input }: { id: string; tryId: string } & FinishBenchmarkTryInput,
+  ): Promise<BenchmarkDetail> {
+    const path = `${benchmarkPath(projectKey, id)}/tries/${encodeURIComponent(tryId)}/finish`
+    const timeoutMs = Math.max(this.timeoutMs, JUDGE_TIMEOUT_MS)
+    return this.understand(BenchmarkDetailSchema, await this.call('POST', path, { body: input, timeoutMs }))
+  }
+
+  async skipTry(projectKey: string, { id, tryId }: { id: string; tryId: string }): Promise<BenchmarkDetail> {
+    const path = `${benchmarkPath(projectKey, id)}/tries/${encodeURIComponent(tryId)}/skip`
+    return this.send('POST', path, {}, BenchmarkDetailSchema)
+  }
+
+  async addBenchmarkTask(projectKey: string, input: AddBenchmarkTaskInput): Promise<BenchmarkTask> {
+    return this.send('POST', `${projectPath(projectKey)}/quality/tasks`, input, BenchmarkTaskSchema)
   }
 
   async agents(projectKey: string): Promise<AgentList> {
@@ -420,6 +481,7 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 const projectPath = (key: string) => `/projects/${encodeURIComponent(key)}`
 const runPath = (key: string, runId: string) => `${projectPath(key)}/runs/${encodeURIComponent(runId)}`
+const benchmarkPath = (key: string, id: string) => `${projectPath(key)}/quality/benchmarks/${encodeURIComponent(id)}`
 const sessionPath = (key: string, id: string) => `${projectPath(key)}/debug/sessions/${encodeURIComponent(id)}`
 
 const notThePlatform = (url: string) =>

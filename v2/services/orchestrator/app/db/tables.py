@@ -62,6 +62,7 @@ debug_session_status = postgresql.ENUM(
 debug_trigger = postgresql.ENUM("tests_failed", "person", "agent", name="debug_trigger", create_type=False)
 run_driver = postgresql.ENUM("extension", "orchestrator", name="run_driver", create_type=False)
 run_origin = postgresql.ENUM("extension", "server", "web", name="run_origin", create_type=False)
+run_purpose = postgresql.ENUM("work", "benchmark", name="run_purpose", create_type=False)
 run_status = postgresql.ENUM(
     "requested",
     "queued",
@@ -270,6 +271,7 @@ runs = Table(
     Column("spec_snapshot", _JSON, nullable=False),
     Column("driver", run_driver, nullable=False),
     Column("origin", run_origin, nullable=False),
+    Column("purpose", run_purpose, nullable=False, server_default="work"),
     Column("status", run_status, nullable=False),
     _reference("user_id", "users.id", ondelete="SET NULL", nullable=True),
     Column("harness", Text),
@@ -301,6 +303,7 @@ run_steps = Table(
     Column("label", Text, nullable=False),
     Column("status", run_step_status, nullable=False),
     Column("agent_slug", Text),
+    Column("agent_version", Text),
     Column("skills", postgresql.ARRAY(Text), nullable=False, server_default=_EMPTY_ARRAY),
     Column("skills_used", _JSON, nullable=False, server_default=_EMPTY_LIST),
     Column("harness", Text),
@@ -494,6 +497,71 @@ harness_windows = Table(
     _reference("user_id", "users.id", ondelete="CASCADE"),
     Column("client_id", Text, nullable=False),
     Column("harnesses", postgresql.ARRAY(Text), nullable=False),
+    Column("features", postgresql.ARRAY(Text), nullable=False, server_default=_EMPTY_ARRAY),
     Column("last_seen_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     PrimaryKeyConstraint("user_id", "client_id"),
+)
+
+policies = Table(
+    "policies",
+    metadata,
+    _id(),
+    _reference("project_id", "projects.id", ondelete="CASCADE"),
+    _reference("user_id", "users.id", ondelete="CASCADE", nullable=True),
+    Column("rules", _JSON, nullable=False),
+    Column("version", Integer, nullable=False, server_default=text("1")),
+    _reference("updated_by", "users.id", ondelete="SET NULL", nullable=True),
+    _created_at(),
+    _updated_at(),
+)
+
+guidelines = Table(
+    "guidelines",
+    metadata,
+    _id(),
+    _reference("project_id", "projects.id", ondelete="CASCADE"),
+    _reference("user_id", "users.id", ondelete="CASCADE", nullable=True),
+    Column("text", Text, nullable=False),
+    Column("version", Integer, nullable=False, server_default=text("1")),
+    _reference("updated_by", "users.id", ondelete="SET NULL", nullable=True),
+    _created_at(),
+    _updated_at(),
+)
+
+policy_results = Table(
+    "policy_results",
+    metadata,
+    _id(),
+    _reference("run_id", "runs.id", ondelete="CASCADE"),
+    Column("step_id", Text),
+    Column("rule_id", postgresql.UUID(as_uuid=False), nullable=False),
+    Column("layer", Text, nullable=False),
+    Column("rule", _JSON, nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("outcome", Text, nullable=False),
+    Column("how", Text, nullable=False),
+    Column("findings", _JSON, nullable=False, server_default=_EMPTY_LIST),
+    Column("count", Integer, nullable=False, server_default=text("0")),
+    Column("reason", Text),
+    Column("decision", Text),
+    _reference("decided_by", "users.id", ondelete="SET NULL", nullable=True),
+    Column("decided_at", DateTime(timezone=True)),
+    _created_at(),
+)
+
+policy_exceptions = Table(
+    "policy_exceptions",
+    metadata,
+    _id(),
+    _reference("project_id", "projects.id", ondelete="CASCADE"),
+    Column("rule_id", postgresql.UUID(as_uuid=False), nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("path", Text, nullable=False),
+    Column("fingerprint", Text),
+    Column("reason", Text, nullable=False),
+    _reference("created_by", "users.id", ondelete="SET NULL", nullable=True),
+    _created_at(),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    Column("ended_at", DateTime(timezone=True)),
+    _reference("ended_by", "users.id", ondelete="SET NULL", nullable=True),
 )

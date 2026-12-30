@@ -69,6 +69,7 @@ async function versionsOf(db: Db, projectId: string, names?: string[]): Promise<
     .where(
       and(
         eq(runs.projectId, projectId),
+        eq(runs.purpose, 'work'),
         gte(testRuns.finishedAt, new Date(Date.now() - COUNTED_DAYS * DAY)),
         isNotNull(testRuns.treeHash),
         // A test run that was stopped, or that has no results, says nothing. Neither does a file that was not loaded.

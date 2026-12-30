@@ -4,6 +4,7 @@
 // The audit entry is written after the orchestrator answers, not in the transaction of the change, which happens in
 // another process.
 import {
+  PendingApprovalSchema,
   RUN_DETAIL_EVENTS_MAX,
   type ApproveRunInput,
   type CancelRunInput,
@@ -30,14 +31,25 @@ import { recordAudit } from '../audit/record.js'
 import { assertCan, loadProjectAccess, type ProjectAccess } from '../auth/access.js'
 import { withContext } from '../context/steps.js'
 import type { Db } from '../db/client.js'
-import { runChanges, runEvaluations, runEvents, runs, runSteps, stories, storyTasks, workflows } from '../db/schema.js'
+import {
+  policyResults,
+  runChanges,
+  runEvaluations,
+  runEvents,
+  runs,
+  runSteps,
+  stories,
+  storyTasks,
+  workflows,
+} from '../db/schema.js'
 import { forbidden, HttpError, notFound } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
 import { orchestratorUnavailable, type OrchestratorClient } from '../orchestrator/client.js'
 import { auditEntry, listProjects, type Caller } from '../projects/service.js'
 import { findStory, numberFrom } from '../stories/common.js'
 import { announceRun } from './announce.js'
-import { toChanges, toContexts, toEvaluation, toEvent, toRun, toStep } from './present.js'
+import { opinionsOn } from './opinions.js'
+import { toChanges, toContexts, toEvaluation, toEvent, toPolicyResult, toRun, toStep } from './present.js'
 
 /** What a change of a run needs. `orchestrator` is null when the API runs without one. */
 export interface RunDeps {
@@ -46,7 +58,8 @@ export interface RunDeps {
   orchestrator: OrchestratorClient | null
 }
 
-export async function findRun(db: Db, { project }: ProjectAccess, runId: string) {
+/** A run of the project. A try of a benchmark is there only for those who may see benchmarks. */
+export async function findRun(db: Db, { project, actor }: ProjectAccess, runId: string) {
   // Anything but a uuid would make the database fail.
   const id = RunSchema.shape.id.safeParse(runId)
   const [run] = id.success
@@ -55,7 +68,7 @@ export async function findRun(db: Db, { project }: ProjectAccess, runId: string)
         .from(runs)
         .where(and(eq(runs.id, id.data), eq(runs.projectId, project.id)))
     : []
-  if (!run) throw notFound('There is no such run.')
+  if (!run || (run.purpose === 'benchmark' && !can(actor, 'quality.view'))) throw notFound('There is no such run.')
   return run
 }
 
@@ -78,6 +91,7 @@ export async function listRuns(db: Db, me: Me, key: string, query: RunListQuery)
     .where(
       and(
         eq(runs.projectId, project.id),
+        eq(runs.purpose, 'work'),
         status ? eq(runs.status, status) : undefined,
         story ? inArray(runs.storyId, story) : undefined,
         older,
@@ -99,7 +113,7 @@ export async function listMyRuns(db: Db, me: Me, { limit }: MyRunListQuery): Pro
     .select({ run: runs, story: { number: stories.number, title: stories.title } })
     .from(runs)
     .leftJoin(stories, eq(stories.id, runs.storyId))
-    .where(inArray(runs.projectId, [...keys.keys()]))
+    .where(and(inArray(runs.projectId, [...keys.keys()]), eq(runs.purpose, 'work')))
     .orderBy(desc(runs.createdAt), desc(runs.id))
     .limit(limit)
   return {
@@ -117,7 +131,7 @@ export async function listMyRuns(db: Db, me: Me, { limit }: MyRunListQuery): Pro
 export async function getRun(db: Db, me: Me, key: string, runId: string): Promise<RunDetail> {
   const access = await loadProjectAccess(db, me, key)
   const run = await findRun(db, access, runId)
-  const [steps, events, evaluations, [changes], contexts] = await Promise.all([
+  const [steps, events, evaluations, [changes], contexts, feedback, policies] = await Promise.all([
     db.select().from(runSteps).where(eq(runSteps.runId, run.id)).orderBy(asc(runSteps.seq)),
     db
       .select()
@@ -137,6 +151,12 @@ export async function getRun(db: Db, me: Me, key: string, runId: string): Promis
       .from(runEvents)
       .where(and(eq(runEvents.runId, run.id), inArray(runEvents.type, ['context.given', 'context.missing'])))
       .orderBy(asc(runEvents.seq)),
+    opinionsOn(db, run.id, me.user.id),
+    db
+      .select()
+      .from(policyResults)
+      .where(eq(policyResults.runId, run.id))
+      .orderBy(asc(policyResults.createdAt), asc(policyResults.id)),
   ])
   return {
     run: toRun(run),
@@ -146,6 +166,8 @@ export async function getRun(db: Db, me: Me, key: string, runId: string): Promis
     evaluations: evaluations.map(toEvaluation),
     changes: changes ? toChanges(changes, can(access.actor, 'evidence.read')) : null,
     contexts: toContexts(contexts),
+    feedback,
+    policyResults: policies.map(toPolicyResult),
   }
 }
 
@@ -199,6 +221,30 @@ export async function startRun(deps: RunDeps, caller: Caller, key: string, input
   return accepted(deps, caller, access, runId, 'started', 'run.started', after)
 }
 
+/** Starts the run of a try. Whoever calls this has checked that the caller may, and that the workflow is there. */
+export async function startTryRun(
+  deps: RunDeps,
+  caller: Caller,
+  access: ProjectAccess,
+  {
+    benchmarkId,
+    ...input
+  }: Required<Pick<StartRunInput, 'workflowId' | 'harness' | 'prompt' | 'clientId'>> & {
+    model: string | null
+    benchmarkId: string
+  },
+): Promise<Run> {
+  const runId = await required(deps).startRun(caller.me.user.id, {
+    projectId: access.project.id,
+    storyId: null,
+    taskId: null,
+    purpose: 'benchmark',
+    ...input,
+  })
+  const after = { workflowId: input.workflowId, harness: input.harness, benchmarkId }
+  return accepted(deps, caller, access, runId, 'started', 'run.started', after)
+}
+
 /** Starts a new run from a step of an earlier one. Whoever may start a run on the story may do it. */
 export async function retryRun(
   deps: RunDeps,
@@ -211,6 +257,10 @@ export async function retryRun(
   const access = await loadProjectAccess(db, caller.me, key)
   const parent = await findRun(db, access, runId)
   assertCan(access.actor, 'run.start', { ownerId: await ownerOf(db, parent) })
+  if (parent.purpose === 'benchmark') {
+    const why = 'This run is a try of a benchmark. Each try starts from the same files.'
+    throw new HttpError(409, 'benchmark_run', why)
+  }
   const { fromStepId, instruction, harness, model, workflow, clientId } = input
   const newId = await required(deps).retryRun(caller.me.user.id, parent.id, {
     stepId: fromStepId,
@@ -277,15 +327,20 @@ export async function approveRun(
   caller: Caller,
   key: string,
   runId: string,
-  { stepId, approved, comment }: ApproveRunInput,
+  { stepId, kind, approved, comment }: ApproveRunInput,
 ): Promise<Run> {
   const access = await loadProjectAccess(deps.db, caller.me, key)
   const run = await findRun(deps.db, access, runId)
-  assertCan(access.actor, 'run.approve')
-  const body = { stepId, approved, comment: comment ?? null }
+  const { data: asked } = PendingApprovalSchema.safeParse(run.pendingApproval)
+  if (asked?.kind === 'policy' && asked.answeredBy === 'starter' && run.userId === caller.me.user.id) {
+    // Only their own rules ask. They set them, so they may answer.
+    assertCan(access.actor, 'policy.personal', { ownerId: run.userId })
+  } else assertCan(access.actor, 'run.approve')
+  // The orchestrator refuses it when the run waits for something else by then, which this person may not decide.
+  const body = { stepId, kind: kind ?? asked?.kind, approved, comment: comment ?? null }
   await required(deps).runAction(caller.me.user.id, run.id, 'approval', body)
   const action = approved ? 'approved' : 'rejected'
-  return accepted(deps, caller, access, run.id, action, `run.${action}`, { stepId }, stepId)
+  return accepted(deps, caller, access, run.id, action, `run.${action}`, { stepId, kind: body.kind }, stepId)
 }
 
 /** A run whose steps the caller takes: one of their own, if they may still start runs. */

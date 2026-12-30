@@ -74,6 +74,26 @@
         "icon": "$(beaker)"
       },
       {
+        "command": "adlc.runBenchmark",
+        "title": "Run or Continue Benchmark",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.stopBenchmark",
+        "title": "Stop Benchmark After This Try",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.skipTry",
+        "title": "Skip This Try of the Benchmark",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.makeBenchmarkTask",
+        "title": "Make Benchmark Task from a Merged Change",
+        "category": "ADLC"
+      },
+      {
         "command": "adlc.openStory",
         "title": "Open Story in Browser",
         "category": "ADLC",
@@ -179,6 +199,14 @@
         },
         {
           "command": "adlc.toggleRecording",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.runBenchmark",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "adlc.makeBenchmarkTask",
           "when": "isWorkspaceTrusted"
         },
         {

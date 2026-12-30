@@ -1,6 +1,7 @@
 // Runs: one execution of a workflow, with its steps, assignments, verdicts, changes and feedback.
 import { z } from 'zod'
 import { ContextBudgetSchema, ContextPurposeSchema, StepContextSchema } from './codeContext.js'
+import { LayeredRuleSchema, PolicyResultSchema, RunChecksSchema, StepGuidelinesSchema } from './policies.js'
 import { BranchNameSchema, RepoPathSchema } from './repositories.js'
 import { RunEventSchema } from './runEvents.js'
 import { HarnessIdSchema, NodeKindSchema, SlugSchema, WorkflowSpecSchema } from './workflowSpec.js'
@@ -31,6 +32,11 @@ export const RUN_DRIVERS = ['extension', 'orchestrator'] as const
 export const RunDriverSchema = z.enum(RUN_DRIVERS)
 export type RunDriver = z.infer<typeof RunDriverSchema>
 
+/** `benchmark`: a try of a benchmark. It counts in no scorecard and is in no list of work. */
+export const RUN_PURPOSES = ['work', 'benchmark'] as const
+export const RunPurposeSchema = z.enum(RUN_PURPOSES)
+export type RunPurpose = z.infer<typeof RunPurposeSchema>
+
 export const RUN_STEP_STATUSES = ['running', 'succeeded', 'failed', 'skipped', 'blocked'] as const
 export const RunStepStatusSchema = z.enum(RUN_STEP_STATUSES)
 export type RunStepStatus = z.infer<typeof RunStepStatusSchema>
@@ -46,14 +52,24 @@ export type StepAssignmentStatus = z.infer<typeof StepAssignmentStatusSchema>
 
 const tokens = z.int().nonnegative()
 
+export const PENDING_KINDS = ['plan', 'approval', 'policy'] as const
+export const PendingKindSchema = z.enum(PENDING_KINDS)
+/** The step id of what is asked about the whole run, once its steps are done. */
+export const RUN_END_STEP_ID = 'run-end'
+
 /** What a paused run waits for. */
 export const PendingApprovalSchema = z.object({
   stepId: z.string(),
-  /** An agent's plan, or an approval step of the workflow. */
-  kind: z.enum(['plan', 'approval']),
+  /** An agent's plan, an approval step of the workflow, or a rule that something needs approval for. */
+  kind: PendingKindSchema,
   question: z.string(),
-  /** What is being approved, for example the text of the plan. */
+  /** What is being approved, for example the text of the plan, or the rules and the files. */
   context: z.string().nullable(),
+  /**
+   * Who may answer about a rule. `starter`: only rules of the person who started the run ask, so they may answer too.
+   * `lead`, and left out: a lead, an owner or an org admin.
+   */
+  answeredBy: z.enum(['lead', 'starter']).optional(),
 })
 export type PendingApproval = z.infer<typeof PendingApprovalSchema>
 
@@ -72,6 +88,7 @@ export const RunSchema = z.object({
   specSnapshot: WorkflowSpecSchema,
   driver: RunDriverSchema,
   origin: RunOriginSchema,
+  purpose: RunPurposeSchema.default('work'),
   status: RunStatusSchema,
   /** Who started it. Null once the user is deleted. */
   userId: z.uuid().nullable(),
@@ -259,6 +276,26 @@ export const RunFeedbackSchema = z.object({
 })
 export type RunFeedback = z.infer<typeof RunFeedbackSchema>
 
+export const FEEDBACK_COMMENT_MAX = 2_000
+
+/** The body of PUT /projects/:key/runs/:id/feedback. It replaces what the person said before. */
+export const RateRunInputSchema = z.strictObject({
+  rating: RunRatingSchema,
+  comment: z.string().trim().min(1).max(FEEDBACK_COMMENT_MAX).nullable().default(null),
+})
+export type RateRunInput = z.input<typeof RateRunInputSchema>
+
+/** What people think of a run. It names nobody, because it is about the agent. */
+export const RunOpinionsSchema = z.object({
+  up: z.int().nonnegative(),
+  down: z.int().nonnegative(),
+  /** What others wrote, newest first. */
+  comments: z.array(z.object({ rating: RunRatingSchema, comment: z.string() })),
+  /** What the person who asks said. */
+  mine: z.object({ rating: RunRatingSchema, comment: z.string().nullable() }).nullable(),
+})
+export type RunOpinions = z.infer<typeof RunOpinionsSchema>
+
 // The gateway's run endpoints (/api/v1/projects/:key/runs).
 
 /** The VS Code extension of the platform: its publisher and its name. */
@@ -274,6 +311,11 @@ export function testsLinkFor(projectKey: string, runId: string, name?: string): 
   const query = [`project=${encodeURIComponent(projectKey)}`, `run=${encodeURIComponent(runId)}`]
   if (name) query.push(`name=${encodeURIComponent(name)}`)
   return `vscode://${EXTENSION_ID}/tests?${query.join('&')}`
+}
+
+/** Runs a benchmark, or goes on with it. The extension shows first what will run, and asks the person. */
+export function benchmarkLinkFor(projectKey: string, id: string): string {
+  return `vscode://${EXTENSION_ID}/benchmark?project=${encodeURIComponent(projectKey)}&id=${encodeURIComponent(id)}`
 }
 
 /** The VS Code window a run is for. */
@@ -319,6 +361,8 @@ export type CancelRunInput = z.infer<typeof CancelRunInputSchema>
 export const ApproveRunInputSchema = z.strictObject({
   /** The paused step being decided, so that a later pause is never approved by mistake. */
   stepId: z.string().min(1).max(200),
+  /** What is being decided: one step can wait for its plan first and for a rule later. */
+  kind: PendingKindSchema.optional(),
   approved: z.boolean(),
   comment: z.string().trim().min(1).max(2_000).optional(),
 })
@@ -327,8 +371,19 @@ export type ApproveRunInput = z.infer<typeof ApproveRunInputSchema>
 // The harness protocol: a VS Code window says which harnesses it has, takes the steps of its runs and hands in their
 // results.
 
+/**
+ * What a window needs so that the rules can be checked. `checks`: the extension knows how. `git`: the open folder is in a
+ * git repository, which says what changed. No run starts without them.
+ */
+export const WINDOW_FEATURES = ['checks', 'git'] as const
+export type WindowFeature = (typeof WINDOW_FEATURES)[number]
+
 /** The body of PUT /harness-windows/:clientId, sent every 15 seconds. */
-export const HarnessWindowInputSchema = z.strictObject({ harnesses: z.array(HarnessIdSchema).min(1).max(20) })
+export const HarnessWindowInputSchema = z.strictObject({
+  harnesses: z.array(HarnessIdSchema).min(1).max(20),
+  /** Left out by an older version of the extension. */
+  features: z.array(SlugSchema).max(20).optional(),
+})
 export type HarnessWindowInput = z.infer<typeof HarnessWindowInputSchema>
 
 /** The `details` of the 409 `missing_harnesses` that a start or a claim can answer. */
@@ -379,6 +434,10 @@ export const HarnessAssignmentSchema = z.object({
    * when the step, or the project, does not want one, or when no repository is linked.
    */
   context: z.object({ purpose: ContextPurposeSchema, budget: ContextBudgetSchema.nullable() }).optional(),
+  /** How the project and the person want the work to be done. Nothing checks it. */
+  guidelines: StepGuidelinesSchema.optional(),
+  /** The rules that hold now, without the one about secrets. The platform checks them when the step is handed in. */
+  rules: z.array(LayeredRuleSchema).optional(),
 })
 export type HarnessAssignment = z.infer<typeof HarnessAssignmentSchema>
 
@@ -427,6 +486,8 @@ export const SubmitAssignmentInputSchema = z
     toolCalls: count.optional(),
     tokensIn: count.optional(),
     tokensOut: count.optional(),
+    /** What changed since the run began. Without it the rules count as not checked, and the run stops. */
+    checks: RunChecksSchema.optional(),
     error: z.string().min(1).max(2_000).optional(),
   })
   .refine((input) => [input.plan, input.output, input.error].some((value) => value !== undefined), {
@@ -494,6 +555,9 @@ export const RunDetailSchema = z.object({
   changes: RunChangesSchema.nullable(),
   /** The context packages of its steps, as far as they were recorded. */
   contexts: z.array(StepContextSchema).default([]),
+  /** What each rule said about each step, in order. Empty for a run from before there were rules. */
+  policyResults: z.array(PolicyResultSchema).default([]),
+  feedback: RunOpinionsSchema.default({ up: 0, down: 0, comments: [], mine: null }),
 })
 export type RunDetail = z.infer<typeof RunDetailSchema>
 

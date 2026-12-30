@@ -4,9 +4,12 @@ import {
   API_BASE_PATH,
   ApiErrorSchema,
   MyRunListSchema,
+  NotificationListSchema,
   PlatformEventSchema,
+  RecordingListSchema,
   RunDetailSchema,
   RunListSchema,
+  RunOpinionsSchema,
   RunSchema,
   type RunStatus,
   type WorkflowSpec,
@@ -115,7 +118,7 @@ async function person(role: Parameters<typeof api.person>[0]) {
   const actor = { userId: made.id, orgId: made.caller.me.organization.id, authMethod: 'session' } as const
   const { token } = await createAccessToken(api.db, actor, { name: 'Runs', expiresInDays: 30 })
   const bearer = `Bearer ${token}`
-  const call = (method: 'GET' | 'POST' | 'DELETE', path: string, payload?: object) =>
+  const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, payload?: object) =>
     app.inject({
       method,
       url: `${API_BASE_PATH}${path}`,
@@ -322,6 +325,62 @@ it('lets only those who may do it change a run, without asking the orchestrator'
   expect(await runActions()).toEqual([])
 })
 
+it('lets the person who started the run answer only what their own rules ask', async () => {
+  const asks = (answeredBy: 'starter' | 'lead') => ({
+    status: 'awaiting_approval' as const,
+    pendingApproval: { stepId: 'build-1', kind: 'policy' as const, question: 'Go on?', context: null, answeredBy },
+  })
+  const answer = async (who: Person, values: Parameters<typeof addRun>[0], body: object = {}) => {
+    const run = await addRun(values)
+    const path = `${RUNS}/${run.id}/approval`
+    return (await who.call('POST', path, { stepId: 'build-1', approved: true, ...body })).statusCode
+  }
+  const own = { userId: developer.id }
+  expect(await answer(developer, { ...own, ...asks('starter') })).toBe(200)
+  expect(calls.at(-1)!.body).toEqual({ stepId: 'build-1', kind: 'policy', approved: true, comment: null })
+  expect(await answer(lead, { ...own, ...asks('starter') })).toBe(200)
+  expect(await answer(lead, { ...own, ...asks('lead') }, { kind: 'policy' })).toBe(200)
+  const before = calls.length
+  expect(await answer(developer, { ...own, ...asks('lead') })).toBe(403)
+  expect(await answer(other, { ...own, ...asks('starter') })).toBe(403)
+  // Somebody who may only look any more cannot answer about their old run either.
+  expect(await answer(viewer, { userId: viewer.id, ...asks('starter') })).toBe(403)
+  expect(calls).toHaveLength(before)
+
+  // The orchestrator hears what the person meant, and refuses it when the run waits for something else.
+  await answer(lead, { ...own, ...asks('lead') }, { kind: 'plan' })
+  expect(calls.at(-1)!.body).toMatchObject({ kind: 'plan' })
+  expect((await runActions()).at(-1)).toMatchObject({ action: 'run.approved', after: { kind: 'plan' } })
+})
+
+it('tells the leads and owners once that a run waits for them because of a rule', async () => {
+  const owner = await person('owner')
+  const pendingApproval = { stepId: 'build-1', kind: 'policy' as const, question: 'Go on?', context: 'db/1.sql' }
+  const run = await addRun({ userId: lead.id, status: 'awaiting_approval', pendingApproval })
+  const told = async (who: Person) =>
+    NotificationListSchema.parse((await who.call('GET', '/notifications')).json()).notifications.filter(
+      // The tokens of the test are told as well.
+      ({ kind }) => kind !== 'token.created',
+    )
+  for (let time = 0; time < 2; time++) {
+    expect((await report(run.id, { action: 'awaiting_approval' })).statusCode).toBe(204)
+  }
+  const data = { projectKey: 'DEMO', runId: run.id, stepId: 'build-1', workflowName: run.workflowName }
+  expect(await told(owner)).toMatchObject([{ kind: 'run.waiting', data }])
+  for (const who of [lead, developer, viewer]) expect(await told(who)).toEqual([])
+
+  const plan = { ...pendingApproval, kind: 'plan' as const }
+  for (const values of [
+    { pendingApproval: plan },
+    { pendingApproval: { ...pendingApproval, answeredBy: 'starter' as const } },
+    { pendingApproval, status: 'running' as const },
+  ]) {
+    const quiet = await addRun({ userId: developer.id, status: 'awaiting_approval', ...values })
+    await report(quiet.id, { action: 'awaiting_approval' })
+  }
+  expect(await told(owner)).toHaveLength(1)
+})
+
 it('refuses a request that is not valid, or names something outside the project', async () => {
   for (const input of [{ storyNumber: undefined }, { storyNumber: undefined, taskNumber: 1, prompt: 'x' }]) {
     expect((await start(lead, input)).statusCode).toBe(400)
@@ -494,6 +553,69 @@ it('lists the latest runs of every project the caller may see', async () => {
     expect((await viewer.call('GET', `/me/runs${query}`)).statusCode).toBe(400)
   }
   expect((await app.inject({ url: `${API_BASE_PATH}/me/runs` })).statusCode).toBe(401)
+})
+
+it('keeps the tries of a benchmark out of every list, and from those who may not see benchmarks', async () => {
+  const work = await addRun()
+  const attempt = await addRun({ storyId: null, purpose: 'benchmark' })
+  for (const who of [lead, developer]) {
+    const { runs: listed } = RunListSchema.parse((await who.call('GET', RUNS)).json())
+    const { runs: mine } = MyRunListSchema.parse((await who.call('GET', '/me/runs')).json())
+    const { recordings } = RecordingListSchema.parse((await who.call('GET', '/projects/DEMO/recordings')).json())
+    expect(
+      [listed, mine.map(({ run }) => run), recordings.map(({ run }) => run)].map((all) => all.map((r) => r.id)),
+    ).toEqual([[work.id], [work.id], [work.id]])
+  }
+  for (const path of ['', '/recording', '/recording/about', '/recording/insights', '/history']) {
+    expect((await lead.call('GET', `${RUNS}/${attempt.id}${path}`)).statusCode, path).toBe(200)
+    expect((await developer.call('GET', `${RUNS}/${attempt.id}${path}`)).statusCode, path).toBe(404)
+  }
+})
+
+it('takes what each person thinks of a run, and lets them change only that', async () => {
+  const run = await addRun({ status: 'completed' })
+  const path = `${RUNS}/${run.id}/feedback`
+  const opinions = async (who: Person) =>
+    RunDetailSchema.parse((await who.call('GET', `${RUNS}/${run.id}`)).json()).feedback
+  expect(await opinions(developer)).toEqual({ up: 0, down: 0, comments: [], mine: null })
+
+  expect((await viewer.call('PUT', path, { rating: 1 })).statusCode).toBe(200)
+  const said = await developer.call('PUT', path, { rating: -1, comment: ' It removed a test. ' })
+  expect(RunOpinionsSchema.parse(said.json())).toEqual({
+    up: 1,
+    down: 1,
+    comments: [],
+    mine: { rating: -1, comment: 'It removed a test.' },
+  })
+  // Others read the comment, and not whose it is.
+  const seen = await opinions(lead)
+  expect(seen).toEqual({
+    up: 1,
+    down: 1,
+    comments: [{ rating: -1, comment: 'It removed a test.' }],
+    mine: null,
+  })
+  expect(JSON.stringify(seen)).not.toContain(developer.id)
+
+  await developer.call('PUT', path, { rating: 1 })
+  expect(await opinions(lead)).toMatchObject({ up: 2, down: 0, comments: [] })
+  // Taking back what was never said changes nothing.
+  expect((await lead.call('DELETE', path)).statusCode).toBe(204)
+  expect((await developer.call('DELETE', path)).statusCode).toBe(204)
+  expect(await opinions(lead)).toMatchObject({ up: 1, down: 0 })
+
+  for (const bad of [{}, { rating: 0 }, { rating: 5 }, { rating: 1, userId: lead.id }]) {
+    expect((await developer.call('PUT', path, bad)).statusCode).toBe(400)
+  }
+  expect((await outsider.call('PUT', path, { rating: 1 })).statusCode).toBe(404)
+  const audit = await runActions()
+  expect(audit.map(({ action, actorId }) => [action, actorId])).toEqual([
+    ['run.rated', viewer.id],
+    ['run.rated', developer.id],
+    ['run.rated', developer.id],
+    ['run.unrated', developer.id],
+  ])
+  expect(JSON.stringify(audit)).not.toContain('removed a test')
 })
 
 const report = (runId: string, payload: object, token: string | null = TOKEN) =>

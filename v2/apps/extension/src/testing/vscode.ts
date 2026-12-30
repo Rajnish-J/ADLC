@@ -79,6 +79,8 @@ const fakeStatusBarItem = () => ({
 })
 /** The one that shows the connection. */
 export const statusBarItem = fakeStatusBarItem()
+/** The one that shows a benchmark. */
+export const benchmarkItem = fakeStatusBarItem()
 /** The one that says that a run is recorded. */
 export const recordingItem = fakeStatusBarItem()
 
@@ -115,6 +117,17 @@ let uriHandler: UriHandler | undefined
 /** Opens a `vscode://` link to this extension. */
 export const openLink = async (link: string) => uriHandler?.handleUri(Uri.parse(link))
 
+/** What the extension shows of the output of commands. */
+export const outputChannel = {
+  text: '',
+  clear: () => void (outputChannel.text = ''),
+  append: (text: string) => void (outputChannel.text += text),
+  show: vi.fn(),
+  dispose: () => {},
+}
+/** What the person makes of a text that the extension opens in an editor. */
+export const editor = { write: (text: string) => text }
+
 const cancelled = new Emitter<void>()
 /** Presses Cancel in the notices that are open. */
 export const cancelProgress = () => cancelled.fire()
@@ -125,7 +138,10 @@ export const window = {
     uriHandler = handler
     return { dispose: () => void (uriHandler = undefined) }
   },
-  createStatusBarItem: (id: string) => (id === 'adlc.recording' ? recordingItem : statusBarItem),
+  createStatusBarItem: (id: string) =>
+    id === 'adlc.recording' ? recordingItem : id === 'adlc.benchmark' ? benchmarkItem : statusBarItem,
+  createOutputChannel: () => outputChannel,
+  showTextDocument: vi.fn(async () => {}),
   onDidChangeWindowState: windowState.event,
   withProgress: <T>(...[, task]: [options: unknown, task: (progress: object, token: object) => Promise<T>]) =>
     task({ report: () => {} }, { onCancellationRequested: cancelled.event }),
@@ -180,6 +196,7 @@ export const workspace = {
   onDidGrantWorkspaceTrust: trusted.event,
   workspaceFolders: undefined as FakeFolder[] | undefined,
   onDidChangeWorkspaceFolders: foldersChanged.event,
+  openTextDocument: async ({ content }: { content: string }) => ({ getText: () => editor.write(content) }),
   findFiles: vi.fn(async (include: RelativePattern, exclude: string) => {
     const isWanted = matcher(include)
     const isExcluded = matcher(new RelativePattern(include.folder, exclude))
@@ -372,18 +389,20 @@ export class FakeSecrets {
 }
 
 /** The parts of an ExtensionContext the extension uses. */
-export function fakeContext(secrets = new FakeSecrets()) {
+export function fakeContext(secrets = new FakeSecrets(), shared?: Map<string, unknown>) {
   const state = new Map<string, unknown>()
-  const memento = {
+  const mementoOf = (state: Map<string, unknown>) => ({
     get: (key: string, fallback?: unknown) => (state.has(key) ? state.get(key) : fallback),
     // As VS Code does: undefined removes the key.
     update: async (key: string, value: unknown) =>
       void (value === undefined ? state.delete(key) : state.set(key, value)),
-  }
+  })
+  const memento = mementoOf(state)
   return {
     secrets,
     subscriptions: [] as { dispose(): unknown }[],
-    globalState: memento,
+    /** That of every window, when a test has more than one. */
+    globalState: shared ? mementoOf(shared) : memento,
     workspaceState: memento,
     /** Everything the extension kept outside secret storage. */
     savedState: state,

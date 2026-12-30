@@ -24,6 +24,15 @@ describe('describeNotification', () => {
     expect(describeNotification(linked)).toBe('Your GitHub account was linked to your account on 2026-12-28 10:05 UTC.')
     expect(notificationHref(linked)).toBe('/account')
   })
+
+  it('says which run waits, and leads to it', () => {
+    const data = { projectKey: 'DEMO', runId: 'r1', stepId: 'build-1', workflowName: 'Delivery' }
+    const waiting: Notification = { ...base, kind: 'run.waiting', data }
+    expect(describeNotification(waiting)).toBe(
+      'A run of “Delivery” in DEMO waits for you since 2026-12-28 10:05 UTC: a rule needs your approval.',
+    )
+    expect(notificationHref(waiting)).toBe('/projects/DEMO/workflow/runs/r1')
+  })
 })
 
 it.each([

@@ -10,6 +10,12 @@ export function storyPage(webUrl: string, key: string): string {
   return `${webUrl}/projects/${encodeURIComponent(projectKey)}/stories/${number}`
 }
 
+export const qualityPage = (webUrl: string, projectKey: string) =>
+  `${webUrl}/projects/${encodeURIComponent(projectKey)}/quality`
+
+export const benchmarkPage = (webUrl: string, { projectKey, id }: { projectKey: string; id: string }) =>
+  `${qualityPage(webUrl, projectKey)}/benchmarks/${encodeURIComponent(id)}`
+
 export const chatPage = (webUrl: string, sessionId: string) => `${webUrl}/chat/${encodeURIComponent(sessionId)}`
 
 /** The project and the number in the key of a story. */

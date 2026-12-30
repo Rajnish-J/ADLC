@@ -30,6 +30,7 @@ class _Body(BaseModel):
 
 class WindowBody(_Body):
     harnesses: Annotated[list[HarnessId], Field(min_length=1, max_length=20)]
+    features: Annotated[list[HarnessId], Field(max_length=20)] = []
 
 
 class NextBody(_Body):
@@ -40,6 +41,48 @@ class NextBody(_Body):
 class SkillUse(_Body):
     slug: Annotated[str, Field(max_length=100, pattern=r"^[a-z0-9][a-z0-9-]*$")]
     evidence: Literal["observed", "declared"]
+
+
+RepoPath = Annotated[str, Field(min_length=1, max_length=1_000)]
+Digest = Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class CheckedFile(_Body):
+    path: RepoPath
+    old_path: RepoPath | None
+    digest: Digest
+
+
+class ScanFinding(_Body):
+    path: RepoPath | None
+    line: Annotated[int, Field(ge=1, strict=True)] | None
+    kind: Annotated[str, Field(min_length=1, max_length=100)] | None
+    text: Annotated[str, Field(max_length=500)] | None
+    fingerprint: Annotated[str, Field(max_length=128)] | None
+
+
+class Scan(_Body):
+    scan: Literal["secrets", "dependencies", "risky_changes"]
+    problem: Annotated[str, Field(min_length=1, max_length=500)] | None
+    findings: Annotated[list[ScanFinding], Field(max_length=200)]
+    count: Count
+
+
+class Action(_Body):
+    rule_id: UUID
+    how: Literal["prevented", "detected"]
+    path: RepoPath | None
+    count: Annotated[int, Field(ge=1, strict=True)]
+
+
+class ChecksBody(_Body):
+    """RunChecksSchema in packages/contracts/src/policies.ts."""
+
+    files: Annotated[list[CheckedFile], Field(max_length=5_000)]
+    file_count: Count
+    scans: Annotated[list[Scan], Field(max_length=3)]
+    actions: Annotated[list[Action], Field(max_length=100)]
+    commands_seen: Annotated[bool, Field(strict=True)]
 
 
 class ResultBody(_Body):
@@ -53,6 +96,7 @@ class ResultBody(_Body):
     tool_calls: Count | None = None
     tokens_in: Count | None = None
     tokens_out: Count | None = None
+    checks: ChecksBody | None = None
     error: Annotated[str, Field(min_length=1, max_length=2_000)] | None = None
 
 
@@ -118,7 +162,7 @@ Service = Annotated[Runtime, Depends(_runtime)]
 @router.put("/harness-windows/{client_id}", status_code=204)
 async def window(client_id: WindowPath, body: WindowBody, caller: Who, service: Service) -> None:
     async with service.runner.engine.begin() as connection:
-        await heartbeat(connection, caller.user_id, client_id, body.harnesses)
+        await heartbeat(connection, caller.user_id, client_id, body.harnesses, body.features)
 
 
 @router.delete("/harness-windows/{client_id}", status_code=204)
@@ -135,7 +179,10 @@ async def next_step(run_id: UUID, body: NextBody, caller: Who, service: Service)
 
 @router.post("/runs/{run_id}/assignments/{assignment_id}/submit", status_code=204)
 async def result(run_id: UUID, assignment_id: UUID, body: ResultBody, caller: Who, service: Service) -> None:
-    given = body.model_dump(by_alias=True, exclude={"client_id"}, exclude_none=True)
+    given = body.model_dump(by_alias=True, exclude={"client_id", "checks"}, exclude_none=True)
+    if body.checks:
+        # As it came: what is null in it was looked for and not found.
+        given["checks"] = body.checks.model_dump(mode="json", by_alias=True)
     await submit(service.runner, caller.user_id, str(run_id), str(assignment_id), body.client_id, given)
 
 

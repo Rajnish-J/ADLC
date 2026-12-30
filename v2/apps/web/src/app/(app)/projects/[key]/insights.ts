@@ -51,8 +51,8 @@ export const INSIGHTS = [
     icon: Gauge,
     question: 'How good is the work, and does it follow the rules?',
     about:
-      'Leads and owners will compare here how well the coding agents do on the work of this project. Everyone will see ' +
-      'the rules the agents have to follow, and what was stopped. The numbers will come from runs.',
+      'Leads and owners compare here how well the coding agents do on the work of this project. Everyone sees the ' +
+      'rules that the agents have to follow, and what was stopped. The numbers come from runs.',
     ofRun: 'Which rules were checked',
   },
   {

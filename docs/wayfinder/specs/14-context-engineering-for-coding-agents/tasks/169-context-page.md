@@ -2,7 +2,7 @@
 issue: 169
 title: "[Context] Context page"
 url: https://github.com/Rajnish-J/ADLC/issues/169
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#162 [Spec] Context engineering for coding agents"

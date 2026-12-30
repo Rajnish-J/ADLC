@@ -1,9 +1,10 @@
 // What changed in the folder during a run, as git sees it. It needs nothing of a coding agent, so it is the same for all
 // of them. Git writes to a folder of the run, and nothing in the repository changes.
+import { createHmac, randomBytes } from 'node:crypto'
 import { CHANGED_FILES_MAX, type ChangedFile, type ReportChangesInput } from '@adlc/contracts'
 import { z } from 'zod'
 import type { WorkFolder } from './folder.js'
-import type { GitFiles } from './git.js'
+import type { AddedText, GitFiles } from './git.js'
 import { ignoreRunsFolder, runFolder } from './material.js'
 import { refOf } from './restore.js'
 
@@ -17,6 +18,8 @@ const BaseSchema = z.object({
   steps: z.record(z.string(), HashSchema),
   /** When it was looked at last. */
   latest: HashSchema,
+  /** Makes the digests of this run others than those of any other. It stays on this computer. */
+  salt: z.string().default(() => randomBytes(16).toString('hex')),
 })
 type Base = z.infer<typeof BaseSchema>
 
@@ -27,6 +30,21 @@ export interface StepChanges {
   isNew: ChangedFile[]
   /** Stands for every file as it is now. */
   treeHash: string
+}
+
+/** What the rules of the project are checked with. */
+export interface RunFacts {
+  files: { path: string; oldPath: string | null; digest: string; isNew: boolean; isBinary: boolean }[]
+  /** The text that is new. Null when it is too much. */
+  added: AddedText[] | null
+  /** The root of the repository on this computer. */
+  root: string
+  /** The open folder in it, such as `web/`. Empty for the root itself. */
+  prefix: string
+  /** A file as it was when the run began, or as it is now. Null when it was not there, or is far too long. */
+  textAt(when: 'start' | 'now', path: string): Promise<string | null>
+  /** The new text of some files, whatever git takes them for. */
+  addedIn(paths: readonly string[]): Promise<AddedText[] | null>
 }
 
 /** Where the hashes and the content of the files that changed are, until the run is over. */
@@ -124,6 +142,38 @@ export class ChangeTracker {
     }, null)
   }
 
+  /** Everything since the start of the run in the whole repository, for its rules. Null when git does not know. */
+  facts(): Promise<RunFacts | null> {
+    return this.inTurn(async () => {
+      const base = await this.known()
+      const now = base && (await this.now())
+      if (!now) return null
+      const scratch = await this.scratch()
+      const [files, added, place] = await Promise.all([
+        this.git.repositoryChanges(scratch, base.start, now),
+        this.git.addedText(scratch, base.start, now),
+        this.git.place(),
+      ])
+      if (!files || !place) return null
+      return {
+        files: files.map(({ path, oldPath, content, isNew, isBinary }) => ({
+          path,
+          oldPath,
+          digest: content === null ? 'deleted' : createHmac('sha256', base.salt).update(content).digest('hex'),
+          isNew,
+          isBinary,
+        })),
+        added,
+        root: place.root,
+        prefix: place.prefix,
+        textAt: (when: 'start' | 'now', path: string) =>
+          this.inTurn(() => this.git.textAt(scratch, when === 'start' ? base.start : now, path), null),
+        addedIn: (paths: readonly string[]) =>
+          this.inTurn(() => this.git.addedText(scratch, base.start, now, paths), null),
+      }
+    }, null)
+  }
+
   /** Deletes what was kept. */
   dispose(): Promise<void> {
     return this.inTurn(() => this.folder.remove(gitFolder(this.runId)), undefined)
@@ -134,9 +184,13 @@ export class ChangeTracker {
     if (this.base) return this.base
     const text = await this.folder.read(this.baseFile)
     const stored = BaseSchema.safeParse(text === null ? null : JSON.parse(text)).data
-    if (stored) return (this.base = stored)
+    if (stored) {
+      // Also a salt that was only made now.
+      await this.keep(stored)
+      return stored
+    }
     const { commitSha, treeHash } = await this.git.state(await this.scratch())
-    if (treeHash) await this.keep({ commitSha, start: treeHash, steps: {}, latest: treeHash })
+    if (treeHash) await this.keep(BaseSchema.parse({ commitSha, start: treeHash, steps: {}, latest: treeHash }))
     return this.base
   }
 

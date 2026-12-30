@@ -38,6 +38,14 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `run_evaluations` | `run_evaluations` | Orchestrator | #32 |
 | `run_changes` | `run_changes` | Orchestrator | #172 |
 | `run_feedback` | None | API | |
+| `policies` | `policies` | API | #180 |
+| `guidelines` | `guidelines` | API | #180 |
+| `policy_results` | `policy_results` | Orchestrator | #180 |
+| `policy_exceptions` | `policy_exceptions` | API | #180 |
+| `benchmark_tasks` | None | API | |
+| `benchmarks` | None | API | |
+| `benchmark_setups` | None | API | |
+| `benchmark_tries` | None | API | |
 | `stories` | `stories` | API | #29 |
 | `story_tasks` | `story_tasks` | API | #29 |
 | `project_boards` | None | API | |

@@ -26,6 +26,9 @@ const memory: PlatformEvent = {
 const sessionId = crypto.randomUUID()
 const debug: PlatformEvent = { type: 'debug.changed', projectKey: 'DEMO', runId, sessionId, ...by }
 
+const benchmarkId = crypto.randomUUID()
+const benchmark: PlatformEvent = { type: 'benchmark.changed', projectKey: 'DEMO', benchmarkId, ...by }
+
 const DASHBOARD = {}
 const BOARD = { projectKey: 'DEMO' }
 const STORY = { projectKey: 'DEMO', storyNumber: 4 }
@@ -54,6 +57,13 @@ it.each<[string, LiveScope, PlatformEvent, boolean]>([
   ['runs, the project', RUNS, project('DEMO'), true],
   ['runs, a run elsewhere', { ...RUNS, projectKey: 'OPS' }, run, false],
   ['run, itself', RUN, run, true],
+  ['benchmarks, one of them', { projectKey: 'DEMO', benchmark: 'all' }, benchmark, true],
+  ['benchmarks, one elsewhere', { projectKey: 'OPS', benchmark: 'all' }, benchmark, false],
+  ['benchmark, itself', { projectKey: 'DEMO', benchmark: benchmarkId }, benchmark, true],
+  ['benchmark, another one', { projectKey: 'DEMO', benchmark: crypto.randomUUID() }, benchmark, false],
+  ['benchmark, a story', { projectKey: 'DEMO', benchmark: benchmarkId }, story('DEMO', 1), false],
+  ['board, a benchmark', BOARD, benchmark, false],
+  ['runs, a benchmark', RUNS, benchmark, false],
   ['run, its step', RUN, step, true],
   ['run, a story', RUN, story('DEMO', 1), false],
   ['run, another one', OTHER_RUN, run, false],

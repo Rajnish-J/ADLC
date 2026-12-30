@@ -1,5 +1,12 @@
 // The audit log of a project, without React: its filters, how its pages become one list, and a sentence for each entry.
-import { AuditQuerySchema, type AuditEntry, type AuditPage } from '@adlc/contracts'
+import {
+  AnyRuleSchema,
+  AuditQuerySchema,
+  describeRule,
+  EFFECT_TEXTS,
+  type AuditEntry,
+  type AuditPage,
+} from '@adlc/contracts'
 import type { Choice } from '../../../../../components/ChoiceSelect.tsx'
 import { words } from '../../../../../lib/format.ts'
 import { queryOf } from '../../../../../lib/forms.ts'
@@ -54,6 +61,22 @@ const task = ({ values }: Context) => (text(values.number) ? `task ${text(values
 const user = ({ entry, names }: Context) => personOf(names, entry.targetId)
 const branch = ({ values }: Context) => (text(values.branch) ? ` on ${text(values.branch)}` : '')
 
+/** What was changed about the rules: those that are new or different now, and those that are gone. */
+function rulesOf({ entry }: Context): string {
+  const read = (values: Values | null) => {
+    const rules = values?.rules
+    return Array.isArray(rules) ? rules.flatMap((rule) => AnyRuleSchema.safeParse(rule).data ?? []) : []
+  }
+  const [before, after] = [read(entry.before), read(entry.after)]
+  const gone = before.filter(({ id }) => !after.some((rule) => rule.id === id))
+  const parts = [
+    ...after.map((rule) => `"${describeRule(rule)} ${EFFECT_TEXTS[rule.effect]}"`),
+    ...gone.map((rule) => `not any more "${describeRule(rule)}"`),
+  ]
+  return parts.length > 0 ? `: ${parts.join(', ')}` : ''
+}
+const BENCHMARK_TRY = 'a try of a benchmark'
+
 /** Every kind of thing that changes in a project, with what can happen to it. The filters offer the same. */
 const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }> = {
   project: {
@@ -70,6 +93,10 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
         return changed({ fields }, 'the project')
       },
       'project.archived': () => 'archived the project',
+      'policy.updated': (context) => `changed the rules for agents${rulesOf(context)}`,
+      'policy.personal.updated': (context) => `changed their own rules for agents${rulesOf(context)}`,
+      'guidelines.updated': () => 'changed the guidelines for agents',
+      'guidelines.personal.updated': () => 'changed their own guidelines for agents',
       'project.catalog_synced': (context) => `synced agents and skills${branch(context)}`,
     },
   },
@@ -119,6 +146,31 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
       'run.evidence_deleted': () => 'deleted the evidence of a run',
       'run.approved': ({ values }) => `approved step${quoted(values.stepId)} of a run`,
       'run.rejected': ({ values }) => `rejected step${quoted(values.stepId)} of a run`,
+    },
+  },
+  policy_exception: {
+    label: 'Exception from a rule',
+    actions: {
+      'policy.exception.added': ({ values }) => `made an exception from a rule for ${text(values.path) || 'a file'}`,
+      'policy.exception.ended': ({ values }) => `ended the exception from a rule for ${text(values.path) || 'a file'}`,
+    },
+  },
+  benchmark: {
+    label: 'Benchmark',
+    actions: {
+      'benchmark.created': () => 'made a benchmark',
+      'benchmark.started': () => 'started a benchmark',
+      'benchmark.stopped': () => 'stopped a benchmark',
+      'benchmark.try.finished': () => `finished ${BENCHMARK_TRY}`,
+      'benchmark.try.skipped': () => `skipped ${BENCHMARK_TRY}`,
+      'benchmark.try.repeated': () => `put ${BENCHMARK_TRY} back into the queue`,
+    },
+  },
+  benchmark_task: {
+    label: 'Task of benchmarks',
+    actions: {
+      'benchmark.task.added': () => 'added a task for benchmarks',
+      'benchmark.task.updated': () => 'changed a task for benchmarks',
     },
   },
   workflow: {

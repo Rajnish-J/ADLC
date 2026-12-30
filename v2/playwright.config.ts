@@ -3,6 +3,8 @@ import { FAKE_AI_PORT, FAKE_MODEL } from './e2e/fakeAiSettings.ts'
 
 const CI = Boolean(process.env.CI)
 const FAKE_AI = `http://127.0.0.1:${FAKE_AI_PORT}/v1`
+// Never a real provider, whatever v2/.env says.
+const AI_ENV = { AI_BASE_URL: FAKE_AI, AI_API_KEY: 'fake', AI_CHAT_MODEL: FAKE_MODEL, AI_EMBEDDING_MODEL: '' }
 
 // Browser tests against the orchestrator, the API and the web app: npm run test:e2e. The database must be migrated and
 // seeded. The servers run in dev mode, because signing in as a seeded user is refused in production (ADR 0006).
@@ -24,6 +26,8 @@ export default defineConfig({
       command: 'uv run --directory services/orchestrator python -m app',
       url: 'http://127.0.0.1:4100/health',
       reuseExistingServer: !CI,
+      // It asks the model only about projects whose owner allows it.
+      env: AI_ENV,
     },
     {
       name: 'fake-ai',
@@ -36,8 +40,7 @@ export default defineConfig({
       command: 'npm run dev -w @adlc/api',
       url: 'http://127.0.0.1:4000/health',
       reuseExistingServer: !CI,
-      // Never a real provider, whatever v2/.env says.
-      env: { AI_BASE_URL: FAKE_AI, AI_API_KEY: 'fake', AI_CHAT_MODEL: FAKE_MODEL, AI_EMBEDDING_MODEL: '' },
+      env: AI_ENV,
     },
     {
       name: 'web',

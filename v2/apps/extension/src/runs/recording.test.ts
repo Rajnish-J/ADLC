@@ -1,5 +1,5 @@
 // A run in a window, with what it leaves on the platform.
-import type { ContextPackageWithTexts } from '@adlc/contracts'
+import type { ContextPackageWithTexts, LayeredRule } from '@adlc/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOLS } from '../mcp/tools.js'
 import { callTool, OLD_PROTOCOL } from '../testing/mcpClient.js'
@@ -41,7 +41,7 @@ async function claude() {
       body: JSON.stringify(body),
     })
     expect(response.status).toBe(200)
-    await response.text()
+    return (await response.json()) as { hookSpecificOutput?: { permissionDecision: string } }
   }
   const next = async () => /Assignment id: (\S+)/.exec((await callTool(door, TOOLS.nextStep)).text)?.[1] ?? ''
   return { door, hook, next }
@@ -226,4 +226,48 @@ it('says that nothing is recorded without a run', async () => {
   here.start()
   await toggle()
   await here.says('nothing is recorded')
+})
+
+describe('the rules of a project', () => {
+  const protects: LayeredRule = {
+    layer: 'project',
+    rule: { id: uuid(7), kind: 'protected_paths', effect: 'block', paths: ['db/'] },
+  }
+
+  it('says what changed with the result, also while the recording is paused', async () => {
+    await open()
+    const { door, next } = await claude()
+    await callTool(door, TOOLS.submitPlan, { assignmentId: await next(), plan: 'Plan' })
+    const work = await next()
+    await toggle()
+    await here.folder.write('db/1.sql', 'x\n')
+    await callTool(door, TOOLS.completeStep, { assignmentId: work, summary: 'Done' })
+    const [plan, done] = here.platform.runs[0]!.submitted.map(({ input }) => input)
+    expect(plan).not.toHaveProperty('checks')
+    expect(done!.changedFiles).toEqual([])
+    expect(done!.checks).toMatchObject({
+      files: [{ path: 'db/1.sql', oldPath: null }],
+      fileCount: 1,
+      scans: ['secrets', 'dependencies', 'risky_changes'].map((scan) => ({ scan, problem: null, count: 0 })),
+      commandsSeen: false,
+    })
+  })
+
+  it('refuses in Claude Code what a rule forbids, before it happens', async () => {
+    await open([{ harness: 'claude-code', rules: [protects] }])
+    const { door, hook, next } = await claude()
+    const plan = await next()
+    await hook('mcp__adlc__adlc_next_step')
+    const edit = (path: string) => hook('Edit', { file_path: here.folder.at(path) }, { hook_event_name: 'PreToolUse' })
+    expect((await edit('db/1.sql')).hookSpecificOutput?.permissionDecision).toBe('deny')
+    expect(await edit('web/a.ts')).toEqual({})
+    await callTool(door, TOOLS.submitPlan, { assignmentId: plan, plan: 'Plan' })
+    await callTool(door, TOOLS.completeStep, { assignmentId: await next(), summary: 'Done' })
+    const { checks } = here.platform.runs[0]!.submitted[1]!.input
+    expect(checks).toMatchObject({
+      files: [],
+      actions: [{ ruleId: uuid(7), how: 'prevented', path: 'db/1.sql', count: 1 }],
+      commandsSeen: true,
+    })
+  })
 })

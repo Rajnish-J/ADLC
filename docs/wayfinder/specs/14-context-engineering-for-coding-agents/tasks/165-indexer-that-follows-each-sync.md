@@ -2,7 +2,7 @@
 issue: 165
 title: "[Context] Indexer that follows each sync"
 url: https://github.com/Rajnish-J/ADLC/issues/165
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#162 [Spec] Context engineering for coding agents"

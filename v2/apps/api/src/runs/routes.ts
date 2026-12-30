@@ -7,16 +7,19 @@ import {
   EvidenceBatchSchema,
   MyRunListQuerySchema,
   NextAssignmentInputSchema,
+  RateRunInputSchema,
   ReportChangesInputSchema,
   RetryRunInputSchema,
   RunListQuerySchema,
   StartRunInputSchema,
+  SUBMIT_MAX_BYTES,
   SubmitAssignmentInputSchema,
 } from '@adlc/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
 import { addEvidence, deleteEvidence, EvidenceAnnouncer, saveChanges } from './evidence.js'
+import { rateRun, unrateRun } from './feedback.js'
 import {
   approveRun,
   cancelRun,
@@ -81,6 +84,16 @@ export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<vo
     return approveRun(deps, callerOf(request), request.params.key, request.params.id, input)
   })
 
+  app.put<RunRoute>(`${RUN}/feedback`, (request) => {
+    const input = parse(RateRunInputSchema, request.body, 'Say whether the run was good: 1 or -1.')
+    return rateRun(deps, callerOf(request), request.params.key, request.params.id, input)
+  })
+
+  app.delete<RunRoute>(`${RUN}/feedback`, async (request, reply) => {
+    await unrateRun(deps, callerOf(request), request.params.key, request.params.id)
+    return reply.code(204).send()
+  })
+
   app.post<RunRoute>(`${RUN}/next`, (request) => {
     const input = parse(NextAssignmentInputSchema, request.body, 'Say which window and harness asks for a step.')
     return nextAssignment(deps, callerOf(request), request.params.key, request.params.id, input)
@@ -88,6 +101,7 @@ export async function runRoutes(app: FastifyInstance, deps: RunDeps): Promise<vo
 
   app.post<{ Params: RunRoute['Params'] & { assignmentId: string } }>(
     `${RUN}/assignments/:assignmentId/submit`,
+    { bodyLimit: SUBMIT_MAX_BYTES },
     async (request, reply) => {
       const input = parse(SubmitAssignmentInputSchema, request.body, 'Send the result of the step.')
       const { key, id, assignmentId } = request.params

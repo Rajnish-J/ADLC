@@ -16,12 +16,20 @@ export function describeNotification(notification: Notification): string {
     }
     case 'identity.linked':
       return `Your ${PROVIDERS[notification.data.provider]} account was linked to your account on ${when}.`
+    case 'run.waiting': {
+      const { projectKey, workflowName } = notification.data
+      return `A run of “${workflowName}” in ${projectKey} waits for you since ${when}: a rule needs your approval.`
+    }
   }
 }
 
-/** Where the person can act on it: revoke the token, or see their accounts. */
-export const notificationHref = (notification: Notification): string =>
-  notification.kind === 'token.created' ? '/settings/tokens' : '/account'
+/** Where the person can act on it: revoke the token, see their accounts, or answer. */
+export function notificationHref(notification: Notification): string {
+  if (notification.kind === 'run.waiting') {
+    return `/projects/${notification.data.projectKey}/workflow/runs/${notification.data.runId}`
+  }
+  return notification.kind === 'token.created' ? '/settings/tokens' : '/account'
+}
 
 /** The badge: nothing when all are seen, and never a long number. */
 export const unreadBadge = (unread: number): string | null => (unread === 0 ? null : unread > 9 ? '9+' : String(unread))

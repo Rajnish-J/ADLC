@@ -1,6 +1,7 @@
 // Rows of the run tables, in the shapes of the contracts.
 import {
   StepContextSchema,
+  type PolicyResult,
   type Run,
   type RunChanges,
   type RunEvaluation,
@@ -8,7 +9,7 @@ import {
   type RunStep,
   type StepContext,
 } from '@adlc/contracts'
-import type { runChanges, runEvaluations, runEvents, runs, runSteps } from '../db/schema.js'
+import type { policyResults, runChanges, runEvaluations, runEvents, runs, runSteps } from '../db/schema.js'
 
 const iso = (date: Date) => date.toISOString()
 const isoOrNull = (date: Date | null) => date?.toISOString() ?? null
@@ -22,11 +23,10 @@ export const toRun = (row: typeof runs.$inferSelect): Run => ({
   updatedAt: iso(row.updatedAt),
 })
 
-export const toStep = (row: typeof runSteps.$inferSelect): RunStep => ({
-  ...row,
-  startedAt: isoOrNull(row.startedAt),
-  finishedAt: isoOrNull(row.finishedAt),
-})
+export function toStep({ agentVersion, ...row }: typeof runSteps.$inferSelect): RunStep {
+  void agentVersion // Only the scorecards need it.
+  return { ...row, startedAt: isoOrNull(row.startedAt), finishedAt: isoOrNull(row.finishedAt) }
+}
 
 export const toEvent = (row: typeof runEvents.$inferSelect): RunEvent => {
   const { evidenceId, ...event } = row
@@ -38,6 +38,11 @@ export const toEvaluation = (row: typeof runEvaluations.$inferSelect): RunEvalua
   ...row,
   createdAt: iso(row.createdAt),
 })
+
+export function toPolicyResult({ decidedBy, ...row }: typeof policyResults.$inferSelect): PolicyResult {
+  void decidedBy // The audit log has the person.
+  return { ...row, decidedAt: isoOrNull(row.decidedAt), createdAt: iso(row.createdAt) }
+}
 
 /** What each step got as its context, from its events in their order. A step that got it twice has the later one. */
 export function toContexts(rows: Pick<typeof runEvents.$inferSelect, 'type' | 'stepId' | 'data'>[]): StepContext[] {
