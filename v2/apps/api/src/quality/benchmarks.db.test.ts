@@ -292,7 +292,7 @@ it('goes through its tries one by one, and ends with the last one', async () => 
   // A try has no story, and no run list shows it.
   expect((await developer.call('GET', '/projects/DEMO/runs')).json()).toMatchObject({ runs: [] })
   expect(
-    (await lead.call('POST', `/projects/DEMO/runs/${second.run.id}/retry`, { stepId: 'work-1' })).json(),
+    (await lead.call('POST', `/projects/DEMO/runs/${second.run.id}/retry`, { fromStepId: 'work-1' })).json(),
   ).toMatchObject({ error: 'benchmark_run' })
 })
 
