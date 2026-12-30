@@ -1,5 +1,5 @@
-// What GitHub tells the platform's GitHub App: a push, so the repository is synced, and an uninstall, so the connection
-// is marked revoked. Nobody is signed in; the signature made with GITHUB_WEBHOOK_SECRET proves the sender is GitHub.
+// What GitHub tells the platform's GitHub App: a push, so the repository is synced, an uninstall, so the connection is
+// marked revoked, and that CI or a deployment changed, so that open pages ask for it again. Nobody is signed in; the signature made with GITHUB_WEBHOOK_SECRET proves the sender is GitHub.
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
@@ -8,6 +8,7 @@ import { gitConnections, projectRepositories } from '../db/schema.js'
 import { HttpError, parse } from '../errors.js'
 import type { FailureLimiter } from '../rateLimit.js'
 import { markRevoked } from './connections.js'
+import { deliveryChanged, type DeliveryReader } from './delivery.js'
 import type { RepoSyncRunner } from './jobs.js'
 
 /** A push with many commits is large, but anyone can send a body before its signature is checked. */
@@ -18,6 +19,8 @@ const InstallationSchema = z.object({ action: z.string(), installation: z.object
 
 export interface WebhookOptions {
   sync: RepoSyncRunner
+  /** What it knows about CI and deployments is asked for again when they change. */
+  delivery: DeliveryReader
   secret: string
   /** Counts the calls that are not signed. GitHub's own are not, because it does not send a refused one again. */
   failures: FailureLimiter
@@ -49,7 +52,7 @@ function readJson(body: Buffer): unknown {
 
 export async function githubWebhookRoutes(
   app: FastifyInstance,
-  { sync, secret, failures }: WebhookOptions,
+  { sync, delivery, secret, failures }: WebhookOptions,
 ): Promise<void> {
   const { db } = sync.deps
   // The signature is over the bytes GitHub sent, so this route keeps them as they are.
@@ -70,7 +73,7 @@ export async function githubWebhookRoutes(
     }
     request.countFailure = undefined
     const event = request.headers['x-github-event']
-    if (event === 'push') {
+    if (event === 'push' || event === 'workflow_run' || event === 'deployment_status') {
       const { repository } = parse(PushSchema, readJson(body))
       // Every project that links it, each read with its own organization's connection.
       const linked = await db
@@ -82,7 +85,10 @@ export async function githubWebhookRoutes(
             eq(sql`lower(${projectRepositories.name})`, repository.name.toLowerCase()),
           ),
         )
-      for (const { id } of linked) await sync.enqueue(id, 'commit')
+      for (const { id } of linked) {
+        if (event === 'push') await sync.enqueue(id, 'commit')
+        else await deliveryChanged({ db, bus: sync.deps.bus, reader: delivery }, id)
+      }
     } else if (event === 'installation') {
       const { action, installation } = parse(InstallationSchema, readJson(body))
       if (action === 'deleted') {

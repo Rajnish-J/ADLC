@@ -426,6 +426,33 @@ def test_a_failed_test_run_opens_one_session_however_often_it_is_sent(database: 
     asyncio.run(scenario())
 
 
+def test_a_report_from_ci_comes_long_after_the_run_and_from_anybody(database: str) -> None:
+    async def scenario() -> None:
+        async with project_in(database) as project, process(database) as runner, diagnosing(runner) as diagnoser:
+            run_id = await project.start(runner, SPEC)
+            async with project.engine.connect() as connection:
+                now = await database_time(connection)
+            await project.execute("UPDATE runs SET status = 'failed', finished_at = now() - interval '9 days'")
+            report = report_of(run_id, now)
+            assert await refusal(diagnoser.report(project.user_id, WINDOW, 30, report)) == (409, "run_ended")
+            session_id = await diagnoser.report(project.user_id, None, 30, report)
+            assert session_id is not None
+            assert await diagnoser.report(project.user_id, None, 30, report) == session_id
+            await diagnoser.idle()
+            [session] = await rows(project, debug_sessions)
+            assert (session["started_by"], session["status"]) == (project.user_id, "diagnosed")
+
+            await delete_evidence(project.engine, run_id)
+            again = report_of(run_id, now)
+            assert await refusal(diagnoser.report(project.user_id, None, 30, again)) == (409, "evidence_deleted")
+            assert await refusal(diagnoser.report(project.user_id, None, 30, report_of(str(uuid4()), now))) == (
+                404,
+                "not_found",
+            )
+
+    asyncio.run(scenario())
+
+
 def test_only_tests_that_passed_open_no_session(database: str) -> None:
     async def scenario() -> None:
         async with project_in(database) as project, process(database) as runner, diagnosing(runner) as diagnoser:

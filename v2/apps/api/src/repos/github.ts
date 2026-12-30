@@ -9,6 +9,10 @@ import { HttpError } from '../errors.js'
 
 const API = 'https://api.github.com'
 const TIMEOUT_MS = 15_000
+const DOWNLOAD_TIMEOUT_MS = 60_000
+/** What a token for an installation may do, beside the files. Each is asked for alone: GitHub refuses all when one is missing. */
+export type ReadRight = 'actions' | 'deployments'
+
 /** A cached installation token is replaced this long before it expires. */
 const TOKEN_MARGIN_MS = 5 * 60_000
 
@@ -83,7 +87,8 @@ export class GitHubClient {
   private readonly key: KeyObject | null
   private readonly fetch: typeof fetch
   private readonly now: () => number
-  private readonly tokens = new Map<number, { token: string; expiresAt: number }>()
+  /** By installation and what the token may do. */
+  private readonly tokens = new Map<string, { token: string; expiresAt: number }>()
   /** The access tokens of users, by user id. Only in memory. */
   private readonly userTokens = new Map<string, { token: string; expiresAt: number }>()
 
@@ -140,16 +145,31 @@ export class GitHubClient {
   }
 
   /** A token that can read the repositories of an installation. It lasts an hour and is only kept in memory. */
-  async installationToken(installationId: number): Promise<string> {
-    const cached = this.tokens.get(installationId)
+  installationToken(installationId: number): Promise<string> {
+    return this.mint(installationId, { contents: 'read', metadata: 'read' })
+  }
+
+  /**
+   * A token that can only read CI or deployments. It is another one than that for the files, so an app that was installed
+   * without these rights syncs as before (ADR 0009).
+   */
+  readToken(installationId: number, right: ReadRight): Promise<string> {
+    return this.mint(installationId, { [right]: 'read', metadata: 'read' })
+  }
+
+  private async mint(installationId: number, permissions: Record<string, 'read'>): Promise<string> {
+    const name = `${installationId}:${Object.keys(permissions).join()}`
+    const cached = this.tokens.get(name)
     if (cached && cached.expiresAt - TOKEN_MARGIN_MS > this.now()) return cached.token
     const response = await this.call(`/app/installations/${installationId}/access_tokens`, await this.appToken(), {
       method: 'POST',
-      body: JSON.stringify({ permissions: { contents: 'read', metadata: 'read' } }),
+      body: JSON.stringify({ permissions }),
     })
     if (response.status === 404) throw installationNotFound()
+    // GitHub's answer when the installation does not have what is asked for.
+    if (response.status === 422) throw missingRights()
     const body = await this.read(response, InstallationTokenBody)
-    this.tokens.set(installationId, { token: body.token, expiresAt: Date.parse(body.expires_at) })
+    this.tokens.set(name, { token: body.token, expiresAt: Date.parse(body.expires_at) })
     return body.token
   }
 
@@ -211,6 +231,41 @@ export class GitHubClient {
     return String(id)
   }
 
+  /** Reads something of a repository. Without a token, as everybody can. */
+  async get<T>(path: string, token: string | null, schema: z.ZodType<T>): Promise<T> {
+    const response = await this.call(path, token)
+    if (response.status === 404) throw new HttpError(404, 'github_not_found', 'GitHub does not show this.')
+    if (response.status === 403 && !isLimited(response)) throw missingRights()
+    return this.read(response, schema)
+  }
+
+  /** The zip of an artifact. Null when it is larger than allowed or is not there any more. */
+  async artifact(path: string, token: string, maxBytes: number): Promise<Uint8Array | null> {
+    const answer = await this.call(path, token, { redirect: 'manual' })
+    const place = answer.headers.get('location')
+    if (answer.status === 404 || answer.status === 410) return null
+    if (answer.status === 403 && !isLimited(answer)) throw missingRights()
+    if (answer.status !== 302 || !place?.startsWith('https://')) {
+      throw new HttpError(502, 'github_error', `GitHub answered ${answer.status}.`)
+    }
+    try {
+      // It is on another host. The address itself allows the download, so the token stays here.
+      const file = await this.fetch(place, { redirect: 'error', signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
+      if (!file.ok || !file.body) return null
+      const parts: Uint8Array[] = []
+      let size = 0
+      for await (const part of file.body as unknown as AsyncIterable<Uint8Array>) {
+        size += part.length
+        // Leaving the loop ends the download.
+        if (size > maxBytes) return null
+        parts.push(part)
+      }
+      return Buffer.concat(parts)
+    } catch {
+      throw new HttpError(502, 'github_unreachable', 'GitHub could not be reached. Try again.')
+    }
+  }
+
   /** The JWT that proves the caller is the app. GitHub accepts it for at most 10 minutes. */
   private appToken(): Promise<string> {
     if (!this.key || !this.appId) {
@@ -225,14 +280,14 @@ export class GitHubClient {
       .sign(this.key)
   }
 
-  private async call(path: string, bearer: string, init: RequestInit = {}): Promise<Response> {
+  private async call(path: string, bearer: string | null, init: RequestInit = {}): Promise<Response> {
     try {
       return await this.fetch(`${API}${path}`, {
-        ...init,
         redirect: 'error',
+        ...init,
         signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: {
-          Authorization: `Bearer ${bearer}`,
+          ...(bearer === null ? {} : { Authorization: `Bearer ${bearer}` }),
           Accept: 'application/vnd.github+json',
           'X-GitHub-Api-Version': '2022-11-28',
           // GitHub requires a User-Agent; a generic client name is enough.
@@ -246,7 +301,7 @@ export class GitHubClient {
 
   private async read<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
     if (response.status === 401) throw rejected()
-    if (response.status === 429 || response.headers.get('x-ratelimit-remaining') === '0') {
+    if (isLimited(response)) {
       throw new HttpError(503, 'github_rate_limited', 'GitHub is limiting requests. Try again later.')
     }
     if (!response.ok) throw new HttpError(502, 'github_error', `GitHub answered ${response.status}.`)
@@ -255,6 +310,11 @@ export class GitHubClient {
     return body.data
   }
 }
+
+const isLimited = ({ status, headers }: Response) =>
+  status === 429 || headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after')
+
+const missingRights = () => new HttpError(409, 'github_missing_rights', 'The connection to GitHub may not read this.')
 
 export const installationNotFound = () =>
   new HttpError(422, 'installation_not_found', 'The GitHub App is not installed there any more.')

@@ -20,7 +20,7 @@ import {
 } from './command.js'
 import { LogFiles, type CapturedLog } from './logs.js'
 import { Output, start, untilEnd, type Ending } from './process.js'
-import { countsOf, ProjectPaths, readReport, ReportProblem, type Counts, type ReportedTest } from './reports.js'
+import { countsOf, ProjectPaths, readReport, ReportProblem, type Counts, type ReportedTest } from '@adlc/core/reports'
 import { isHealthy, ProjectServer } from './server.js'
 import { readTrace, type BrowserEvent } from './trace.js'
 

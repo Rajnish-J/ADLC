@@ -20,6 +20,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [chat](#chat)
 - [codeContext](#codecontext)
 - [debug](#debug)
+- [delivery](#delivery)
 - [environmentReports](#environmentreports)
 - [environments](#environments)
 - [errors](#errors)
@@ -24403,6 +24404,1378 @@ The answer of GET /projects/:key/debug/sessions/:id/evidence/:number: one piece 
 
 A helper function. See the source for its signature.
 
+## delivery
+
+Source: [`delivery.ts`](../../v2/packages/contracts/src/delivery.ts)
+
+### DELIVERY_PROBLEMS
+
+Why the platform cannot say something. An empty answer is none of these.
+
+Values: `missing_rights`, `not_found`, `token_rejected`, `rate_limited`, `unreachable`, `not_configured`
+
+### DeliveryProblemSchema
+
+Type: `"missing_rights" | "not_found" | "token_rejected" | "rate_limited" | "unreachable" | "not_configured"`
+
+<details>
+<summary>JSON Schema of DeliveryProblemSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "missing_rights",
+    "not_found",
+    "token_rejected",
+    "rate_limited",
+    "unreachable",
+    "not_configured"
+  ]
+}
+```
+
+</details>
+
+### CI_STATES
+
+`waiting`: a person has to approve it at GitHub.
+
+Values: `running`, `waiting`, `passed`, `failed`, `cancelled`, `skipped`
+
+### CiStateSchema
+
+Type: `"running" | "waiting" | "passed" | "failed" | "cancelled" | "skipped"`
+
+<details>
+<summary>JSON Schema of CiStateSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "running",
+    "waiting",
+    "passed",
+    "failed",
+    "cancelled",
+    "skipped"
+  ]
+}
+```
+
+</details>
+
+### CiRunIdSchema
+
+Of a run at GitHub.
+
+Type: `integer`
+
+<details>
+<summary>JSON Schema of CiRunIdSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "integer",
+  "exclusiveMinimum": 0,
+  "maximum": 9007199254740991
+}
+```
+
+</details>
+
+### CiRunSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `integer` | yes |  |
+| `workflow` | `string` | yes |  |
+| `title` | `string` | yes | What the commit or the pull request is called. |
+| `branch` | `string \| null` | yes |  |
+| `sha` | `string` | yes |  |
+| `state` | `"running" \| "waiting" \| "passed" \| "failed" \| "cancelled" \| "skipped"` | yes |  |
+| `url` | `string (uri)` | yes |  |
+| `startedAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+| `by` | `string \| null` | yes | The GitHub account that caused it. |
+| `run` | `object \| null` | yes | The run of the platform that made the commit. Null for a commit that is not from one. |
+
+<details>
+<summary>JSON Schema of CiRunSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "workflow": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "running",
+        "waiting",
+        "passed",
+        "failed",
+        "cancelled",
+        "skipped"
+      ]
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "run": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "workflowName": {
+              "type": "string"
+            },
+            "canDebug": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "workflowName",
+            "canDebug"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "workflow",
+    "title",
+    "branch",
+    "sha",
+    "state",
+    "url",
+    "startedAt",
+    "updatedAt",
+    "by",
+    "run"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CiSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `problem` | `"missing_rights" \| "not_found" \| "token_rejected" \| "rate_limited" \| "unreachable" \| "not_configured" \| null` | yes |  |
+| `state` | `"running" \| "waiting" \| "passed" \| "failed" \| "cancelled" \| "skipped" \| null` | yes | Of the default branch, from the newest run of each of its workflows. Null when none ran, or with a problem. |
+| `runs` | `object[]` | yes | The newest run of each workflow on the default branch. |
+| `failures` | `object[]` | yes | The newest failed runs of the other branches. |
+
+<details>
+<summary>JSON Schema of CiSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "problem": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "missing_rights",
+            "not_found",
+            "token_rejected",
+            "rate_limited",
+            "unreachable",
+            "not_configured"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "state": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "running",
+            "waiting",
+            "passed",
+            "failed",
+            "cancelled",
+            "skipped"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40,64}$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "waiting",
+              "passed",
+              "failed",
+              "cancelled",
+              "skipped"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "workflowName": {
+                    "type": "string"
+                  },
+                  "canDebug": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "workflowName",
+                  "canDebug"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "workflow",
+          "title",
+          "branch",
+          "sha",
+          "state",
+          "url",
+          "startedAt",
+          "updatedAt",
+          "by",
+          "run"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40,64}$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "waiting",
+              "passed",
+              "failed",
+              "cancelled",
+              "skipped"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "workflowName": {
+                    "type": "string"
+                  },
+                  "canDebug": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "workflowName",
+                  "canDebug"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "workflow",
+          "title",
+          "branch",
+          "sha",
+          "state",
+          "url",
+          "startedAt",
+          "updatedAt",
+          "by",
+          "run"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "problem",
+    "state",
+    "runs",
+    "failures"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DEPLOYMENT_STATES
+
+`inactive`: something else took its place, or it was taken down.
+
+Values: `active`, `running`, `failed`, `inactive`
+
+### DeploymentStateSchema
+
+Type: `"active" | "running" | "failed" | "inactive"`
+
+<details>
+<summary>JSON Schema of DeploymentStateSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "active",
+    "running",
+    "failed",
+    "inactive"
+  ]
+}
+```
+
+</details>
+
+### DeploymentSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `state` | `"active" \| "running" \| "failed" \| "inactive"` | yes |  |
+| `sha` | `string` | yes |  |
+| `ref` | `string` | yes | The branch or tag, as whoever deployed it named it. |
+| `since` | `string (date-time)` | yes | When it got this state. |
+| `by` | `string \| null` | yes | The GitHub account that deployed it. |
+| `url` | `string (uri) \| null` | yes | Where it runs, or its log. |
+
+<details>
+<summary>JSON Schema of DeploymentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "state": {
+      "type": "string",
+      "enum": [
+        "active",
+        "running",
+        "failed",
+        "inactive"
+      ]
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
+    "ref": {
+      "type": "string"
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "url": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "state",
+    "sha",
+    "ref",
+    "since",
+    "by",
+    "url"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DeployedStorySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `key` | `string` | yes |  |
+| `number` | `integer` | yes |  |
+| `title` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of DeployedStorySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "key",
+    "number",
+    "title"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DeployedEnvironmentSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `current` | `object \| null` | yes | What is deployed. Null when nothing is. |
+| `latest` | `object \| null` | yes | The newest attempt, when it is not what is deployed: it still runs, or it failed. |
+| `stories` | `object[] \| null` | yes | Stories whose runs made one of the last commits in it. Null when the commits could not be read. |
+
+<details>
+<summary>JSON Schema of DeployedEnvironmentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "current": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "active",
+                "running",
+                "failed",
+                "inactive"
+              ]
+            },
+            "sha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40,64}$"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "since": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "sha",
+            "ref",
+            "since",
+            "by",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "latest": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "active",
+                "running",
+                "failed",
+                "inactive"
+              ]
+            },
+            "sha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40,64}$"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "since": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "sha",
+            "ref",
+            "since",
+            "by",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stories": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "number",
+              "title"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "current",
+    "latest",
+    "stories"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### DeliverySchema
+
+The answer of GET /projects/:key/delivery.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repository` | `object \| null` | yes | Null when the project has none. Everything else is empty then. |
+| `checkedAt` | `string (date-time)` | yes | When GitHub was asked. |
+| `ci` | `object` | yes |  |
+| `deployments` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of DeliverySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "repository": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "defaultBranch": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "connection": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "app_installation",
+                    "pat"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "owner",
+            "name",
+            "defaultBranch",
+            "connection"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "ci": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "missing_rights",
+                "not_found",
+                "token_rejected",
+                "rate_limited",
+                "unreachable",
+                "not_configured"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "running",
+                "waiting",
+                "passed",
+                "failed",
+                "cancelled",
+                "skipped"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "workflow": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sha": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40,64}$"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "passed",
+                  "failed",
+                  "cancelled",
+                  "skipped"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "startedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "run": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "workflowName": {
+                        "type": "string"
+                      },
+                      "canDebug": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "workflowName",
+                      "canDebug"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "workflow",
+              "title",
+              "branch",
+              "sha",
+              "state",
+              "url",
+              "startedAt",
+              "updatedAt",
+              "by",
+              "run"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "workflow": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sha": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40,64}$"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "passed",
+                  "failed",
+                  "cancelled",
+                  "skipped"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "startedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "run": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "workflowName": {
+                        "type": "string"
+                      },
+                      "canDebug": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "workflowName",
+                      "canDebug"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "workflow",
+              "title",
+              "branch",
+              "sha",
+              "state",
+              "url",
+              "startedAt",
+              "updatedAt",
+              "by",
+              "run"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "state",
+        "runs",
+        "failures"
+      ],
+      "additionalProperties": false
+    },
+    "deployments": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "missing_rights",
+                "not_found",
+                "token_rejected",
+                "rate_limited",
+                "unreachable",
+                "not_configured"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "environments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "current": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "active",
+                          "running",
+                          "failed",
+                          "inactive"
+                        ]
+                      },
+                      "sha": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40,64}$"
+                      },
+                      "ref": {
+                        "type": "string"
+                      },
+                      "since": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "by": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "url": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "sha",
+                      "ref",
+                      "since",
+                      "by",
+                      "url"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "latest": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "active",
+                          "running",
+                          "failed",
+                          "inactive"
+                        ]
+                      },
+                      "sha": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40,64}$"
+                      },
+                      "ref": {
+                        "type": "string"
+                      },
+                      "since": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "by": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "url": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "sha",
+                      "ref",
+                      "since",
+                      "by",
+                      "url"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "stories": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "number",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "current",
+              "latest",
+              "stories"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "environments"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "repository",
+    "checkedAt",
+    "ci",
+    "deployments"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CiDebugReceiptSchema
+
+The answer of POST /projects/:key/delivery/ci-runs/:id/debug.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sessionId` | `string (uuid)` | yes |  |
+
+<details>
+<summary>JSON Schema of CiDebugReceiptSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sessionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "sessionId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### explainDeliveryProblem()
+
+What is wrong, and what to do about it.
+
+A helper function. See the source for its signature.
+
 ## environmentReports
 
 Source: [`environmentReports.ts`](../../v2/packages/contracts/src/environmentReports.ts)
@@ -26894,7 +28267,7 @@ The repository of a project was linked or unlinked, or a sync of it or a job of 
 | --- | --- | --- | --- |
 | `type` | `"repo.changed"` | yes |  |
 | `projectKey` | `string` | yes |  |
-| `action` | `string` | yes | What happened: linked, unlinked, synced, sync_failed, code_indexed or code_index_failed. |
+| `action` | `string` | yes | What happened: linked, unlinked, synced, sync_failed, code_indexed, code_index_failed, or for CI and deployments, delivery_changed. |
 | `actorId` | `string (uuid) \| null` | yes | Null when the platform did it. |
 
 <details>

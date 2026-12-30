@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
-import type { TestRunner } from '@adlc/contracts'
 import { describe, expect, it } from 'vitest'
-import { countsOf, ProjectPaths, readReport, ReportProblem } from './reports.js'
+import { countsOf, ProjectPaths, readReport, ReportProblem, type TestRunner } from './reports.js'
 import { parseXml } from './xml.js'
 
 const sample = (name: string) => readFileSync(new URL(`../../../../tests/reports/${name}`, import.meta.url), 'utf8')

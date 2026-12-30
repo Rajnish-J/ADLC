@@ -6,28 +6,15 @@ import {
   type TestReportReceipt,
   type TestRunner,
 } from '@adlc/contracts'
-import { failureSignature, redactText } from '@adlc/core'
+import { cleanTests, cleanText, HIDDEN } from '@adlc/core/reports'
 import { PlatformError, type PlatformClient } from '../platform/client.js'
 import type { CallPlatform } from '../runs/material.js'
 import { whileAway } from '../runs/sending.js'
 import type { SendOptions } from './evidence.js'
-import { cut, type ReportedTest } from './reports.js'
 import type { TestOutcome } from './testRun.js'
 
 /** The body of the request without the window. Its texts are there whatever the project records: see `factsOnly`. */
 export type CleanReport = Omit<TestReport, 'clientId'>
-type Result = TestReport['results'][number]
-
-/** Together they stay below what the platform takes in one request, also in a script that needs three bytes a sign. */
-const FACTS_MAX_CHARS = 250_000
-const TEXTS_MAX_CHARS = 250_000
-/** A name that has a secret in it, or that is not text. */
-const HIDDEN = '***'
-
-const failedFirst = (tests: readonly ReportedTest[]) => {
-  const isTelling = ({ status, retries }: ReportedTest) => status === 'failed' || retries > 0
-  return [...tests.filter(isTelling), ...tests.filter((test) => !isTelling(test))]
-}
 
 /**
  * @param secrets See `secretValuesIn`.
@@ -36,35 +23,8 @@ const failedFirst = (tests: readonly ReportedTest[]) => {
 export function reportOf(outcome: TestOutcome, secrets: readonly string[], root: string, stepId?: string): CleanReport {
   const { id, runner, name, commitSha, treeHash, exitCode, counts, isHealthy, isPartial, startedAt, finishedAt } =
     outcome
-  // Cut first and again after it, because what stands for a secret can be longer than the secret.
-  const clean = (text: string | null, max: number) => cut(redactText(cut(text ?? '', max), secrets) ?? '', max)
-  const cleanName = (text: string | null) => (text === null ? null : clean(text, 1_000) || HIDDEN)
-  const results: Result[] = []
-  let facts = 0
-  let texts = 0
-  for (const test of failedFirst(outcome.tests).slice(0, TEST_RESULTS_MAX)) {
-    const { line, status, durationMs, retries } = test
-    const error = clean(test.error, 10_000)
-    const stack = clean(test.stack, 20_000)
-    const about = { name: cleanName(test.name), file: cleanName(test.file) }
-    const result: Result = {
-      ...about,
-      line,
-      status,
-      durationMs: durationMs === null ? null : Math.round(durationMs),
-      retries,
-      ...(error ? { signature: failureSignature({ ...about, error, ...(stack ? { stack } : {}) }, root) } : {}),
-    }
-    facts += JSON.stringify(result).length
-    if (facts > FACTS_MAX_CHARS) break
-    const size = JSON.stringify([error, stack]).length
-    if (texts + size <= TEXTS_MAX_CHARS) {
-      texts += size
-      if (error) result.error = error
-      if (stack) result.stack = stack
-    }
-    results.push(result)
-  }
+  const clean = (text: string | null, max: number) => cleanText(text, max, secrets)
+  const results = cleanTests(outcome.tests, { secrets, root, max: TEST_RESULTS_MAX })
   const command = clean(outcome.command, 10_000)
   return {
     id,

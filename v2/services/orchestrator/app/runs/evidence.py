@@ -67,6 +67,16 @@ async def lock_for_evidence(connection: AsyncConnection, user_id: str, run_id: s
     return now
 
 
+async def lock_for_ci(connection: AsyncConnection, run_id: str) -> datetime:
+    """Locks the run for a test report from CI, and gives the time."""
+    if await find_run(connection, run_id, lock=True) is None:
+        raise not_found("There is no such run.")
+    if await was_deleted(connection, run_id):
+        raise conflict("evidence_deleted", "The evidence of this run was deleted. It takes no more.")
+    now: datetime = (await connection.execute(select(func.now()))).scalar_one()
+    return now
+
+
 async def add_evidence(
     engine: AsyncEngine, user_id: str, run_id: str, client_id: str, keep_days: int, items: list[Evidence]
 ) -> int:

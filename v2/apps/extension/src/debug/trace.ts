@@ -2,8 +2,8 @@
 // cookies, headers, bodies and pictures. Nothing of that is read, and the file never leaves this computer.
 import { readFile, stat } from 'node:fs/promises'
 import { z } from 'zod'
-import { cut } from './reports.js'
-import { zipEntries, zipText } from './zip.js'
+import { cut } from '@adlc/core/reports'
+import { zipEntries, zipText } from '@adlc/core/reports'
 
 /** The format is not documented and can change with any version, so only the ones that were looked at are read. */
 const VERSIONS = new Set([7, 8, 9])

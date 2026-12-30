@@ -28,6 +28,7 @@ import { orgRoutes } from './org/routes.js'
 import { platformRoutes } from './platform/routes.js'
 import { projectRoutes } from './projects/routes.js'
 import { FailureLimiter, limitUser } from './rateLimit.js'
+import { DeliveryReader } from './repos/delivery.js'
 import type { RepoSyncRunner } from './repos/jobs.js'
 import { policyRoutes } from './policies/routes.js'
 import { benchmarkRoutes } from './quality/benchmarkRoutes.js'
@@ -82,6 +83,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
 
   const { repoSync, codeIndex } = options
   const failures = new FailureLimiter()
+  const delivery = repoSync ? new DeliveryReader(repoSync.deps) : null
   if (repoSync) {
     // Not awaited: the API answers while the syncs run.
     app.addHook('onReady', async () => void repoSync.start(app.log))
@@ -95,8 +97,8 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
 
   app.get('/health', async () => ({ status: 'ok', service: 'adlc-api' }))
   if (options.health) app.register(healthRoutes, options.health)
-  if (repoSync && options.githubWebhookSecret) {
-    app.register(githubWebhookRoutes, { sync: repoSync, secret: options.githubWebhookSecret, failures })
+  if (repoSync && delivery && options.githubWebhookSecret) {
+    app.register(githubWebhookRoutes, { sync: repoSync, delivery, secret: options.githubWebhookSecret, failures })
   }
   if (auth) {
     app.register(internalAuthRoutes, auth)
@@ -132,7 +134,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(policyRoutes, { db: auth.db, bus })
       v1.register(contextRoutes, { db: auth.db, bus, ai, index: codeIndex ?? null })
       v1.register(harnessRoutes, { db: auth.db, orchestrator })
-      v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null })
+      v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null, delivery, orchestrator })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })
       v1.register(chatRoutes, { db: auth.db, bus, orchestrator, ai, approvalKey: cardKey, heartbeatMs })
       v1.register(auditRoutes, routeOptions)

@@ -15,7 +15,7 @@ import type { CallPlatform } from '../runs/material.js'
 import { StepRefused } from '../runs/session.js'
 import { CommandProblem } from './command.js'
 import type { RunTestsInput, SentOutcome } from './desk.js'
-import { cut } from './reports.js'
+import { cut } from '@adlc/core/reports'
 import { summaryOf } from './summary.js'
 
 export type AgentClient = Pick<

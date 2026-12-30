@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { decodeJwt } from 'jose'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { GitHubClient } from './github.js'
 
 const privateKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({
@@ -113,5 +114,76 @@ describe('the GitHub App', () => {
     expect(github.hasApp).toBe(false)
     await expect(github.installationToken(7)).rejects.toMatchObject({ code: 'github_app_not_configured' })
     expect(() => new GitHubClient({ app: { appId: '1', privateKey: 'nope' } })).toThrow('PEM')
+  })
+})
+
+describe('reading CI and deployments', () => {
+  it('asks for each right alone, to read, and keeps the token for the files as it was', async () => {
+    let minted = 0
+    const { calls, fetch } = fake({
+      '/app/installations/7/access_tokens': () =>
+        Response.json({ token: `ghs_${++minted}`, expires_at: new Date(NOW + 3_600_000).toISOString() }),
+    })
+    const github = new GitHubClient({ app, fetch, now: () => NOW })
+    const tokens = [
+      await github.installationToken(7),
+      await github.readToken(7, 'actions'),
+      await github.readToken(7, 'deployments'),
+      await github.readToken(7, 'actions'),
+    ]
+    expect(tokens).toEqual(['ghs_1', 'ghs_2', 'ghs_3', 'ghs_2'])
+    expect(calls.map(({ init }) => (JSON.parse(init.body as string) as { permissions: object }).permissions)).toEqual([
+      { contents: 'read', metadata: 'read' },
+      { actions: 'read', metadata: 'read' },
+      { deployments: 'read', metadata: 'read' },
+    ])
+  })
+
+  it('says that a right is missing, and still gives the token for the files', async () => {
+    const github = new GitHubClient({
+      app,
+      now: () => NOW,
+      fetch: (async (_url: string, { body }: RequestInit) =>
+        String(body).includes('actions')
+          ? new Response('', { status: 422 })
+          : Response.json({ token: 'ghs_1', expires_at: new Date(NOW + 3_600_000).toISOString() })) as typeof fetch,
+    })
+    await expect(github.readToken(7, 'actions')).rejects.toMatchObject({ code: 'github_missing_rights' })
+    expect(await github.installationToken(7)).toBe('ghs_1')
+  })
+
+  it.each([
+    [() => new Response('', { status: 403 }), 'github_missing_rights'],
+    [() => new Response('', { status: 403, headers: { 'retry-after': '60' } }), 'github_rate_limited'],
+    [() => new Response('', { status: 404 }), 'github_not_found'],
+    [() => new Response('', { status: 401 }), 'token_rejected'],
+    [() => Response.json([]), 'github_error'],
+  ])('tells apart why it cannot read (%#)', async (answer, code) => {
+    const { calls, fetch } = fake({ '/repos/acme/shop/actions/runs': answer })
+    const read = new GitHubClient({ fetch }).get('/repos/acme/shop/actions/runs', null, z.object({}))
+    await expect(read).rejects.toMatchObject({ code })
+    // Without an account there is no credential to send.
+    expect(calls[0]!.init.headers).not.toHaveProperty('Authorization')
+  })
+
+  it('does not send the token to where a file lies, and stops at the size that is allowed', async () => {
+    const seen: { host: string; hasToken: boolean }[] = []
+    const send = (place: string | null, status = 302) =>
+      new GitHubClient({
+        fetch: (async (url: string, { headers }: RequestInit) => {
+          seen.push({ host: new URL(url).host, hasToken: Boolean(headers && 'Authorization' in headers) })
+          if (!url.startsWith('https://api.github.com')) return new Response('12345')
+          return new Response(null, { status, headers: place ? { location: place } : {} })
+        }) as typeof fetch,
+      })
+    const file = await send('https://files.example.com/a.zip').artifact('/x', 'secret', 5)
+    expect(Buffer.from(file!).toString()).toBe('12345')
+    expect(seen).toEqual([
+      { host: 'api.github.com', hasToken: true },
+      { host: 'files.example.com', hasToken: false },
+    ])
+    expect(await send('https://files.example.com/a.zip').artifact('/x', 'secret', 4)).toBeNull()
+    expect(await send(null, 410).artifact('/x', 'secret', 5)).toBeNull()
+    await expect(send('http://10.0.0.1/').artifact('/x', 'secret', 5)).rejects.toMatchObject({ code: 'github_error' })
   })
 })
