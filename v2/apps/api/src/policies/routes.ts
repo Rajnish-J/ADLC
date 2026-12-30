@@ -2,12 +2,15 @@
 import {
   AddExceptionInputSchema,
   PolicyExceptionSchema,
+  PreviewPoliciesInputSchema,
+  ProblemsQuerySchema,
   SaveGuidelinesInputSchema,
   SavePoliciesInputSchema,
 } from '@adlc/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { notFound, parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
+import { listPlaces, listProblems, previewPolicies } from './history.js'
 import {
   addException,
   endException,
@@ -43,12 +46,21 @@ export async function policyRoutes(app: FastifyInstance, deps: PolicyDeps): Prom
       const input = parse(SavePoliciesInputSchema, request.body, 'Send all rules, and the version you changed.')
       return savePolicies(deps, callerOf(request), request.params.key, owner, input)
     })
+    // It changes nothing. The rules are in the body, because they are too long for an address.
+    app.post<ProjectRoute>(`${PROJECT}/policies${path}/preview`, (request) => {
+      const { rules } = parse(PreviewPoliciesInputSchema, request.body, 'Send all rules.')
+      return previewPolicies(deps.db, request.me!, request.params.key, owner, rules)
+    })
     app.put<ProjectRoute>(`${PROJECT}/guidelines${path}`, (request) => {
       const input = parse(SaveGuidelinesInputSchema, request.body, 'Send the text, and the version you changed.')
       return saveGuidelines(deps, callerOf(request), request.params.key, owner, input)
     })
   }
 
+  app.get<ProjectRoute>(`${PROJECT}/policies/places`, (request) => listPlaces(deps.db, request.me!, request.params.key))
+  app.get<ProjectRoute>(`${PROJECT}/policies/problems`, (request) =>
+    listProblems(deps.db, request.me!, request.params.key, parse(ProblemsQuerySchema, request.query)),
+  )
   app.get<ProjectRoute>(`${PROJECT}/policies/exceptions`, (request) =>
     listExceptions(deps.db, request.me!, request.params.key),
   )

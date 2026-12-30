@@ -2,14 +2,14 @@
 // The harnesses that runs of the project may use. The orchestrator refuses a run that needs another one.
 import { allowedHarnessesOf, HarnessIdSchema, type Actor, type Project } from '@adlc/contracts'
 import { useState, type FormEvent } from 'react'
-import { Can } from '../../../../../components/Can.tsx'
-import { Button } from '../../../../../components/ui/button.tsx'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../../components/ui/card.tsx'
-import { Checkbox } from '../../../../../components/ui/checkbox.tsx'
-import { Input } from '../../../../../components/ui/input.tsx'
-import { Label } from '../../../../../components/ui/label.tsx'
-import { useApiAction } from '../../../../../hooks/use-api-action.ts'
-import { harnessName, KNOWN_HARNESSES } from '../../../../../lib/harnesses.ts'
+import { Can } from '../../../../../../components/Can.tsx'
+import { Button } from '../../../../../../components/ui/button.tsx'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../../../components/ui/card.tsx'
+import { Checkbox } from '../../../../../../components/ui/checkbox.tsx'
+import { Input } from '../../../../../../components/ui/input.tsx'
+import { Label } from '../../../../../../components/ui/label.tsx'
+import { useApiAction } from '../../../../../../hooks/use-api-action.ts'
+import { harnessName, KNOWN_HARNESSES } from '../../../../../../lib/harnesses.ts'
 
 export function HarnessSettings({ project, actor }: { project: Project; actor: Actor }) {
   const { busy, run } = useApiAction()
@@ -50,10 +50,10 @@ export function HarnessSettings({ project, actor }: { project: Project; actor: A
   }
 
   return (
-    <Card className="max-w-2xl">
+    <Card id="agents">
       <CardHeader>
         <CardTitle>
-          <h2>Allowed harnesses</h2>
+          <h3>Allowed coding agents</h3>
         </CardTitle>
         <CardDescription>
           The coding agents in VS Code that runs of this project may use. A run that needs another one does not start.

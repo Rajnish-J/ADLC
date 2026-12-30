@@ -1,5 +1,12 @@
 'use client'
-import { can, RUN_END_STEP_ID, type Actor, type ApproveRunInput, type PendingApproval } from '@adlc/contracts'
+import {
+  can,
+  RUN_END_STEP_ID,
+  type Actor,
+  type ApproveRunInput,
+  type PendingApproval,
+  type PolicyResult,
+} from '@adlc/contracts'
 import { useId, useState } from 'react'
 import { Button } from '../../../../../../../components/ui/button.tsx'
 import {
@@ -15,6 +22,7 @@ import {
 import { Label } from '../../../../../../../components/ui/label.tsx'
 import { Textarea } from '../../../../../../../components/ui/textarea.tsx'
 import { useApiAction } from '../../../../../../../hooks/use-api-action.ts'
+import { Finding } from '../../../quality/governance/Finding.tsx'
 import { Part } from '../../../stories/[number]/Part.tsx'
 import { LongText } from './LongText.tsx'
 
@@ -49,13 +57,15 @@ interface ApprovalCardProps {
   pending: PendingApproval
   /** The person who started the run. */
   starterId: string | null
+  /** What the rules found that ask. Without them, the text of the question says it. */
+  results?: readonly PolicyResult[]
 }
 
 /**
  * What the run waits for, and the two answers. Give it the step and the kind as its key, so that a comment stays with
  * its question.
  */
-export function ApprovalCard({ path, actor, pending, starterId }: ApprovalCardProps) {
+export function ApprovalCard({ path, actor, pending, starterId, results = [] }: ApprovalCardProps) {
   const id = useId()
   const { busy, run } = useApiAction()
   const [comment, setComment] = useState('')
@@ -75,7 +85,15 @@ export function ApprovalCard({ path, actor, pending, starterId }: ApprovalCardPr
   return (
     <Part title={isPolicy && !canAnswer ? 'A rule needs a decision' : TITLES[pending.kind]}>
       <p className="text-sm font-medium break-words whitespace-pre-wrap">{pending.question}</p>
-      {pending.context && <LongText label={CONTEXTS[pending.kind]} text={pending.context} open />}
+      {isPolicy && results.length > 0 ? (
+        <ul aria-label={CONTEXTS.policy} className="divide-y divide-border/60 rounded-md border">
+          {results.map((result) => (
+            <Finding key={result.id} result={result} isOpen />
+          ))}
+        </ul>
+      ) : (
+        pending.context && <LongText label={CONTEXTS[pending.kind]} text={pending.context} open />
+      )}
       {isPolicy && pending.stepId !== RUN_END_STEP_ID && (
         <p className="text-sm text-muted-foreground">
           An approval holds for these files as they are now. When one of them changes again, the run asks again.

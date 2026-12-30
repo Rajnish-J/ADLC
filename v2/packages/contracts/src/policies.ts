@@ -340,3 +340,79 @@ export const AddExceptionInputSchema = z.strictObject({
   days: z.int().min(1).max(EXCEPTION_DAYS_MAX),
 })
 export type AddExceptionInput = z.infer<typeof AddExceptionInputSchema>
+
+// Looking back at the runs of a project.
+
+/** How many of the latest runs a preview looks at. */
+export const PREVIEW_RUNS = 20
+/** How many files a preview names for each rule. */
+export const PREVIEW_FILES_MAX = 5
+
+/** The body of POST /projects/:key/policies/preview and /projects/:key/policies/mine/preview. */
+export const PreviewPoliciesInputSchema = z.strictObject({ rules })
+export type PreviewPoliciesInput = z.infer<typeof PreviewPoliciesInputSchema>
+
+/** What one rule would have said about a run. A rule that would have found nothing is left out. */
+export const PreviewedRuleSchema = z.object({
+  ruleId: z.uuid(),
+  /** `cannot_tell`: what the rule looks at was not kept, so nobody knows. */
+  outcome: z.enum(['found', 'cannot_tell']),
+  /** Some of the files that it would have found. */
+  paths: z.array(z.string()).max(PREVIEW_FILES_MAX),
+  /** All of what it would have found. */
+  count: z.int().nonnegative(),
+  /** For the person. */
+  reason: z.string(),
+})
+export type PreviewedRule = z.infer<typeof PreviewedRuleSchema>
+
+export const PreviewedRunSchema = z.object({
+  id: z.uuid(),
+  workflowName: z.string(),
+  status: z.string(),
+  finishedAt: z.iso.datetime(),
+  /** The strictest effect of what would have been found. Null when nothing would have been. */
+  effect: PolicyEffectSchema.nullable(),
+  rules: z.array(PreviewedRuleSchema),
+})
+export type PreviewedRun = z.infer<typeof PreviewedRunSchema>
+
+/** What rules would have done to the latest runs that ended, the newest first. Nothing is saved. */
+export const PolicyPreviewSchema = z.object({ runs: z.array(PreviewedRunSchema).max(PREVIEW_RUNS) })
+export type PolicyPreview = z.infer<typeof PolicyPreviewSchema>
+
+/** The most folders and files that GET /projects/:key/policies/places names. */
+export const PLACES_MAX = 3_000
+/** What a person can protect without writing a path. */
+export const PolicyPlacesSchema = z.object({
+  /** `repository`: the default branch of the linked one. `runs`: only what earlier runs changed. */
+  source: z.enum(['repository', 'runs']),
+  /** With a slash at the end. */
+  folders: z.array(z.string()),
+  files: z.array(z.string()),
+  /** Whether there are more than fit. */
+  isCut: z.boolean(),
+})
+export type PolicyPlaces = z.infer<typeof PolicyPlacesSchema>
+
+export const PROBLEMS_PAGE = 50
+/** The query of GET /projects/:key/policies/problems. */
+export const ProblemsQuerySchema = z.strictObject({
+  runId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+})
+export type ProblemsQuery = z.infer<typeof ProblemsQuerySchema>
+
+/** What a rule found in a run, or could not check, as it was when the run was looked at last. */
+export const PolicyProblemSchema = z.object({
+  result: PolicyResultSchema,
+  run: z.object({ id: z.uuid(), workflowName: z.string(), status: z.string() }),
+})
+export type PolicyProblem = z.infer<typeof PolicyProblemSchema>
+export const PolicyProblemListSchema = z.object({
+  /** The newest first. */
+  problems: z.array(PolicyProblemSchema),
+  /** On all pages. */
+  total: z.int().nonnegative(),
+})
+export type PolicyProblemList = z.infer<typeof PolicyProblemListSchema>

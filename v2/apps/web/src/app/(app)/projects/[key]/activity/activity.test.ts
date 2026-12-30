@@ -78,6 +78,18 @@ describe('a sentence for an entry', () => {
     ['run.approved', { after: { stepId: 'plan' } }, 'approved step "plan" of a run'],
     ['agent.disabled', { after: { slug: 'planner', enabled: false } }, 'turned off the agent "planner"'],
     ['project.catalog_synced', { after: { branch: 'main' } }, 'synced agents and skills on main'],
+    [
+      'policy.updated',
+      {
+        before: { version: 1, rules: [{ id: STORY, kind: 'size', effect: 'note', maxFiles: 9 }] },
+        after: { version: 2, rules: [{ id: ADA, kind: 'protected_paths', effect: 'block', paths: ['db/'] }] },
+      },
+      'changed the rules for agents: "Do not change db/. Otherwise the run stops.", not any more "Change at most 9 files."',
+    ],
+    ['policy.updated', { after: { version: 1, rules: 'odd' } }, 'changed the rules for agents'],
+    ['guidelines.updated', { after: { version: 1, length: 9 } }, 'changed the guidelines for agents'],
+    ['policy.exception.added', { after: { path: 'db/1.sql' } }, 'made an exception from a rule for db/1.sql'],
+    ['benchmark.created', {}, 'made a benchmark'],
     ['robot.self_repaired', {}, 'did this: robot self repaired'],
   ])('%s with %o', (action, change, sentence) => {
     expect(describeEntry(entry(action, change), NAMES)).toBe(sentence)

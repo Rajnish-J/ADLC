@@ -2,9 +2,10 @@ import type { Actor, Project } from '@adlc/contracts'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
+import { HarnessSettings } from '../quality/governance/HarnessSettings.tsx'
 import { ArchiveProject } from './ArchiveProject.tsx'
 import { EvidenceSettings } from './EvidenceSettings.tsx'
-import { HarnessSettings } from './HarnessSettings.tsx'
+import { HarnessesMoved } from './HarnessesMoved.tsx'
 import { ProjectView } from './ProjectView.tsx'
 import { TestSettings } from './TestSettings.tsx'
 
@@ -103,4 +104,9 @@ it('lets owners and leads say how the project is tested, and shows it to everyon
     expect(html).toContain('http://localhost:4000/health')
     expect(show(TestSettings, who)).toContain('Nobody has said how this project is tested')
   }
+})
+
+it('says where the allowed harnesses are now', () => {
+  const html = renderToStaticMarkup(createElement(HarnessesMoved, { project: project() }))
+  expect(html).toContain('href="/projects/DEMO/quality/governance#agents"')
 })
