@@ -3,14 +3,7 @@
 import { z } from 'zod'
 import { ArtifactKindSchema, EvidenceCaptureSchema } from './evidence.js'
 import { RunEventSchema, type RunEvent } from './runEvents.js'
-import {
-  EXTENSION_ID,
-  RunChangesSchema,
-  RunClientIdSchema,
-  RunSchema,
-  RunStatusSchema,
-  RunStepSchema,
-} from './runs.js'
+import { EXTENSION_ID, RunChangesSchema, RunClientIdSchema, RunSchema, RunStatusSchema, RunStepSchema } from './runs.js'
 import { HarnessIdSchema } from './workflowSpec.js'
 
 /** The coding agents that tell which tools and commands they use. For the others only git and the platform speak. */

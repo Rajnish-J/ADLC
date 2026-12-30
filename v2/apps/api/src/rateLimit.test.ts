@@ -137,6 +137,7 @@ it('limits the expensive routes', async () => {
     'context: POST /api/v1/projects/:key/runs/:id/context',
     'diagnosis: POST /api/v1/projects/:key/debug/sessions',
     'diagnosis: POST /api/v1/projects/:key/debug/sessions/:id/diagnose',
+    'diagnosis: POST /api/v1/projects/:key/runs/:id/recording/summary',
     'evidence: POST /api/v1/projects/:key/runs/:id/changes',
     'evidence: POST /api/v1/projects/:key/runs/:id/evidence',
     'git: POST /api/v1/git-connections',
