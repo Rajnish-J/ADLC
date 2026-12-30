@@ -98,6 +98,7 @@ def for_window(rules: list[LayeredRule], exceptions: list[Excepted]) -> list[dic
     found = []
     for item in rules:
         if item.layer != "platform":
-            paths = sorted({one.path for one in exceptions if one.rule_id == item.rule["id"]})
+            # One for a single finding does not free the whole file.
+            paths = sorted({one.path for one in exceptions if one.rule_id == item.rule["id"] and not one.fingerprint})
             found.append({"layer": item.layer, "rule": item.rule, **({"exceptions": paths} if paths else {})})
     return found

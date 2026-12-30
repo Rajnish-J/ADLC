@@ -5,7 +5,7 @@ from typing import get_args
 import pytest
 
 from app.config import EnvError
-from app.gates.policy import DEFAULT_POLICY, RUBRICS, EvaluatorName, GatePolicy, load_policy, rules_for
+from app.gates.policy import DEFAULT_POLICY, FACT_CHECKS, RUBRICS, EvaluatorName, GatePolicy, load_policy, rules_for
 from app.workflows.spec import GateTests, SdlcStep
 
 
@@ -19,9 +19,10 @@ def test_the_defaults_cover_every_stage_and_fail_closed() -> None:
     assert load_policy(None) is DEFAULT_POLICY
     assert DEFAULT_POLICY.fail_closed
     assert set(DEFAULT_POLICY.steps) == set(get_args(SdlcStep))
-    assert {*RUBRICS, "tests_pass"} == set(get_args(EvaluatorName))
+    assert not FACT_CHECKS & set(RUBRICS)
+    assert {*RUBRICS, *FACT_CHECKS} == set(get_args(EvaluatorName))
     # A workflow from before this check goes on as it was.
-    assert all(rule.name != "tests_pass" for rules in DEFAULT_POLICY.steps.values() for rule in rules)
+    assert all(rule.name not in FACT_CHECKS for rules in DEFAULT_POLICY.steps.values() for rule in rules)
 
 
 def test_a_file_replaces_the_stages_it_names(tmp_path: Path) -> None:
@@ -54,6 +55,7 @@ RULE = '{"name": "coherence", "threshold": 3, "required": true}'
         '{"steps": {"review": [{"name": "coherence", "threshold": 3}]}}',
         '{"steps": {"review": [{"name": "coherence", "required": true}]}}',
         '{"steps": {"review": [{"name": "tests_pass", "threshold": 3, "required": true}]}}',
+        '{"steps": {"review": [{"name": "policy_clean", "threshold": 3, "required": true}]}}',
     ],
 )
 def test_a_wrong_file_is_refused(tmp_path: Path, text: str) -> None:

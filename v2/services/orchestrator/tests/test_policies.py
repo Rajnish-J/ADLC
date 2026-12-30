@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from app.policies.check import NO_CHECKS, NO_SCAN, NOT_SEEN, Approved, Result, RunEnd, check_end, check_step
+from app.policies.gate import NO_STEP, judge
 from app.policies.paths import matches_path
 from app.policies.rules import DEFAULT_PROJECT_RULES, SECRETS_RULE, Excepted, LayeredRule, for_window, layered
 from app.policies.service import verdict_of
@@ -267,3 +268,67 @@ def test_a_message_names_some_of_the_files_and_why_nothing_could_be_checked() ->
 def test_a_run_goes_on_when_no_rule_minds() -> None:
     verdict = verdict_of("The run", check_step(layered(None, None)[1:], checks()))
     assert (verdict.blocked, verdict.question) == (None, None)
+
+
+# Gates
+
+
+def scans(**found: list[dict[str, Any]]) -> dict[str, Any]:
+    kinds = ("secrets", "dependencies", "risky_changes")
+    return checks(file("a.test.ts"), scans=[scan(kind, *found.get(kind, [])) for kind in kinds])
+
+
+SKIPPED = {"path": "a.test.ts", "line": 4, "kind": "skipped-test", "fingerprint": "skipped-test"}
+
+
+def test_a_gate_says_no_because_of_a_note() -> None:
+    results = check_step(layered(None, None), scans(risky_changes=[SKIPPED]))
+    assert all(result.effect is None for result in results)
+    for only_security in (True, False):
+        found = judge(results, only_security=only_security)
+        assert (found.passed, found.checked) == (False, True)
+        assert found.reason == "Risky changes (rule of the project): a.test.ts:4: skipped test."
+    clean = judge(check_step(layered(None, None), scans()), only_security=True)
+    assert (clean.passed, clean.checked) == (True, True)
+
+
+def test_a_gate_does_not_count_what_was_excepted_refused_or_approved() -> None:
+    risky = DEFAULT_PROJECT_RULES[1]["id"]
+    excepted = Excepted("e1", risky, "risky_changes", "a.test.ts", "skipped-test")
+    assert judge(check_step(layered(None, None), scans(risky_changes=[SKIPPED]), [excepted]), only_security=True).passed
+    other = Excepted("e1", risky, "risky_changes", "a.test.ts", "check-switched-off")
+    found = check_step(layered(None, None), scans(risky_changes=[SKIPPED]), [other])
+    assert not judge(found, only_security=True).passed
+    refused = {"ruleId": "1", "how": "prevented", "path": "db/1.sql", "count": 1}
+    assert judge(check_step(of(rule()), checks(actions=[refused])), only_security=False).passed
+    approval = of(rule(effect="approval"))
+    first = only(check_step(approval, checks(file("db/1.sql"))))
+    assert not judge([first], only_security=False).passed
+    approved = [Approved("1", "ada", first.findings, first.count)]
+    assert judge(check_step(approval, checks(file("db/1.sql")), (), approved), only_security=False).passed
+
+
+def test_a_gate_never_takes_a_check_that_did_not_run_for_one_that_passed() -> None:
+    assert judge([], only_security=False).reason == NO_STEP
+    broken = checks(scans=[scan("secrets"), scan("dependencies", problem="No audit."), scan("risky_changes")])
+    found = judge(check_step(layered(None, None), broken), only_security=True)
+    assert (found.passed, found.checked) == (False, False)
+    assert found.reason == "New packages (rule of the project): Not checked: No audit."
+    # The project took these rules away, so nobody looked.
+    gone = judge(check_step(layered((1, []), None), scans()), only_security=True)
+    assert (gone.passed, gone.checked) == (False, False)
+    assert gone.reason == "The project has no rule for: New packages, Risky changes."
+    assert judge(check_step(layered((1, []), None), scans()), only_security=False).passed
+
+
+def test_a_gate_of_the_project_does_not_ask_for_the_rules_of_a_person() -> None:
+    own = [*layered((1, []), None), *of(rule(effect="note"), layer="person")]
+    assert judge(check_step(own, {**scans(), "files": [file("db/1.sql")]}), only_security=False).passed
+
+
+def test_an_exception_for_one_finding_does_not_free_the_file_in_the_extension() -> None:
+    item = {"id": "7", "kind": "dependencies", "effect": "block"}
+    one = Excepted("e1", "7", "dependencies", "package-lock.json", "npm:left")
+    assert "exceptions" not in for_window(of(item), [one])[0]
+    whole = Excepted("e1", "7", "dependencies", "package-lock.json", None)
+    assert for_window(of(item), [whole])[0]["exceptions"] == ["package-lock.json"]

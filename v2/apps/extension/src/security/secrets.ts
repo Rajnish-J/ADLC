@@ -9,6 +9,8 @@ import { findSecrets, SECRET_NAMES_PATTERN } from '@adlc/core'
 import type { RunFacts } from '../runs/changes.js'
 import { secretValuesIn } from '../runs/evidence.js'
 import type { AddedText } from '../runs/git.js'
+import { askGitleaks, type Leak } from './gitleaks.js'
+import type { RunProgram } from './programs.js'
 
 export type Scan = RunChecks['scans'][number]
 
@@ -30,33 +32,46 @@ export const fingerprintOf = async (projectId: string, value: string): Promise<s
 
 const isSecretName = (name: string) => new RegExp(`${SECRET_NAMES_PATTERN}$`, 'i').test(name)
 
-export async function scanSecrets(facts: RunFacts, projectId: string): Promise<Scan> {
+/** @param run Runs gitleaks, where it is installed. */
+export async function scanSecrets(facts: RunFacts, projectId: string, run: RunProgram): Promise<Scan> {
   const scan: Scan = { scan: 'secrets', problem: null, findings: [], count: 0 }
   if (!facts.added) return { ...scan, problem: 'Too much text is new to look for secrets in it.' }
   const unread = await textIn(facts)
   if (!unread) return { ...scan, problem: 'The new text of some files could not be read.' }
   const folders = new Set([facts.root, join(facts.root, facts.prefix)])
   const values = (await Promise.all([...folders].map((folder) => secretValuesIn(folder, isSecretName)))).flat()
-  const places: { path: string; line: number; kind: string; value: string }[] = []
+  const places: Leak[] = []
   const tooLong: string[] = []
-  for (const { path, parts } of [...facts.added, ...unread]) {
+  const all = [...facts.added, ...unread]
+  for (const { path, parts } of all) {
     if (parts.reduce((sum, { text }) => sum + text.length, 0) > TEXT_MAX) {
       tooLong.push(path)
       continue
     }
     for (const { line, text } of parts) {
       for (const { kind, at, value } of findSecrets(text, values)) {
-        places.push({ path: path.slice(0, PATH_MAX), line: line + linesBefore(text, at), kind, value })
+        places.push({ path, line: line + linesBefore(text, at), kind, value })
       }
     }
   }
+  const looked = all.filter(({ path }) => !tooLong.includes(path))
+  for (const leak of await askGitleaks(looked, facts, run)) {
+    const isKnown = places.some(
+      ({ path, line, value }) =>
+        path === leak.path && line === leak.line && (value.includes(leak.value) || leak.value.includes(value)),
+    )
+    if (!isKnown) places.push(leak)
+  }
+  // What only moved to another place was there before.
+  const gone = all.flatMap(({ removed }) => removed.map(({ text }) => text)).join('\n')
+  const fresh = places.filter(({ value }) => !gone.includes(value))
   const prints = new Map<string, string>()
-  for (const { path, line, kind, value } of places.slice(0, POLICY_FINDINGS_MAX)) {
+  for (const { path, line, kind, value } of fresh.slice(0, POLICY_FINDINGS_MAX)) {
     const fingerprint = prints.get(value) ?? (await fingerprintOf(projectId, value))
     prints.set(value, fingerprint)
-    scan.findings.push({ path, line, kind, text: null, fingerprint })
+    scan.findings.push({ path: path.slice(0, PATH_MAX), line, kind, text: null, fingerprint })
   }
-  scan.count = places.length
+  scan.count = fresh.length
   if (tooLong.length > 0) scan.problem = `Too much text is new in ${tooLong.join(', ')}.`.slice(0, 500)
   return scan
 }

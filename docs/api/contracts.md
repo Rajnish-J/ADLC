@@ -31281,7 +31281,7 @@ One thing that a rule found. The value of a secret is never in it.
 | `line` | `integer \| null` | yes |  |
 | `kind` | `string \| null` | yes | What it is, for example `github-token` or `skipped-test`. Null when the rule says it all. |
 | `text` | `string \| null` | yes | More about it for people, for example the name of a package. |
-| `fingerprint` | `string \| null` | yes | Stands for the value of a secret, so that a false alarm can be named. |
+| `fingerprint` | `string \| null` | yes | Names what was found, so that a false alarm can be excepted: a keyed hash of a secret, a package such as `npm:left-pad`, or the kind of a risky change. |
 | `digest` | `string \| null` | yes | Stands for the content of the file. Once it changes again, an approval does not hold any more. |
 | `exceptionId` | `string (uuid) \| null` | yes | The exception that holds for it. |
 
@@ -33197,7 +33197,7 @@ Values: `secrets`, `protected_paths`, `dependencies`, `risky_changes`
 | `ruleId` | `string (uuid)` | yes |  |
 | `kind` | `"secrets" \| "protected_paths" \| "dependencies" \| "risky_changes"` | yes |  |
 | `path` | `string` | yes |  |
-| `fingerprint` | `string \| null` | yes | For a secret, the one that was found. Another one in the same file is not excepted. |
+| `fingerprint` | `string \| null` | yes | What was found there. Anything else in the same file is not excepted. Null for the whole file. |
 | `reason` | `string` | yes |  |
 | `createdBy` | `object \| null` | yes | Null once the person is deleted. |
 | `createdAt` | `string (date-time)` | yes |  |
@@ -33446,7 +33446,7 @@ The body of POST /projects/:key/policies/exceptions.
 | --- | --- | --- | --- |
 | `ruleId` | `string (uuid)` | yes | A rule of the project, or the one about secrets. |
 | `path` | `string` | yes |  |
-| `fingerprint` | `string` | no |  |
+| `fingerprint` | `string` | no | Of the finding. A secret needs one. Left out, the exception is for the whole file. |
 | `reason` | `string` | yes |  |
 | `days` | `integer` | yes | It ends by itself after so many days. |
 

@@ -83,6 +83,18 @@ recorded.
 - Another Claude Code session in the same folder is not recorded.
 - Without a connection, everything waits in `.adlc/runs`, without secrets, and is sent later.
 
+### What is checked
+
+When an agent hands in a step, ADLC looks at what changed in the repository since the run began, and the rules of the
+project decide what comes of it.
+
+- **Secrets** stop the run, in every project. Only the file, the line and the kind are sent, never the value. If you have
+  [gitleaks](https://github.com/gitleaks/gitleaks), it is asked too.
+- **New packages,** and those with a known hole. For that, `npm audit` or `pnpm audit` runs when the lock file has something
+  new.
+- **Risky changes,** such as a skipped test or a switched-off TLS check. Your lead sees them as notes.
+- A run needs git, because everything here goes by what git says.
+
 ### Going back to a step
 
 At the start of each agent step, ADLC saves the files of the folder in your local git repository, under `refs/adlc`. Your

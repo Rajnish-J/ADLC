@@ -168,7 +168,34 @@ it('knows everything that changed in the whole repository since the run began, f
     'two words.ts': [{ line: 1, text: 'y' }],
     'with "quote" and ü.ts': [{ line: 1, text: 'z' }],
   })
-  expect(await facts.addedIn(['a.lock'])).toEqual([{ path: 'a.lock', parts: [{ line: 1, text: 'locked' }] }])
+  expect(await facts.addedIn(['a.lock'])).toEqual([
+    { path: 'a.lock', parts: [{ line: 1, text: 'locked' }], removed: [] },
+  ])
+  expect(facts.files.filter(({ isNew }) => isNew).map(({ path }) => path)).not.toContain('new name.ts')
+  expect(facts.files.find(({ path }) => path === 'a.lock')?.isNew).toBe(true)
+  expect([await facts.textAt('start', 'part/a.ts'), await facts.textAt('now', 'part/a.ts')]).toEqual([
+    'a\n',
+    'a\nb\n++ c\n',
+  ])
+  expect(await facts.textAt('start', 'a.lock')).toBeNull()
+})
+
+it('knows which lines are gone, and where', async () => {
+  await repository()
+  await folder.write('kept.ts', 'one\ntwo\nthree\nfour\n')
+  const tracker = track()
+  await tracker.start()
+  await folder.write('kept.ts', 'one\nthree\n4\n')
+  expect((await tracker.facts())!.added).toEqual([
+    {
+      path: 'kept.ts',
+      parts: [{ line: 3, text: '4' }],
+      removed: [
+        { line: 1, text: 'two' },
+        { line: 3, text: 'four' },
+      ],
+    },
+  ])
 })
 
 it('gives the same content the same digest in one run, and another one in every other run', async () => {

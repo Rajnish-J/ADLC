@@ -248,7 +248,7 @@ describe('the rules of a project', () => {
     expect(done!.checks).toMatchObject({
       files: [{ path: 'db/1.sql', oldPath: null }],
       fileCount: 1,
-      scans: [{ scan: 'secrets', problem: null, count: 0 }],
+      scans: ['secrets', 'dependencies', 'risky_changes'].map((scan) => ({ scan, problem: null, count: 0 })),
       commandsSeen: false,
     })
   })

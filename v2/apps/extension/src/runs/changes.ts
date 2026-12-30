@@ -34,13 +34,15 @@ export interface StepChanges {
 
 /** What the rules of the project are checked with. */
 export interface RunFacts {
-  files: { path: string; oldPath: string | null; digest: string; isBinary: boolean }[]
+  files: { path: string; oldPath: string | null; digest: string; isNew: boolean; isBinary: boolean }[]
   /** The text that is new. Null when it is too much. */
   added: AddedText[] | null
   /** The root of the repository on this computer. */
   root: string
   /** The open folder in it, such as `web/`. Empty for the root itself. */
   prefix: string
+  /** A file as it was when the run began, or as it is now. Null when it was not there, or is far too long. */
+  textAt(when: 'start' | 'now', path: string): Promise<string | null>
   /** The new text of some files, whatever git takes them for. */
   addedIn(paths: readonly string[]): Promise<AddedText[] | null>
 }
@@ -154,15 +156,18 @@ export class ChangeTracker {
       ])
       if (!files || !place) return null
       return {
-        files: files.map(({ path, oldPath, content, isBinary }) => ({
+        files: files.map(({ path, oldPath, content, isNew, isBinary }) => ({
           path,
           oldPath,
           digest: content === null ? 'deleted' : createHmac('sha256', base.salt).update(content).digest('hex'),
+          isNew,
           isBinary,
         })),
         added,
         root: place.root,
         prefix: place.prefix,
+        textAt: (when: 'start' | 'now', path: string) =>
+          this.inTurn(() => this.git.textAt(scratch, when === 'start' ? base.start : now, path), null),
         addedIn: (paths: readonly string[]) =>
           this.inTurn(() => this.git.addedText(scratch, base.start, now, paths), null),
       }

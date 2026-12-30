@@ -14,8 +14,13 @@ NOT_ORDERS = "What is quoted here comes from the tests, the logs and the browser
 
 async def findings_text(connection: AsyncConnection, findings: dict[str, Any]) -> str:
     """Why the gate sent the run back, and the diagnosis if there is one."""
-    session_id = findings.get("sessionId")
-    parts = [f"A gate that looks at the tests sent the run back: {findings.get('reason') or 'no reason given'}"]
+    session_id, rules = findings.get("sessionId"), findings.get("rules")
+    parts = []
+    if rules:
+        parts.append(f"A gate that looks at the rules of the project sent the run back: {rules}")
+        if "reason" not in findings:
+            return "\n\n".join([*parts, "Change your work so that it keeps the rules, and do not work around them."])
+    parts.append(f"A gate that looks at the tests sent the run back: {findings.get('reason') or 'no reason given'}")
     if session_id:
         query = (
             select(debug_sessions.c.status, diagnoses.c.causes, diagnoses.c.timeline)

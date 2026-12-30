@@ -73,7 +73,7 @@ class PolicyChecker:
             .where(columns.run_id == self.run_id, columns.step_id.is_not_distinct_from(step_id))
             .order_by(columns.created_at, columns.id)
         )
-        return [_result(row) for row in (await connection.execute(query)).mappings()]
+        return [result_of(row) for row in (await connection.execute(query)).mappings()]
 
     async def _approved(self, connection: AsyncConnection) -> list[Approved]:
         columns = policy_results.c
@@ -107,7 +107,7 @@ def _row(run_id: str, step_id: str | None, result: Result) -> dict[str, Any]:
     }
 
 
-def _result(row: RowMapping) -> Result:
+def result_of(row: RowMapping) -> Result:
     rule = row["rule"]
     return Result(
         layered=LayeredRule(row["layer"], row["version"], rule),

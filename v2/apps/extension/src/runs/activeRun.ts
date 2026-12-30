@@ -17,7 +17,7 @@ import { ignoreRunsFolder, Materials, type CallPlatform } from './material.js'
 import { Recorder, type RecorderTimes } from './recorder.js'
 import { refOf } from './restore.js'
 import { explainToHarness, RunSession, type SessionHost, type SessionTimes } from './session.js'
-import { checksOf } from '../security/checks.js'
+import { SecurityChecks } from '../security/checks.js'
 import { Guard } from '../security/guard.js'
 import { WiringProblem, type WiredHarness, type Wiring } from './wiring.js'
 
@@ -102,6 +102,7 @@ export class ActiveRun implements SessionHost {
   private closing: Promise<void> | null = null
   private readonly recorder: Recorder
   private readonly changes: ChangeTracker
+  private readonly security: SecurityChecks
   /** Where the folder is in its repository. */
   private place: Awaited<ReturnType<GitFiles['place']>> = null
   /** The code after the latest step, when that is known. */
@@ -120,6 +121,7 @@ export class ActiveRun implements SessionHost {
     const { call, clientId, folder, git, times, recorderTimes, runTests } = deps
     const { projectKey, runId } = info
     this.changes = new ChangeTracker(git, folder, runId)
+    this.security = new SecurityChecks(run.projectId)
     this.recorder = new Recorder({
       call,
       folder,
@@ -154,7 +156,7 @@ export class ActiveRun implements SessionHost {
       checks: async (harness) => {
         const facts = await this.changes.facts()
         const seen = harness === 'claude-code' ? this.doors.get(harness)?.activity.seenActions : undefined
-        return facts && checksOf(facts, run.projectId, seen)
+        return facts && this.security.of(facts, seen)
       },
       onStepStarted: (stepId) => this.stepStarted(stepId),
       onStepEnded: (stepId) => this.stepEnded(stepId),

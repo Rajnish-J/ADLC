@@ -84,6 +84,27 @@ They count runs with the purpose `work` that have ended, by the day they ended. 
   and an end date of at most a year, and is in the audit log. There is no exception for a whole rule.
 - **A result keeps the rule** as it was when it was checked, with its version.
 
+### What the security checks look at
+
+Only at what is new since the run began. What was there before, and what only moved, is nobody's finding.
+
+- **Secrets:** a list of our own that finds few false alarms, because a finding stops the run. Where gitleaks is
+  installed, it is asked too, with the settings that the project had when the run began. So a run cannot allow itself a
+  secret.
+- **New packages:** from the lock files of npm, pnpm, yarn, uv, Poetry, Cargo, Composer and Bundler, and from
+  `go.mod`, `requirements.txt` and `package.json`. Known holes come from `npm audit` and `pnpm audit`, which send the names
+  and versions of the packages to the registry, as an install does. For the others the answer is "not checked".
+- **Risky changes:** a switched-off TLS check, a shell with text from outside, a skipped test, a check that was switched
+  off, and a permission check that is gone. They go by patterns, so they are hints for a reviewer.
+- **Programs from the repository are never used** for this. An agent could put one there that says that all is well.
+
+An exception can name one finding: this secret, this package or this kind of change in this file.
+
+**Two checks for gates** use the same results: `policy_clean` passes when no rule of the project found anything, and
+`security_checks` when none of the three above did. Both count notes, so a team can let a note pass while the work goes on,
+and still hold it at the review. The [gate policy](0008-orchestrator.md) asks for them, and no default does. Rules that
+people set for themselves do not count there.
+
 ### Guidelines are not rules
 
 Guidelines are text of the project and of the person. The agent gets both with every step, marked whose they are. No

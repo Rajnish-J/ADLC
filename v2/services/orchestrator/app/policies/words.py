@@ -44,12 +44,17 @@ def _places(result: Result, most: int) -> list[str]:
 
 def why_blocked(what: str, results: Sequence[Result]) -> str:
     """The error of the run. `what` is the step, or the run as a whole."""
+    return f"{what} was stopped by {'a rule' if len(results) == 1 else 'rules'}. {summary(results)}"
+
+
+def summary(results: Sequence[Result]) -> str:
+    """What each rule said, in one line."""
     parts = []
     for result in results:
         places = ", ".join(_places(result, FILES_SHOWN))
         said = f"Not checked: {result.reason}" if result.outcome == "not_checked" else places or "found something"
         parts.append(f"{_title(result)}: {said}".rstrip("."))
-    return f"{what} was stopped by {'a rule' if len(parts) == 1 else 'rules'}. {'. '.join(parts)}."
+    return f"{'. '.join(parts)}."
 
 
 def question(what: str) -> str:

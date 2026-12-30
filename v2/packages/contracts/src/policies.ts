@@ -157,7 +157,10 @@ export const PolicyFindingSchema = z.object({
   kind: z.string().min(1).max(100).nullable(),
   /** More about it for people, for example the name of a package. */
   text: z.string().max(500).nullable(),
-  /** Stands for the value of a secret, so that a false alarm can be named. */
+  /**
+   * Names what was found, so that a false alarm can be excepted: a keyed hash of a secret, a package such as
+   * `npm:left-pad`, or the kind of a risky change.
+   */
   fingerprint: z.string().max(128).nullable(),
   /** Stands for the content of the file. Once it changes again, an approval does not hold any more. */
   digest: z.string().max(128).nullable(),
@@ -309,7 +312,7 @@ export const PolicyExceptionSchema = z.object({
   ruleId: z.uuid(),
   kind: z.enum(EXCEPTED_KINDS),
   path,
-  /** For a secret, the one that was found. Another one in the same file is not excepted. */
+  /** What was found there. Anything else in the same file is not excepted. Null for the whole file. */
   fingerprint: z.string().nullable(),
   reason: z.string(),
   /** Null once the person is deleted. */
@@ -330,6 +333,7 @@ export const AddExceptionInputSchema = z.strictObject({
   /** A rule of the project, or the one about secrets. */
   ruleId: z.uuid(),
   path,
+  /** Of the finding. A secret needs one. Left out, the exception is for the whole file. */
   fingerprint: z.string().min(1).max(128).optional(),
   reason: z.string().trim().min(3).max(1_000),
   /** It ends by itself after so many days. */

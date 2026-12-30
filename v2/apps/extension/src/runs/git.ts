@@ -62,6 +62,8 @@ export interface RepositoryChange {
   oldPath: string | null
   /** Stands for the content and the kind of the file. Null for one that is gone. */
   content: string | null
+  /** It was not there before, and is no renamed file. */
+  isNew: boolean
   /** Git does not take it for text. */
   isBinary: boolean
 }
@@ -72,6 +74,8 @@ export interface AddedText {
   path: string
   /** Lines that follow one another, with the number of the first one. */
   parts: { line: number; text: string }[]
+  /** Lines that are gone, with the number of the line that is there now. */
+  removed: { line: number; text: string }[]
 }
 
 /** Where the folder is in the history. */
@@ -195,6 +199,14 @@ export class GitFiles {
     const options = ['--unified=0', '--diff-filter=d', '--src-prefix=a/', '--dst-prefix=b/', ...only]
     const { code, raw } = await this.runWith(env, STATE_TIMEOUT_MS, ...WHOLE_DIFF, '--patch', ...options)
     return code === 0 ? addedText(raw) : null
+  }
+
+  /** A file as it is in a state. Null when it is not in it, or is far too long. */
+  async textAt(scratch: string, treeHash: string, path: string): Promise<string | null> {
+    const env = (await this.apart(scratch))?.env
+    if (!env) return null
+    const { code, raw } = await this.runWith(env, STATE_TIMEOUT_MS, 'cat-file', 'blob', `${treeHash}:${path}`)
+    return code === 0 ? raw : null
   }
 
   /** Whether git works here. Without it, nobody can say what a run changed. */
@@ -469,7 +481,7 @@ function repositoryChanges(raw: string, lines: string): RepositoryChange[] {
     const oldPath = status[0] === 'R' || status[0] === 'C' ? parts[++at]! : null
     const path = parts[++at]!
     const content = status[0] === 'D' ? null : `${mode} ${hash}`
-    files.push({ path, oldPath, content, isBinary: counts.get(path)?.binary ?? false })
+    files.push({ path, oldPath, content, isNew: status[0] === 'A', isBinary: counts.get(path)?.binary ?? false })
   }
   return files
 }
@@ -500,11 +512,13 @@ function addedText(patch: string): AddedText[] {
     const text = line()
     if (text.startsWith('diff --git ')) file = null
     else if (text.startsWith('+++ ')) {
-      file = { path: nameIn(text.slice(4)).slice(2), parts: [] }
+      file = { path: nameIn(text.slice(4)).slice(2), parts: [], removed: [] }
       files.push(file)
     } else if (text.startsWith('@@ ')) {
       const [, removed = '1', first = '1', count = '1'] = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(text) ?? []
-      for (let left = Number(removed); left > 0 && at < patch.length; left--) line()
+      const gone: string[] = []
+      for (let left = Number(removed); left > 0 && at < patch.length; left--) gone.push(line().slice(1))
+      if (gone.length > 0) file?.removed.push({ line: Math.max(1, Number(first)), text: gone.join('\n') })
       if (patch.startsWith('\\', at)) line() // "No newline at end of file"
       const lines: string[] = []
       for (let left = Number(count); left > 0 && at < patch.length; left--) lines.push(line().slice(1))

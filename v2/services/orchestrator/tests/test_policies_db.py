@@ -8,9 +8,11 @@ from uuid import uuid4
 from live_runs import CHECKS, Project, project_in
 from sqlalchemy import insert, select, text
 from test_harness_db import DONE_WORK, hand_in, refusal, service, take
-from workflow_specs import agent, in_a_row, node
+from workflow_specs import agent, in_a_row, node, otherwise, when, workflow
 
-from app.db.tables import guidelines, policies, policy_results, run_events, users
+from app.db.tables import guidelines, policies, policy_results, run_evaluations, run_events, users
+from app.gates.policy import DEFAULT_POLICY, EvaluatorRule, GatePolicy
+from app.harness.assignments import HarnessHooks
 from app.policies.rules import SECRETS_RULE
 from app.runs.runner import Runner
 from app.runs.sweeper import sweep
@@ -259,5 +261,49 @@ def test_no_value_of_a_secret_can_be_handed_in(database: str) -> None:
             run = await project.run(run_id)
             assert run["error"] == '"Build" was stopped by a rule. Secrets (holds everywhere): a.ts:3: github token.'
             assert "f1" not in json.dumps(run["error"])
+
+    asyncio.run(scenario())
+
+
+def test_a_gate_sends_the_run_back_for_a_risky_change(database: str) -> None:
+    async def scenario() -> None:
+        only_rules = (EvaluatorRule(name="security_checks", required=True),)
+        policy = GatePolicy(steps={**DEFAULT_POLICY.steps, "implement": only_rules})
+        loop = workflow(
+            [
+                agent("build"),
+                node("gate", "gate", outputVar="Local.Gate"),
+                when("failed", "Not(Local.Gate.pass)"),
+                otherwise("passed"),
+                node("again", "goto", targetId="build"),
+            ],
+            "start build gate failed again",
+            "gate passed done",
+        )
+        async with project_in(database) as project, service(database) as runner:
+            runner.hooks = lambda run_id: HarnessHooks(runner.engine, run_id, policy)
+            run_id = await project.start(runner, loop)
+            found = {
+                "path": "a.test.ts",
+                "line": 4,
+                "kind": "skipped-test",
+                "text": None,
+                "fingerprint": "skipped-test",
+            }
+            scans = [*CHECKS["scans"][:2], {"scan": "risky_changes", "problem": None, "findings": [found], "count": 1}]
+            await work(project, runner, run_id, changed("a.test.ts", scans=scans))
+            step = (await take(project, runner, run_id))["assignment"]
+            assert "A gate that looks at the rules of the project sent the run back" in step["findings"]
+            assert "a.test.ts:4: skipped test" in step["findings"]
+            await work(project, runner, run_id, changed("a.test.ts"))
+            assert (await project.run(run_id))["status"] == "completed"
+            query = select(run_evaluations).order_by(run_evaluations.c.step_id)
+            async with project.engine.connect() as connection:
+                rows = [dict(row) for row in (await connection.execute(query)).mappings()]
+            assert [(row["evaluator"], row["score"], row["pass"]) for row in rows] == [
+                ("security_checks", None, False),
+                ("security_checks", None, True),
+            ]
+            assert rows[0]["details"] == {"stage": "implement", "checked": True}
 
     asyncio.run(scenario())

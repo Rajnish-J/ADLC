@@ -1,7 +1,9 @@
 """What a quality gate checks at each stage of the lifecycle.
 
 Each evaluator is one question for the AI judge, which scores it from 1 to 5. An evaluator passes at its threshold or
-above. One needs no AI and has no threshold: `tests_pass` looks at the results of the tests (app/gates/tests_check.py).
+above. Three need no AI and have no threshold: `tests_pass` looks at the results of the tests
+(app/gates/tests_check.py), and `policy_clean` and `security_checks` at what the rules of the project found
+(app/policies/gate.py).
 A gate passes when every required evaluator passes; an advisory one is only recorded.
 
 GATE_POLICY_FILE can name a JSON file that changes the defaults:
@@ -26,9 +28,21 @@ from app.config import EnvError
 from app.workflows.spec import GateTests, SdlcStep
 
 EvaluatorName = Literal[
-    "intent_resolution", "task_adherence", "coherence", "code_security", "content_safety", "tests_pass"
+    "intent_resolution",
+    "task_adherence",
+    "coherence",
+    "code_security",
+    "content_safety",
+    "tests_pass",
+    "policy_clean",
+    "security_checks",
 ]
 TESTS_PASS: Literal["tests_pass"] = "tests_pass"
+POLICY_CLEAN: Literal["policy_clean"] = "policy_clean"
+"""No rule of the project found anything, also not one that only writes a note."""
+SECURITY_CHECKS: Literal["security_checks"] = "security_checks"
+"""No secret, no new package and no risky change was found."""
+FACT_CHECKS: frozenset[EvaluatorName] = frozenset({TESTS_PASS, POLICY_CLEAN, SECURITY_CHECKS})
 
 RUBRICS: dict[EvaluatorName, str] = {
     "intent_resolution": (
@@ -67,9 +81,9 @@ class EvaluatorRule(_PolicyModel):
 
     @model_validator(mode="after")
     def _threshold_for_a_score(self) -> Self:
-        if self.name == TESTS_PASS and self.threshold is not None:
-            raise ValueError("tests_pass has no threshold: the tests pass or they do not.")
-        if self.name != TESTS_PASS and self.threshold is None:
+        if self.name in FACT_CHECKS and self.threshold is not None:
+            raise ValueError(f"{self.name} has no threshold: it passes or it does not.")
+        if self.name not in FACT_CHECKS and self.threshold is None:
             raise ValueError(f"{self.name} needs a threshold from 1 to 5.")
         return self
 
