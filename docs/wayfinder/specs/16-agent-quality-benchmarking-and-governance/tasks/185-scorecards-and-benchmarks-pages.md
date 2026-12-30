@@ -2,7 +2,7 @@
 issue: 185
 title: "[Quality] Scorecards and Benchmarks pages"
 url: https://github.com/Rajnish-J/ADLC/issues/185
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#178 [Spec] Agent quality, benchmarking and governance"

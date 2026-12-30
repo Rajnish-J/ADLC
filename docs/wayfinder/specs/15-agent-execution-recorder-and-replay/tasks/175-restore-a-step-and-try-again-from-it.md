@@ -2,7 +2,7 @@
 issue: 175
 title: "[Recorder] Restore a step and try again from it"
 url: https://github.com/Rajnish-J/ADLC/issues/175
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#170 [Spec] Agent execution recorder and replay"

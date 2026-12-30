@@ -2,7 +2,7 @@
 issue: 180
 title: "[Quality] Benchmarks, policies and feedback schema"
 url: https://github.com/Rajnish-J/ADLC/issues/180
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#178 [Spec] Agent quality, benchmarking and governance"

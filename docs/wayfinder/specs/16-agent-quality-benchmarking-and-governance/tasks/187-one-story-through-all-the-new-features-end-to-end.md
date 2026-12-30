@@ -2,7 +2,7 @@
 issue: 187
 title: "[Quality] One story through all the new features, end to end"
 url: https://github.com/Rajnish-J/ADLC/issues/187
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#178 [Spec] Agent quality, benchmarking and governance"

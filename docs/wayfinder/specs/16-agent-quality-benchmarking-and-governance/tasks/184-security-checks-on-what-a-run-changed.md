@@ -2,7 +2,7 @@
 issue: 184
 title: "[Quality] Security checks on what a run changed"
 url: https://github.com/Rajnish-J/ADLC/issues/184
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#178 [Spec] Agent quality, benchmarking and governance"

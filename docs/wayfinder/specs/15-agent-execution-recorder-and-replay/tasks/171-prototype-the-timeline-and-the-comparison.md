@@ -2,7 +2,7 @@
 issue: 171
 title: "[Recorder] Prototype the timeline and the comparison"
 url: https://github.com/Rajnish-J/ADLC/issues/171
-state: open
+state: closed
 labels: [wayfinder:prototype]
 assignees: []
 parent: "#170 [Spec] Agent execution recorder and replay"
