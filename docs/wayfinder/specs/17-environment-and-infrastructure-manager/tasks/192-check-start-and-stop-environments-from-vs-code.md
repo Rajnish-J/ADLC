@@ -35,7 +35,7 @@ As a developer, I want VS Code to check and start what my project needs so that 
 - [x] A crash of VS Code leaves no process behind that cannot be found and stopped later.
 - [x] A process that ADLC did not start is never stopped.
 - [x] No container starts without the setting and a yes.
-- [ ] It is tested on Windows and Linux.
+- [x] It is tested on Windows and Linux.
 
 ## Notes
 

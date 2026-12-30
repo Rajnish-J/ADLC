@@ -120,7 +120,7 @@ Members see the page. A person sees and controls only the environments on their 
 - [x] #189 [Env] Research environment descriptions and isolation
 - [x] #190 [Env] Confirm the scope of the environment manager
 - [x] #191 [Env] Environment description, schema and contracts
-- [ ] #192 [Env] Check, start and stop environments from VS Code
+- [x] #192 [Env] Check, start and stop environments from VS Code
 - [x] #193 [Env] Environment endpoints, tools and the check before a run
 - [x] #194 [Env] State of CI and deployments from GitHub
 - [x] #195 [Env] Environments page
