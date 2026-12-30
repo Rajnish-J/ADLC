@@ -384,3 +384,25 @@ it('offers to open a waiting run in VS Code, to the person who started it', () =
   expect(view({ run: run({ ...mine, userId: 'ada' }) })).not.toContain('vscode://')
   expect(view({ run: run({ ...mine, status: 'running' }) })).not.toContain('vscode://')
 })
+
+it('asks what people think once the run is over, and shows what others wrote', () => {
+  const feedback = {
+    up: 1,
+    down: 2,
+    comments: [{ rating: -1 as const, comment: 'It removed a <b>test</b>.' }],
+    mine: null,
+  }
+  expect(view({ feedback })).not.toContain('Was this run good?')
+  expect(view({ run: run({ status: 'cancelled' }), feedback })).not.toContain('Was this run good?')
+  const asked = view({ run: run({ status: 'completed' }), feedback }, 'viewer')
+  expect(asked).toContain('1 good, 2 not good')
+  expect(asked).toContain('It removed a &lt;b&gt;test&lt;/b&gt;.')
+  expect(asked).not.toContain('aria-pressed="true"')
+  // The comment comes after the thumb.
+  expect(asked).not.toContain('Save comment')
+  const mine = { rating: -1 as const, comment: 'Slow' }
+  const answered = view({ run: run({ status: 'failed' }), feedback: { ...feedback, mine } })
+  expect(answered.match(/aria-pressed="true"/g)).toHaveLength(1)
+  expect(answered).toContain('>Slow</textarea>')
+  expect(answered).toContain('Save comment')
+})

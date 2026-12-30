@@ -234,6 +234,7 @@ export async function getAbout({ db }: RecordingDeps, me: Me, key: string, runId
     retries,
     canReadOutput: canReadOutput(access),
     canRetry: can(access.actor, 'run.start', { ownerId }),
+    canSeeScores: can(access.actor, 'quality.view'),
   }
 }
 
@@ -290,8 +291,8 @@ export async function exportRecording(
   runId: string,
 ): Promise<RecordingExport> {
   const { db } = deps
-  const { canReadOutput: withContents, canRetry, saved, ...about } = await getAbout(deps, me, key, runId)
-  void [canRetry, saved] // About the person who looks, and about one computer.
+  const { canReadOutput: withContents, canRetry, canSeeScores, saved, ...about } = await getAbout(deps, me, key, runId)
+  void [canRetry, canSeeScores, saved] // About the person who looks, and about one computer.
   const { id } = about.run
   const events = await db.select().from(runEvents).where(eq(runEvents.runId, id)).orderBy(asc(runEvents.seq))
   let contents: Record<string, string> | null = null

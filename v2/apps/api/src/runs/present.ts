@@ -22,11 +22,10 @@ export const toRun = (row: typeof runs.$inferSelect): Run => ({
   updatedAt: iso(row.updatedAt),
 })
 
-export const toStep = (row: typeof runSteps.$inferSelect): RunStep => ({
-  ...row,
-  startedAt: isoOrNull(row.startedAt),
-  finishedAt: isoOrNull(row.finishedAt),
-})
+export function toStep({ agentVersion, ...row }: typeof runSteps.$inferSelect): RunStep {
+  void agentVersion // Only the scorecards need it.
+  return { ...row, startedAt: isoOrNull(row.startedAt), finishedAt: isoOrNull(row.finishedAt) }
+}
 
 export const toEvent = (row: typeof runEvents.$inferSelect): RunEvent => {
   const { evidenceId, ...event } = row

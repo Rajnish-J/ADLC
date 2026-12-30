@@ -123,6 +123,7 @@ function aboutWith(more: Partial<RecordingAbout> = {}, run: object = {}): Record
     retries: [],
     canReadOutput: true,
     canRetry: true,
+    canSeeScores: true,
     ...more,
   })
 }
@@ -280,8 +281,8 @@ describe('the pages', () => {
 describe('the comparison', () => {
   const done = { status: 'succeeded' as const, gatePass: null, durationMs: 65_000, isTakenOver: false }
   function comparisonWith(more: Partial<RunComparison> = {}): RunComparison {
-    const { steps, changes, saved, retries, canReadOutput, canRetry, ...summary } = aboutWith()
-    void [steps, changes, saved, retries, canReadOutput, canRetry]
+    const { steps, changes, saved, retries, canReadOutput, canRetry, canSeeScores, ...summary } = aboutWith()
+    void [steps, changes, saved, retries, canReadOutput, canRetry, canSeeScores]
     const later = { ...summary.run, id: OTHER, parentRunId: RUN, fromStepId: 'build', status: 'completed' }
     const event = {
       runId: RUN,

@@ -23,6 +23,7 @@ import { INSIGHTS } from '../../../insights.ts'
 import { compareHref, recordingHref } from '../../../recordings/recordings.ts'
 import { Part } from '../../../stories/[number]/Part.tsx'
 import { ApprovalCard } from './ApprovalCard.tsx'
+import { Feedback } from './Feedback.tsx'
 import { LongText } from './LongText.tsx'
 import { describeChange, describeContext, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
 import { WhyItFailed } from './WhyItFailed.tsx'
@@ -43,12 +44,13 @@ const LINK = 'underline underline-offset-4 hover:no-underline'
 const nameOf = (step: RunStep) => step.label || step.nodeId
 
 export function RunView({ projectKey, actor, detail, story, members, debugSessions }: RunViewProps) {
-  const { run, steps, events, eventsTruncated, evaluations, changes, contexts } = detail
+  const { run, steps, events, eventsTruncated, evaluations, changes, contexts, feedback } = detail
   const names = new Map(members.map(({ user }) => [user.id, user.displayName]))
   const personOf = (id: string | null) => (id && names.get(id)) || 'someone who is not a member now'
   const pending = run.pendingApproval
   const statusOf = (step: RunStep): NodeStatus => (step.stepId === pending?.stepId ? 'waiting' : step.status)
   const verdicts = evaluationsByStep(steps, evaluations)
+  const isOver = run.status === 'completed' || run.status === 'failed'
   return (
     <>
       <div className="min-w-0 space-y-2">
@@ -194,6 +196,7 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
               )}
             </dl>
           </Part>
+          {isOver && <Feedback path={`/projects/${projectKey}/runs/${run.id}`} feedback={feedback} />}
           <Part title="Insights">
             <ul className="space-y-2 text-sm">
               {INSIGHTS.map(

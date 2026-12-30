@@ -1,5 +1,5 @@
 // The command that starts a run: on a story, or as a quick fix without one.
-import { allowedHarnessesOf, type ProjectDetails, type Story } from '@adlc/contracts'
+import { allowedHarnessesOf, scoreHint, type ProjectDetails, type Story } from '@adlc/contracts'
 import * as vscode from 'vscode'
 import { partsOf } from '../links.js'
 import { withPlatform, type PlatformAccess } from '../signIn.js'
@@ -43,7 +43,7 @@ export async function startRun(deps: StartDeps, story?: StoryRef, instructions?:
       'Which workflow?',
     )
     if (!workflow) return
-    const harness = await pickHarness(allowedHarnessesOf(settings))
+    const harness = await pickHarness(allowedHarnessesOf(settings), () => scoreHints(deps, project))
     if (!harness) return
     const prompt = instructions?.trim() || (chosen ? undefined : await askForFix())
     if (!chosen && !prompt) return
@@ -83,14 +83,29 @@ const pickProject = (projects: ProjectDetails[]) =>
     'In which project?',
   )
 
-async function pickHarness(allowed: string[]): Promise<Harness | undefined> {
+type Hints = (harness: string) => string | undefined
+
+/** What the scorecard says about each coding agent, for those who may see it. Without an answer there is no hint. */
+async function scoreHints({ connection }: StartDeps, { project, role }: ProjectDetails): Promise<Hints> {
+  // An org admin has no role in a project that they are not a member of.
+  if (role === 'developer' || role === 'viewer') return () => undefined
+  const card = await connection.call((client) => client.scorecard(project.key)).catch(() => null)
+  return (harness) => {
+    const row = card?.rows.find(({ name }) => name === harness)
+    return row && scoreHint(row, card!.days)
+  }
+}
+
+async function pickHarness(allowed: string[], hints: () => Promise<Hints>): Promise<Harness | undefined> {
   const usable = HARNESSES.filter(isInstalled).filter(({ id }) => allowed.length === 0 || allowed.includes(id))
   if (usable.length === 0) {
     tell('This VS Code has no coding agent that the project may use. Install one, such as Claude Code or Copilot.')
     return undefined
   }
+  if (usable.length === 1) return usable[0]
+  const hintOf = await hints()
   return pick(
-    usable.map((value) => ({ label: value.label, value })),
+    usable.map((value) => ({ label: value.label, detail: hintOf(value.id) ?? '', value })),
     'Which coding agent?',
   )
 }

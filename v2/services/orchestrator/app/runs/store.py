@@ -13,7 +13,7 @@ from sqlalchemy import RowMapping, case, func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.db.tables import run_events, run_steps, runs, step_assignments, story_activity
+from app.db.tables import agents, project_agents, run_events, run_steps, runs, step_assignments, story_activity
 from app.runs.notify import Change
 from app.workflows.state import RunState, Step
 
@@ -113,7 +113,7 @@ async def save_progress(
     run = await find_run(connection, run_id, lock=True)
     if run is None or run["status"] in ENDED:
         return None
-    changes = await _save_steps(connection, run_id, state)
+    changes = await _save_steps(connection, run, state)
     new: dict[str, Any] = {
         "tokens_in": sum(step["tokensIn"] or 0 for step in state["steps"]),
         "tokens_out": sum(step["tokensOut"] or 0 for step in state["steps"]),
@@ -203,8 +203,9 @@ def _step_row(run_id: str, step: Step) -> dict[str, Any]:
     }
 
 
-async def _save_steps(connection: AsyncConnection, run_id: str, state: RunState) -> list[Change]:
+async def _save_steps(connection: AsyncConnection, run: RowMapping, state: RunState) -> list[Change]:
     """Writes the steps that are new or went on. Their events follow from what is different."""
+    run_id = str(run["id"])
     known = {
         row["step_id"]: row
         for row in (await connection.execute(select(run_steps).where(run_steps.c.run_id == run_id))).mappings()
@@ -216,7 +217,8 @@ async def _save_steps(connection: AsyncConnection, run_id: str, state: RunState)
         old = known.get(row["step_id"])
         if old is not None and all(old[name] == value for name, value in row.items()):
             continue
-        statement = upsert(run_steps).values(row)
+        version = await _agent_version(connection, run["project_id"], row) if old is None else None
+        statement = upsert(run_steps).values(**row, agent_version=version)
         fresh = {name: statement.excluded[name] for name in row if name not in ("run_id", "step_id")}
         await connection.execute(statement.on_conflict_do_update(index_elements=["run_id", "step_id"], set_=fresh))
         for event, action in _step_events(old, row):
@@ -224,6 +226,25 @@ async def _save_steps(connection: AsyncConnection, run_id: str, state: RunState)
             changes.append(Change(run_id, action, row["step_id"]))
     await _add_events(connection, run_id, events)
     return changes
+
+
+async def _agent_version(connection: AsyncConnection, project_id: str, step: dict[str, Any]) -> str | None:
+    """Stands for the instructions of the agent, so that scorecards can compare before and after they changed."""
+    if step["agent_slug"] is None or step["taken_from_run_id"]:
+        return None
+    # An entry of the project comes before one of the platform, as in the extension.
+    query = (
+        select(func.md5(func.concat_ws("\x1f", agents.c.instructions, func.array_to_string(agents.c.tools, ","))))
+        .join(project_agents, project_agents.c.agent_id == agents.c.id)
+        .where(
+            project_agents.c.project_id == project_id,
+            project_agents.c.enabled,
+            agents.c.slug == step["agent_slug"],
+        )
+        .order_by(agents.c.source == "builtin", agents.c.id)
+        .limit(1)
+    )
+    return (await connection.execute(query)).scalar_one_or_none()
 
 
 def _step_events(old: RowMapping | None, new: dict[str, Any]) -> list[tuple[dict[str, Any], str]]:

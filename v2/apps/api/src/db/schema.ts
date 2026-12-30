@@ -656,6 +656,8 @@ export const runSteps = pgTable(
     label: text('label').notNull(),
     status: runStepStatus('status').notNull(),
     agentSlug: text('agent_slug'),
+    /** Stands for the instructions that the agent had. Null in runs from before it was kept. */
+    agentVersion: text('agent_version'),
     skills: text('skills').array().notNull().default([]),
     skillsUsed: jsonb('skills_used').$type<SkillUse[]>().notNull().default([]),
     harness: text('harness'),
@@ -742,6 +744,10 @@ export const runEvents = pgTable(
     uniqueIndex('run_events_run_id_evidence_id_unique')
       .on(t.runId, t.evidenceId)
       .where(sql`${t.evidenceId} is not null`),
+    // How long runs waited for people, without reading all that happened in them.
+    index('run_events_waiting_idx')
+      .on(t.runId, t.seq)
+      .where(sql`${t.type} in ('approval.requested', 'approval.decided')`),
   ],
 )
 

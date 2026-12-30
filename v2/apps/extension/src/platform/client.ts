@@ -29,6 +29,7 @@ import {
   RunDetailSchema,
   RunHistorySchema,
   RunSchema,
+  ScorecardSchema,
   SkillListSchema,
   SkillSchema,
   StoryDetailsSchema,
@@ -66,6 +67,7 @@ import {
   type Run,
   type RunHistory,
   type RunDetail,
+  type Scorecard,
   type Skill,
   type ReportChangesInput,
   type SkillList,
@@ -244,6 +246,11 @@ export class PlatformClient {
 
   async workflows(projectKey: string): Promise<WorkflowList> {
     return this.read(`${projectPath(projectKey)}/workflows`, WorkflowListSchema)
+  }
+
+  /** How good each coding agent was on the runs of the project. Only for those who lead it. */
+  async scorecard(projectKey: string): Promise<Scorecard> {
+    return this.read(`${projectPath(projectKey)}/quality/scorecard?by=harness`, ScorecardSchema)
   }
 
   async agents(projectKey: string): Promise<AgentList> {

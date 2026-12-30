@@ -21,6 +21,7 @@ import { Textarea } from '../../../../../../components/ui/textarea.tsx'
 import { useApiAction } from '../../../../../../hooks/use-api-action.ts'
 import { day } from '../../../../../../lib/format.ts'
 import { harnessName, KNOWN_HARNESSES } from '../../../../../../lib/harnesses.ts'
+import { useScoreHints } from '../../quality/useScoreHints.ts'
 import { NOT_RESTORED, retryChance } from '../recordings.ts'
 
 const INSTRUCTION_MAX = 4_000
@@ -91,13 +92,16 @@ function Started({ projectKey, runId, children }: { projectKey: string; runId: s
   )
 }
 
-function RetryForm({ project, about: { run }, step }: Omit<TryAgainProps, 'title'>) {
+function RetryForm({ project, about: { run, canSeeScores }, step }: Omit<TryAgainProps, 'title'>) {
   const id = useId()
   const { busy, run: act } = useApiAction()
   const [values, setValues] = useState({ instruction: '', harness: null as string | null, model: '', workflow: 'same' })
   const [notice, setNotice] = useState<string | null>(null)
   const [started, setStarted] = useState<string | null>(null)
   const set = (change: Partial<typeof values>) => setValues((current) => ({ ...current, ...change }))
+  const hintOf = useScoreHints(project.key, canSeeScores)
+  const chosen = values.harness ?? run.harness
+  const hint = chosen && hintOf(chosen)
   const allowed = allowedHarnessesOf(project.settings)
   const agents = allowed.length > 0 ? allowed : Object.keys(KNOWN_HARNESSES)
 
@@ -179,6 +183,11 @@ function RetryForm({ project, about: { run }, step }: Omit<TryAgainProps, 'title
           onChange={(workflow) => workflow && set({ workflow })}
         />
       </div>
+      {hint && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {harnessName(chosen)}: {hint}
+        </p>
+      )}
       <Field id={`${id}-model`} label="Model" hint="Optional. Left empty, it is the same as before.">
         {(control) => (
           <Input

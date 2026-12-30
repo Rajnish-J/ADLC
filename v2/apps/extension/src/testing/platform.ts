@@ -18,6 +18,7 @@ import {
   type PlatformEvent,
   type ProjectRole,
   type ReportChangesInput,
+  type Scorecard,
   type StartRunInput,
   type Story,
   type SubmitAssignmentInput,
@@ -125,6 +126,8 @@ export async function startPlatform() {
     windows: new Map<string, string[]>(),
     stories: [] as Story[],
     workflows: [workflowWith(1, 'Fix', true)],
+    /** Undefined: there is none for the person. */
+    scorecard: undefined as Scorecard | undefined,
     /** What the assistant says to a message, and to an answer on a card. */
     onChat: (() => [{ type: 'done', reason: 'complete' }]) as (
       said: { content: string } | AnswerApprovalInput,
@@ -204,6 +207,7 @@ type FakePlatform = Pick<
   | 'windows'
   | 'stories'
   | 'workflows'
+  | 'scorecard'
   | 'onChat'
   | 'chats'
   | 'evidence'
@@ -259,6 +263,7 @@ function workspaceAnswer(
   if (inProject === '/workflows') return { workflows: platform.workflows }
   if (inProject === '/agents') return { agents: [] }
   if (inProject === '/skills') return { skills: [] }
+  if (inProject === '/quality/scorecard') return platform.scorecard
   if (inProject === '/board') {
     const board = { id: idOf(700), projectId: idOf(701), name: 'Board', isDefault: true }
     return { board: { ...board, columns: DEFAULT_BOARD_COLUMNS, createdAt: TIME, updatedAt: TIME }, stories, links: [] }

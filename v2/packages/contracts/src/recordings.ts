@@ -162,6 +162,8 @@ export const RecordingAboutSchema = z.object({
   canReadOutput: z.boolean(),
   /** Whether the person may start a run on the story. */
   canRetry: z.boolean(),
+  /** Whether they may see how good the coding agents are. */
+  canSeeScores: z.boolean(),
 })
 export type RecordingAbout = z.infer<typeof RecordingAboutSchema>
 
@@ -199,7 +201,7 @@ export const RecordingExportSchema = z.object({
   format: z.literal('adlc-recording'),
   version: z.literal(1),
   exportedAt: z.iso.datetime(),
-  ...RecordingAboutSchema.omit({ canReadOutput: true, canRetry: true, saved: true }).shape,
+  ...RecordingAboutSchema.omit({ canReadOutput: true, canRetry: true, canSeeScores: true, saved: true }).shape,
   events: z.array(RunEventSchema),
   /** The output of events by their number. Null for a person who may not read output. */
   contents: z.record(z.string(), z.string()).nullable(),

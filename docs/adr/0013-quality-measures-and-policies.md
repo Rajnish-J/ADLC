@@ -31,9 +31,13 @@ They count runs with the purpose `work` that have ended, by the day they ended. 
 - **Nothing was sent back** means: the run completed, no gate and no person said no, no step was done twice, it does not
   try another run again, and no other run tries it again. A run that repairs itself after a failed gate is finished, with
   rework.
-- **Cancelled and expired runs** are shown as a number of their own. They are in no share, because a person ended them, or
+- **Cancelled and expired runs** are shown as a number of their own. They are in no measure, because a person ended them, or
   nobody began.
-- **Tests that were removed or skipped** are always shown next to *Tests green at the end*.
+- **Tests that were removed or skipped** are always shown next to *Tests green at the end*: runs that ended with fewer tests
+  or more skipped ones than they began with, or that deleted a file with tests.
+- **Several agents in one run:** the run counts for each of them. Only tool calls and tokens are those of the one agent.
+- **Before and after:** each step keeps a hash of the instructions that its agent had, so that two versions of them can be
+  compared. Older runs have none.
 - **There is no total score.**
 - **Few runs:** below 10 runs with data for a measure, the answer is "too few runs" and has no number. Each number comes
   with the runs behind it.

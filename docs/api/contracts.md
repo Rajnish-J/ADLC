@@ -32867,6 +32867,1523 @@ Type: `"harness" | "agent" | "workflow" | "model"`
 
 </details>
 
+### SCORECARD_DAYS
+
+How far back a scorecard can look.
+
+Values: `7`, `30`, `90`, `365`
+
+### SCORECARD_DAYS_DEFAULT
+
+```json
+90
+```
+
+### SCORECARD_RUNS_PAGE
+
+```json
+50
+```
+
+### AGENT_VERSIONS_MAX
+
+The newest versions of the instructions of an agent that can be compared.
+
+```json
+10
+```
+
+### ScorecardQuerySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `days` | `7 \| 30 \| 90 \| 365` | yes |  |
+| `by` | `"harness" \| "agent" \| "workflow" \| "model"` | yes |  |
+
+<details>
+<summary>JSON Schema of ScorecardQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "days": {
+      "default": 90,
+      "type": "number",
+      "enum": [
+        7,
+        30,
+        90,
+        365
+      ]
+    },
+    "by": {
+      "default": "harness",
+      "type": "string",
+      "enum": [
+        "harness",
+        "agent",
+        "workflow",
+        "model"
+      ]
+    }
+  },
+  "required": [
+    "days",
+    "by"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### TrendQuerySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `days` | `7 \| 30 \| 90 \| 365` | yes |  |
+| `by` | `"harness" \| "agent" \| "workflow" \| "model"` | yes |  |
+| `of` | `string` | no |  |
+| `measure` | `"finished" \| "first_try" \| "gates_passed" \| "tests_green" \| "rework" \| "working_time" \| "tool_calls" \| "tokens" \| "policy_problems"` | yes |  |
+
+<details>
+<summary>JSON Schema of TrendQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "days": {
+      "default": 90,
+      "type": "number",
+      "enum": [
+        7,
+        30,
+        90,
+        365
+      ]
+    },
+    "by": {
+      "default": "harness",
+      "type": "string",
+      "enum": [
+        "harness",
+        "agent",
+        "workflow",
+        "model"
+      ]
+    },
+    "of": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "measure": {
+      "default": "finished",
+      "type": "string",
+      "enum": [
+        "finished",
+        "first_try",
+        "gates_passed",
+        "tests_green",
+        "rework",
+        "working_time",
+        "tool_calls",
+        "tokens",
+        "policy_problems"
+      ]
+    }
+  },
+  "required": [
+    "days",
+    "by",
+    "measure"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ScoredRunsQuerySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `days` | `7 \| 30 \| 90 \| 365` | yes |  |
+| `by` | `"harness" \| "agent" \| "workflow" \| "model"` | yes |  |
+| `of` | `string` | no |  |
+| `measure` | `"finished" \| "first_try" \| "gates_passed" \| "tests_green" \| "rework" \| "working_time" \| "tool_calls" \| "tokens" \| "policy_problems"` | yes |  |
+| `version` | `string` | no | Only runs with these instructions of the agent. |
+| `page` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of ScoredRunsQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "days": {
+      "default": 90,
+      "type": "number",
+      "enum": [
+        7,
+        30,
+        90,
+        365
+      ]
+    },
+    "by": {
+      "default": "harness",
+      "type": "string",
+      "enum": [
+        "harness",
+        "agent",
+        "workflow",
+        "model"
+      ]
+    },
+    "of": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "measure": {
+      "default": "finished",
+      "type": "string",
+      "enum": [
+        "finished",
+        "first_try",
+        "gates_passed",
+        "tests_green",
+        "rework",
+        "working_time",
+        "tool_calls",
+        "tokens",
+        "policy_problems"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "page": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    }
+  },
+  "required": [
+    "days",
+    "by",
+    "measure",
+    "page"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ScoreSchema
+
+Runs with their numbers. A run where several agents worked counts for each of them.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `ended` | `object` | yes | How many runs ended in which way. Only completed and failed ones are in the measures. |
+| `measures` | `record<string, { kind: "value" } \| { kind: "too_few" } \| { kind: "not_reported" }>` | yes | Shares are from 0 to 1, working time is in milliseconds, and the others are numbers for one run. |
+| `runsWithLostTests` | `integer` | yes | Runs that ended with fewer tests, or more skipped ones. They stand next to the tests that are green. |
+| `problems` | `object` | yes | How many rules found something in a run, by what they do then. |
+
+<details>
+<summary>JSON Schema of ScoreSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "ended": {
+      "type": "object",
+      "properties": {
+        "completed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cancelled": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expired": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "completed",
+        "failed",
+        "cancelled",
+        "expired"
+      ],
+      "additionalProperties": false
+    },
+    "measures": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "finished",
+          "first_try",
+          "gates_passed",
+          "tests_green",
+          "rework",
+          "working_time",
+          "tool_calls",
+          "tokens",
+          "policy_problems"
+        ]
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "value"
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
+              },
+              "runs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "kind",
+              "value",
+              "runs"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "too_few"
+              },
+              "runs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "kind",
+              "runs"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "not_reported"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "required": [
+        "finished",
+        "first_try",
+        "gates_passed",
+        "tests_green",
+        "rework",
+        "working_time",
+        "tool_calls",
+        "tokens",
+        "policy_problems"
+      ]
+    },
+    "runsWithLostTests": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "problems": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "approval": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "block": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "note",
+        "approval",
+        "block"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "ended",
+    "measures",
+    "runsWithLostTests",
+    "problems"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ScorecardRowSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string \| null` | yes | The id of the coding agent, the slug of the agent, the name of the workflow or of the model. Null: not known. |
+| `ended` | `object` | yes |  |
+| `measures` | `record<string, { kind: "value" } \| { kind: "too_few" } \| { kind: "not_reported" }>` | yes |  |
+| `runsWithLostTests` | `integer` | yes |  |
+| `problems` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of ScorecardRowSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ended": {
+      "type": "object",
+      "properties": {
+        "completed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cancelled": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expired": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "completed",
+        "failed",
+        "cancelled",
+        "expired"
+      ],
+      "additionalProperties": false
+    },
+    "measures": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "finished",
+          "first_try",
+          "gates_passed",
+          "tests_green",
+          "rework",
+          "working_time",
+          "tool_calls",
+          "tokens",
+          "policy_problems"
+        ]
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "value"
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
+              },
+              "runs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "kind",
+              "value",
+              "runs"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "too_few"
+              },
+              "runs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "kind",
+              "runs"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "not_reported"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "required": [
+        "finished",
+        "first_try",
+        "gates_passed",
+        "tests_green",
+        "rework",
+        "working_time",
+        "tool_calls",
+        "tokens",
+        "policy_problems"
+      ]
+    },
+    "runsWithLostTests": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "problems": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "approval": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "block": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "note",
+        "approval",
+        "block"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "name",
+    "ended",
+    "measures",
+    "runsWithLostTests",
+    "problems"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ScorecardSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `days` | `integer` | yes |  |
+| `by` | `"harness" \| "agent" \| "workflow" \| "model"` | yes |  |
+| `all` | `object` | yes |  |
+| `rows` | `object[]` | yes | The one with the most runs first. |
+
+<details>
+<summary>JSON Schema of ScorecardSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "days": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "by": {
+      "type": "string",
+      "enum": [
+        "harness",
+        "agent",
+        "workflow",
+        "model"
+      ]
+    },
+    "all": {
+      "type": "object",
+      "properties": {
+        "ended": {
+          "type": "object",
+          "properties": {
+            "completed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cancelled": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "expired": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "completed",
+            "failed",
+            "cancelled",
+            "expired"
+          ],
+          "additionalProperties": false
+        },
+        "measures": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "enum": [
+              "finished",
+              "first_try",
+              "gates_passed",
+              "tests_green",
+              "rework",
+              "working_time",
+              "tool_calls",
+              "tokens",
+              "policy_problems"
+            ]
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "value"
+                  },
+                  "value": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "runs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value",
+                  "runs"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "too_few"
+                  },
+                  "runs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "kind",
+                  "runs"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "not_reported"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "required": [
+            "finished",
+            "first_try",
+            "gates_passed",
+            "tests_green",
+            "rework",
+            "working_time",
+            "tool_calls",
+            "tokens",
+            "policy_problems"
+          ]
+        },
+        "runsWithLostTests": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "problems": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "approval": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "block": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "note",
+            "approval",
+            "block"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ended",
+        "measures",
+        "runsWithLostTests",
+        "problems"
+      ],
+      "additionalProperties": false
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended": {
+            "type": "object",
+            "properties": {
+              "completed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "cancelled": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "expired": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "completed",
+              "failed",
+              "cancelled",
+              "expired"
+            ],
+            "additionalProperties": false
+          },
+          "measures": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "finished",
+                "first_try",
+                "gates_passed",
+                "tests_green",
+                "rework",
+                "working_time",
+                "tool_calls",
+                "tokens",
+                "policy_problems"
+              ]
+            },
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "value"
+                    },
+                    "value": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "runs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "value",
+                    "runs"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "too_few"
+                    },
+                    "runs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "runs"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "not_reported"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "required": [
+              "finished",
+              "first_try",
+              "gates_passed",
+              "tests_green",
+              "rework",
+              "working_time",
+              "tool_calls",
+              "tokens",
+              "policy_problems"
+            ]
+          },
+          "runsWithLostTests": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "problems": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "approval": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "block": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "note",
+              "approval",
+              "block"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "ended",
+          "measures",
+          "runsWithLostTests",
+          "problems"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "days",
+    "by",
+    "all",
+    "rows"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### TrendSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `measure` | `"finished" \| "first_try" \| "gates_passed" \| "tests_green" \| "rework" \| "working_time" \| "tool_calls" \| "tokens" \| "policy_problems"` | yes |  |
+| `points` | `object[]` | yes | The oldest first. |
+
+<details>
+<summary>JSON Schema of TrendSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "measure": {
+      "type": "string",
+      "enum": [
+        "finished",
+        "first_try",
+        "gates_passed",
+        "tests_green",
+        "rework",
+        "working_time",
+        "tool_calls",
+        "tokens",
+        "policy_problems"
+      ]
+    },
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "measured": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "value"
+                  },
+                  "value": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "runs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value",
+                  "runs"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "too_few"
+                  },
+                  "runs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "kind",
+                  "runs"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "not_reported"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "measured"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "measure",
+    "points"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ScoredRunSchema
+
+A run behind a number, and what it added to it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `workflowName` | `string` | yes |  |
+| `status` | `"requested" \| "queued" \| "running" \| "awaiting_approval" \| "completed" \| "failed" \| "cancelled" \| "expired"` | yes |  |
+| `finishedAt` | `string (date-time)` | yes |  |
+| `value` | `number` | yes | For a share, how much of the run counted: 1 for yes and 0 for no. |
+
+<details>
+<summary>JSON Schema of ScoredRunSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "workflowName": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "requested",
+        "queued",
+        "running",
+        "awaiting_approval",
+        "completed",
+        "failed",
+        "cancelled",
+        "expired"
+      ]
+    },
+    "finishedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "value": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "workflowName",
+    "status",
+    "finishedAt",
+    "value"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ScoredRunListSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `measure` | `"finished" \| "first_try" \| "gates_passed" \| "tests_green" \| "rework" \| "working_time" \| "tool_calls" \| "tokens" \| "policy_problems"` | yes |  |
+| `runs` | `object[]` | yes | The newest first. |
+| `total` | `integer` | yes | On all pages. |
+| `withoutData` | `integer` | yes | Runs that say nothing about the measure, so they are not in it. |
+
+<details>
+<summary>JSON Schema of ScoredRunListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "measure": {
+      "type": "string",
+      "enum": [
+        "finished",
+        "first_try",
+        "gates_passed",
+        "tests_green",
+        "rework",
+        "working_time",
+        "tool_calls",
+        "tokens",
+        "policy_problems"
+      ]
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "workflowName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "queued",
+              "running",
+              "awaiting_approval",
+              "completed",
+              "failed",
+              "cancelled",
+              "expired"
+            ]
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "workflowName",
+          "status",
+          "finishedAt",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "withoutData": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "measure",
+    "runs",
+    "total",
+    "withoutData"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentVersionsSchema
+
+What changed when the instructions of an agent did.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agentSlug` | `string` | yes |  |
+| `versions` | `object[]` | yes | The newest first. |
+
+<details>
+<summary>JSON Schema of AgentVersionsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "agentSlug": {
+      "type": "string"
+    },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "ended": {
+            "type": "object",
+            "properties": {
+              "completed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "cancelled": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "expired": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "completed",
+              "failed",
+              "cancelled",
+              "expired"
+            ],
+            "additionalProperties": false
+          },
+          "measures": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "finished",
+                "first_try",
+                "gates_passed",
+                "tests_green",
+                "rework",
+                "working_time",
+                "tool_calls",
+                "tokens",
+                "policy_problems"
+              ]
+            },
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "value"
+                    },
+                    "value": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "runs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "value",
+                    "runs"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "too_few"
+                    },
+                    "runs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "runs"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "not_reported"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "required": [
+              "finished",
+              "first_try",
+              "gates_passed",
+              "tests_green",
+              "rework",
+              "working_time",
+              "tool_calls",
+              "tokens",
+              "policy_problems"
+            ]
+          },
+          "runsWithLostTests": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "problems": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "approval": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "block": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "note",
+              "approval",
+              "block"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "version",
+          "from",
+          "to",
+          "ended",
+          "measures",
+          "runsWithLostTests",
+          "problems"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "agentSlug",
+    "versions"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentVersionsQuerySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `days` | `7 \| 30 \| 90 \| 365` | yes |  |
+
+<details>
+<summary>JSON Schema of AgentVersionsQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "days": {
+      "default": 90,
+      "type": "number",
+      "enum": [
+        7,
+        30,
+        90,
+        365
+      ]
+    }
+  },
+  "required": [
+    "days"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### scoreHint()
+
+One line about a coding agent for somebody who picks one.
+
+A helper function. See the source for its signature.
+
 ### BENCHMARK_TRIES_DEFAULT
 
 ```json
@@ -35341,6 +36858,7 @@ The answer of GET /projects/:key/runs/:id/recording/about: everything but the ev
 | `retries` | `object[]` | yes | The newer runs that tried again from this one. |
 | `canReadOutput` | `boolean` | yes | Whether the person may read output. |
 | `canRetry` | `boolean` | yes | Whether the person may start a run on the story. |
+| `canSeeScores` | `boolean` | yes | Whether they may see how good the coding agents are. |
 
 <details>
 <summary>JSON Schema of RecordingAboutSchema</summary>
@@ -36228,6 +37746,9 @@ The answer of GET /projects/:key/runs/:id/recording/about: everything but the ev
     },
     "canRetry": {
       "type": "boolean"
+    },
+    "canSeeScores": {
+      "type": "boolean"
     }
   },
   "required": [
@@ -36241,7 +37762,8 @@ The answer of GET /projects/:key/runs/:id/recording/about: everything but the ev
     "saved",
     "retries",
     "canReadOutput",
-    "canRetry"
+    "canRetry",
+    "canSeeScores"
   ],
   "additionalProperties": false
 }

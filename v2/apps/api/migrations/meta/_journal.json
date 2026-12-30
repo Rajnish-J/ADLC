@@ -183,6 +183,13 @@
       "when": 1798608338478,
       "tag": "0025_quality",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798608746697,
+      "tag": "0026_agent_version",
+      "breakpoints": true
     }
   ]
 }

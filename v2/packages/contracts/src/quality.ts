@@ -2,6 +2,7 @@
 // in docs/adr/0013-quality-measures-and-policies.md.
 import { z } from 'zod'
 import { RepoPathSchema } from './repositories.js'
+import { RunStatusSchema } from './runs.js'
 import { HarnessIdSchema } from './workflowSpec.js'
 
 const count = z.int().nonnegative()
@@ -38,6 +39,112 @@ export type Measured = z.infer<typeof MeasuredSchema>
 export const SCORECARD_GROUPS = ['harness', 'agent', 'workflow', 'model'] as const
 export const ScorecardGroupSchema = z.enum(SCORECARD_GROUPS)
 export type ScorecardGroup = z.infer<typeof ScorecardGroupSchema>
+
+/** How far back a scorecard can look. */
+export const SCORECARD_DAYS = [7, 30, 90, 365] as const
+export const SCORECARD_DAYS_DEFAULT = 90
+export const SCORECARD_RUNS_PAGE = 50
+/** The newest versions of the instructions of an agent that can be compared. */
+export const AGENT_VERSIONS_MAX = 10
+
+const days = z.coerce.number().pipe(z.literal(SCORECARD_DAYS)).default(SCORECARD_DAYS_DEFAULT)
+const by = ScorecardGroupSchema.default('harness')
+
+export const ScorecardQuerySchema = z.strictObject({ days, by })
+export type ScorecardQuery = z.infer<typeof ScorecardQuerySchema>
+
+/** One row of a scorecard, or all of them without `of`. An empty `of` is the row whose name is not known. */
+const row = { days, by, of: z.string().max(300).optional(), measure: QualityMeasureSchema.default('finished') }
+export const TrendQuerySchema = z.strictObject(row)
+export type TrendQuery = z.infer<typeof TrendQuerySchema>
+export const ScoredRunsQuerySchema = z.strictObject({
+  ...row,
+  /** Only runs with these instructions of the agent. */
+  version: z.string().max(100).optional(),
+  page: z.coerce.number().pipe(z.int().min(1).max(1_000)).default(1),
+})
+export type ScoredRunsQuery = z.infer<typeof ScoredRunsQuerySchema>
+
+/** Runs with their numbers. A run where several agents worked counts for each of them. */
+export const ScoreSchema = z.object({
+  /** How many runs ended in which way. Only completed and failed ones are in the measures. */
+  ended: z.object({ completed: count, failed: count, cancelled: count, expired: count }),
+  /** Shares are from 0 to 1, working time is in milliseconds, and the others are numbers for one run. */
+  measures: z.record(QualityMeasureSchema, MeasuredSchema),
+  /** Runs that ended with fewer tests, or more skipped ones. They stand next to the tests that are green. */
+  runsWithLostTests: count,
+  /** How many rules found something in a run, by what they do then. */
+  problems: z.object({ note: count, approval: count, block: count }),
+})
+export type Score = z.infer<typeof ScoreSchema>
+
+export const ScorecardRowSchema = z.object({
+  /** The id of the coding agent, the slug of the agent, the name of the workflow or of the model. Null: not known. */
+  name: z.string().nullable(),
+  ...ScoreSchema.shape,
+})
+export type ScorecardRow = z.infer<typeof ScorecardRowSchema>
+
+export const ScorecardSchema = z.object({
+  days: z.int(),
+  by: ScorecardGroupSchema,
+  all: ScoreSchema,
+  /** The one with the most runs first. */
+  rows: z.array(ScorecardRowSchema),
+})
+export type Scorecard = z.infer<typeof ScorecardSchema>
+
+export const TrendSchema = z.object({
+  measure: QualityMeasureSchema,
+  /** The oldest first. */
+  points: z.array(z.object({ from: z.iso.datetime(), to: z.iso.datetime(), measured: MeasuredSchema })),
+})
+export type Trend = z.infer<typeof TrendSchema>
+
+/** A run behind a number, and what it added to it. */
+export const ScoredRunSchema = z.object({
+  id: z.uuid(),
+  workflowName: z.string(),
+  status: RunStatusSchema,
+  finishedAt: z.iso.datetime(),
+  /** For a share, how much of the run counted: 1 for yes and 0 for no. */
+  value: z.number().nonnegative(),
+})
+export type ScoredRun = z.infer<typeof ScoredRunSchema>
+export const ScoredRunListSchema = z.object({
+  measure: QualityMeasureSchema,
+  /** The newest first. */
+  runs: z.array(ScoredRunSchema),
+  /** On all pages. */
+  total: count,
+  /** Runs that say nothing about the measure, so they are not in it. */
+  withoutData: count,
+})
+export type ScoredRunList = z.infer<typeof ScoredRunListSchema>
+
+/** What changed when the instructions of an agent did. */
+export const AgentVersionsSchema = z.object({
+  agentSlug: z.string(),
+  /** The newest first. */
+  versions: z.array(
+    z.object({
+      /** Stands for the instructions. Null for runs from before it was kept. */
+      version: z.string().nullable(),
+      /** When the first and the last run with it ended, within the time span. */
+      from: z.iso.datetime(),
+      to: z.iso.datetime(),
+      ...ScoreSchema.shape,
+    }),
+  ),
+})
+export type AgentVersions = z.infer<typeof AgentVersionsSchema>
+export const AgentVersionsQuerySchema = z.strictObject({ days })
+
+/** One line about a coding agent for somebody who picks one. */
+export function scoreHint({ measures: { finished } }: Pick<Score, 'measures'>, lookedBack: number): string {
+  if (finished.kind !== 'value') return 'Too few runs here to say how good it is.'
+  return `Finished ${Math.round(finished.value * 100)}% of ${finished.runs} runs in ${lookedBack} days.`
+}
 
 // Benchmarks.
 

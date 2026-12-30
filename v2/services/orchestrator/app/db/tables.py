@@ -303,6 +303,7 @@ run_steps = Table(
     Column("label", Text, nullable=False),
     Column("status", run_step_status, nullable=False),
     Column("agent_slug", Text),
+    Column("agent_version", Text),
     Column("skills", postgresql.ARRAY(Text), nullable=False, server_default=_EMPTY_ARRAY),
     Column("skills_used", _JSON, nullable=False, server_default=_EMPTY_LIST),
     Column("harness", Text),

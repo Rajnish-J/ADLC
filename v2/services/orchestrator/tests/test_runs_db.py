@@ -303,6 +303,27 @@ def test_a_harness_step_waits_and_goes_on_with_its_result(database: str) -> None
     asyncio.run(scenario())
 
 
+def test_a_step_keeps_which_instructions_its_agent_had(database: str) -> None:
+    async def scenario() -> None:
+        async with project_in(database) as project, process(database) as runner:
+
+            async def version() -> str | None:
+                run_id = await project.start(runner, HARNESS)
+                query = text("SELECT agent_version FROM run_steps WHERE run_id = :id")
+                async with project.engine.connect() as connection:
+                    found: str | None = (await connection.execute(query, {"id": run_id})).scalar_one()
+                return found
+
+            first = await version()
+            assert first is not None and await version() == first
+            await project.execute("UPDATE agents SET description = 'Other words about it'")
+            assert await version() == first
+            await project.execute("UPDATE agents SET instructions = 'Write the test first.'")
+            assert await version() not in (None, first)
+
+    asyncio.run(scenario())
+
+
 def test_a_failure_ends_the_run_although_another_branch_waits(database: str) -> None:
     async def scenario() -> None:
         spec = workflow([ASK, agent("work")], "start ask done", "start work done")
