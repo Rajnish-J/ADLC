@@ -378,6 +378,21 @@ export class GitFiles {
     return false
   }
 
+  /** Makes another working folder with the last commit, on a new branch. False when git could not do it. */
+  async addWorktree(path: string, branch: string): Promise<boolean> {
+    if ((await this.treeOf(`refs/heads/${branch}`)) !== null) return false
+    const { code } = await this.runWith({}, RESTORE_TIMEOUT_MS, 'worktree', 'add', '-b', branch, path, 'HEAD')
+    if (code === 0) return true
+    await this.removeWorktree(path, branch)
+    await this.run('branch', '--quiet', '-D', branch)
+    return false
+  }
+
+  /** Whether git leaves the file out, so that it cannot be committed by accident. */
+  async isIgnored(path: string): Promise<boolean> {
+    return (await this.run('check-ignore', '--quiet', '--', path)).code === 0
+  }
+
   /** Deletes a working folder with everything in it. @param branch Deleted as well. */
   async removeWorktree(path: string, branch: string | null): Promise<boolean> {
     const { code } = await this.runWith({}, RESTORE_TIMEOUT_MS, 'worktree', 'remove', '--force', path)

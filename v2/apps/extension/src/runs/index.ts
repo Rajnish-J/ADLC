@@ -10,6 +10,8 @@ import { COMMANDS } from '../commands.js'
 import { registerTests, withNotice } from '../debug/index.js'
 import type { TestDesk } from '../debug/desk.js'
 import type { TestPlace } from '../debug/testRun.js'
+import { registerEnvironment } from '../environment/index.js'
+import type { EnvironmentDesk } from '../environment/desk.js'
 import { gitPath } from '../discovery/branch.js'
 import { runPage } from '../links.js'
 import { LoopbackServer } from '../mcp/server.js'
@@ -36,17 +38,20 @@ export interface RunsDeps extends PlatformAccess {
   memento: vscode.Memento
   /** Of this computer. */
   globalState: vscode.Memento
+  /** A folder for the extension that every window shares. */
+  storage: string
 }
 
 export interface Runs {
   manager: RunManager
   tests: TestDesk
   benchmarks: BenchmarkRunner
+  environment: EnvironmentDesk
   startRun: (story?: StoryRef, instructions?: string) => Promise<boolean>
   disposables: vscode.Disposable[]
 }
 
-export function registerRuns({ connection, ready, memento, globalState }: RunsDeps): Runs {
+export function registerRuns({ connection, ready, memento, globalState, storage }: RunsDeps): Runs {
   const folder = () => vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file')
   const chatServer = new ChatServer(manifest.version)
   const recordingItem = vscode.window.createStatusBarItem('adlc.recording', vscode.StatusBarAlignment.Left)
@@ -73,9 +78,21 @@ export function registerRuns({ connection, ready, memento, globalState }: RunsDe
     isFocused: () => vscode.window.state.focused,
     state: () => connection.state,
     memento,
-    onRunEnded: () => void benchmarks.runner.look(),
+    onRunStarted: (run) => void environment.desk.runChanged(run),
+    onRunEnded: () => {
+      void environment.desk.runChanged(null)
+      void benchmarks.runner.look()
+    },
   })
   const benchmarks = registerBenchmarks({ connection, ready, runs: manager, place, memento: globalState })
+  const environment = registerEnvironment({
+    connection,
+    place,
+    activeRun: () => manager.activeRun,
+    storage,
+    memento,
+    globalState,
+  })
   const tests = registerTests({
     call,
     clientId: () => window.id,
@@ -90,7 +107,7 @@ export function registerRuns({ connection, ready, memento, globalState }: RunsDe
     agreed: () => benchmarks.runner.agreed,
   })
   const start: Runs['startRun'] = (story, instructions) =>
-    startRun({ connection, ready, runs: manager }, story, instructions)
+    startRun({ connection, ready, runs: manager, canStartHere: environment.canStartHere }, story, instructions)
 
   const openRun = async () => {
     const run = manager.activeRun
@@ -116,10 +133,12 @@ export function registerRuns({ connection, ready, memento, globalState }: RunsDe
     manager,
     tests: tests.desk,
     benchmarks: benchmarks.runner,
+    environment: environment.desk,
     startRun: start,
     disposables: [
       ...tests.disposables,
       ...benchmarks.disposables,
+      ...environment.disposables,
       chatServer,
       recordingItem,
       vscode.lm.registerMcpServerDefinitionProvider(MCP_PROVIDER_ID, chatServer),

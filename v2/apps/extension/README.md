@@ -133,6 +133,40 @@ the settings of the project, under **Tests** in the web app. ADLC reads the repo
 
 A missing or broken report is shown as a problem with the exit code, and never as a success.
 
+## Environment
+
+A project can say in the file `.adlc/environment.yaml` what it needs: tools, packages, the names of variables, services and
+commands. The file is in the repository, so everybody has the same one. **ADLC: Propose Environment** makes a first version
+from the files of the project. You read it, correct it and save it.
+
+**ADLC: Check Environment** compares it with this computer and changes nothing. The **Environment** view shows what is
+missing and what to do: a tool in another version, packages that are not installed, a variable without a value, a port
+that another program uses, or a database that does not answer.
+
+**ADLC: Start Services** starts the services in their order and waits until each one answers.
+
+- **You are asked first.** VS Code shows the exact commands, and asks again when one of them changes. Nothing runs in a
+  folder that you do not trust.
+- **Ports:** when a port is used, a service gets a free one, if its command or its variables hold `${port.name}`. Otherwise
+  ADLC says which program uses the port.
+- **Only what ADLC started is stopped by it:** with **ADLC: Stop Services**, when the window closes, and at the end of the
+  run that they were started for. What ran before stays.
+- **After a crash of VS Code,** the next window finds the services that are left and offers to stop them. It compares the
+  number and the start time of each process, so it never stops another program.
+- **Containers** need three yeses: of the project, of the setting `adlc.allowContainers` on this computer, and of you
+  for the command.
+- **The values of variables stay on this computer.** ADLC reads whether a name is set. To see whether a database answers,
+  it opens a connection to its address and sends nothing. Logs are shown without the values of `.env` files.
+
+**ADLC: Make Environment of Its Own** makes a new folder for another run, in `<repository>-adlc/`, with the last commit on a
+new branch. Its services get free ports. ADLC offers it when you start a run while another one works with the same
+repository.
+
+- Files such as `.env` are not in git. ADLC copies them there only after your yes, and deletes them with the folder.
+- **The database is the same one.** ADLC warns when two runs on this computer use the same database. Change its address in
+  the new folder to have two.
+- **ADLC: Delete Environment** says first whether something in the folder changed.
+
 ## Benchmarks
 
 A benchmark gives the same tasks to two or more setups, so that you can compare them. You make it on the page **Quality**
@@ -205,6 +239,14 @@ Problems panel. When two files define an agent or a skill of the same name, the 
 | **ADLC: Stop Benchmark After This Try**            | Starts no other try                                         |
 | **ADLC: Skip This Try of the Benchmark**           | Leaves out the try of this window                           |
 | **ADLC: Make Benchmark Task from a Merged Change** | Turns a merged change into a task, and checks it            |
+| **ADLC: Check Environment**                        | Says whether this computer has what the project needs       |
+| **ADLC: Start Services**                           | Starts the services of the project                          |
+| **ADLC: Stop Services**                            | Stops the services that this window started                 |
+| **ADLC: Show Log of a Service**                    | Shows what a service wrote                                  |
+| **ADLC: Propose Environment**                      | Makes a description from the files of the project           |
+| **ADLC: Set Up Project or Fill Database**          | Runs the commands of the project for it                     |
+| **ADLC: Make Environment of Its Own**              | Makes a folder with its own branch and ports                |
+| **ADLC: Delete Environment**                       | Deletes such a folder                                       |
 | **ADLC: Refresh Stories**                          | Reads the stories again                                     |
 | **ADLC: Sync Agents and Skills**                   | Sends the agents and skills of the open folder to a project |
 | **ADLC: Refresh Agents and Skills**                | Reads the files again                                       |

@@ -38,7 +38,12 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
   const ready = connection.reload()
   const access = { connection, ready }
   const stories = registerStories(access)
-  const started = registerRuns({ ...access, memento: context.workspaceState, globalState: context.globalState })
+  const started = registerRuns({
+    ...access,
+    memento: context.workspaceState,
+    globalState: context.globalState,
+    storage: context.globalStorageUri.fsPath,
+  })
   runs = started
   const live = new LiveEvents(connection, (event) => {
     stories.tree.onEvent(event)
@@ -67,10 +72,15 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
 }
 
 /**
- * VS Code waits for this a few seconds: tests are stopped, the settings of the harnesses are put back, and the window
- * signs off.
+ * VS Code waits for this a few seconds: tests and services are stopped, the settings of the harnesses are put back, and
+ * the window signs off.
  */
 export async function deactivate(): Promise<void> {
-  await Promise.all([runs?.tests.dispose(), runs?.benchmarks.dispose(), runs?.manager.dispose()])
+  await Promise.all([
+    runs?.tests.dispose(),
+    runs?.environment.dispose(),
+    runs?.benchmarks.dispose(),
+    runs?.manager.dispose(),
+  ])
   runs = undefined
 }

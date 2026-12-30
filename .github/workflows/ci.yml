@@ -68,6 +68,26 @@ jobs:
           npm run db:generate -w @adlc/api
           test -z "$(git status --porcelain apps/api/migrations)"
 
+  # The extension starts and stops programs, which each system does in its own way. Not a required check: its machines are
+  # slow, and a pull request does not wait for them.
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: v2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: v2/.nvmrc
+          cache: npm
+          cache-dependency-path: v2/package-lock.json
+      - run: npm ci
+      - run: npm run build:packages
+      - run: npx vitest run apps/extension packages/core
+
   e2e:
     name: Browser
     runs-on: ubuntu-latest

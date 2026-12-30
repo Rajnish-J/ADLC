@@ -12,6 +12,7 @@ type Message = [message: string, ...rest: unknown[]]
 export async function openWindow() {
   const platform = await startPlatform()
   const folder = await tempFolder()
+  const storage = await tempFolder()
   platform.stories = [storyWith(12, 'Fix the *login*', { assignee: ME.user })]
   vscode.installed.clear()
   vscode.installed.add('anthropic.claude-code').add('GitHub.copilot-chat')
@@ -41,7 +42,7 @@ export async function openWindow() {
 
   const secrets = new vscode.FakeSecrets()
   secrets.values.set('adlc.credentials', JSON.stringify({ url: platform.url, webUrl: WEB_URL, token: TOKEN }))
-  let context = vscode.fakeContext(secrets)
+  let context = vscode.fakeContext(secrets, undefined, storage.root)
   let shared: Map<string, unknown> | undefined
   const start = () => void activate(context as unknown as ExtensionContext)
   const stop = async () => {
@@ -51,6 +52,8 @@ export async function openWindow() {
   return {
     platform,
     folder,
+    /** What every window of this computer shares. */
+    storage,
     replies,
     shown,
     opened,
@@ -69,7 +72,7 @@ export async function openWindow() {
     reopenIn: async (path: string, ofComputer: Map<string, unknown>) => {
       await stop()
       shared = ofComputer
-      context = vscode.fakeContext(secrets, shared)
+      context = vscode.fakeContext(secrets, shared, storage.root)
       vscode.openRealFolder('work', path)
       start()
     },
@@ -77,13 +80,14 @@ export async function openWindow() {
     restart: async () => {
       await stop()
       const { savedState } = context
-      context = vscode.fakeContext(secrets, shared)
+      context = vscode.fakeContext(secrets, shared, storage.root)
       for (const [key, value] of savedState) context.savedState.set(key, value)
       start()
     },
     close: async () => {
       await stop()
       vscode.openFolders()
+      vscode.configuration.clear()
       vscode.otherCommands.clear()
       vscode.otherCommands.set('setContext', () => {})
       vi.clearAllMocks()
@@ -91,6 +95,7 @@ export async function openWindow() {
       window.showInputBox.mockReset().mockResolvedValue(undefined)
       await platform.close()
       await folder.remove()
+      await storage.remove()
     },
   }
 }
