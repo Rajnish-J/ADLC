@@ -48,7 +48,7 @@ export type AiModel = z.infer<typeof AiModelSchema>
 
 /** The answer of GET /ai/models, for the model picker. */
 export const AiModelsSchema = z.object({
-  /** False when no AI provider is set up. The list is then empty and the other fields are null. */
+  /** False when no model can answer: no provider is set up, or none of their keys works. There is no default then. */
   configured: z.boolean(),
   /**
    * The models a person can pick: first those of the server's settings, sorted by id, then those of each stored provider.

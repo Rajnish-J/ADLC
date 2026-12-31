@@ -284,6 +284,12 @@ describe('without the AI_* settings', () => {
 
     const { id } = await add({ kind: 'anthropic', baseUrl: undefined }, call)
     expect(await models(call)).toMatchObject({ configured: true, defaultModel: `${id}/claude-fable-5-2` })
+    // The one that does not work is shown, and never used without a pick.
+    await bare.db.update(aiProviders).set({ testProblem: 'Refused.' }).where(eq(aiProviders.id, id))
+    const { configured, defaultModel, models: list } = await models(call)
+    expect([configured, defaultModel, list[0]!.problem]).toEqual([false, null, 'Refused.'])
+    expect((await (await chatWith(null, call)).say()).json().error).toBe('ai_not_configured')
+    await bare.db.update(aiProviders).set({ testProblem: null }).where(eq(aiProviders.id, id))
     // Not even one that is already stored, for example from before the setting was changed.
     await bare.db.update(aiProviders).set({ baseUrl: second.url }).where(eq(aiProviders.id, id))
     expect((await (await chatWith(null, call)).say()).body).toContain(

@@ -4,8 +4,11 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import { BUILTIN_AGENTS, STORY_DELIVERY, WORKFLOW_TEMPLATES } from './catalog.js'
 import { withDb, type Db } from './client.js'
 import { runMigrations } from './migrate.js'
+import { CredentialCipher } from '../repos/cipher.js'
 import {
   agents,
+  aiProviders,
+  auditLog,
   debugSessions,
   diagnoses,
   memoryItems,
@@ -190,5 +193,34 @@ it('adds the catalog to a database that was seeded before the catalog existed', 
     expect(data.projectAgents).toHaveLength(BUILTIN_AGENTS.length)
     expect(data.workflows).toHaveLength(2 * WORKFLOW_TEMPLATES.length)
     expect(data.members).toEqual(membersBefore)
+  })
+})
+
+it('adds AI providers that nobody can use, once, and only when their made-up keys can be encrypted', async () => {
+  const cipher = new CredentialCipher(Buffer.alloc(32, 7).toString('base64'))
+  await withDb(database.url, async (db) => {
+    const providers = () => db.select().from(aiProviders).orderBy(aiProviders.name)
+    expect(await providers()).toEqual([])
+    await seed(db, cipher)
+    const added = await providers()
+    expect(added.map(({ name, testProblem }) => [name, testProblem !== null])).toEqual([
+      ['Anthropic (demo)', true],
+      ['Groq (demo)', true],
+    ])
+    await seed(db, cipher)
+    expect(await providers()).toEqual(added)
+
+    // Somebody removed them, which the audit log knows.
+    await db.delete(aiProviders)
+    const orgId = added[0]!.orgId
+    await db.insert(auditLog).values({
+      orgId,
+      client: 'web',
+      action: 'ai_provider.deleted',
+      targetType: 'ai_provider',
+      targetId: added[0]!.id,
+    })
+    await seed(db, cipher)
+    expect(await providers()).toEqual([])
   })
 })

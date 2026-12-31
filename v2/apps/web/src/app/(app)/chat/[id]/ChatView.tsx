@@ -23,7 +23,9 @@ import { streamChat } from '../../../../lib/chatStream.ts'
 import { ApprovalCardView } from '../ApprovalCardView.tsx'
 import { applyEvent, conversationOf, IDLE, isSaved, startLive, toolLabels, withDraft, type Live } from '../chat.ts'
 import { DraftCard } from '../DraftCard.tsx'
+import { problemWith } from '../models.ts'
 import { Messages } from './Messages.tsx'
+import { ModelPicker } from './ModelPicker.tsx'
 import { ToolList } from './ToolList.tsx'
 
 const CUT = 'The connection was lost before the answer was complete. What was saved is shown.'
@@ -58,6 +60,7 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
   const assistant = assistants.find(({ name }) => name === session.assistant)
   const keyOf = (projectId: string | null) => projects.find(({ id }) => id === projectId)?.key ?? null
   const busy = streaming || saving
+  const modelProblem = ai.configured ? problemWith(ai, session.model) : null
 
   // Leaving the page ends the answer, at the API too.
   useEffect(() => () => stop.current?.abort(), [])
@@ -200,8 +203,18 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
       >
         {!ai.configured && (
           <p role="status" className="text-sm text-muted-foreground">
-            Chat is not set up on this server. Whoever runs it has to configure an AI provider first.
+            Nobody can chat yet. An organization admin has to add an AI provider with a working key first.
           </p>
+        )}
+        {modelProblem && (
+          <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-destructive">
+            <p className="min-w-0">{modelProblem}</p>
+            {ai.defaultModel && (
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => void change({ model: null })}>
+                Use the default model
+              </Button>
+            )}
+          </div>
         )}
         <Textarea
           aria-label="Message"
@@ -235,19 +248,8 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
             value={projects.some(({ id }) => id === session.projectId) ? session.projectId : null}
             onChange={(projectId) => void change({ projectId })}
           />
-          {ai.configured && (
-            <ChoiceSelect
-              id="chat-model"
-              label="Model"
-              className="w-40"
-              disabled={busy}
-              choices={[
-                { value: null, label: `Default (${ai.defaultModel})` },
-                ...ai.models.map(({ id }) => ({ value: id, label: id })),
-              ]}
-              value={session.model}
-              onChange={(model) => void change({ model })}
-            />
+          {ai.models.length > 0 && (
+            <ModelPicker ai={ai} value={session.model} disabled={busy} onChange={(model) => void change({ model })} />
           )}
           <div className="ml-auto">
             {streaming ? (

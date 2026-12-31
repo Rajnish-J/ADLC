@@ -8,11 +8,14 @@ const TABS = [
   { label: 'Appearance', href: '/settings/appearance' },
   { label: 'Access tokens', href: '/settings/tokens' },
   { label: 'Git connections', href: '/settings/connections' },
+  { label: 'AI providers', href: '/settings/providers' },
 ] as const
 
-/** Git connections belong to the organization, so only its admins get that tab. */
+/** These belong to the organization, so only its admins get them. */
+const FOR_ADMINS: readonly string[] = ['/settings/connections', '/settings/providers']
+
 export function SettingsTabs({ current }: { current: (typeof TABS)[number]['href'] }) {
   const { user } = useSession()
-  const tabs = TABS.filter(({ href }) => href !== '/settings/connections' || can(actorFor(user), 'org.manage'))
+  const tabs = TABS.filter(({ href }) => !FOR_ADMINS.includes(href) || can(actorFor(user), 'org.manage'))
   return <RouteTabs label="Settings" tabs={tabs} current={current} />
 }

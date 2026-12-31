@@ -1273,7 +1273,7 @@ The answer of GET /ai/models, for the model picker.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `configured` | `boolean` | yes | False when no AI provider is set up. The list is then empty and the other fields are null. |
+| `configured` | `boolean` | yes | False when no model can answer: no provider is set up, or none of their keys works. There is no default then. |
 | `models` | `object[]` | yes | The models a person can pick: first those of the server's settings, sorted by id, then those of each stored provider. Only the default one when the provider gives no list. |
 | `defaultModel` | `string \| null` | yes | The model used when a person has not picked one: AI_CHAT_MODEL, or the first that works. |
 | `contextWindow` | `integer \| null` | yes | How many tokens a conversation may use (AI_CONTEXT_WINDOW), or null when it is not set. |

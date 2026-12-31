@@ -53,7 +53,7 @@ export class ModelSource {
     const own = this.fallback ? await fallbackModels(this.fallback, log) : []
     const models = [...own.map((id): AiModel => ({ id, ...describeModel(id) })), ...stored.flatMap(modelsOf)]
     return {
-      configured: models.length > 0,
+      configured: models.some(({ problem }) => !problem),
       models,
       defaultModel: this.fallback?.chatModel ?? models.find(({ problem }) => !problem)?.id ?? null,
       contextWindow: this.fallback?.contextWindow ?? null,

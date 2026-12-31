@@ -2,7 +2,7 @@
 
 **Status:** accepted, 2026-12-31 ([#213](https://github.com/Rajnish-J/ADLC/issues/213), spec
 [#212](https://github.com/Rajnish-J/ADLC/issues/212)). Changes [ADR 0007](0007-ai-provider.md). The repo owner decided on
-2026-12-31 who may add keys. Built by [#214](https://github.com/Rajnish-J/ADLC/issues/214). The pages follow in
+2026-12-31 who may add keys. Built by [#214](https://github.com/Rajnish-J/ADLC/issues/214) and
 [#215](https://github.com/Rajnish-J/ADLC/issues/215).
 
 ## Context

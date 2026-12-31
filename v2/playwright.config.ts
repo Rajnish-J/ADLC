@@ -41,7 +41,8 @@ export default defineConfig({
       command: 'npm run dev -w @adlc/api',
       url: 'http://127.0.0.1:4000/health',
       reuseExistingServer: !CI,
-      env: AI_ENV,
+      // A test adds the fake provider a second time, as an organization admin would.
+      env: { ...AI_ENV, AI_ALLOW_PRIVATE_ADDRESSES: 'true' },
     },
     {
       name: 'web',

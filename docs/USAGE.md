@@ -38,8 +38,8 @@ What stays off without its settings:
 | Workflows, in a project | Edit a workflow on a canvas, follow its runs, and approve or reject what a run asks |
 | Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky (see [find out why a test failed](#find-out-why-a-test-failed)). **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). **Quality** shows leads and owners how good each coding agent is on your own runs (*Scorecards*), and compares two setups on the same tasks (*Benchmarks*, see [compare coding agents](#compare-coding-agents)). It shows everyone the rules that runs have to keep, what was found and which exceptions hold (*Governance*, see [set rules](#set-rules-for-runs)), and which coding agents may work in the project. **Environments** shows what the project needs, your computers, and the state of CI and deployments (see [check the computer](#check-the-computer-before-a-run)) |
 | Code | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches |
-| Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it |
-| Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens |
+| Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it. The model can be picked for each chat, with its size and price |
+| Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens and the [AI providers](#add-an-ai-provider) |
 | Notifications | The bell in the header tells you when an access token is created for you, or when a sign-in account is linked to yours. Revoke a token you did not make under **Settings → Access tokens** |
 
 ### VS Code extension
@@ -238,6 +238,22 @@ every project.
 
 The [extension README](../v2/apps/extension/README.md#environment) has the details.
 
+## Add an AI provider
+
+The `AI_*` variables set one provider for the server. Organization admins can add more in the web app, without a restart:
+
+1. Go to **Settings → AI providers** and press **Add provider**.
+2. Pick Anthropic, OpenAI or Groq, or give the address of any server that speaks the format of OpenAI Chat Completions.
+3. Paste the key. It is stored encrypted and cannot be shown again, only replaced.
+4. Press **Test**. It asks the provider for its models, and says what is wrong when that fails.
+
+Everyone can then pick the models of all providers in a chat. A model whose key does not work stays in the list and says
+why, but cannot be picked. Quality gates, memory search and the search by meaning in the code keep using the `AI_*`
+variables. So does a chat without a picked model.
+
+An address on a private network is refused, unless the server has `AI_ALLOW_PRIVATE_ADDRESSES=true`. What works with each
+provider is in [ADR 0016](adr/0016-several-ai-providers.md#what-the-providers-say).
+
 ## Demo data
 
 `npm run db:seed` adds:
@@ -247,12 +263,14 @@ The [extension README](../v2/apps/extension/README.md#environment) has the detai
 - the project **Demo Project** (key `DEMO`), with the owner and the developer as members and a default board;
 - a little made-up work in that project: 6 stories with 6 tasks, 5 memories and 5 runs, one of them failed;
 - the built-in agents (Planner, Implementer, Tester, Reviewer and PR Author) and the built-in workflows, such as
-  **Story delivery**.
+  **Story delivery**;
+- two AI providers with made-up keys, when `REPO_CREDENTIAL_KEY` is set. Their models are shown and cannot be picked.
 
 Running the seed again changes nothing, except that it updates the built-in agents and workflows to match the code. No
 one can edit those in the platform. With `AUTH_MODE=dev` in `.env`, the sign-in page lets you pick one of the three users.
 
 The stories, memories and runs are added only while the project has never had a story, so nothing you delete comes back.
+The same holds for the AI providers: they are added only while the organization has never had one.
 
 ### Mock or real data
 
