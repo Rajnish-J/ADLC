@@ -136,6 +136,8 @@ export class EnvironmentDesk {
   private sharesDatabase = false
   /** The yes to one question at a time. */
   private busy: Promise<unknown> | null = null
+  /** Settles when the services that are being stopped are gone. */
+  private lastStop: Promise<void> = Promise.resolve()
   private window: KnownProcess | null = null
   private lastRunChange: Promise<void> = Promise.resolve()
   private listeners: (() => void)[] = []
@@ -285,6 +287,8 @@ export class EnvironmentDesk {
   /** Starts the services and waits until they answer. The person is asked when a command is new or changed. */
   start(signal?: AbortSignal): Promise<EnvironmentState> {
     return this.alone(async () => {
+      // Until then they count as running, although they are about to end.
+      await this.lastStop.catch(() => {})
       if (this.group && this.group.status !== 'stopped' && this.group.status !== 'failed') return this.state!
       const { folder, git, description } = await this.found()
       if (description.services.length === 0) {
@@ -332,8 +336,9 @@ export class EnvironmentDesk {
   }
 
   /** Stops what this window started. */
-  async stop(): Promise<void> {
-    await this.group?.stop()
+  stop(): Promise<void> {
+    this.lastStop = this.group?.stop() ?? Promise.resolve()
+    return this.lastStop
   }
 
   /** The last lines of a service, without secrets. Null when ADLC did not start it. */

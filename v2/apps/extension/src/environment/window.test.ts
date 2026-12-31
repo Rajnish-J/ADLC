@@ -198,6 +198,17 @@ describe('services', () => {
     expect(await isAnswering(port)).toBe(false)
   })
 
+  it('start again when they are still being stopped', async () => {
+    await describeProject()
+    here.reply('Start the services', 'Run')
+    here.start()
+    await run('startServices')
+    const stopped = run('stopServices')
+    await run('startServices')
+    await stopped
+    expect(await isAnswering(port)).toBe(true)
+  })
+
   it('in containers need a yes of the project and of this computer', async () => {
     await here.folder.write(
       ENVIRONMENT_FILE,
