@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util'
 import { redactSecrets } from '@adlc/core'
 import {
   EnvError,
+  loadAllowPrivateAi,
   loadApiConfig,
   loadPublicKeys,
   loadTrustedProxies,
@@ -39,6 +40,7 @@ try {
   requireOauthSecrets(process.env, 'api')
   const publicKeys = loadPublicKeys(process.env)
   const trustedProxies = loadTrustedProxies(process.env)
+  const allowPrivateAi = loadAllowPrivateAi(process.env)
   const missing = notConfigured(config)
   if (!publicKeys) missing.push('sign-in keys')
   const { db, close } = openDb(config.databaseUrl)
@@ -67,6 +69,8 @@ try {
       health: healthProbes(db, config.orchestratorUrl),
       orchestrator,
       ai: config.ai,
+      cipher: provider.cipher,
+      allowPrivateAi,
       repoSync,
       codeIndex,
       githubWebhookSecret: config.githubWebhookSecret,

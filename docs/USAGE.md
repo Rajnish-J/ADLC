@@ -25,8 +25,8 @@ What stays off without its settings:
 | Without | You cannot |
 | --- | --- |
 | The orchestrator | Start or continue runs, or change agents, skills and workflows. Those answer 503 or 502 |
-| The `AI_*` variables | Chat, or pass a quality gate. Memory search uses keywords only |
-| `REPO_CREDENTIAL_KEY` | Save a GitHub token or authorization, so only public repositories can be read, and nobody can commit |
+| The `AI_*` variables | Pass a quality gate, or chat unless an organization admin added an AI provider. Memory search uses keywords only |
+| `REPO_CREDENTIAL_KEY` | Save a GitHub token or authorization, so only public repositories can be read, and nobody can commit. Add an AI provider |
 | `GITHUB_CLIENT_*` | Commit or create branches as yourself |
 
 ### Web app

@@ -8,6 +8,7 @@ import {
   loadDatabaseUrl,
   loadPublicKeys,
   loadSigningKey,
+  loadAllowPrivateAi,
   loadTrustedProxies,
   loadWebConfig,
   notConfigured,
@@ -113,6 +114,7 @@ describe('.env.example', () => {
     loadSigningKey(recording)
     loadPublicKeys(recording)
     loadTrustedProxies(recording)
+    loadAllowPrivateAi(recording)
     expect(Object.keys(example).sort()).toEqual([...used].sort())
   })
 })
@@ -129,6 +131,12 @@ it('requires the session secrets of each service in oauth mode only', () => {
   expect(() => requireOauthSecrets({ AUTH_JWKS: '{}' }, 'api')).not.toThrow()
   expect(() => requireOauthSecrets({ AUTH_MODE: 'dev' }, 'web')).not.toThrow()
   expect(() => requireOauthSecrets({ AUTH_MODE: 'dev' }, 'api')).not.toThrow()
+})
+
+it('allows AI providers on a private network only when it is asked to', () => {
+  const load = (value: string) => loadAllowPrivateAi({ AI_ALLOW_PRIVATE_ADDRESSES: value })
+  expect([loadAllowPrivateAi({}), load(''), load('false'), load('true')]).toEqual([false, false, false, true])
+  expect(problemsOf(() => load('yes'))).toEqual(['AI_ALLOW_PRIVATE_ADDRESSES must be true or false.'])
 })
 
 describe('loadTrustedProxies', () => {

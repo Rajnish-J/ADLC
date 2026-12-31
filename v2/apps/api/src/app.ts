@@ -2,6 +2,7 @@ import { API_BASE_PATH } from '@adlc/contracts'
 import type { AiSettings } from '@adlc/core/env'
 import Fastify, { type FastifyInstance, type FastifyLoggerOptions, type FastifyServerOptions } from 'fastify'
 import { createAiClient } from './ai/client.js'
+import { ModelSource } from './ai/models.js'
 import { aiRoutes } from './ai/routes.js'
 import { auditRoutes } from './audit/routes.js'
 import { approvalKey } from './chat/approvals.js'
@@ -28,6 +29,7 @@ import { orgRoutes } from './org/routes.js'
 import { platformRoutes } from './platform/routes.js'
 import { projectRoutes } from './projects/routes.js'
 import { FailureLimiter, limitUser } from './rateLimit.js'
+import type { CredentialCipher } from './repos/cipher.js'
 import { DeliveryReader } from './repos/delivery.js'
 import type { RepoSyncRunner } from './repos/jobs.js'
 import { policyRoutes } from './policies/routes.js'
@@ -48,8 +50,12 @@ export interface AppOptions {
   bus?: EventBus
   /** Who changes runs and the catalog. Without it they answer 503, and the orchestrator has no route to call. */
   orchestrator?: OrchestratorOptions
-  /** The AI provider. Left out or null, AI is not configured. */
+  /** The AI provider of the AI_* settings. Organization admins can add others, which are in the database. */
   ai?: AiSettings | null
+  /** Encrypts the keys of AI providers. Without it, none can be added. */
+  cipher?: CredentialCipher | null
+  /** Whether an AI provider may be on a private network (AI_ALLOW_PRIVATE_ADDRESSES). */
+  allowPrivateAi?: boolean
   /** Runs the repository syncs while the API is up. Without it, linking and syncing answer 503. */
   repoSync?: RepoSyncRunner
   /** Keeps the code index up to date with the syncs while the API is up. */
@@ -110,13 +116,15 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       app.register(orchestratorRoutes, { db: auth.db, bus, token: options.orchestrator.token })
     }
     const ai = createAiClient(options.ai ?? null)
+    const providers = { db: auth.db, cipher: options.cipher ?? null, allowPrivate: options.allowPrivateAi ?? false }
+    const models = new ModelSource(providers, ai)
     const cardKey = approvalKey(options.orchestrator?.token ?? null)
     const signedIn = async (v1: FastifyInstance) => {
       // Every route below needs a signed-in caller.
       v1.addHook('onRequest', requireUser(auth, failures))
       v1.addHook('onRequest', limitUser())
       const routeOptions: RouteOptions = { ...auth, bus, orchestrator }
-      v1.register(aiRoutes, { ai })
+      v1.register(aiRoutes, { models, providers })
       v1.register(userRoutes, routeOptions)
       v1.register(orgRoutes, routeOptions)
       v1.register(tokenRoutes, routeOptions)
@@ -136,7 +144,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(harnessRoutes, { db: auth.db, orchestrator })
       v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null, delivery, orchestrator })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })
-      v1.register(chatRoutes, { db: auth.db, bus, orchestrator, ai, approvalKey: cardKey, heartbeatMs })
+      v1.register(chatRoutes, { db: auth.db, bus, orchestrator, ai, models, approvalKey: cardKey, heartbeatMs })
       v1.register(auditRoutes, routeOptions)
       v1.register(eventRoutes, { db: auth.db, bus, heartbeatMs })
     }

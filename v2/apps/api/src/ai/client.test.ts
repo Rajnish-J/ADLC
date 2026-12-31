@@ -232,3 +232,42 @@ describe('the model list', () => {
     expect(provider.requests[0]).toMatchObject({ method: 'GET', path: '/v1/models' })
   })
 })
+
+describe('a stored provider', () => {
+  const named = (options?: AiClientOptions) => client({}, { name: 'Our Groq', ...options })
+  // Some providers repeat the key and the prompt in their errors.
+  const said = 'Incorrect API key provided: secret-key'
+
+  it.each([
+    [401, said, 'Our Groq refused the key. Ask an administrator to replace it.'],
+    [403, said, 'Our Groq refused the key. Ask an administrator to replace it.'],
+    [402, said, 'Our Groq is out of credit. Ask an administrator to check the account.'],
+    [429, 'insufficient_quota', 'Our Groq is out of credit. Ask an administrator to check the account.'],
+    [400, 'Your credit balance is too low', 'Our Groq is out of credit. Ask an administrator to check the account.'],
+    [404, said, 'Our Groq does not have this model. Pick another one.'],
+    [429, 'slow down', 'Our Groq gets too many requests right now. Try again in a minute.'],
+    [500, said, 'Our Groq refused the request (HTTP 500).'],
+  ])('says what is wrong for HTTP %i (%s), without the words of the provider', async (status, text, message) => {
+    provider.answer((_request, response) => sendJson(response, status, { error: { message: text } }))
+    const read = () => named().streamChat(hi)[Symbol.asyncIterator]().next()
+    for (const error of [await failure(named().chat(hi)), await failure(read())]) {
+      expect([error.code, error.status, error.message]).toEqual(['rejected', status, message])
+    }
+  })
+
+  it('names the provider when it does not answer in time or cannot be reached', async () => {
+    provider.answer(() => {})
+    expect((await failure(named({ timeoutMs: 50 }).chat(hi))).message).toBe('Our Groq did not answer in time.')
+    const fetch = async () => Promise.reject(new Error('ECONNREFUSED 10.0.0.1'))
+    expect((await failure(named({ fetch }).chat(hi))).message).toBe('Our Groq is not reachable.')
+  })
+
+  it('asks for the list of models with what the provider needs for it', async () => {
+    provider.answer((_request, response) => sendJson(response, 200, { data: [{ id: 'a' }] }))
+    const models = { query: '?limit=1000', headers: { 'anthropic-version': '2023-06-01' } }
+    expect(await named({ models }).listModels()).toEqual(['a'])
+    const [{ path, headers }] = provider.requests as [(typeof provider.requests)[0]]
+    expect(path).toBe('/v1/models?limit=1000')
+    expect(headers).toMatchObject({ 'anthropic-version': '2023-06-01', authorization: 'Bearer secret-key' })
+  })
+})

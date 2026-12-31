@@ -211,6 +211,13 @@
       "when": 1798631215164,
       "tag": "0029_environments",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798736582040,
+      "tag": "0030_ai_providers",
+      "breakpoints": true
     }
   ]
 }

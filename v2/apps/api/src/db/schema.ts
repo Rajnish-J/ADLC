@@ -1,6 +1,7 @@
 // The Postgres schema. After a change, run `npm run db:generate -w @adlc/api` and commit the new migration.
 // The enum values come from @adlc/contracts, so the database and the API contract always agree.
 import {
+  AI_PROVIDER_KINDS,
   CATALOG_SOURCES,
   CHAT_ROLES,
   CODE_CERTAINTIES,
@@ -124,6 +125,7 @@ import {
 export const orgRole = pgEnum('org_role', ORG_ROLES)
 export const projectRole = pgEnum('project_role', PROJECT_ROLES)
 export const oauthProvider = pgEnum('oauth_provider', OAUTH_PROVIDERS)
+export const aiProviderKind = pgEnum('ai_provider_kind', AI_PROVIDER_KINDS)
 export const catalogSource = pgEnum('catalog_source', CATALOG_SOURCES)
 export const executionTarget = pgEnum('execution_target', EXECUTION_TARGETS)
 export const runStatus = pgEnum('run_status', RUN_STATUSES)
@@ -1241,6 +1243,35 @@ export const memoryItems = pgTable(
 )
 
 // Chat.
+
+/** The AI providers that organization admins added (ADR 0016). The one of the AI_* settings has no row. */
+export const aiProviders = pgTable(
+  'ai_providers',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    kind: aiProviderKind('kind').notNull(),
+    baseUrl: text('base_url').notNull(),
+    keyEnc: text('key_enc').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    extraModels: jsonb('extra_models').$type<string[]>().notNull().default([]),
+    /** What the provider listed when it was last tested with success. */
+    foundModels: jsonb('found_models').$type<string[]>().notNull().default([]),
+    testedAt: timestamp('tested_at', { withTimezone: true }),
+    /** Why the last test failed. Null when it worked, or without a test. */
+    testProblem: text('test_problem'),
+    createdById: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    uniqueIndex('ai_providers_org_id_name_unique').on(t.orgId, sql`lower(${t.name})`),
+    check('ai_providers_key_encrypted', sql`${t.keyEnc} like 'v2:%'`),
+  ],
+)
 
 /** A conversation with the assistants, private to the person who started it (`sessions` is the sign-in table). */
 export const chatSessions = pgTable(

@@ -1,7 +1,10 @@
 // What the story, task and board tests share: an API on its own database, a project, and people in each role.
+import { generateKeyPairSync } from 'node:crypto'
 import { DEFAULT_BOARD_COLUMNS, type OrgRole, type ProjectRole } from '@adlc/contracts'
 import { asc, eq } from 'drizzle-orm'
+import { importJWK, SignJWT } from 'jose'
 import { buildApp, type AppOptions } from '../apps/api/src/app.js'
+import { createSession, hashSessionId } from '../apps/api/src/auth/sessions.js'
 import { createAccessToken } from '../apps/api/src/auth/tokens.js'
 import { openDb, type Db } from '../apps/api/src/db/client.js'
 import { runMigrations } from '../apps/api/src/db/migrate.js'
@@ -18,9 +21,16 @@ import { createTestDatabase } from '../apps/api/src/db/testDatabase.js'
 import { EventBus, type BusItem } from '../apps/api/src/events/bus.js'
 import type { Caller } from '../apps/api/src/projects/service.js'
 
+const ISSUER = 'http://localhost:3000'
+const { x, d } = generateKeyPairSync('ed25519').privateKey.export({ format: 'jwk' })
+const publicKey = { kty: 'OKP', crv: 'Ed25519', kid: 'k', x: x! } as const
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export interface TestApiOptions extends Pick<AppOptions, 'ai' | 'githubWebhookSecret' | 'trustedProxies'> {
+export interface TestApiOptions extends Pick<
+  AppOptions,
+  'ai' | 'cipher' | 'allowPrivateAi' | 'githubWebhookSecret' | 'trustedProxies'
+> {
   /** The repository syncs, on the database and event bus of the test. */
   repoSync?: (db: Db, bus: EventBus) => AppOptions['repoSync']
   /** The code index, in the same way. */
@@ -30,6 +40,8 @@ export interface TestApiOptions extends Pick<AppOptions, 'ai' | 'githubWebhookSe
 
 export async function openTestApi({
   ai,
+  cipher,
+  allowPrivateAi,
   githubWebhookSecret,
   repoSync,
   codeIndex,
@@ -48,10 +60,12 @@ export async function openTestApi({
   const sync = repoSync?.(db, bus)
   const index = codeIndex?.(db, bus)
   const app = buildApp(
-    { db, publicKeys: [], issuer: 'http://localhost:3000' },
+    { db, publicKeys: [publicKey], issuer: ISSUER },
     {
       bus,
       ai: ai ?? null,
+      cipher: cipher ?? null,
+      allowPrivateAi: allowPrivateAi ?? false,
       githubWebhookSecret: githubWebhookSecret ?? null,
       trustedProxies: trustedProxies ?? null,
       ...(sync ? { repoSync: sync } : {}),
@@ -82,11 +96,11 @@ export async function openTestApi({
     if (role && projectId) await join(projectId, user!.id, role)
     const actor = { userId: user!.id, orgId, authMethod: 'session' } as const
     const { token } = await createAccessToken(db, actor, { name: 'Test', expiresInDays: 30 })
-    const call = (method: Method, path: string, payload?: object) =>
+    const callWith = (bearer: string) => (method: Method, path: string, payload?: object) =>
       app.inject({
         method,
         url: `/api/v1${path}`,
-        headers: { authorization: `Bearer ${token}` },
+        headers: { authorization: `Bearer ${bearer}` },
         ...(payload ? { payload } : {}),
       })
     const caller: Caller = {
@@ -96,7 +110,20 @@ export async function openTestApi({
       },
       authMethod: 'session',
     }
-    return { id: user!.id, caller, call }
+    /** Signs in to the web app, for the routes that refuse a personal access token. */
+    async function signIn() {
+      const sid = hashSessionId(await createSession(db, user!.id))
+      const now = Math.floor(Date.now() / 1000)
+      const jwt = await new SignJWT({ sub: user!.id, sid })
+        .setProtectedHeader({ alg: 'EdDSA', typ: 'adlc+jwt', kid: 'k' })
+        .setIssuer(ISSUER)
+        .setAudience('adlc-api')
+        .setIssuedAt(now)
+        .setExpirationTime(now + 300)
+        .sign(await importJWK({ ...publicKey, d: d! }, 'EdDSA'))
+      return callWith(jwt)
+    }
+    return { id: user!.id, caller, call: callWith(token), signIn }
   }
 
   return {

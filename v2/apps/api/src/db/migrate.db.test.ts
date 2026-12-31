@@ -28,6 +28,7 @@ describe('migrations', () => {
     ).toEqual([
       ...[
         'agents',
+        'ai_providers',
         'audit_log',
         'benchmark_setups',
         'benchmark_tasks',
@@ -79,6 +80,7 @@ describe('migrations', () => {
       await column(sql`select t.typname || ': ' || string_agg(e.enumlabel, ', ' order by e.enumsortorder) as value
         from pg_type t join pg_enum e on e.enumtypid = t.oid group by t.typname order by t.typname`),
     ).toEqual([
+      'ai_provider_kind: anthropic, openai, groq, compatible',
       'catalog_source: builtin, platform, repository',
       'chat_role: user, assistant, tool',
       'code_certainty: certain, likely',

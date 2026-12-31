@@ -36,7 +36,7 @@ direction. In the code, the servers that ADLC connects to are always called **MC
 
 ### Addresses
 
-One guard, in `@adlc/core`, decides for every address that a person or a model can choose. It allows only `http` and
+One guard, in `v2/apps/api/src/net/`, decides for every address that a person or a model can choose. It allows only `http` and
 `https`, and refuses private, local and reserved networks. It looks at the address that a name **resolves to**, connects to
 exactly that one, and does it again for each redirect. AI providers use the same guard
 ([ADR 0016](0016-several-ai-providers.md)).

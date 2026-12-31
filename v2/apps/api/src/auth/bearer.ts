@@ -77,6 +77,14 @@ export function requireUser(
   }
 }
 
+/** An `onRequest` hook that refuses personal access tokens, for what a leaked token must never do. */
+export const sessionOnly =
+  (message: string): onRequestAsyncHookHandler =>
+  async (request, reply) => {
+    if (request.authMethod === 'session') return
+    return reply.code(403).send({ error: 'session_required', message })
+  }
+
 /**
  * The caller of a request that is still open, as they are now. Null once their session or token has ended. It does not
  * count as using either one, so an open stream never keeps a session alive.

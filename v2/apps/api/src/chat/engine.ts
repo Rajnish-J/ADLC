@@ -9,7 +9,8 @@ import {
   type ChatStreamEvent,
 } from '@adlc/contracts'
 import type { FastifyBaseLogger } from 'fastify'
-import { AiError, requireAi, type ToolCall } from '../ai/client.js'
+import { AiError, type ToolCall } from '../ai/client.js'
+import type { ModelSource } from '../ai/models.js'
 import { chatClientOf } from '../audit/record.js'
 import { findProjectById } from '../auth/access.js'
 import { describeFailure, HttpError, notFound } from '../errors.js'
@@ -30,6 +31,8 @@ import { definitionOf, type ChatDeps, type ChatTool, type ToolContext } from './
 import { toolsFor } from './toolset.js'
 
 export interface EngineDeps extends ChatDeps {
+  /** Finds the provider of the model that a chat uses. */
+  models: ModelSource
   approvalKey: Buffer
 }
 
@@ -140,8 +143,8 @@ export function openCards(
 /** The person said something. Throws before the first event when it cannot be answered. */
 export async function startTurn(context: TurnContext, content: string): Promise<() => Promise<void>> {
   const { deps, caller, sessionId } = context
-  requireAi(deps.ai)
   const session = await getSession(deps.db, caller.me, sessionId)
+  await deps.models.choose(caller.me.organization.id, session.model)
   const text = storable(content)
   await addUserMessage(deps.db, caller.me, sessionId, text, rejection())
   if (session.title === DEFAULT_CHAT_TITLE) {
@@ -159,7 +162,8 @@ export async function startAnswer(
 ): Promise<() => Promise<void>> {
   const { deps, caller, sessionId, emit, log } = context
   const { db } = deps
-  requireAi(deps.ai)
+  // Before the change is made, because the assistant has to say what came of it.
+  await deps.models.choose(caller.me.organization.id, (await getSession(db, caller.me, sessionId)).model)
   const messages = await listMessages(db, caller.me, sessionId)
   const message = messages.find(({ metadata }) => Object.hasOwn(cardsOf(metadata), callId))
   const call = message?.toolCalls.find(({ id }) => id === callId)
@@ -215,7 +219,7 @@ async function takeStep(
   const { deps, caller, sessionId, signal, emit, log } = context
   const { db } = deps
   const { me } = caller
-  const ai = requireAi(deps.ai)
+  const { ai, model } = await deps.models.choose(me.organization.id, session.model)
   const assistant = assistantOf(session.assistant)
   const access = session.projectId ? await findProjectById(db, me, session.projectId) : null
   const offered = toolsFor(assistant, me, access)
@@ -228,7 +232,7 @@ async function takeStep(
   let text = ''
   const calls: ToolCall[] = []
   try {
-    for await (const event of ai.streamChat({ system, messages, tools, signal, model: session.model ?? undefined })) {
+    for await (const event of ai.streamChat({ system, messages, tools, signal, model })) {
       if (event.type === 'text') {
         text += event.text
         emit(event)

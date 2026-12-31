@@ -1110,6 +1110,163 @@ The answer of GET /projects/:key/stories/:number/activity.
 
 Source: [`ai.ts`](../../v2/packages/contracts/src/ai.ts)
 
+### AI_PROVIDER_KINDS
+
+`compatible`: any address that speaks the OpenAI Chat Completions format.
+
+Values: `anthropic`, `openai`, `groq`, `compatible`
+
+### AiProviderKindSchema
+
+Type: `"anthropic" | "openai" | "groq" | "compatible"`
+
+<details>
+<summary>JSON Schema of AiProviderKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "anthropic",
+    "openai",
+    "groq",
+    "compatible"
+  ]
+}
+```
+
+</details>
+
+### AI_PROVIDER_LABELS
+
+```json
+{
+  "anthropic": "Anthropic",
+  "openai": "OpenAI",
+  "groq": "Groq",
+  "compatible": "OpenAI-compatible"
+}
+```
+
+### AI_PROVIDER_ADDRESSES
+
+Where the known kinds are. A compatible provider needs an address of its own.
+
+```json
+{
+  "anthropic": "https://api.anthropic.com/v1",
+  "openai": "https://api.openai.com/v1",
+  "groq": "https://api.groq.com/openai/v1"
+}
+```
+
+### AiModelSchema
+
+A model that a person can pick. A model that the catalog does not know has only its id.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | yes | What a chat keeps. A model of a stored provider is named `<id of the provider>/<name of the model>`. |
+| `label` | `string` | no |  |
+| `description` | `string` | no | What it is good at. |
+| `contextWindow` | `integer` | no | How many tokens a conversation may use. |
+| `price` | `object` | no | In US dollars for a million tokens. |
+| `provider` | `object` | no | The stored provider. Left out for the one in the settings of the server. |
+| `problem` | `string` | no | Why it cannot be picked, for example because the key was refused. Left out when it can. |
+
+<details>
+<summary>JSON Schema of AiModelSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contextWindow": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "price": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "number",
+          "minimum": 0
+        },
+        "output": {
+          "type": "number",
+          "minimum": 0
+        },
+        "checkedOn": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        }
+      },
+      "required": [
+        "input",
+        "output",
+        "checkedOn"
+      ],
+      "additionalProperties": false
+    },
+    "provider": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "anthropic",
+            "openai",
+            "groq",
+            "compatible"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "problem": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### AiModelsSchema
 
 The answer of GET /ai/models, for the model picker.
@@ -1117,8 +1274,8 @@ The answer of GET /ai/models, for the model picker.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `configured` | `boolean` | yes | False when no AI provider is set up. The list is then empty and the other fields are null. |
-| `models` | `object[]` | yes | The models a person can pick, sorted by id. Only the default one when the provider gives no list. |
-| `defaultModel` | `string \| null` | yes | The model used when a person has not picked one (AI_CHAT_MODEL). |
+| `models` | `object[]` | yes | The models a person can pick: first those of the server's settings, sorted by id, then those of each stored provider. Only the default one when the provider gives no list. |
+| `defaultModel` | `string \| null` | yes | The model used when a person has not picked one: AI_CHAT_MODEL, or the first that works. |
 | `contextWindow` | `integer \| null` | yes | How many tokens a conversation may use (AI_CONTEXT_WINDOW), or null when it is not set. |
 
 <details>
@@ -1138,6 +1295,76 @@ The answer of GET /ai/models, for the model picker.
         "type": "object",
         "properties": {
           "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contextWindow": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "price": {
+            "type": "object",
+            "properties": {
+              "input": {
+                "type": "number",
+                "minimum": 0
+              },
+              "output": {
+                "type": "number",
+                "minimum": 0
+              },
+              "checkedOn": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "input",
+              "output",
+              "checkedOn"
+            ],
+            "additionalProperties": false
+          },
+          "provider": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "anthropic",
+                  "openai",
+                  "groq",
+                  "compatible"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "problem": {
             "type": "string",
             "minLength": 1
           }
@@ -1178,6 +1405,439 @@ The answer of GET /ai/models, for the model picker.
     "defaultModel",
     "contextWindow"
   ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AiProviderTestSchema
+
+What came out when the key was last tried.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `at` | `string (date-time)` | yes |  |
+| `ok` | `boolean` | yes |  |
+| `problem` | `string \| null` | yes | What went wrong. Null when it worked. Never holds the key or what the provider wrote. |
+| `models` | `integer` | yes | How many models the provider listed. |
+
+<details>
+<summary>JSON Schema of AiProviderTestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "problem": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "models": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "at",
+    "ok",
+    "problem",
+    "models"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AiProviderSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `name` | `string` | yes |  |
+| `kind` | `"anthropic" \| "openai" \| "groq" \| "compatible"` | yes |  |
+| `baseUrl` | `string` | yes |  |
+| `enabled` | `boolean` | yes |  |
+| `extraModels` | `string[]` | yes | Models that the provider does not list itself. |
+| `lastTest` | `object \| null` | yes | Null until somebody tests it. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of AiProviderSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "anthropic",
+        "openai",
+        "groq",
+        "compatible"
+      ]
+    },
+    "baseUrl": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "extraModels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "lastTest": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "problem": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "models": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "at",
+            "ok",
+            "problem",
+            "models"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "baseUrl",
+    "enabled",
+    "extraModels",
+    "lastTest",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AiProviderListSchema
+
+The answer of GET /ai/providers.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `providers` | `object[]` | yes |  |
+| `canStoreKeys` | `boolean` | yes | False without REPO_CREDENTIAL_KEY: no key can be stored then. |
+| `serverModel` | `string \| null` | yes | The model of the server's own settings, or null without them. |
+
+<details>
+<summary>JSON Schema of AiProviderListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "anthropic",
+              "openai",
+              "groq",
+              "compatible"
+            ]
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "extraModels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastTest": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "problem": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "models": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "at",
+                  "ok",
+                  "problem",
+                  "models"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "baseUrl",
+          "enabled",
+          "extraModels",
+          "lastTest",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "canStoreKeys": {
+      "type": "boolean"
+    },
+    "serverModel": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "providers",
+    "canStoreKeys",
+    "serverModel"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CreateAiProviderInputSchema
+
+The body of POST /ai/providers. Only a compatible provider takes an address.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `kind` | `"anthropic" \| "openai" \| "groq" \| "compatible"` | yes |  |
+| `baseUrl` | `string (uri)` | no |  |
+| `apiKey` | `string` | yes |  |
+| `enabled` | `boolean` | yes |  |
+| `extraModels` | `string[]` | yes |  |
+
+<details>
+<summary>JSON Schema of CreateAiProviderInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "anthropic",
+        "openai",
+        "groq",
+        "compatible"
+      ]
+    },
+    "baseUrl": {
+      "type": "string",
+      "maxLength": 500,
+      "format": "uri"
+    },
+    "apiKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "^[\\x21-\\x7e]+$"
+    },
+    "enabled": {
+      "default": true,
+      "type": "boolean"
+    },
+    "extraModels": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 150
+      }
+    }
+  },
+  "required": [
+    "name",
+    "kind",
+    "apiKey",
+    "enabled",
+    "extraModels"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateAiProviderInputSchema
+
+The body of PATCH /ai/providers/:id. Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | no |  |
+| `baseUrl` | `string (uri)` | no | Only of a compatible provider. Needs the key as well, so that the old one is not sent to a new address. |
+| `apiKey` | `string` | no | Replaces the key. The old one cannot be read back. |
+| `enabled` | `boolean` | no |  |
+| `extraModels` | `string[]` | no |  |
+
+<details>
+<summary>JSON Schema of UpdateAiProviderInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "baseUrl": {
+      "type": "string",
+      "maxLength": 500,
+      "format": "uri"
+    },
+    "apiKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "^[\\x21-\\x7e]+$"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "extraModels": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 150
+      }
+    }
+  },
   "additionalProperties": false
 }
 ```

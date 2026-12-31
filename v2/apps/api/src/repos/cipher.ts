@@ -1,5 +1,6 @@
-// GitHub credentials at rest: AES-256-GCM with REPO_CREDENTIAL_KEY and a random IV per value, in an envelope that
-// starts with its format version. A token is decrypted only to hand it to GitHub or git.
+// Credentials at rest (GitHub tokens and the keys of AI providers): AES-256-GCM with REPO_CREDENTIAL_KEY and a random IV
+// per value, in an envelope that starts with its format version. A value is decrypted only to hand it to the service it
+// is for.
 //
 // - `v2:` (written now): the table and the id of the row are authenticated with the value (#136). A value that someone
 //   copies to another row, without the key, does not decrypt there.
@@ -15,9 +16,9 @@ const TAG_BYTES = 16
 const KEY = /^[A-Za-z0-9+/]{43}=$/
 
 /** The tables that hold credentials. Each value is bound to one row of one of them. */
-export type CredentialTable = 'git_connections' | 'github_user_tokens'
+export type CredentialTable = 'git_connections' | 'github_user_tokens' | 'ai_providers'
 
-/** The row a value belongs to: its table, and its key (`id` of git_connections, `user_id` of github_user_tokens). */
+/** The row a value belongs to: its table, and its key (`user_id` of github_user_tokens, `id` of the others). */
 export interface CredentialBinding {
   table: CredentialTable
   rowId: string

@@ -2,7 +2,7 @@
 
 **Status:** accepted, 2026-12-31 ([#213](https://github.com/Rajnish-J/ADLC/issues/213), spec
 [#212](https://github.com/Rajnish-J/ADLC/issues/212)). Changes [ADR 0007](0007-ai-provider.md). The repo owner decided on
-2026-12-31 who may add keys. To be built by [#214](https://github.com/Rajnish-J/ADLC/issues/214) and
+2026-12-31 who may add keys. Built by [#214](https://github.com/Rajnish-J/ADLC/issues/214). The pages follow in
 [#215](https://github.com/Rajnish-J/ADLC/issues/215).
 
 ## Context
@@ -39,6 +39,20 @@ address that speaks the OpenAI Chat Completions format.
 - Prices in the catalog get old. The page shows the date.
 - The orchestrator uses the fallback provider until steps of a workflow can name a model
   ([#230](https://github.com/Rajnish-J/ADLC/issues/230)).
+
+## What the providers say
+
+Read in their documentation on 2026-12-31. Nobody has tried it with a real key yet.
+
+| Provider | Tools and streaming | What does not work, or differs |
+| --- | --- | --- |
+| Anthropic, `https://api.anthropic.com/v1` | Both, and usage at the end of a stream | Anthropic calls this layer a way to test and compare models, and not the best choice for production. `strict` is ignored, so arguments of a tool can break its schema. There is no prompt caching, so long chats cost more than with their own API. Newer models refuse `temperature` and a forced `tool_choice`. Their list of models is not part of the layer: it needs the header `anthropic-version` |
+| OpenAI, `https://api.openai.com/v1` | Both | The page of the GPT-6 models does not say whether every one takes tools in this format |
+| Groq, `https://api.groq.com/openai/v1` | Both | Refuses `logprobs`, `logit_bias`, `top_logprobs`, `messages[].name`, and `n` other than 1 |
+| Compatible | Depends on the server | Test it, then try a chat that uses a tool |
+
+ADLC sends none of the fields that are refused here, and checks the arguments of every tool call itself
+([ADR 0007](0007-ai-provider.md)).
 
 ## Alternatives considered
 

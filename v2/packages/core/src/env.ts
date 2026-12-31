@@ -306,6 +306,17 @@ export function loadTrustedProxies(env: Env): string[] | null {
   return reader.finish(proxies)
 }
 
+/**
+ * Whether the AI providers that admins add may be on a private network (AI_ALLOW_PRIVATE_ADDRESSES), such as a model
+ * server in the office. The operator decides, because an admin could otherwise make the API call the services next to it.
+ */
+export function loadAllowPrivateAi(env: Env): boolean {
+  const reader = new Reader(env)
+  const text = reader.optional('AI_ALLOW_PRIVATE_ADDRESSES') ?? 'false'
+  if (text !== 'true' && text !== 'false') reader.problems.push('AI_ALLOW_PRIVATE_ADDRESSES must be true or false.')
+  return reader.finish(text === 'true')
+}
+
 // A character is at least one byte, so this many characters are at least this many bytes.
 const SESSION_SECRET_LENGTH = 32
 
