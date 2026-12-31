@@ -38,13 +38,9 @@ test('pages work under the Content-Security-Policy', async ({ page, context }) =
     expect(first).not.toBe(second)
   })
 
-  await test.step('sign in', async () => {
-    await page.goto('/')
-    await page.getByRole('button', { name: 'Continue as Asha Admin' }).click()
-    await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
-  })
-
   await test.step('the theme script runs before the page is drawn', async () => {
+    // Before signing in, because a theme saved in the account wins over the one of the browser.
+    await page.goto('/login')
     // The server does not know the theme, so only the inline script, which needs the nonce, can set the class.
     await page.evaluate(() => localStorage.setItem('theme', 'dark'))
     await page.reload()
@@ -52,6 +48,12 @@ test('pages work under the Content-Security-Policy', async ({ page, context }) =
     await page.evaluate(() => localStorage.setItem('theme', 'light'))
     await page.reload()
     await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
+  })
+
+  await test.step('sign in', async () => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Continue as Asha Admin' }).click()
+    await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
   })
 
   const created = await page.request.post('/api/v1/projects', { data: { name: `Policy ${key}`, key }, headers })

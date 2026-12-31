@@ -35,6 +35,7 @@
     "db:down": "docker compose down",
     "db:migrate": "npm run build:packages && node scripts/with-env.mjs npm run db:migrate -w @adlc/api",
     "db:seed": "npm run build:packages && node scripts/with-env.mjs npm run db:seed -w @adlc/api",
+    "db:clean-tests": "npm run build:packages && node scripts/with-env.mjs tsx e2e/cleanTests.ts",
     "memory:reindex": "npm run build:packages && node scripts/with-env.mjs npm run memory:reindex -w @adlc/api --",
     "context:eval": "npm run build:packages && node scripts/with-env.mjs npm run context:eval -w @adlc/api --",
     "dev:api": "npm run build:packages && node scripts/with-env.mjs npm run dev -w @adlc/api",

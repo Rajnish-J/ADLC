@@ -26,7 +26,7 @@ test('an admin turns an agent off and on, creates an agent and a skill, and cura
   await page.getByRole('combobox', { name: 'State' }).click()
   await page.getByRole('option', { name: 'off', exact: true }).click()
   await expect(page).toHaveURL(/state=off/)
-  await expect(page.getByRole('switch')).toHaveCount(1)
+  await expect(page.getByRole('main').getByRole('switch')).toHaveCount(1)
   await planner.click()
   await expect(page.getByText('Planner is on')).toBeVisible()
   await expect(page.getByText('No agent matches')).toBeVisible()

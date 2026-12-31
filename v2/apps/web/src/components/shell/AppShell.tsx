@@ -1,10 +1,12 @@
 'use client'
 // The frame of every signed-in page: a floating sidebar (a dock on phones) and a floating content card.
 import type { ReactNode } from 'react'
+import type { DataSource } from '../../lib/dataSource.ts'
 import { SidebarProvider, SidebarTrigger } from '../ui/sidebar.tsx'
 import { AccountMenu } from './AccountMenu.tsx'
 import { AppSidebar } from './AppSidebar.tsx'
 import { Breadcrumb, BreadcrumbProvider } from './breadcrumb.tsx'
+import { DataSourceSwitch } from './DataSourceSwitch.tsx'
 import { NotificationBell } from './NotificationBell.tsx'
 import { PhoneDock } from './PhoneDock.tsx'
 
@@ -18,7 +20,14 @@ function GlowBackdrop() {
   )
 }
 
-export function AppShell({ sidebarOpen, children }: { sidebarOpen: boolean; children: ReactNode }) {
+interface AppShellProps {
+  sidebarOpen: boolean
+  /** Temporary: data source switch. */
+  dataSource: DataSource
+  children: ReactNode
+}
+
+export function AppShell({ sidebarOpen, dataSource, children }: AppShellProps) {
   return (
     <SidebarProvider defaultOpen={sidebarOpen} className="relative isolate h-svh overflow-hidden">
       <a
@@ -38,6 +47,7 @@ export function AppShell({ sidebarOpen, children }: { sidebarOpen: boolean; chil
               <Breadcrumb />
             </div>
             <div className="flex shrink-0 items-center gap-1">
+              <DataSourceSwitch initial={dataSource} />
               <NotificationBell />
               <AccountMenu />
             </div>

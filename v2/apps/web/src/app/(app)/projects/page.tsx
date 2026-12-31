@@ -4,8 +4,10 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { Page } from '../../../components/Page.tsx'
 import { Badge } from '../../../components/ui/badge.tsx'
+import { inSource } from '../../../lib/dataSource.ts'
 import { getFromApi } from '../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../server/auth/getMe.ts'
+import { getDataSource } from '../../../server/dataSource.ts'
 import { ProjectCardsSkeleton } from '../ProjectCards.tsx'
 import { CreateProjectDialog } from './CreateProjectDialog.tsx'
 import { ProjectSearch } from './ProjectSearch.tsx'
@@ -19,7 +21,10 @@ const HEADER = {
 }
 
 async function Projects({ mayCreate }: { mayCreate: boolean }) {
-  const { projects } = ProjectListSchema.parse(await getFromApi('/projects', '/projects'))
+  const list = ProjectListSchema.parse(await getFromApi('/projects', '/projects'))
+  // Temporary: data source switch.
+  const source = await getDataSource()
+  const projects = list.projects.filter(({ project }) => inSource(source, project.key))
   const count = `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`
   return (
     <Page

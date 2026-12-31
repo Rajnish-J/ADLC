@@ -3,16 +3,21 @@ import { setUpBoard, setUpCatalog } from '../projects/service.js'
 import { BUILTIN_AGENTS, WORKFLOW_TEMPLATES } from './catalog.js'
 import type { Db } from './client.js'
 import { debugExample } from './debugExample.js'
+import { demoContent, type DemoPeople } from './demoContent.js'
 import {
   agents,
   debugSessions,
   diagnoses,
+  memoryItems,
   organizations,
   projectMembers,
   projects,
   runEvents,
   runs,
   runSteps,
+  stories,
+  storyActivity,
+  storyTasks,
   testResults,
   testRuns,
   users,
@@ -30,22 +35,23 @@ const PROJECT = { key: 'DEMO', name: 'Demo Project', description: 'A sample proj
 type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /**
- * Adds the demo organization, users and project with its board and a failed run, and the catalog that ships with the
- * platform. Running it again changes nothing, except that built-in agents and workflow templates follow their definition
+ * Adds the demo organization, users and project with its board, a little work and a failed run, and the catalog that
+ * ships with the platform. Running it again changes nothing, except that built-in agents and workflow templates follow their definition
  * in catalog.ts.
  */
 export async function seed(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
-    const { projectId, developerId } = await seedDemoProject(tx)
+    const { projectId, people } = await seedDemoProject(tx)
     await seedCatalog(tx)
     await setUpCatalog(tx, projectId)
     await setUpBoard(tx, projectId)
-    await seedFailedRun(tx, projectId, developerId)
+    await seedDemoContent(tx, projectId, people)
+    await seedFailedRun(tx, projectId, people.developer)
   })
 }
 
 /** Rows that already exist are left as they are. */
-async function seedDemoProject(tx: Transaction): Promise<{ projectId: string; developerId: string }> {
+async function seedDemoProject(tx: Transaction): Promise<{ projectId: string; people: DemoPeople }> {
   await tx.insert(organizations).values(ORGANIZATION).onConflictDoNothing()
   const [organization] = await tx.select().from(organizations).where(eq(organizations.slug, ORGANIZATION.slug))
   const orgId = organization!.id
@@ -58,9 +64,7 @@ async function seedDemoProject(tx: Transaction): Promise<{ projectId: string; de
     const [row] = await tx.select().from(users).where(eq(users.email, user.email))
     return row!.id
   }
-  await addUser(ADMIN)
-  const ownerId = await addUser(OWNER)
-  const developerId = await addUser(DEVELOPER)
+  const people = { admin: await addUser(ADMIN), owner: await addUser(OWNER), developer: await addUser(DEVELOPER) }
 
   // Members come with the project. Later runs do not bring back a member somebody removed.
   const [added] = await tx
@@ -70,16 +74,33 @@ async function seedDemoProject(tx: Transaction): Promise<{ projectId: string; de
     .returning()
   if (added) {
     await tx.insert(projectMembers).values([
-      { projectId: added.id, userId: ownerId, role: 'owner' },
-      { projectId: added.id, userId: developerId, role: 'developer' },
+      { projectId: added.id, userId: people.owner, role: 'owner' },
+      { projectId: added.id, userId: people.developer, role: 'developer' },
     ])
-    return { projectId: added.id, developerId }
+    return { projectId: added.id, people }
   }
   const [existing] = await tx
     .select()
     .from(projects)
     .where(and(eq(projects.orgId, orgId), eq(projects.key, PROJECT.key)))
-  return { projectId: existing!.id, developerId }
+  return { projectId: existing!.id, people }
+}
+
+/** Only for a project that never had a story, so that nothing a person deleted comes back. */
+async function seedDemoContent(tx: Transaction, projectId: string, people: DemoPeople): Promise<void> {
+  const content = demoContent(projectId, people)
+  // Taking the numbers first also makes sure that only one seed adds the stories.
+  const [fresh] = await tx
+    .update(projects)
+    .set({ nextStoryNumber: content.stories.length + 1 })
+    .where(and(eq(projects.id, projectId), eq(projects.nextStoryNumber, 1)))
+    .returning()
+  if (!fresh) return
+  await tx.insert(stories).values(content.stories)
+  await tx.insert(storyTasks).values(content.tasks)
+  await tx.insert(storyActivity).values(content.activity)
+  await tx.insert(memoryItems).values(content.memories)
+  await tx.insert(runs).values(content.runs)
 }
 
 /** A failed run with a debug session and its diagnosis. Later runs of the seed leave it as it is. */

@@ -267,11 +267,11 @@ it('story rows are valid story, task, link, activity and run values, both nearly
     const [empty, full] = await db
       .insert(stories)
       .values([
-        { projectId, number: 1, title: 'Nearly empty' },
+        { projectId, number: 101, title: 'Nearly empty' },
         {
           ...people,
           projectId,
-          number: 2,
+          number: 102,
           title: 'Filled in',
           status: 'in_progress',
           priority: 'critical',
@@ -288,8 +288,8 @@ it('story rows are valid story, task, link, activity and run values, both nearly
       StorySchema.parse(
         asJson({ ...row, key: storyKey(project!.key, row!.number), assignee: person, createdBy: person }),
       )
-    expect(storyDto(empty, null)).toMatchObject({ key: 'DEMO-1', status: 'draft', priority: 'medium', dueDate: null })
-    expect(storyDto(full, user!)).toMatchObject({ key: 'DEMO-2', dueDate: '2026-12-31', assignee: { id: user!.id } })
+    expect(storyDto(empty, null)).toMatchObject({ key: 'DEMO-101', status: 'draft', priority: 'medium', dueDate: null })
+    expect(storyDto(full, user!)).toMatchObject({ key: 'DEMO-102', dueDate: '2026-12-31', assignee: { id: user!.id } })
 
     const storyId = full!.id
     const tasks = await db

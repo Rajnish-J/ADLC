@@ -2,8 +2,10 @@ import { MyTaskListSchema, StoryListSchema } from '@adlc/contracts'
 import type { Metadata } from 'next'
 import { LiveRefresh } from '../../../components/LiveRefresh.tsx'
 import { Page } from '../../../components/Page.tsx'
+import { inSource, projectKeyOf } from '../../../lib/dataSource.ts'
 import { getFromApi } from '../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../server/auth/getMe.ts'
+import { getDataSource } from '../../../server/dataSource.ts'
 import { WorkFilters } from './WorkFilters.tsx'
 import { filterOf, projectsOf } from './workItems.ts'
 import { StoryGroups, TaskRows } from './WorkLists.tsx'
@@ -20,8 +22,10 @@ export default async function WorkItemsPage({ searchParams }: WorkItemsPageProps
     getFromApi('/me/stories', '/work-items'),
     getFromApi('/me/tasks', '/work-items'),
   ])
-  const { stories } = StoryListSchema.parse(storyList)
-  const { tasks } = MyTaskListSchema.parse(taskList)
+  // Temporary: data source switch.
+  const source = await getDataSource()
+  const stories = StoryListSchema.parse(storyList).stories.filter(({ key }) => inSource(source, projectKeyOf(key)))
+  const tasks = MyTaskListSchema.parse(taskList).tasks.filter(({ projectKey }) => inSource(source, projectKey))
   const projects = projectsOf(stories, tasks)
   const filter = filterOf(await searchParams, projects)
   return (
