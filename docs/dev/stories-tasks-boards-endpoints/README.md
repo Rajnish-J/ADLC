@@ -2,7 +2,7 @@
 
 - **Spec:** [#68 API gateway](https://github.com/Rajnish-J/ADLC/issues/68)
 - **Sub-issue:** [#21 Stories, tasks and boards endpoints](https://github.com/Rajnish-J/ADLC/issues/21)
-- **Branch:** [`feat/stories-tasks-boards-endpoints`](https://github.com/Rajnish-J/ADLC/tree/feat/stories-tasks-boards-endpoints)
+- **Branch:** [`feat/stories-tasks-boards-endpoints`](https://github.com/Rajnish-J/ADLC/tree/45ef004715b2c90765f4b3f0e6a00e408479f326)
 
 ## Overview
 

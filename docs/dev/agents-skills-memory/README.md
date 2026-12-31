@@ -8,7 +8,7 @@ gained one route, to accept or reject memory that was proposed.
 
 - Spec: [#70](https://github.com/Rajnish-J/ADLC/issues/70), Web application
 - Sub-issue: [#37](https://github.com/Rajnish-J/ADLC/issues/37)
-- Branch: [`feat/agents-skills-memory`](https://github.com/Rajnish-J/ADLC/tree/feat/agents-skills-memory)
+- Branch: [`feat/agents-skills-memory`](https://github.com/Rajnish-J/ADLC/tree/00ffe89e461ba9fb7cfcd9a719f1ebdf0c98c696)
 
 ## What was built
 

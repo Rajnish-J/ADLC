@@ -8,7 +8,7 @@ catalog.
 
 - Sub-issue: [#43 Agent and skill discovery plus catalog sync](https://github.com/Rajnish-J/ADLC/issues/43)
 - Parent spec: [#72 VS Code extension](https://github.com/Rajnish-J/ADLC/issues/72). This work covers **only #43**.
-- Branch: [`feat/extension-discovery-catalog-sync`](https://github.com/Rajnish-J/ADLC/tree/feat/extension-discovery-catalog-sync)
+- Branch: [`feat/extension-discovery-catalog-sync`](https://github.com/Rajnish-J/ADLC/tree/f9c2c9b1ec0504965e63be8fe379e3b1f2313e15)
 - Builds on [the sign-in of the extension](../extension-pat-sign-in/README.md) and
   [the catalog import from GitHub](../repo-editing-commit-import/README.md).
 

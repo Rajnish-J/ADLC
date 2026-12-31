@@ -8,7 +8,7 @@ the missing actions and adds an endpoint to read the log of a project.
 
 - Sub-issue: [#16 Audit log](https://github.com/Rajnish-J/ADLC/issues/16)
 - Parent spec: [#66 Authentication and identity](https://github.com/Rajnish-J/ADLC/issues/66)
-- Branch: [`feat/audit-log`](https://github.com/Rajnish-J/ADLC/tree/feat/audit-log)
+- Branch: [`feat/audit-log`](https://github.com/Rajnish-J/ADLC/tree/9cbde5eb176739fca6c0a0230a05b110158421df)
 
 ## What was built
 

@@ -2,7 +2,7 @@
 
 - **Spec:** [#68 API gateway](https://github.com/Rajnish-J/ADLC/issues/68)
 - **Sub-issue:** [#20 Projects and members endpoints](https://github.com/Rajnish-J/ADLC/issues/20)
-- **Branch:** [`feat/projects-members-endpoints`](https://github.com/Rajnish-J/ADLC/tree/feat/projects-members-endpoints)
+- **Branch:** [`feat/projects-members-endpoints`](https://github.com/Rajnish-J/ADLC/tree/21a3580e24d92e947177b069f0f8b86a9befd04d)
 
 ## Overview
 

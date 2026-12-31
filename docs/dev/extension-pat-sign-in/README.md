@@ -8,7 +8,7 @@ governed runs (#44) build on this connection.
 
 - Sub-issue: [#42 Extension skeleton and platform PAT sign-in](https://github.com/Rajnish-J/ADLC/issues/42)
 - Parent spec: [#72 VS Code extension](https://github.com/Rajnish-J/ADLC/issues/72). This work covers **only #42**.
-- Branch: [`feat/extension-pat-sign-in`](https://github.com/Rajnish-J/ADLC/tree/feat/extension-pat-sign-in)
+- Branch: [`feat/extension-pat-sign-in`](https://github.com/Rajnish-J/ADLC/tree/7fbea6714e45420aedb7ce869621f92872f0f49e)
 
 ## What was built
 

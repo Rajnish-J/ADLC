@@ -12,7 +12,7 @@ Sessions are [#12](https://github.com/Rajnish-J/ADLC/issues/12).
 - Sub-issue: [#10 Google OAuth sign-in](https://github.com/Rajnish-J/ADLC/issues/10)
 - Parent spec: [#66 Authentication and identity](https://github.com/Rajnish-J/ADLC/issues/66). This work covers
   **only #10**.
-- Branch: [`feat/google-oauth-sign-in`](https://github.com/Rajnish-J/ADLC/tree/feat/google-oauth-sign-in)
+- Branch: [`feat/google-oauth-sign-in`](https://github.com/Rajnish-J/ADLC/tree/c85cefef405c8b622e4a74b399688d9ab53bab61)
 
 ## What was built
 

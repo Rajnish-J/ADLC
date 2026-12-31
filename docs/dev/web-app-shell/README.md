@@ -8,7 +8,7 @@ designed sign-in page, design tokens, themes and shared page states. It blocks t
 
 - Spec: [#70](https://github.com/Rajnish-J/ADLC/issues/70), Web application
 - Sub-issue: [#33](https://github.com/Rajnish-J/ADLC/issues/33), a prototype ticket, approved by the author
-- Branch: [`feat/web-app-shell`](https://github.com/Rajnish-J/ADLC/tree/feat/web-app-shell)
+- Branch: [`feat/web-app-shell`](https://github.com/Rajnish-J/ADLC/tree/f9687f7668427ba337ba9b6280b7aef4ddb59128)
 - UI standard: [design-system.md](../../design-system.md). Follow it when building later screens.
 
 ## What was built

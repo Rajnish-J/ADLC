@@ -9,7 +9,7 @@ creates, lists and revokes tokens in the web app, and can sign out everywhere. T
 - Sub-issue: [#14 Personal access tokens for the extension](https://github.com/Rajnish-J/ADLC/issues/14)
 - Parent spec: [#66 Authentication and identity](https://github.com/Rajnish-J/ADLC/issues/66). This work covers
   **only #14**.
-- Branch: [`feat/personal-access-tokens`](https://github.com/Rajnish-J/ADLC/tree/feat/personal-access-tokens)
+- Branch: [`feat/personal-access-tokens`](https://github.com/Rajnish-J/ADLC/tree/91f684d8f23898ad80a2b4ac8b7d9ff87f70e4c3)
 
 ## What was built
 

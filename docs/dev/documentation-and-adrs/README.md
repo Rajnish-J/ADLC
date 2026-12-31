@@ -10,7 +10,7 @@ contracts contain. This work adds that documentation and keeps the parts that ca
   only its docs task.
 - Sub-issue: [#47 Documentation and ADRs](https://github.com/Rajnish-J/ADLC/issues/47). It started early: #47 waits
   only on #2, which is done, while the rest of #73 is still blocked.
-- Branch: [`feat/documentation-and-adrs`](https://github.com/Rajnish-J/ADLC/tree/feat/documentation-and-adrs), cut
+- Branch: [`feat/documentation-and-adrs`](https://github.com/Rajnish-J/ADLC/tree/3e49f1b64725c301cebb302c23132fa8ee13716b), cut
   from `develop` in its own worktree (`ADLC-worktrees/feat-documentation-and-adrs`) so it could run beside #8, #9 and
   #27.
 

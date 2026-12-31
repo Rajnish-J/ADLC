@@ -2,7 +2,7 @@
 
 - **Spec:** [#68 API gateway](https://github.com/Rajnish-J/ADLC/issues/68)
 - **Sub-issue:** [#24 Runs, approvals and SSE](https://github.com/Rajnish-J/ADLC/issues/24)
-- **Branch:** [`feat/runs-approvals-sse`](https://github.com/Rajnish-J/ADLC/tree/feat/runs-approvals-sse)
+- **Branch:** [`feat/runs-approvals-sse`](https://github.com/Rajnish-J/ADLC/tree/0ddaa5dfc26148e353551bb51999dfefba545ebd)
 
 ## Overview
 

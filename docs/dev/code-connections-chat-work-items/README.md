@@ -8,7 +8,7 @@ their own work in the browser. This is the last sub-issue of the web application
 
 - Spec: [#70](https://github.com/Rajnish-J/ADLC/issues/70), Web application
 - Sub-issue: [#39](https://github.com/Rajnish-J/ADLC/issues/39)
-- Branch: [`feat/code-connections-chat-work-items`](https://github.com/Rajnish-J/ADLC/tree/feat/code-connections-chat-work-items)
+- Branch: [`feat/code-connections-chat-work-items`](https://github.com/Rajnish-J/ADLC/tree/c03665d63723ae8a5e06c0aeee8c41bce38eabdc)
 
 ## What was built
 

@@ -9,7 +9,7 @@ GitHub owner, and copying a repository's branches and files into the database.
 
 - Sub-issue: [#40 GitHub provider core](https://github.com/Rajnish-J/ADLC/issues/40)
 - Parent spec: [#71 GitHub repository integration](https://github.com/Rajnish-J/ADLC/issues/71). #26 and #41 are open.
-- Branch: [`feat/github-provider-core`](https://github.com/Rajnish-J/ADLC/tree/feat/github-provider-core), from
+- Branch: [`feat/github-provider-core`](https://github.com/Rajnish-J/ADLC/tree/d6b314f410f30ea740e703e1cb011295f03de2d7), from
   `develop`
 - Design: [ADR 0009](../../adr/0009-github-integration.md) and the
   [research note](../../research/github-auth-and-token-strategy.md)

@@ -2,7 +2,7 @@
 
 - **Spec:** [#68 API gateway](https://github.com/Rajnish-J/ADLC/issues/68)
 - **Sub-issue:** [#23 Catalog endpoints](https://github.com/Rajnish-J/ADLC/issues/23)
-- **Branch:** [`feat/catalog-endpoints`](https://github.com/Rajnish-J/ADLC/tree/feat/catalog-endpoints), [PR #105](https://github.com/Rajnish-J/ADLC/pull/105)
+- **Branch:** [`feat/catalog-endpoints`](https://github.com/Rajnish-J/ADLC/tree/736bf9e29c39ffd20a3d82af44a703c5777304f3), [PR #105](https://github.com/Rajnish-J/ADLC/pull/105)
 
 ## Overview
 

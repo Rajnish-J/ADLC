@@ -9,7 +9,7 @@ the API layer. The chat screen is [#39](https://github.com/Rajnish-J/ADLC/issues
 - Spec: [#67 AI assistants and model provider](https://github.com/Rajnish-J/ADLC/issues/67). This was its last open
   sub-issue.
 - Sub-issue: [#17 Specialist assistant framework](https://github.com/Rajnish-J/ADLC/issues/17).
-- Branch: [`feat/specialist-assistant-framework`](https://github.com/Rajnish-J/ADLC/tree/feat/specialist-assistant-framework),
+- Branch: [`feat/specialist-assistant-framework`](https://github.com/Rajnish-J/ADLC/tree/0603c4c7f592b1ad084cc8dd2680dc42766abcfc),
   from `develop`.
 - Builds on the [AI model client](../ai-model-client/README.md) (#52) and
   [chat persistence](../chat-persistence-memory-search/README.md) (#18).

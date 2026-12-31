@@ -8,7 +8,7 @@ email from GitHub, and asks the API which user that is. The API applies the rule
 
 - Spec: [#66 Authentication and identity](https://github.com/Rajnish-J/ADLC/issues/66)
 - Sub-issue: [#11 GitHub OAuth sign-in](https://github.com/Rajnish-J/ADLC/issues/11)
-- Branch: [`feat/github-oauth-sign-in`](https://github.com/Rajnish-J/ADLC/tree/feat/github-oauth-sign-in)
+- Branch: [`feat/github-oauth-sign-in`](https://github.com/Rajnish-J/ADLC/tree/dfa3c6d5796aa841270237f3423dfca3bfb32de0)
 - Earlier work this builds on: [Google OAuth sign-in](../google-oauth-sign-in/README.md)
 
 **A successful sign-in does not keep the browser signed in yet.** Sessions come with
