@@ -2,7 +2,7 @@
 issue: 11
 title: "[Auth] GitHub OAuth sign-in"
 url: https://github.com/Rajnish-J/ADLC/issues/11
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: [Rajnish-J]
 parent: "#66 [Spec] Authentication and identity"

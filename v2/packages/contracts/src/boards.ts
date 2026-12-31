@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { StoryStatusSchema } from './stories.js'
+import { StorySchema, StoryStatusSchema } from './stories.js'
+import { StoryExternalLinkSchema } from './tasks.js'
 
 export const BoardColumnSchema = z.strictObject({
   /** The column shows the stories with this status. */
@@ -35,3 +36,22 @@ export const BoardSchema = z.object({
   updatedAt: z.iso.datetime(),
 })
 export type Board = z.infer<typeof BoardSchema>
+
+/** The answer of GET /projects/:key/board: the default board and what is on it. */
+export const BoardDetailsSchema = z.object({
+  board: BoardSchema,
+  /** Every story of the project, by rank then number. A story whose status has no column is not shown. */
+  stories: z.array(StorySchema),
+  /** The issues linked to those stories. */
+  links: z.array(StoryExternalLinkSchema),
+})
+export type BoardDetails = z.infer<typeof BoardDetailsSchema>
+
+/** The body of PATCH /projects/:key/board. Fields that are left out do not change. */
+export const UpdateBoardInputSchema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(50).optional(),
+    columns: BoardColumnsSchema.optional(),
+  })
+  .refine((input) => input.name !== undefined || input.columns !== undefined, { message: 'Change something.' })
+export type UpdateBoardInput = z.infer<typeof UpdateBoardInputSchema>

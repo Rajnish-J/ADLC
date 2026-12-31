@@ -1,13 +1,86 @@
-// Entry point VS Code loads. Commands, views and sign-in are added by the extension skeleton task (#42).
+// Entry point VS Code loads: the connection to the platform and everything that uses it.
 import { PLATFORM_NAME } from '@adlc/core'
+import * as vscode from 'vscode'
+import { registerChat } from './chat/participant.js'
+import { registerCommands } from './commands.js'
+import { registerDiscovery } from './discovery/index.js'
+import { PlatformClient } from './platform/client.js'
+import { Connection, type ConnectionState } from './platform/connection.js'
+import { CREDENTIALS_KEY, CredentialStore } from './platform/credentials.js'
+import { LiveEvents } from './platform/liveEvents.js'
+import { registerRuns, type Runs } from './runs/index.js'
+import { showState } from './statusBar.js'
+import { registerStories } from './views/stories.js'
 
 /** What other extensions receive from `getExtension(...).activate()`. */
 export interface ExtensionApi {
   platform: string
 }
 
-export function activate(): ExtensionApi {
+/** Set while the extension is active. */
+let runs: Runs | undefined
+
+export function activate(context: vscode.ExtensionContext): ExtensionApi {
+  const item = vscode.window.createStatusBarItem('adlc.connection', vscode.StatusBarAlignment.Left)
+  item.name = `${PLATFORM_NAME} connection`
+  const followers: { update(state: ConnectionState): void }[] = []
+  const connection = new Connection(
+    new CredentialStore(context.secrets),
+    ({ url, token }) => new PlatformClient(url, token),
+    (state) => {
+      showState(item, state)
+      for (const follower of followers) follower.update(state)
+    },
+  )
+  showState(item, connection.state)
+
+  // Resolves later than everything below runs, so nobody misses the first state.
+  const ready = connection.reload()
+  const access = { connection, ready }
+  const stories = registerStories(access)
+  const started = registerRuns({
+    ...access,
+    memento: context.workspaceState,
+    globalState: context.globalState,
+    storage: context.globalStorageUri.fsPath,
+  })
+  runs = started
+  const live = new LiveEvents(connection, (event) => {
+    stories.tree.onEvent(event)
+    started.manager.onEvent(event)
+    started.benchmarks.onEvent(event)
+  })
+  followers.push(live, stories.tree, started.manager, started.benchmarks, started.environment.reporter)
+  context.subscriptions.push(
+    item,
+    connection,
+    live,
+    ...stories.disposables,
+    ...started.disposables,
+    registerChat({ ...access, startRun: started.startRun, memento: context.workspaceState }),
+    ...registerCommands({ connection, ready, memento: context.globalState }),
+    ...registerDiscovery({ connection, ready, memento: context.workspaceState }),
+    // Every window hears about a change, the one that made it too.
+    context.secrets.onDidChange(({ key }) => {
+      if (key === CREDENTIALS_KEY) void connection.reload()
+    }),
+    vscode.window.onDidChangeWindowState(({ focused }) => {
+      if (focused) void connection.recheck()
+    }),
+  )
   return { platform: PLATFORM_NAME }
 }
 
-export function deactivate(): void {}
+/**
+ * VS Code waits for this a few seconds: tests and services are stopped, the settings of the harnesses are put back, and
+ * the window signs off.
+ */
+export async function deactivate(): Promise<void> {
+  await Promise.all([
+    runs?.tests.dispose(),
+    runs?.environment.desk.dispose(),
+    runs?.benchmarks.dispose(),
+    runs?.manager.dispose(),
+  ])
+  runs = undefined
+}

@@ -44,3 +44,10 @@ def test_error_does_not_leak_values() -> None:
     with pytest.raises(EnvError) as caught:
         load_config({"DATABASE_URL": "mysql://u:hunter2@db/db"})
     assert "hunter2" not in str(caught.value)
+
+
+def test_reads_the_gate_policy_file() -> None:
+    env = {"DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db", "ORCHESTRATOR_TOKEN": "t"}
+    assert load_config(env).gate_policy_file is None
+    assert load_config({**env, "GATE_POLICY_FILE": "  "}).gate_policy_file is None
+    assert load_config({**env, "GATE_POLICY_FILE": "/srv/gates.json"}).gate_policy_file == "/srv/gates.json"

@@ -21,6 +21,19 @@ export const RUN_EVENT_TYPES = [
   'turn.stopped',
   'nudge',
   'usage',
+  'command.finished',
+  'test.finished',
+  'log.captured',
+  'browser.console',
+  'browser.request',
+  'capture.paused',
+  'capture.resumed',
+  'evidence.deleted',
+  'context.given',
+  'context.missing',
+  'files.saved',
+  'step.taken_over',
+  'environment.checked',
 ] as const
 export const RunEventTypeSchema = z.enum(RUN_EVENT_TYPES)
 export type RunEventType = z.infer<typeof RunEventTypeSchema>

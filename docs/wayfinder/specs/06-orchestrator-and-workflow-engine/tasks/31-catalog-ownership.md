@@ -2,7 +2,7 @@
 issue: 31
 title: "[Orchestrator] Catalog ownership"
 url: https://github.com/Rajnish-J/ADLC/issues/31
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#69 [Spec] Orchestrator and workflow engine"
@@ -22,11 +22,11 @@ As a platform engineer, I want the orchestrator to own the catalog so that workf
 
 ## Acceptance criteria
 
-- [ ] Workflows, agents and skills CRUD live in the orchestrator.
-- [ ] RBAC is re-checked with a generated `rbac.json` that matches `packages/contracts`.
-- [ ] A drift test fails when the generated matrix differs.
-- [ ] The gateway facades keep their existing signatures.
-- [ ] Tests cover CRUD, permissions and drift.
+- [x] Workflows, agents and skills CRUD live in the orchestrator.
+- [x] RBAC is re-checked with a generated `rbac.json` that matches `packages/contracts`.
+- [x] A drift test fails when the generated matrix differs.
+- [x] The gateway facades keep their existing signatures.
+- [x] Tests cover CRUD, permissions and drift.
 
 ## Notes
 

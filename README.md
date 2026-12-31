@@ -6,18 +6,25 @@ clients: a web app and a VS Code extension.
 
 ## Status
 
-**v2 is being rebuilt from scratch under `v2/`.** v1 is no longer in the working tree. It is kept at the git tag
-`legacy-v1` for reference only (`git show legacy-v1:<path>`).
+**v2 is a rebuild from scratch under `v2/`, and it replaces v1.** v1 is no longer in the working tree. It is
+kept at the git tag `legacy-v1` for reference only (`git show legacy-v1:<path>`).
 
 What works today:
 
-- the npm workspace, the toolchain and CI;
-- a local Postgres 16 with pgvector, the database schema, migrations and a demo seed;
-- the shared `contracts` package (zod schemas) and its [generated API reference](docs/api/contracts.md);
-- an API and an orchestrator that answer a health check, a web app with one page, and an extension that builds.
+- **Planning:** projects, members and roles, stories, tasks and boards, with live updates and an audit log.
+- **Governed runs:** workflows of agent steps, approvals and quality gates. Runs survive restarts while they wait.
+- **Agents, skills and memory** for each project, written on the platform or read from a repository.
+- **Context:** each agent step starts with the few pieces of code, tests and decisions that matter for its task.
+- **Debugging:** when a test fails in a run, the most likely cause and its evidence, for people and for the coding agent.
+- **Recordings:** play a run back step by step, compare two, and try again from any step.
+- **Quality:** scorecards from your own runs, fair benchmarks, and rules that no run gets past.
+- **Code:** browse, edit and commit to a linked GitHub repository.
+- **Chat** with assistants that look things up and prepare changes, with any OpenAI-compatible model.
+- **VS Code extension:** hands the steps of a run to your coding agent, and shows your stories.
+- **Sign-in** with Google or GitHub, and personal access tokens for the extension.
 
-Sign-in, the API routes, AI chat, the workflow engine, repository integration and the full web app are planned. Each
-one has its own spec in [`docs/wayfinder/`](docs/wayfinder/README.md).
+The [release notes](docs/RELEASE_NOTES.md) say what changed since v0.1.0, and since v1. There is no production deployment yet: see
+[DEPLOYMENT](docs/DEPLOYMENT.md#open-before-production) for what that still needs.
 
 The stack: npm workspaces, a Fastify + Postgres + Drizzle API, a Next.js web app, a Python 3.12 FastAPI + LangGraph
 orchestrator, a TypeScript VS Code extension, and shared `core` and `contracts` packages. The product is
@@ -26,13 +33,13 @@ be pluggable.
 
 ## Quick start
 
-You need Node 24, Docker and [uv](https://docs.astral.sh/uv/). [INSTALL](docs/INSTALL.md) has the details.
+You need Node 24, [uv](https://docs.astral.sh/uv/) and the URL of a hosted Postgres with pgvector. [INSTALL](docs/INSTALL.md) has the details.
 
 ```bash
 cd v2
 npm install
-cp .env.example .env
-npm run db:up && npm run db:migrate && npm run db:seed
+cp .env.example .env   # then set DATABASE_URL in .env
+npm run db:migrate && npm run db:seed
 npm run dev:api        # then open http://127.0.0.1:4000/health
 ```
 
@@ -41,10 +48,15 @@ npm run dev:api        # then open http://127.0.0.1:4000/health
 | Document | What it covers |
 | --- | --- |
 | [INSTALL](docs/INSTALL.md) | Prerequisites, first setup, environment variables, troubleshooting |
-| [USAGE](docs/USAGE.md) | Running the services, the demo data, schema changes, tests and checks |
+| [USAGE](docs/USAGE.md) | Running the services, guides for runs, debugging, recordings and quality, the demo data, schema changes, tests and checks |
 | [DEPLOYMENT](docs/DEPLOYMENT.md) | Building, configuring and running v2 outside a laptop, CI and branch protection |
+| [Smoke test](docs/SMOKE_TEST.md) | The path that proves v2 works as a whole, automated and by hand |
+| [VS Code extension](v2/apps/extension/README.md) | Runs, stories, chat and catalog sync in the editor |
+| [Threat model](docs/THREAT_MODEL.md) | What v2 protects, from whom, and what is left to risk |
+| [Security review](docs/SECURITY_REVIEW.md) | What was checked before launch, what was fixed and what is open |
 | [Architecture decisions](docs/adr/README.md) | Why v2 is built the way it is |
 | [API reference](docs/api/contracts.md) | The shared contracts, generated from `v2/packages/contracts` |
+| [Release notes](docs/RELEASE_NOTES.md) | What each release brings, and what to know when you come from v1 |
 | [Removed in v2](docs/removed-in-v2.md) | What v1 code tied to one cloud vendor was removed, and why |
 | [Development log](docs/DEVELOPMENT.md) | One row per shipped piece of v2 work |
 | [Wayfinder](docs/wayfinder/README.md) | The v2 plan: map, specs, tasks and what is ready next |
@@ -66,9 +78,10 @@ A change that touches a boundary (auth, RBAC, repository tokens, the orchestrato
 | `v2/apps/` | `api` (gateway), `web` (Next.js) and `extension` (VS Code). |
 | `v2/packages/` | `core` and `contracts`, shared by every app. |
 | `v2/services/orchestrator/` | The Python orchestrator. |
-| `v2/scripts/` | The env loader and the API reference generator. |
+| `v2/scripts/` | The env loader, the sign-in key generator, the generators of the API reference and the permission file, and the check for vendor names. |
+| `v2/e2e/` | The browser tests, the smoke path among them. |
 | [`.github/workflows/`](.github/workflows/ci.yml) | GitHub Actions CI. |
 | [`docs/`](docs/) | Install, usage and deployment guides, ADRs, the API reference and the development log. |
 | [`docs/wayfinder/`](docs/wayfinder/README.md) | Local copy of the v2 plan from GitHub Issues, plus its sync script. |
 | [`docs/legacy-v1/`](docs/legacy-v1/) | v1 plans, guides and ADRs (reference only). |
-| [`.claude/`](.claude/) | Claude Code agents and skills, including [`/wayfinder`](.claude/skills/wayfinder/SKILL.md) (pinned in `skills-lock.json`), [`/implement`](.claude/skills/implement/SKILL.md) and [`/ship-check`](.claude/skills/ship-check/SKILL.md). v1 helper scripts still there are listed in the [removal note](docs/removed-in-v2.md). |
+| [`.claude/`](.claude/) | Claude Code agents and skills, including [`/wayfinder`](.claude/skills/wayfinder/SKILL.md) (pinned in `skills-lock.json`), [`/implement`](.claude/skills/implement/SKILL.md) and [`/ship-check`](.claude/skills/ship-check/SKILL.md). |

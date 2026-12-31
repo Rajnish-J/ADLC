@@ -2,7 +2,7 @@
 issue: 37
 title: "[Web] Agents, skills and memory"
 url: https://github.com/Rajnish-J/ADLC/issues/37
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#70 [Spec] Web application"
@@ -23,12 +23,14 @@ As a team member, I want agents, skills and memory pages so that I can inspect a
 
 ## Acceptance criteria
 
-- [ ] Catalog lists with source badges and filters.
-- [ ] Agent and skill detail with edit.
-- [ ] Enable or disable an agent for the project.
-- [ ] Memory list, create, search and status controls.
-- [ ] E2E covers enabling an agent and creating a memory item.
+- [x] Catalog lists with source badges and filters.
+- [x] Agent and skill detail with edit.
+- [x] Enable or disable an agent for the project.
+- [x] Memory list, create, search and status controls.
+- [x] E2E covers enabling an agent and creating a memory item.
 
 ## Notes
+
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
 
 Reference: legacy `agents/`, `skills/`, `memory/`.

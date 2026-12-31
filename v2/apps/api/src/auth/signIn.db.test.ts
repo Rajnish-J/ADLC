@@ -6,7 +6,15 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { buildApp } from '../app.js'
 import { openDb } from '../db/client.js'
 import { runMigrations } from '../db/migrate.js'
-import { auditLog, invitations, oauthIdentities, organizationEmailDomains, organizations, users } from '../db/schema.js'
+import {
+  auditLog,
+  invitations,
+  notifications,
+  oauthIdentities,
+  organizationEmailDomains,
+  organizations,
+  users,
+} from '../db/schema.js'
 import { createTestDatabase } from '../db/testDatabase.js'
 import { signIn } from './signIn.js'
 
@@ -141,6 +149,10 @@ it.each([
   expect(await auditOf(user.id)).toMatchObject([
     { action: 'identity.linked', after: { provider: 'google', automatic: true } },
   ])
+  // The person is told, in the app (#135).
+  expect(await db.select().from(notifications).where(eq(notifications.userId, user.id))).toMatchObject([
+    { kind: 'identity.linked', data: { provider: 'google' }, readAt: null },
+  ])
 })
 
 it('does not link when Google does not run the mailbox', async () => {
@@ -212,7 +224,10 @@ it('answers over HTTP, and logs a failure without the email', async () => {
     })
 
   const created = await post(db, google())
-  expect([created.statusCode, created.json()]).toEqual([200, { userId: expect.any(String), outcome: 'created' }])
+  expect([created.statusCode, created.json()]).toEqual([
+    200,
+    { userId: expect.any(String), outcome: 'created', sessionId: expect.any(String) },
+  ])
   const denied = await post(db, google({ email: 'eve@evil.test' }))
   expect([denied.statusCode, denied.json().error]).toEqual([403, 'signup_not_allowed'])
 

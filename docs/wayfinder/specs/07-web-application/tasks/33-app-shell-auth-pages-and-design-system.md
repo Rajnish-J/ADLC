@@ -2,7 +2,7 @@
 issue: 33
 title: "[Web] App shell, auth pages and design system"
 url: https://github.com/Rajnish-J/ADLC/issues/33
-state: open
+state: closed
 labels: [wayfinder:prototype]
 assignees: []
 parent: "#70 [Spec] Web application"
@@ -29,12 +29,12 @@ As a user, I want a fast, accessible app shell with Google and GitHub sign-in so
 
 ## Acceptance criteria
 
-- [ ] Next.js App Router with sidebar, top bar and responsive layout.
-- [ ] Login page with Google and GitHub buttons, typed error states and a dev picker in dev mode.
-- [ ] Protected routes and a session provider.
-- [ ] Design tokens for color, spacing, typography and dark mode.
-- [ ] A clickable prototype is approved before feature pages are built.
-- [ ] Lighthouse accessibility >= 90 on the shell.
+- [x] Next.js App Router with sidebar, top bar and responsive layout.
+- [x] Login page with Google and GitHub buttons, typed error states and a dev picker in dev mode.
+- [x] Protected routes and a session provider.
+- [x] Design tokens for color, spacing, typography and dark mode.
+- [x] A clickable prototype is approved before feature pages are built.
+- [x] Lighthouse accessibility >= 90 on the shell.
 
 ## Notes
 

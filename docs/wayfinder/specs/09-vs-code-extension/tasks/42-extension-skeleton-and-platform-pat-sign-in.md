@@ -2,7 +2,7 @@
 issue: 42
 title: "[Extension] Extension skeleton and platform PAT sign-in"
 url: https://github.com/Rajnish-J/ADLC/issues/42
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#72 [Spec] VS Code extension"
@@ -24,12 +24,14 @@ As a developer, I want to sign in to the platform from VS Code with a PAT so tha
 
 ## Acceptance criteria
 
-- [ ] TypeScript extension with esbuild and VSIX packaging.
-- [ ] Sign in with platform URL + PAT; show connection state in the status bar.
-- [ ] Commands: sign in, sign out, open web.
-- [ ] All Microsoft/Entra/Foundry auth code is deleted, not disabled.
-- [ ] Tests cover token storage and connection state.
+- [x] TypeScript extension with esbuild and VSIX packaging.
+- [x] Sign in with platform URL + PAT; show connection state in the status bar.
+- [x] Commands: sign in, sign out, open web.
+- [x] All Microsoft/Entra/Foundry auth code is deleted, not disabled.
+- [x] Tests cover token storage and connection state.
 
 ## Notes
+
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
 
 Reference: legacy `apps/extension/src/auth`, `src/platform`; remove `src/foundry` and Azure auth.

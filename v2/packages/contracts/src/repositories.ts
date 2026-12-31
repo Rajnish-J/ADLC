@@ -43,6 +43,9 @@ export type RepoFileStatus = z.infer<typeof RepoFileStatusSchema>
 /** A text file larger than this is listed but not stored. */
 export const REPO_MAX_FILE_BYTES = 1024 * 1024
 
+/** A branch with more files than this, after .gitignore, is not mirrored. */
+export const REPO_MAX_FILES = 50_000
+
 /** A git object id: SHA-1 (40 characters) or SHA-256 (64). */
 export const GitShaSchema = z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/, 'Not a git object id.')
 
@@ -177,6 +180,14 @@ export const GitHubAuthorizationSchema = z.object({
 })
 export type GitHubAuthorization = z.infer<typeof GitHubAuthorizationSchema>
 
+/** The body of POST /me/github-authorization: what GitHub sent the web app after the user agreed. */
+export const AuthorizeGitHubInputSchema = z.strictObject({
+  code: z.string().min(1).max(500),
+  /** The PKCE verifier of the flow the code belongs to. */
+  codeVerifier: z.string().min(43).max(128),
+})
+export type AuthorizeGitHubInput = z.infer<typeof AuthorizeGitHubInputSchema>
+
 // Repositories
 
 export const ProjectRepositorySchema = z.object({
@@ -294,6 +305,47 @@ export const SaveDraftInputSchema = z.strictObject({
 })
 export type SaveDraftInput = z.infer<typeof SaveDraftInputSchema>
 
+// Commits and branches
+
+export const MAX_COMMIT_PATHS = 50
+
+/** The body of POST /projects/:key/repository/commits: the caller's drafts of these files, as one commit. */
+export const CommitInputSchema = z.strictObject({
+  branch: BranchNameSchema,
+  message: z.string().trim().min(1).max(2_000),
+  paths: z
+    .array(RepoPathSchema)
+    .min(1)
+    .max(MAX_COMMIT_PATHS)
+    .refine((paths) => new Set(paths).size === paths.length, 'Name each file once.'),
+})
+export type CommitInput = z.infer<typeof CommitInputSchema>
+
+export const CommitResultSchema = z.object({
+  sha: GitShaSchema,
+  branch: z.string(),
+  paths: z.array(z.string()),
+  /** The commit on GitHub. */
+  webUrl: z.url(),
+})
+export type CommitResult = z.infer<typeof CommitResultSchema>
+
+/** One file of a `commit_conflict` answer, in its `details`. */
+export const CommitConflictSchema = z.object({
+  path: z.string(),
+  baseBlobSha: GitShaSchema,
+  /** What the branch has now. Null when the file is gone. */
+  currentBlobSha: GitShaSchema.nullable(),
+})
+export type CommitConflict = z.infer<typeof CommitConflictSchema>
+
+/** The body of POST /projects/:key/repository/branches. */
+export const CreateBranchInputSchema = z.strictObject({
+  name: BranchNameSchema,
+  from: BranchNameSchema,
+})
+export type CreateBranchInput = z.infer<typeof CreateBranchInputSchema>
+
 // Syncs
 
 const count = z.int().nonnegative()
@@ -334,3 +386,52 @@ export const RepoSyncSchema = z.object({
   finishedAt: z.iso.datetime().nullable(),
 })
 export type RepoSync = z.infer<typeof RepoSyncSchema>
+
+// The repository endpoints (#26)
+
+/** A linked repository in the list across projects. */
+export const LinkedRepositorySchema = ProjectRepositorySchema.extend({ projectKey: z.string() })
+export type LinkedRepository = z.infer<typeof LinkedRepositorySchema>
+
+/** Which branch a request is about. It travels in the query, because a branch name can hold slashes. */
+export const RepoBranchQuerySchema = z.strictObject({ branch: BranchNameSchema })
+
+/** One folder of a branch. The root when `path` is left out. */
+export const RepoFolderQuerySchema = z.strictObject({
+  branch: BranchNameSchema,
+  path: z.union([z.literal(''), RepoPathSchema]).default(''),
+})
+export type RepoFolderQuery = z.output<typeof RepoFolderQuerySchema>
+
+/** One file of a branch. */
+export const RepoFileQuerySchema = z.strictObject({ branch: BranchNameSchema, path: RepoPathSchema })
+export type RepoFileQuery = z.infer<typeof RepoFileQuerySchema>
+
+/** The drafts of one branch, or of every branch when left out. */
+export const RepoDraftListQuerySchema = z.strictObject({ branch: BranchNameSchema.optional() })
+
+/** A file or folder in the listing of a folder. */
+export const RepoTreeEntrySchema = RepoFileSchema.omit({ branchId: true })
+export type RepoTreeEntry = z.infer<typeof RepoTreeEntrySchema>
+
+/** A file of a branch with its text. */
+export const RepoFileContentSchema = RepoTreeEntrySchema.extend({
+  branch: z.string(),
+  /** Null when the platform does not store the text; `status` says why. */
+  content: z.string().nullable(),
+})
+export type RepoFileContent = z.infer<typeof RepoFileContentSchema>
+
+/** A draft in a list, without its text. */
+export const RepoDraftSummarySchema = RepoFileDraftSchema.omit({ content: true })
+export type RepoDraftSummary = z.infer<typeof RepoDraftSummarySchema>
+
+/** What a person reviews before committing: the texts to compare. The client shows the differences. */
+export const RepoDraftDiffSchema = z.object({
+  draft: RepoFileDraftSchema,
+  /** The text the edit started from. */
+  base: z.string(),
+  /** The text on the branch now, when it conflicts with the draft. Null without a conflict, or when the file is gone. */
+  current: z.string().nullable(),
+})
+export type RepoDraftDiff = z.infer<typeof RepoDraftDiffSchema>

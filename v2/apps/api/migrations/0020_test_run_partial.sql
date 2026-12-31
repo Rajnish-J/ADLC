@@ -1,0 +1,1 @@
+ALTER TABLE "test_runs" ADD COLUMN "is_partial" boolean DEFAULT false NOT NULL;

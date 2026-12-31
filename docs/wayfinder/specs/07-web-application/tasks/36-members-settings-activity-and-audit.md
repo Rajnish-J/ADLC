@@ -2,7 +2,7 @@
 issue: 36
 title: "[Web] Members, settings, activity and audit"
 url: https://github.com/Rajnish-J/ADLC/issues/36
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#70 [Spec] Web application"
@@ -24,12 +24,14 @@ As an owner, I want member, settings, activity and audit pages so that I can adm
 
 ## Acceptance criteria
 
-- [ ] Members table with role changes and removal.
-- [ ] Settings for name, key, archive and allowed harnesses.
-- [ ] Activity feed and audit table with filters.
-- [ ] Controls are permission-gated.
-- [ ] E2E covers inviting a member and changing a role.
+- [x] Members table with role changes and removal.
+- [x] Settings for name, key, archive and allowed harnesses.
+- [x] Activity feed and audit table with filters.
+- [x] Controls are permission-gated.
+- [x] E2E covers inviting a member and changing a role.
 
 ## Notes
+
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
 
 Reference: legacy `members/`, `settings/`, `activity/`.

@@ -1,0 +1,287 @@
+'use client'
+// One conversation: what was said, the answer as it is written, cards to approve, drafts, and the box to write in.
+import {
+  ChatSessionDetailSchema,
+  ChatSessionSchema,
+  type AiModels,
+  type AnswerApprovalInput,
+  type ChatAssistantInfo,
+  type ChatDraft,
+  type ChatSessionDetail,
+  type UpdateChatSessionInput,
+} from '@adlc/contracts'
+import { ArrowUp, Bot, Square } from 'lucide-react'
+import { useRouter } from 'next/navigation.js'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { toast } from 'sonner'
+import { ChoiceSelect } from '../../../../components/ChoiceSelect.tsx'
+import { EmptyState } from '../../../../components/EmptyState.tsx'
+import { Button } from '../../../../components/ui/button.tsx'
+import { Textarea } from '../../../../components/ui/textarea.tsx'
+import { callApi } from '../../../../lib/callApi.ts'
+import { streamChat } from '../../../../lib/chatStream.ts'
+import { ApprovalCardView } from '../ApprovalCardView.tsx'
+import { applyEvent, conversationOf, IDLE, isSaved, startLive, toolLabels, withDraft, type Live } from '../chat.ts'
+import { DraftCard } from '../DraftCard.tsx'
+import { Messages } from './Messages.tsx'
+import { ToolList } from './ToolList.tsx'
+
+const CUT = 'The connection was lost before the answer was complete. What was saved is shown.'
+/** After a stop, the API needs a moment to save what was read. */
+const SAVE_CHECKS = 8
+const SAVE_CHECK_MS = 400
+/** Closer to the end than this, the page follows the answer. */
+const FOLLOW_PX = 120
+
+interface ChatViewProps {
+  initial: ChatSessionDetail
+  assistants: ChatAssistantInfo[]
+  projects: { id: string; key: string; name: string }[]
+  ai: AiModels
+}
+
+export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
+  const router = useRouter()
+  const [detail, setDetail] = useState(initial)
+  const [live, setLive] = useState(IDLE)
+  const [text, setText] = useState('')
+  const [streaming, setStreaming] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const stop = useRef<AbortController>(null)
+  const end = useRef<HTMLDivElement>(null)
+  const follow = useRef(true)
+
+  const { session } = detail
+  const path = `/chat/sessions/${session.id}` as const
+  const labels = useMemo(() => toolLabels(assistants), [assistants])
+  const { items, cards, drafts } = conversationOf(detail, live, labels)
+  const assistant = assistants.find(({ name }) => name === session.assistant)
+  const keyOf = (projectId: string | null) => projects.find(({ id }) => id === projectId)?.key ?? null
+  const busy = streaming || saving
+
+  // Leaving the page ends the answer, at the API too.
+  useEffect(() => () => stop.current?.abort(), [])
+
+  // Follows the answer, unless the person has scrolled up to read.
+  useEffect(() => {
+    const viewport = end.current?.closest('[data-slot=scroll-area-viewport]')
+    if (!viewport) return
+    const scrolled = () => {
+      follow.current = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < FOLLOW_PX
+    }
+    viewport.addEventListener('scroll', scrolled, { passive: true })
+    return () => viewport.removeEventListener('scroll', scrolled)
+  }, [])
+  useEffect(() => {
+    if (follow.current) end.current?.scrollIntoView({ block: 'end' })
+  }, [detail, live])
+
+  const read = async () => (await callApi('GET', path, { schema: ChatSessionDetailSchema })).data
+
+  /** Puts what is saved in the place of what was streamed. */
+  async function settle(shown: Live, checks: number) {
+    let saved = await read()
+    for (let i = 1; i < checks && saved && !isSaved(shown, saved.messages); i++) {
+      await new Promise((resolve) => setTimeout(resolve, SAVE_CHECK_MS))
+      saved = await read()
+    }
+    // When it cannot be read, the answer stays as it was streamed.
+    if (!saved || !isSaved(shown, saved.messages)) return
+    setDetail(saved)
+    setLive({ ...IDLE, notice: shown.notice })
+  }
+
+  /** Sends something that is answered with a stream. Gives false when the API did not take it. */
+  async function converse(to: 'turns' | 'approvals', body: unknown, message?: string): Promise<boolean> {
+    const controller = new AbortController()
+    stop.current = controller
+    let shown = startLive(message)
+    const show = (next: Live) => {
+      shown = next
+      setLive(next)
+    }
+    follow.current = true
+    show(shown)
+    setStreaming(true)
+    const result = await streamChat(`${path}/${to}`, body, controller.signal, (event) => show(applyEvent(shown, event)))
+    if (result.end === 'refused') {
+      show({ ...IDLE, notice: { text: result.problem, failed: true } })
+      // Usually something has changed, such as a card that was answered in another tab.
+      const saved = await read()
+      if (saved) setDetail(saved)
+    } else {
+      if (result.end === 'cut') show({ ...shown, notice: { text: CUT, failed: true } })
+      await settle(shown, result.end === 'finished' ? 1 : SAVE_CHECKS)
+      // The title and the order of the chats.
+      router.refresh()
+    }
+    setStreaming(false)
+    return result.end !== 'refused'
+  }
+
+  async function send() {
+    const content = text.trim()
+    if (!content || busy || !ai.configured) return
+    setText('')
+    // What was not taken goes back into the box, before anything typed since.
+    if (!(await converse('turns', { content }, content)))
+      setText((current) => [content, current].filter(Boolean).join('\n'))
+  }
+
+  const answer = (input: AnswerApprovalInput) => void converse('approvals', input)
+
+  async function change(input: UpdateChatSessionInput) {
+    setSaving(true)
+    const result = await callApi('PATCH', path, { body: input, schema: ChatSessionSchema })
+    setSaving(false)
+    if (result.problem !== undefined) {
+      toast.error(result.problem)
+      return
+    }
+    setDetail((current) => ({ ...current, session: result.data }))
+    // What the tools may do depends on the project.
+    router.refresh()
+  }
+
+  async function draftChanged(draft: ChatDraft | null) {
+    if (draft) {
+      setDetail((current) => ({ ...current, drafts: withDraft(current.drafts, draft) }))
+      setLive((current) => ({ ...current, drafts: current.drafts.filter(({ id }) => id !== draft.id) }))
+      return
+    }
+    const saved = await read()
+    if (saved) {
+      setDetail(saved)
+      setLive((current) => ({ ...current, drafts: [] }))
+    }
+  }
+
+  function press(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // While an input method is composing, Enter picks a word.
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    void send()
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      {items.length === 0 ? (
+        <EmptyState icon={Bot} title={assistant?.label ?? 'Assistant'}>
+          {assistant?.description}
+        </EmptyState>
+      ) : (
+        <Messages items={items} answering={streaming} />
+      )}
+      {cards.map((card) => (
+        <ApprovalCardView key={card.callId} card={card} busy={busy || !ai.configured} onAnswer={answer} />
+      ))}
+      {drafts.map((draft) => (
+        <DraftCard
+          key={draft.id}
+          draft={draft}
+          projectKey={keyOf(draft.projectId)}
+          busy={busy}
+          onChanged={draftChanged}
+        />
+      ))}
+      {live.notice && (
+        <p
+          role={live.notice.failed ? 'alert' : 'status'}
+          className={`text-sm ${live.notice.failed ? 'text-destructive' : 'text-muted-foreground'}`}
+        >
+          {live.notice.text}
+        </p>
+      )}
+
+      {/* On a phone it would hide most of the conversation, so there it stays at the end. */}
+      <section
+        aria-label="Write"
+        className="z-10 space-y-3 rounded-2xl border border-border/70 bg-background/90 p-3 shadow-lg shadow-black/5 backdrop-blur-xl md:sticky md:bottom-0 dark:shadow-black/30"
+      >
+        {!ai.configured && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Chat is not set up on this server. Whoever runs it has to configure an AI provider first.
+          </p>
+        )}
+        <Textarea
+          aria-label="Message"
+          placeholder="Ask something, or describe what you need"
+          className="max-h-48"
+          maxLength={20_000}
+          disabled={!ai.configured}
+          value={text}
+          onChange={({ target }) => setText(target.value)}
+          onKeyDown={press}
+        />
+        <div className="flex flex-wrap items-end gap-3">
+          <ChoiceSelect
+            id="chat-assistant"
+            label="Assistant"
+            className="w-36"
+            disabled={busy}
+            choices={assistants.map(({ name, label }) => ({ value: name, label }))}
+            value={session.assistant}
+            onChange={(next) => next && void change({ assistant: next })}
+          />
+          <ChoiceSelect
+            id="chat-project"
+            label="Project"
+            className="w-36"
+            disabled={busy}
+            choices={[
+              { value: null, label: 'No project' },
+              ...projects.map(({ id, key, name }) => ({ value: id, label: `${key} ${name}` })),
+            ]}
+            value={projects.some(({ id }) => id === session.projectId) ? session.projectId : null}
+            onChange={(projectId) => void change({ projectId })}
+          />
+          {ai.configured && (
+            <ChoiceSelect
+              id="chat-model"
+              label="Model"
+              className="w-40"
+              disabled={busy}
+              choices={[
+                { value: null, label: `Default (${ai.defaultModel})` },
+                ...ai.models.map(({ id }) => ({ value: id, label: id })),
+              ]}
+              value={session.model}
+              onChange={(model) => void change({ model })}
+            />
+          )}
+          <div className="ml-auto">
+            {streaming ? (
+              <Button
+                size="icon-lg"
+                className="rounded-full"
+                aria-label="Stop"
+                title="Stop"
+                onClick={() => stop.current?.abort()}
+              >
+                <Square aria-hidden />
+              </Button>
+            ) : (
+              <Button
+                size="icon-lg"
+                className="rounded-full"
+                aria-label="Send"
+                title="Send"
+                disabled={busy || !ai.configured || text.trim() === ''}
+                onClick={() => void send()}
+              >
+                <ArrowUp aria-hidden />
+              </Button>
+            )}
+          </div>
+        </div>
+        {cards.length > 0 && !streaming && (
+          <p className="text-xs text-muted-foreground">
+            A new message rejects what is still waiting for your approval.
+          </p>
+        )}
+        {assistant && <ToolList assistant={assistant} />}
+      </section>
+      <div ref={end} aria-hidden className="max-md:scroll-mb-(--dock-clearance)" />
+    </div>
+  )
+}

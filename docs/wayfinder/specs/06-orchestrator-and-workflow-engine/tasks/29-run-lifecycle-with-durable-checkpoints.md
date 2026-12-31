@@ -2,7 +2,7 @@
 issue: 29
 title: "[Orchestrator] Run lifecycle with durable checkpoints"
 url: https://github.com/Rajnish-J/ADLC/issues/29
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#69 [Spec] Orchestrator and workflow engine"
@@ -27,12 +27,12 @@ As an operator, I want durable run lifecycles so that a run survives a restart a
 
 ## Acceptance criteria
 
-- [ ] Request, claim, cancel, approve and reject transitions.
-- [ ] `AsyncPostgresSaver` checkpoints in the `orchestrator` schema.
-- [ ] On restart, paused runs resume and mid-step deaths are marked failed once.
-- [ ] A sweeper recovers orphaned runs and expires stale requests.
-- [ ] Terminal state deletes checkpoints; history stays in run tables.
-- [ ] Tests cover resume, cancel and sweeper behavior.
+- [x] Request, claim, cancel, approve and reject transitions.
+- [x] `AsyncPostgresSaver` checkpoints in the `orchestrator` schema.
+- [x] On restart, paused runs resume and mid-step deaths are marked failed once.
+- [x] A sweeper recovers orphaned runs and expires stale requests.
+- [x] Terminal state deletes checkpoints; history stays in run tables.
+- [x] Tests cover resume, cancel and sweeper behavior.
 
 ## Notes
 

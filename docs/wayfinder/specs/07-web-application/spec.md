@@ -2,7 +2,7 @@
 issue: 70
 title: "[Spec] Web application"
 url: https://github.com/Rajnish-J/ADLC/issues/70
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"
@@ -52,6 +52,8 @@ Give admins, owners, leads, developers and viewers one web app for projects, sto
 
 ## Specification
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 ### Shell
 
 Next.js App Router with sidebar, top bar, responsive layout and design tokens. Login offers Google and GitHub plus a dev picker in dev mode. Routes are protected by the session provider.
@@ -72,18 +74,18 @@ Read-only canvas first, then edit mode for agent, harness, skills, condition and
 
 - [ ] Sign in with Google and GitHub from the browser.
 - [ ] Core journey works: project, story, run, approve.
-- [ ] Controls are permission-gated.
-- [ ] Shell is responsive and accessible.
+- [x] Controls are permission-gated.
+- [x] Shell is responsive and accessible.
 
 ## Tasks
 
-- [ ] #33 [Web] App shell, auth pages and design system
-- [ ] #34 [Web] Dashboard, projects and project home
-- [ ] #35 [Web] Story board, story detail and tasks
-- [ ] #36 [Web] Members, settings, activity and audit
-- [ ] #37 [Web] Agents, skills and memory
-- [ ] #38 [Web] Workflow canvas, runs and approvals
-- [ ] #39 [Web] Code browser, connections, chat and work items
+- [x] #33 [Web] App shell, auth pages and design system
+- [x] #34 [Web] Dashboard, projects and project home
+- [x] #35 [Web] Story board, story detail and tasks
+- [x] #36 [Web] Members, settings, activity and audit
+- [x] #37 [Web] Agents, skills and memory
+- [x] #38 [Web] Workflow canvas, runs and approvals
+- [x] #39 [Web] Code browser, connections, chat and work items
 
 ## Risks and open questions
 

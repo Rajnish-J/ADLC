@@ -6,6 +6,7 @@ import {
   DEFAULT_BOARD_COLUMNS,
   findTransition,
   IssueLinkSchema,
+  MyTaskListSchema,
   MAX_LABEL_LENGTH,
   MAX_STORY_LABELS,
   STORY_PRIORITIES,
@@ -149,4 +150,26 @@ describe('board columns', () => {
 
 it('names a story by its project and number', () => {
   expect(storyKey('DEMO', 42)).toBe('DEMO-42')
+})
+
+it('names the story of a task of mine', () => {
+  const now = new Date().toISOString()
+  const task = {
+    id: crypto.randomUUID(),
+    storyId: crypto.randomUUID(),
+    number: 1,
+    title: 'Form',
+    description: '',
+    status: 'todo',
+    assignee: null,
+    issue: null,
+    rank: 1,
+    version: 1,
+    createdBy: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+  const story = { projectKey: 'DEMO', storyKey: 'DEMO-4', storyNumber: 4, storyTitle: 'Login' }
+  expect(MyTaskListSchema.parse({ tasks: [{ ...task, ...story }] }).tasks[0]).toMatchObject(story)
+  expect(MyTaskListSchema.safeParse({ tasks: [task] }).success).toBe(false)
 })

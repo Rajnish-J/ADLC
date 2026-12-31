@@ -2,7 +2,7 @@
 issue: 69
 title: "[Spec] Orchestrator and workflow engine"
 url: https://github.com/Rajnish-J/ADLC/issues/69
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"
@@ -64,19 +64,19 @@ The gate builds a dataset from a step output and calls the AI client as judge. R
 
 ## Acceptance criteria
 
-- [ ] A run survives an orchestrator restart.
-- [ ] Every node runs as a real LangGraph node.
-- [ ] Per-step harness pinning works.
-- [ ] Gate verdicts are stored without Foundry.
+- [x] A run survives an orchestrator restart.
+- [x] Every node runs as a real LangGraph node.
+- [x] Per-step harness pinning works.
+- [x] Gate verdicts are stored without Foundry.
 
 ## Tasks
 
 - [x] #27 [Orchestrator] FastAPI service skeleton and schema parity
-- [ ] #28 [Orchestrator] Workflow spec models, validation and LangGraph compiler
-- [ ] #29 [Orchestrator] Run lifecycle with durable checkpoints
-- [ ] #30 [Orchestrator] Harness assignment protocol
-- [ ] #31 [Orchestrator] Catalog ownership
-- [ ] #32 [Orchestrator] Provider-agnostic gate evaluator
+- [x] #28 [Orchestrator] Workflow spec models, validation and LangGraph compiler
+- [x] #29 [Orchestrator] Run lifecycle with durable checkpoints
+- [x] #30 [Orchestrator] Harness assignment protocol
+- [x] #31 [Orchestrator] Catalog ownership
+- [x] #32 [Orchestrator] Provider-agnostic gate evaluator
 
 ## Risks and open questions
 

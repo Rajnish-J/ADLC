@@ -2,7 +2,7 @@
 issue: 48
 title: "[Launch] Remove Azure and legacy code, cut over to v2"
 url: https://github.com/Rajnish-J/ADLC/issues/48
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#73 [Spec] Launch, security and Azure removal"
@@ -22,13 +22,15 @@ As a maintainer, I want to delete Azure and the legacy tree so that v2 is the on
 
 ## Acceptance criteria
 
-- [ ] Delete legacy `apps/`, `packages/`, `services/`, `spike/` and `azure-pipelines.yml`.
-- [ ] Delete ADO scripts and `.claude/agents/azure-agent`.
-- [ ] Root workspace points at `v2/`.
-- [ ] CI fails if `azure`, `entra`, `foundry` or `msal` appears outside the removal note.
-- [ ] Tag the legacy commit for reference and publish release notes.
-- [ ] Fresh clone runs the #45 smoke path.
+- [x] Delete legacy `apps/`, `packages/`, `services/`, `spike/` and `azure-pipelines.yml`.
+- [x] Delete ADO scripts and `.claude/agents/azure-agent`.
+- [x] Root workspace points at `v2/`.
+- [x] CI fails if `azure`, `entra`, `foundry` or `msal` appears outside the removal note.
+- [x] Tag the legacy commit for reference and publish release notes.
+- [x] Fresh clone runs the #45 smoke path.
 
 ## Notes
+
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
 
 Destructive: do this only after #45 passes and the owner approves.

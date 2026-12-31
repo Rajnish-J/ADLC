@@ -2,9 +2,9 @@
 issue: 15
 title: "[Auth] RBAC enforcement"
 url: https://github.com/Rajnish-J/ADLC/issues/15
-state: open
+state: closed
 labels: [wayfinder:task]
-assignees: []
+assignees: [Rajnish-J]
 parent: "#66 [Spec] Authentication and identity"
 blocked_by:
   - "#6 [Data] Identity, org, project and membership schema"
@@ -32,12 +32,12 @@ As an admin, I want role-based permissions enforced server-side so that viewers 
 
 ## Acceptance criteria
 
-- [ ] A shared permission matrix covers org_admin, owner, lead, developer and viewer.
-- [ ] A `can()` helper is generated from the matrix and used by API services and web controls.
-- [ ] Every mutating service checks permission; route checks alone are insufficient.
-- [ ] 403 responses use the shared error contract.
-- [ ] Table-driven tests cover each role against each permission.
-- [ ] The web hides or disables controls the role cannot use.
+- [x] A shared permission matrix covers org_admin, owner, lead, developer and viewer.
+- [x] A `can()` helper is generated from the matrix and used by API services and web controls.
+- [x] Every mutating service checks permission; route checks alone are insufficient.
+- [x] 403 responses use the shared error contract.
+- [x] Table-driven tests cover each role against each permission.
+- [x] The web hides or disables controls the role cannot use.
 
 ## Notes
 

@@ -2,7 +2,19 @@
 // The enum values come from @adlc/contracts, so the database and the API contract always agree.
 import {
   CATALOG_SOURCES,
+  CHAT_ROLES,
+  CODE_CERTAINTIES,
+  CODE_EDGE_KINDS,
+  CODE_INDEX_STATUSES,
+  CODE_INDEX_TRIGGERS,
+  CODE_SYMBOL_KINDS,
+  COMPUTER_PLATFORMS,
+  CONTEXT_CHOICES,
+  CONTEXT_PURPOSES,
+  DEBUG_SESSION_STATUSES,
+  DEBUG_TRIGGERS,
   EMBEDDING_DIMENSIONS,
+  ENVIRONMENT_STATUSES,
   EXECUTION_TARGETS,
   GIT_CONNECTION_KINDS,
   GIT_PROVIDERS,
@@ -12,6 +24,7 @@ import {
   MEMORY_KINDS,
   MEMORY_SCOPES,
   MEMORY_SOURCES,
+  NOTIFICATION_KINDS,
   MEMORY_STATUSES,
   OAUTH_PROVIDERS,
   ORG_ROLES,
@@ -23,6 +36,7 @@ import {
   REPO_SYNC_TRIGGERS,
   RUN_DRIVERS,
   RUN_ORIGINS,
+  RUN_PURPOSES,
   RUN_STATUSES,
   RUN_STEP_STATUSES,
   STEP_ASSIGNMENT_STATUSES,
@@ -32,20 +46,52 @@ import {
   STORY_STATUSES,
   TASK_STATUSES,
   type AcceptanceCriterion,
+  type AnyRule,
   type ApprovalDecision,
+  type ArtifactKind,
   type AuditClient,
+  type Benchmark,
+  type BenchmarkStatus,
+  type BenchmarkTry,
+  type BenchmarkTryStatus,
   type BoardColumn,
+  type Cause,
   type ChangedFile,
+  type ChatAssistant,
+  type ChatToolCall,
+  type CheckItem,
+  type CodeIndexStats,
+  type CodeLanguage,
+  type CodeProblem,
+  type ContextPackage,
+  type ContextPiece,
+  type ContextSearch,
+  type DiagnosisVerdict,
+  type DraftKind,
+  type DraftResult,
+  type DraftStatus,
+  type EvidenceRef,
   type FileRef,
   type IssueLink,
   type IssueState,
+  type NoAiReason,
   type NodeKind,
   type PendingApproval,
+  type PolicyException,
+  type PolicyFinding,
+  type PolicyHow,
+  type PolicyLayer,
+  type PolicyOutcome,
+  type PolicyResult,
+  type PolicyRule,
   type RepoSyncStats,
   type RunCommit,
   type RunEventType,
   type RunRating,
+  type RunningService,
   type SkillUse,
+  type TestResult,
+  type TestRunner,
   type WorkflowSpec,
 } from '@adlc/contracts'
 import { sql } from 'drizzle-orm'
@@ -57,6 +103,8 @@ import {
   customType,
   date,
   doublePrecision,
+  foreignKey,
+  halfvec,
   index,
   integer,
   jsonb,
@@ -80,19 +128,26 @@ export const catalogSource = pgEnum('catalog_source', CATALOG_SOURCES)
 export const executionTarget = pgEnum('execution_target', EXECUTION_TARGETS)
 export const runStatus = pgEnum('run_status', RUN_STATUSES)
 export const runOrigin = pgEnum('run_origin', RUN_ORIGINS)
+export const runPurpose = pgEnum('run_purpose', RUN_PURPOSES)
 export const runDriver = pgEnum('run_driver', RUN_DRIVERS)
 export const runStepStatus = pgEnum('run_step_status', RUN_STEP_STATUSES)
 export const stepPhase = pgEnum('step_phase', STEP_PHASES)
 export const stepAssignmentStatus = pgEnum('step_assignment_status', STEP_ASSIGNMENT_STATUSES)
+export const debugSessionStatus = pgEnum('debug_session_status', DEBUG_SESSION_STATUSES)
+export const debugTrigger = pgEnum('debug_trigger', DEBUG_TRIGGERS)
+export const computerPlatform = pgEnum('computer_platform', COMPUTER_PLATFORMS)
+export const environmentStatus = pgEnum('environment_status', ENVIRONMENT_STATUSES)
 export const storyStatus = pgEnum('story_status', STORY_STATUSES)
 export const storyPriority = pgEnum('story_priority', STORY_PRIORITIES)
 export const taskStatus = pgEnum('task_status', TASK_STATUSES)
 export const issueProvider = pgEnum('issue_provider', ISSUE_PROVIDERS)
 export const storyActivityKind = pgEnum('story_activity_kind', STORY_ACTIVITY_KINDS)
+export const chatRole = pgEnum('chat_role', CHAT_ROLES)
 export const memoryScope = pgEnum('memory_scope', MEMORY_SCOPES)
 export const memoryKind = pgEnum('memory_kind', MEMORY_KINDS)
 export const memoryStatus = pgEnum('memory_status', MEMORY_STATUSES)
 export const memorySource = pgEnum('memory_source', MEMORY_SOURCES)
+export const notificationKind = pgEnum('notification_kind', NOTIFICATION_KINDS)
 export const gitProvider = pgEnum('git_provider', GIT_PROVIDERS)
 export const gitConnectionKind = pgEnum('git_connection_kind', GIT_CONNECTION_KINDS)
 export const githubAccountType = pgEnum('github_account_type', GITHUB_ACCOUNT_TYPES)
@@ -102,6 +157,13 @@ export const repoSyncStatus = pgEnum('repo_sync_status', REPO_SYNC_STATUSES)
 export const repoSyncTrigger = pgEnum('repo_sync_trigger', REPO_SYNC_TRIGGERS)
 export const repoEntryType = pgEnum('repo_entry_type', REPO_ENTRY_TYPES)
 export const repoFileStatus = pgEnum('repo_file_status', REPO_FILE_STATUSES)
+export const codeSymbolKind = pgEnum('code_symbol_kind', CODE_SYMBOL_KINDS)
+export const codeEdgeKind = pgEnum('code_edge_kind', CODE_EDGE_KINDS)
+export const codeCertainty = pgEnum('code_certainty', CODE_CERTAINTIES)
+export const codeIndexStatus = pgEnum('code_index_status', CODE_INDEX_STATUSES)
+export const codeIndexTrigger = pgEnum('code_index_trigger', CODE_INDEX_TRIGGERS)
+export const contextPurpose = pgEnum('context_purpose', CONTEXT_PURPOSES)
+export const contextChoice = pgEnum('context_choice', CONTEXT_CHOICES)
 
 /** Postgres full-text search terms. Drizzle has no built-in type for it. */
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
@@ -149,6 +211,8 @@ export const users = pgTable(
     displayName: text('display_name').notNull(),
     avatarUrl: text('avatar_url'),
     orgRole: orgRole('org_role').notNull().default('member'),
+    /** What the clients saved for this person. */
+    preferences: jsonb('preferences').$type<Record<string, unknown>>().notNull().default({}),
     /** Set when the account is deleted. The row stays for the audit log, and queries for active users must skip it. */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt,
@@ -203,6 +267,63 @@ export const oauthIdentities = pgTable(
     unique('oauth_identities_user_id_provider_unique').on(t.userId, t.provider),
     check('oauth_identities_email_lowercase', sql`${t.email} = lower(${t.email})`),
   ],
+)
+
+/** One row per signed-in browser (ADR 0006, Web sessions). */
+export const sessions = pgTable(
+  'sessions',
+  {
+    /** The SHA-256 of the session id, so a leak of this table yields no live session. */
+    id: text('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt,
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (table) => [index('sessions_user_id_idx').on(table.userId)],
+)
+
+/** Personal access tokens (ADR 0006, Other clients and modes). Revoked ones stay, expired ones too. */
+export const personalAccessTokens = pgTable(
+  'personal_access_tokens',
+  {
+    id,
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** The SHA-256 of the token, so a leak of this table yields no usable token. */
+    tokenHash: text('token_hash').notNull().unique(),
+    /** The token's first characters, to tell tokens apart. */
+    hint: text('hint').notNull(),
+    createdAt,
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (table) => [index('personal_access_tokens_user_id_idx').on(table.userId)],
+)
+
+/**
+ * What the platform tells a person about their own account: a new personal access token, an identity linked at
+ * sign-in (ADR 0006; #135). Written in the transaction of the change. `data` never holds a token or its hash.
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id,
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: notificationKind('kind').notNull(),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    createdAt,
+    readAt: timestamp('read_at', { withTimezone: true }),
+  },
+  (t) => [index('notifications_user_id_created_at_idx').on(t.userId, t.createdAt)],
 )
 
 export const projects = pgTable(
@@ -490,6 +611,8 @@ export const runs = pgTable(
     specSnapshot: jsonb('spec_snapshot').$type<WorkflowSpec>().notNull(),
     driver: runDriver('driver').notNull(),
     origin: runOrigin('origin').notNull(),
+    /** A try of a benchmark is left out of scorecards and of every list of work. */
+    purpose: runPurpose('purpose').notNull().default('work'),
     status: runStatus('status').notNull(),
     userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
     harness: text('harness'),
@@ -506,11 +629,20 @@ export const runs = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     updatedAt,
+    /** The run it tries again from. */
+    parentRunId: uuid('parent_run_id').references((): AnyPgColumn => runs.id, { onDelete: 'set null' }),
+    fromStepId: text('from_step_id'),
+    retryInstruction: text('retry_instruction'),
+    /** It waits at its start until the check of the environment passes. Decided when the run is made. */
+    environmentCheck: boolean('environment_check').notNull().default(false),
   },
   (t) => [
+    index('runs_parent_run_id_idx').on(t.parentRunId),
     index('runs_project_id_status_idx').on(t.projectId, t.status),
     index('runs_project_id_created_at_idx').on(t.projectId, t.createdAt),
     index('runs_user_id_status_idx').on(t.userId, t.status),
+    // The scorecards read the runs of a time span by the day they ended.
+    index('runs_project_id_purpose_finished_at_idx').on(t.projectId, t.purpose, t.finishedAt),
     index('runs_workflow_id_idx').on(t.workflowId),
     index('runs_story_id_idx').on(t.storyId),
     index('runs_task_id_idx').on(t.taskId),
@@ -532,6 +664,8 @@ export const runSteps = pgTable(
     label: text('label').notNull(),
     status: runStepStatus('status').notNull(),
     agentSlug: text('agent_slug'),
+    /** Stands for the instructions that the agent had. Null in runs from before it was kept. */
+    agentVersion: text('agent_version'),
     skills: text('skills').array().notNull().default([]),
     skillsUsed: jsonb('skills_used').$type<SkillUse[]>().notNull().default([]),
     harness: text('harness'),
@@ -548,6 +682,8 @@ export const runSteps = pgTable(
     tokensOut: integer('tokens_out'),
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** The run that did the step, when this one took it over. It stays when that run is deleted. */
+    takenFromRunId: uuid('taken_from_run_id'),
   },
   (t) => [primaryKey({ columns: [t.runId, t.stepId] })],
 )
@@ -577,6 +713,22 @@ export const stepAssignments = pgTable(
   ],
 )
 
+/** The VS Code windows that are open. A window says that it is there every 15 seconds, with the harnesses it has. */
+export const harnessWindows = pgTable(
+  'harness_windows',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').notNull(),
+    harnesses: text('harnesses').array().notNull(),
+    /** What its extension can do that an older one cannot, for example check the rules of a run. */
+    features: text('features').array().notNull().default([]),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
+)
+
 /** The event log of a run. The contract checks `type`, so a new event type needs no migration. */
 export const runEvents = pgTable(
   'run_events',
@@ -592,8 +744,47 @@ export const runEvents = pgTable(
     path: text('path'),
     summary: text('summary'),
     data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+    /** What the sender of evidence calls the event. Sending it again adds nothing. Null for what the platform wrote. */
+    evidenceId: uuid('evidence_id'),
   },
-  (t) => [primaryKey({ columns: [t.runId, t.seq] })],
+  (t) => [
+    primaryKey({ columns: [t.runId, t.seq] }),
+    uniqueIndex('run_events_run_id_evidence_id_unique')
+      .on(t.runId, t.evidenceId)
+      .where(sql`${t.evidenceId} is not null`),
+    // How long runs waited for people, without reading all that happened in them.
+    index('run_events_waiting_idx')
+      .on(t.runId, t.seq)
+      .where(sql`${t.type} in ('approval.requested', 'approval.decided')`),
+  ],
+)
+
+/** Long content of an event, for example the output of a command. The sweeper deletes it at its end date. */
+export const runArtifacts = pgTable(
+  'run_artifacts',
+  {
+    id,
+    runId: uuid('run_id').notNull(),
+    seq: integer('seq').notNull(),
+    kind: text('kind').$type<ArtifactKind>().notNull(),
+    content: text('content').notNull(),
+    /** The bytes of the content. */
+    size: integer('size').notNull(),
+    /** The SHA-256 of the content, in hex. */
+    hash: text('hash').notNull(),
+    truncated: boolean('truncated').notNull(),
+    createdAt,
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'run_artifacts_run_id_seq_run_events_fk',
+      columns: [t.runId, t.seq],
+      foreignColumns: [runEvents.runId, runEvents.seq],
+    }).onDelete('cascade'),
+    uniqueIndex('run_artifacts_run_id_seq_unique').on(t.runId, t.seq),
+    index('run_artifacts_expires_at_idx').on(t.expiresAt),
+  ],
 )
 
 export const runEvaluations = pgTable(
@@ -615,22 +806,33 @@ export const runEvaluations = pgTable(
   (t) => [primaryKey({ columns: [t.runId, t.stepId, t.evaluator] })],
 )
 
-/** What a run changed since the commit it started from. Each report replaces the one before. */
-export const runChanges = pgTable('run_changes', {
-  runId: uuid('run_id')
-    .primaryKey()
-    .references(() => runs.id, { onDelete: 'cascade' }),
-  branch: text('branch'),
-  baseSha: text('base_sha'),
-  headSha: text('head_sha'),
-  files: jsonb('files').$type<ChangedFile[]>().notNull().default([]),
-  additions: integer('additions').notNull().default(0),
-  deletions: integer('deletions').notNull().default(0),
-  commits: jsonb('commits').$type<RunCommit[]>().notNull().default([]),
-  patch: text('patch'),
-  patchTruncated: boolean('patch_truncated').notNull().default(false),
-  updatedAt,
-})
+/** What changed in the folder of a run since it began there. Each report replaces the one before. */
+export const runChanges = pgTable(
+  'run_changes',
+  {
+    runId: uuid('run_id')
+      .primaryKey()
+      .references(() => runs.id, { onDelete: 'cascade' }),
+    branch: text('branch'),
+    baseSha: text('base_sha'),
+    headSha: text('head_sha'),
+    files: jsonb('files').$type<ChangedFile[]>().notNull().default([]),
+    filesTruncated: boolean('files_truncated').notNull().default(false),
+    additions: integer('additions').notNull().default(0),
+    deletions: integer('deletions').notNull().default(0),
+    commits: jsonb('commits').$type<RunCommit[]>().notNull().default([]),
+    patch: text('patch'),
+    patchTruncated: boolean('patch_truncated').notNull().default(false),
+    /** The sweeper deletes the patch then, and leaves the date. */
+    patchExpiresAt: timestamp('patch_expires_at', { withTimezone: true }),
+    updatedAt,
+  },
+  (t) => [
+    index('run_changes_patch_expires_at_idx')
+      .on(t.patchExpiresAt)
+      .where(sql`${t.patch} is not null`),
+  ],
+)
 
 export const runFeedback = pgTable(
   'run_feedback',
@@ -648,6 +850,329 @@ export const runFeedback = pgTable(
     primaryKey({ columns: [t.runId, t.userId] }),
     index('run_feedback_user_id_idx').on(t.userId),
     check('run_feedback_rating', sql`${t.rating} in (1, -1)`),
+  ],
+)
+
+// Debugging. The text of a failure is evidence: whoever writes it sets `expiresAt`, and what holds it is deleted then.
+
+/** One run of a test command. The sender makes the id, so that a report sent again adds nothing. */
+export const testRuns = pgTable(
+  'test_runs',
+  {
+    id: uuid('id').primaryKey(),
+    runId,
+    stepId: text('step_id'),
+    runner: text('runner').$type<TestRunner>().notNull(),
+    name: text('name').notNull(),
+    command: text('command'),
+    commitSha: text('commit_sha'),
+    /** Stands for every file as it was. Two test runs with the same one ran on the same code. */
+    treeHash: text('tree_hash'),
+    passed: integer('passed').notNull().default(0),
+    failed: integer('failed').notNull().default(0),
+    skipped: integer('skipped').notNull().default(0),
+    broken: integer('broken').notNull().default(0),
+    exitCode: integer('exit_code'),
+    problem: text('problem'),
+    /** Whether the project's health address answered after the tests. */
+    isHealthy: boolean('is_healthy'),
+    isPartial: boolean('is_partial').notNull().default(false),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }).notNull(),
+    createdAt,
+    /** When `command` and the errors of its results are deleted. Null when there are none. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('test_runs_run_id_started_at_idx').on(t.runId, t.startedAt),
+    index('test_runs_expires_at_idx')
+      .on(t.expiresAt)
+      .where(sql`${t.expiresAt} is not null`),
+  ],
+)
+
+/** One test of a test run, or a file that could not be loaded. */
+export const testResults = pgTable(
+  'test_results',
+  {
+    testRunId: uuid('test_run_id')
+      .notNull()
+      .references(() => testRuns.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    name: text('name'),
+    file: text('file'),
+    line: integer('line'),
+    status: text('status').$type<TestResult>().notNull(),
+    durationMs: integer('duration_ms'),
+    retries: integer('retries').notNull().default(0),
+    error: text('error'),
+    stack: text('stack'),
+    signature: text('signature'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.testRunId, t.seq] }),
+    index('test_results_signature_idx')
+      .on(t.signature)
+      .where(sql`${t.signature} is not null`),
+  ],
+)
+
+/** One investigation of a failure. */
+export const debugSessions = pgTable(
+  'debug_sessions',
+  {
+    id,
+    runId,
+    stepId: text('step_id'),
+    testRunId: uuid('test_run_id').references(() => testRuns.id, { onDelete: 'set null' }),
+    trigger: debugTrigger('trigger').notNull(),
+    status: debugSessionStatus('status').notNull().default('collecting'),
+    startedBy: uuid('started_by').references(() => users.id, { onDelete: 'set null' }),
+    closedBy: uuid('closed_by').references(() => users.id, { onDelete: 'set null' }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    resolution: text('resolution'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('debug_sessions_run_id_created_at_idx').on(t.runId, t.createdAt),
+    index('debug_sessions_test_run_id_idx').on(t.testRunId),
+    // The ones that a restart may have left behind.
+    index('debug_sessions_open_idx')
+      .on(t.updatedAt)
+      .where(sql`${t.status} in ('collecting', 'diagnosing')`),
+  ],
+)
+
+/** What was found out in a session. Asking again adds a version. */
+export const diagnoses = pgTable(
+  'diagnoses',
+  {
+    id,
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => debugSessions.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    timeline: jsonb('timeline').$type<EvidenceRef[]>().notNull(),
+    causes: jsonb('causes').$type<Cause[]>().notNull(),
+    model: text('model'),
+    noAiReason: text('no_ai_reason').$type<NoAiReason>(),
+    tokensIn: integer('tokens_in'),
+    tokensOut: integer('tokens_out'),
+    verdict: text('verdict').$type<DiagnosisVerdict>(),
+    rightCause: integer('right_cause'),
+    ratedBy: uuid('rated_by').references(() => users.id, { onDelete: 'set null' }),
+    ratedAt: timestamp('rated_at', { withTimezone: true }),
+    createdAt,
+    /** When it is deleted, because it quotes output and logs. Null when it quotes none. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+  },
+  (t) => [
+    unique('diagnoses_session_id_version_unique').on(t.sessionId, t.version),
+    index('diagnoses_expires_at_idx')
+      .on(t.expiresAt)
+      .where(sql`${t.expiresAt} is not null`),
+    check('diagnoses_model_or_reason', sql`(${t.model} is null) <> (${t.noAiReason} is null)`),
+  ],
+)
+
+// Rules and guidelines (ADR 0013). The rule about secrets is in the code and not here.
+
+/** Null for what belongs to the project, and else the person whose runs it is for. */
+const ofPerson = () => uuid('user_id').references(() => users.id, { onDelete: 'cascade' })
+const ofProject = () =>
+  uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' })
+const byPerson = (name: string) => uuid(name).references(() => users.id, { onDelete: 'set null' })
+
+/** The rules of a project, or of a person in a project. A project without a row has the default ones. */
+export const policies = pgTable(
+  'policies',
+  {
+    id,
+    projectId: ofProject(),
+    userId: ofPerson(),
+    rules: jsonb('rules').$type<PolicyRule[]>().notNull(),
+    version: integer('version').notNull().default(1),
+    updatedBy: byPerson('updated_by'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique('policies_project_id_user_id_unique').on(t.projectId, t.userId).nullsNotDistinct(),
+    index('policies_user_id_idx').on(t.userId),
+  ],
+)
+
+/** Text that agents get with every step. */
+export const guidelines = pgTable(
+  'guidelines',
+  {
+    id,
+    projectId: ofProject(),
+    userId: ofPerson(),
+    text: text('text').notNull(),
+    version: integer('version').notNull().default(1),
+    updatedBy: byPerson('updated_by'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique('guidelines_project_id_user_id_unique').on(t.projectId, t.userId).nullsNotDistinct(),
+    index('guidelines_user_id_idx').on(t.userId),
+  ],
+)
+
+/** What one rule said about one step. It keeps the rule as it was then. */
+export const policyResults = pgTable(
+  'policy_results',
+  {
+    id,
+    runId,
+    /** Null for a check of the whole run at its end. */
+    stepId: text('step_id'),
+    ruleId: uuid('rule_id').notNull(),
+    layer: text('layer').$type<PolicyLayer>().notNull(),
+    rule: jsonb('rule').$type<AnyRule>().notNull(),
+    version: integer('version').notNull(),
+    outcome: text('outcome').$type<PolicyOutcome>().notNull(),
+    how: text('how').$type<PolicyHow>().notNull(),
+    findings: jsonb('findings').$type<PolicyFinding[]>().notNull().default([]),
+    count: integer('count').notNull().default(0),
+    reason: text('reason'),
+    decision: text('decision').$type<NonNullable<PolicyResult['decision']>>(),
+    decidedBy: byPerson('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt,
+  },
+  (t) => [
+    // Checking a step again replaces what was said of it.
+    unique('policy_results_run_id_step_id_rule_id_how_unique')
+      .on(t.runId, t.stepId, t.ruleId, t.how)
+      .nullsNotDistinct(),
+  ],
+)
+
+export const policyExceptions = pgTable(
+  'policy_exceptions',
+  {
+    id,
+    projectId: ofProject(),
+    ruleId: uuid('rule_id').notNull(),
+    kind: text('kind').$type<PolicyException['kind']>().notNull(),
+    path: text('path').notNull(),
+    fingerprint: text('fingerprint'),
+    reason: text('reason').notNull(),
+    createdBy: byPerson('created_by'),
+    createdAt,
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    endedBy: byPerson('ended_by'),
+  },
+  (t) => [
+    index('policy_exceptions_project_id_created_at_idx').on(t.projectId, t.createdAt),
+    check('policy_exceptions_secret_is_named', sql`${t.kind} <> 'secrets' or ${t.fingerprint} is not null`),
+  ],
+)
+
+// Benchmarks (ADR 0013).
+
+export const benchmarkTasks = pgTable(
+  'benchmark_tasks',
+  {
+    id,
+    projectId: ofProject(),
+    title: text('title').notNull(),
+    text: text('text').notNull(),
+    startCommit: text('start_commit').notNull(),
+    solutionCommit: text('solution_commit').notNull(),
+    testFiles: text('test_files').array().notNull().default([]),
+    /** What makes the folder of a try ready, before the agent starts. */
+    prepare: text('prepare').array().notNull().default([]),
+    commands: text('commands').array().notNull(),
+    version: integer('version').notNull().default(1),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
+    createdBy: byPerson('created_by'),
+    createdAt,
+    updatedAt,
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+  },
+  (t) => [index('benchmark_tasks_project_id_created_at_idx').on(t.projectId, t.createdAt)],
+)
+
+export const benchmarks = pgTable(
+  'benchmarks',
+  {
+    id,
+    projectId: ofProject(),
+    name: text('name').notNull(),
+    status: text('status').$type<BenchmarkStatus>().notNull().default('waiting'),
+    tries: smallint('tries').notNull(),
+    withJudge: boolean('with_judge').notNull().default(false),
+    /** The tasks as they were when it was made. */
+    tasks: jsonb('tasks').$type<Benchmark['tasks']>().notNull(),
+    createdBy: byPerson('created_by'),
+    /** The VS Code window that works on it, and when it said so last. */
+    clientId: text('client_id'),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    createdAt,
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('benchmarks_project_id_created_at_idx').on(t.projectId, t.createdAt)],
+)
+
+export const benchmarkSetups = pgTable(
+  'benchmark_setups',
+  {
+    id,
+    benchmarkId: uuid('benchmark_id')
+      .notNull()
+      .references(() => benchmarks.id, { onDelete: 'cascade' }),
+    seq: smallint('seq').notNull(),
+    label: text('label').notNull(),
+    harness: text('harness').notNull(),
+    workflowId: uuid('workflow_id').references(() => workflows.id, { onDelete: 'set null' }),
+    workflowName: text('workflow_name').notNull(),
+    workflowVersion: integer('workflow_version').notNull(),
+    agentsHash: text('agents_hash').notNull(),
+    model: text('model'),
+  },
+  (t) => [
+    unique('benchmark_setups_benchmark_id_seq_unique').on(t.benchmarkId, t.seq),
+    index('benchmark_setups_workflow_id_idx').on(t.workflowId),
+  ],
+)
+
+export const benchmarkTries = pgTable(
+  'benchmark_tries',
+  {
+    id,
+    benchmarkId: uuid('benchmark_id')
+      .notNull()
+      .references(() => benchmarks.id, { onDelete: 'cascade' }),
+    /** A task of the benchmark, as in its `tasks`. The task itself may be gone. */
+    taskId: uuid('task_id').notNull(),
+    setupId: uuid('setup_id')
+      .notNull()
+      .references(() => benchmarkSetups.id, { onDelete: 'cascade' }),
+    number: smallint('number').notNull(),
+    /** The order in which they run. */
+    seq: integer('seq').notNull(),
+    status: text('status').$type<BenchmarkTryStatus>().notNull().default('waiting'),
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'set null' }),
+    reason: text('reason'),
+    judge: jsonb('judge').$type<NonNullable<BenchmarkTry['judge']>>(),
+    workingMs: integer('working_ms'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    unique('benchmark_tries_one_of_each').on(t.benchmarkId, t.taskId, t.setupId, t.number),
+    unique('benchmark_tries_benchmark_id_seq_unique').on(t.benchmarkId, t.seq),
+    unique('benchmark_tries_run_id_unique').on(t.runId),
+    index('benchmark_tries_setup_id_idx').on(t.setupId),
   ],
 )
 
@@ -715,6 +1240,80 @@ export const memoryItems = pgTable(
   ],
 )
 
+// Chat.
+
+/** A conversation with the assistants, private to the person who started it (`sessions` is the sign-in table). */
+export const chatSessions = pgTable(
+  'chat_sessions',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    /** Text, not an enum, so that a new assistant needs no migration. */
+    assistant: text('assistant').$type<ChatAssistant>().notNull().default('default'),
+    model: text('model'),
+    createdAt,
+    updatedAt,
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+  },
+  (t) => [index('chat_sessions_user_id_updated_at_idx').on(t.userId, t.updatedAt)],
+)
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id,
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => chatSessions.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    role: chatRole('role').notNull(),
+    content: text('content').notNull(),
+    toolCalls: jsonb('tool_calls').$type<ChatToolCall[]>().notNull().default([]),
+    toolCallId: text('tool_call_id'),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+    createdAt,
+  },
+  (t) => [
+    uniqueIndex('chat_messages_session_id_seq_unique').on(t.sessionId, t.seq),
+    check('chat_messages_tool_call_id', sql`(${t.role} = 'tool') = (${t.toolCallId} is not null)`),
+  ],
+)
+
+/** Something new an assistant prepared in a chat. The person reviews it and submits it, or throws it away. */
+export const chatDrafts = pgTable(
+  'chat_drafts',
+  {
+    id,
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => chatSessions.id, { onDelete: 'cascade' }),
+    /** Null for a new project. */
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    /** Text, not an enum, so that a new kind needs no migration. */
+    kind: text('kind').$type<DraftKind>().notNull(),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    version: integer('version').notNull().default(1),
+    status: text('status').$type<DraftStatus>().notNull().default('open'),
+    result: jsonb('result').$type<DraftResult>(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('chat_drafts_session_id_idx').on(t.sessionId),
+    // An assistant always works on the one draft of its kind.
+    uniqueIndex('chat_drafts_session_id_kind_open_unique')
+      .on(t.sessionId, t.kind)
+      .where(sql`${t.status} in ('open', 'submitting')`),
+  ],
+)
+
 // GitHub repositories, mirrored in the database.
 
 /**
@@ -723,8 +1322,9 @@ export const memoryItems = pgTable(
  * - `app_installation`: an installation of the platform's GitHub App. Its tokens last an hour and are minted when
  *   needed (#40), so the row holds no secret.
  * - `pat`: a fine-grained personal access token, for development and for owners who will not install the app.
- *   `credential_enc` holds only ciphertext, in a versioned envelope that starts with `v1:` (AES-256-GCM with
- *   REPO_CREDENTIAL_KEY, #40). There is no column for the plain token.
+ *   `credential_enc` holds only ciphertext, in a versioned envelope (AES-256-GCM with REPO_CREDENTIAL_KEY, #40). `v2:`
+ *   binds it to its row (#136); `v1:`, written before, is read and written again as `v2:`. There is no column for the
+ *   plain token.
  */
 export const gitConnections = pgTable(
   'git_connections',
@@ -772,7 +1372,10 @@ export const gitConnections = pgTable(
         and ${t.installationId} is null and ${t.repositorySelection} is null)`,
     ),
     check('git_connections_installation_id_positive', sql`${t.installationId} > 0`),
-    check('git_connections_credential_encrypted', sql`${t.credentialEnc} like 'v1:%'`),
+    check(
+      'git_connections_credential_encrypted',
+      sql`${t.credentialEnc} like 'v1:%' or ${t.credentialEnc} like 'v2:%'`,
+    ),
     check('git_connections_credential_hint_short', sql`char_length(${t.credentialHint}) between 1 and 4`),
   ],
 )
@@ -780,7 +1383,7 @@ export const gitConnections = pgTable(
 /**
  * The GitHub App refresh token of a user, so that commits and branches are made as them (#41). Their access token
  * lasts 8 hours and stays in memory. Each refresh replaces both tokens, so write the new one in the same transaction.
- * `refresh_token_enc` holds only ciphertext, in the same `v1:` envelope as `git_connections`.
+ * `refresh_token_enc` holds only ciphertext, in the same envelope as `git_connections`, bound to `user_id`.
  */
 export const githubUserTokens = pgTable(
   'github_user_tokens',
@@ -796,7 +1399,12 @@ export const githubUserTokens = pgTable(
     createdAt,
     updatedAt,
   },
-  (t) => [check('github_user_tokens_refresh_token_encrypted', sql`${t.refreshTokenEnc} like 'v1:%'`)],
+  (t) => [
+    check(
+      'github_user_tokens_refresh_token_encrypted',
+      sql`${t.refreshTokenEnc} like 'v1:%' or ${t.refreshTokenEnc} like 'v2:%'`,
+    ),
+  ],
 )
 
 /** The repository of a project. A project has at most one. */
@@ -840,6 +1448,9 @@ export const repoBranches = pgTable(
     committedAt: timestamp('committed_at', { withTimezone: true }),
     fileCount: integer('file_count').notNull().default(0),
     ignoredCount: integer('ignored_count').notNull().default(0),
+    /** The commit that the code index of this branch is about. Null while it has none. */
+    codeIndexedSha: text('code_indexed_sha'),
+    codeIndexedAt: timestamp('code_indexed_at', { withTimezone: true }),
   },
   (t) => [unique('repo_branches_repository_id_name_unique').on(t.repositoryId, t.name)],
 )
@@ -880,6 +1491,8 @@ export const repoFiles = pgTable(
   (t) => [
     primaryKey({ columns: [t.branchId, t.path] }),
     index('repo_files_branch_id_dir_idx').on(t.branchId, t.dir),
+    // From a piece of code to the files that hold it.
+    index('repo_files_branch_id_blob_sha_idx').on(t.branchId, t.blobSha),
     check('repo_files_only_files_have_blob', sql`(${t.type} = 'dir') = (${t.blobSha} is null)`),
     check('repo_files_only_files_have_status', sql`(${t.type} = 'dir') = (${t.status} is null)`),
   ],
@@ -933,5 +1546,273 @@ export const repoSyncs = pgTable(
     index('repo_syncs_open_idx')
       .on(t.status, t.createdAt)
       .where(sql`${t.status} in ('queued', 'running')`),
+  ],
+)
+
+// The code index, and the context packages made from it.
+
+/** What a file says about others, as written there. Which files are meant depends on the branch, so it is resolved later. */
+export interface CodeFacts {
+  /** Names are those in the other file: `default`, or `*` for the whole of it. `from` is the text of the import. */
+  imports: { from: string; names: { name: string; as: string }[] }[]
+  /** What the file passes on from others. */
+  reexports: { from: string; name: string; as: string }[]
+  /** `on` is what a method is called on. `at` is the symbol the call is in, by its position. */
+  calls: { name: string; on: string | null; at: number | null }[]
+  /** Imported names, and tables of this file, that are used without a call. */
+  uses: { name: string; at: number | null }[]
+  /** Addresses that the file answers. `handlers` are functions that it names, or calls in a function written in place. */
+  routes: { method: string; path: string; handlers: string[]; at: number | null }[]
+}
+
+/** A file that was read as code. What it holds is the same on every branch that has the blob, so it is read once. */
+export const codeBlobs = pgTable(
+  'code_blobs',
+  {
+    repositoryId,
+    sha: text('sha').notNull(),
+    /** Null when the language is not one we read: only its pieces are known then. */
+    language: text('language').$type<CodeLanguage>(),
+    problem: text('problem').$type<CodeProblem['problem']>(),
+    facts: jsonb('facts').$type<CodeFacts>().notNull(),
+    /** The version of the reader. A newer one reads the file again. */
+    reader: integer('reader').notNull(),
+    createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.repositoryId, t.sha] }),
+    foreignKey({ columns: [t.repositoryId, t.sha], foreignColumns: [repoBlobs.repositoryId, repoBlobs.sha] }).onDelete(
+      'cascade',
+    ),
+  ],
+)
+
+export const codeSymbols = pgTable(
+  'code_symbols',
+  {
+    repositoryId,
+    sha: text('sha').notNull(),
+    /** Its place among the symbols of the file, from 0. */
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+    container: text('container'),
+    kind: codeSymbolKind('kind').notNull(),
+    signature: text('signature').notNull(),
+    startLine: integer('start_line').notNull(),
+    endLine: integer('end_line').notNull(),
+    exported: boolean('exported').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.repositoryId, t.sha, t.position] }),
+    foreignKey({ columns: [t.repositoryId, t.sha], foreignColumns: [codeBlobs.repositoryId, codeBlobs.sha] }).onDelete(
+      'cascade',
+    ),
+    // Also for the beginning of a name, whatever the collation of the database.
+    index('code_symbols_repository_id_name_idx').on(t.repositoryId, sql`lower(${t.name}) text_pattern_ops`),
+    check('code_symbols_lines', sql`${t.startLine} >= 1 and ${t.endLine} >= ${t.startLine}`),
+  ],
+)
+
+/** A piece of a file, about as long as one function. Its text is in the lines of the blob. */
+export const codeChunks = pgTable(
+  'code_chunks',
+  {
+    repositoryId,
+    sha: text('sha').notNull(),
+    position: integer('position').notNull(),
+    startLine: integer('start_line').notNull(),
+    endLine: integer('end_line').notNull(),
+    /** The words of the piece. Names are also there in their parts: retryPayment, retry, payment. */
+    search: tsvector('search').notNull(),
+    /** Half the size of a `vector`, and as good for finding. Null while the project does not send code to the provider. */
+    embedding: halfvec('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
+    embeddingModel: text('embedding_model'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.repositoryId, t.sha, t.position] }),
+    foreignKey({ columns: [t.repositoryId, t.sha], foreignColumns: [codeBlobs.repositoryId, codeBlobs.sha] }).onDelete(
+      'cascade',
+    ),
+    index('code_chunks_search_idx').using('gin', t.search),
+    index('code_chunks_embedding_idx').using('hnsw', t.embedding.op('halfvec_cosine_ops')),
+    check('code_chunks_lines', sql`${t.startLine} >= 1 and ${t.endLine} >= ${t.startLine}`),
+    check('code_chunks_embedding_complete', sql`(${t.embedding} is null) = (${t.embeddingModel} is null)`),
+  ],
+)
+
+/** Relations between places on one branch. A symbol is named with its class, and empty when the whole file is meant. */
+export const codeEdges = pgTable(
+  'code_edges',
+  {
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => repoBranches.id, { onDelete: 'cascade' }),
+    kind: codeEdgeKind('kind').notNull(),
+    fromPath: text('from_path').notNull(),
+    fromSymbol: text('from_symbol').notNull().default(''),
+    toPath: text('to_path').notNull(),
+    toSymbol: text('to_symbol').notNull().default(''),
+    certainty: codeCertainty('certainty').notNull(),
+    /** For files that changed together: in how many commits. Otherwise how often the relation is in the code. */
+    times: integer('times').notNull().default(1),
+  },
+  (t) => [
+    primaryKey({
+      name: 'code_edges_pk',
+      columns: [t.branchId, t.fromPath, t.fromSymbol, t.kind, t.toPath, t.toSymbol],
+    }),
+    index('code_edges_branch_id_to_path_to_symbol_idx').on(t.branchId, t.toPath, t.toSymbol),
+  ],
+)
+
+/** The queue of the index jobs, and their history. */
+export const codeIndexJobs = pgTable(
+  'code_index_jobs',
+  {
+    id,
+    repositoryId,
+    branch: text('branch').notNull(),
+    trigger: codeIndexTrigger('trigger').notNull(),
+    status: codeIndexStatus('status').notNull().default('queued'),
+    commitSha: text('commit_sha'),
+    stats: jsonb('stats').$type<CodeIndexStats>(),
+    problems: jsonb('problems').$type<CodeProblem[]>().notNull().default([]),
+    error: text('error'),
+    requestedById: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('code_index_jobs_repository_id_created_at_idx').on(t.repositoryId, t.createdAt),
+    index('code_index_jobs_open_idx')
+      .on(t.status, t.createdAt)
+      .where(sql`${t.status} in ('queued', 'running')`),
+  ],
+)
+
+/** What a step got, or what a person tried out. It holds places and reasons, not the code. */
+export const contextPackages = pgTable(
+  'context_packages',
+  {
+    id,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'cascade' }),
+    stepId: text('step_id'),
+    storyId: uuid('story_id').references(() => stories.id, { onDelete: 'set null' }),
+    /** Who tried it out, or who works on the run. */
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    purpose: contextPurpose('purpose').notNull(),
+    task: text('task').notNull(),
+    branch: text('branch').notNull(),
+    commitSha: text('commit_sha').notNull(),
+    search: text('search').$type<ContextSearch>().notNull(),
+    budget: integer('budget').notNull(),
+    tokens: integer('tokens').notNull(),
+    pieces: jsonb('pieces').$type<ContextPiece[]>().notNull(),
+    leftOut: jsonb('left_out').$type<ContextPackage['leftOut']>().notNull(),
+    createdAt,
+  },
+  (t) => [
+    index('context_packages_project_id_created_at_idx').on(t.projectId, t.createdAt),
+    index('context_packages_story_id_idx').on(t.storyId),
+    // A step has one package for its plan and one for its work.
+    uniqueIndex('context_packages_run_id_step_id_purpose_unique').on(t.runId, t.stepId, t.purpose),
+    check('context_packages_run_and_step', sql`(${t.runId} is null) = (${t.stepId} is null)`),
+    check('context_packages_within_budget', sql`${t.tokens} <= ${t.budget}`),
+  ],
+)
+
+/** The pieces that people pinned or removed for a story. */
+export const contextChoices = pgTable(
+  'context_choices',
+  {
+    storyId: uuid('story_id')
+      .notNull()
+      .references(() => stories.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    /** With its class. Empty for the whole file. */
+    symbol: text('symbol').notNull().default(''),
+    choice: contextChoice('choice').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.storyId, t.path, t.symbol] })],
+)
+
+// Environments (docs/adr/0014-environments-of-a-project.md). None of these tables has a value of a variable or a full path.
+
+/** The computers that people use ADLC on. Each one is known only to its person. */
+export const computers = pgTable(
+  'computers',
+  {
+    id,
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Made up on the computer, so it says nothing about it. */
+    key: uuid('key').notNull(),
+    name: text('name').notNull(),
+    platform: computerPlatform('platform').notNull(),
+    createdAt,
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('computers_user_id_key_unique').on(t.userId, t.key)],
+)
+
+const computerId = uuid('computer_id')
+  .notNull()
+  .references(() => computers.id, { onDelete: 'cascade' })
+
+/** What a check of an environment found. */
+export const environmentChecks = pgTable(
+  'environment_checks',
+  {
+    id,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    computerId,
+    /** The run that waited for it. */
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'cascade' }),
+    folderName: text('folder_name').notNull(),
+    passed: boolean('passed').notNull(),
+    items: jsonb('items').$type<CheckItem[]>().notNull(),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('environment_checks_project_id_computer_id_checked_at_idx').on(t.projectId, t.computerId, t.checkedAt),
+    index('environment_checks_computer_id_idx').on(t.computerId),
+    index('environment_checks_run_id_checked_at_idx').on(t.runId, t.checkedAt),
+  ],
+)
+
+/** The services that ADLC started in a folder of a computer. */
+export const runEnvironments = pgTable(
+  'run_environments',
+  {
+    /** Made on the computer, so that a report that is sent twice is one environment. */
+    id: uuid('id').primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    computerId,
+    runId: uuid('run_id').references(() => runs.id, { onDelete: 'set null' }),
+    folderName: text('folder_name').notNull(),
+    isOwn: boolean('is_own').notNull().default(false),
+    status: environmentStatus('status').notNull(),
+    services: jsonb('services').$type<RunningService[]>().notNull(),
+    sharesDatabase: boolean('shares_database').notNull().default(false),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    updatedAt,
+  },
+  (t) => [
+    index('run_environments_project_id_computer_id_started_at_idx').on(t.projectId, t.computerId, t.startedAt),
+    index('run_environments_computer_id_idx').on(t.computerId),
+    index('run_environments_run_id_idx').on(t.runId),
+    check('run_environments_stopped', sql`(${t.status} = 'stopped') = (${t.stoppedAt} is not null)`),
   ],
 )

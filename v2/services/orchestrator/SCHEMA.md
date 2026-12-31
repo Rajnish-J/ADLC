@@ -16,26 +16,46 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `users` | `users` | API | #27 |
 | `invitations` | None | API | |
 | `oauth_identities` | None | API | |
+| `sessions` | None | API | |
+| `personal_access_tokens` | None | API | |
+| `notifications` | None | API | |
 | `projects` | `projects` | API | #27 |
 | `project_members` | `project_members` | API | #27 |
-| `agents` | `agents` | Orchestrator | #31 |
+| `agents` | `agents` | Orchestrator | #29 |
 | `skills` | `skills` | Orchestrator | #31 |
-| `project_agents` | `project_agents` | Orchestrator | #31 |
-| `workflows` | `workflows` | Orchestrator | #31 |
+| `project_agents` | `project_agents` | Orchestrator | #29 |
+| `workflows` | `workflows` | Orchestrator | #29 |
 | `runs` | `runs` | Orchestrator | #29 |
 | `run_steps` | `run_steps` | Orchestrator | #29 |
 | `step_assignments` | `step_assignments` | Orchestrator | #30 |
+| `harness_windows` | `harness_windows` | Orchestrator | #30 |
 | `run_events` | `run_events` | API and orchestrator | #29 |
+| `run_artifacts` | `run_artifacts` | Orchestrator | #150 |
+| `test_runs` | `test_runs` | Orchestrator | #155 |
+| `test_results` | `test_results` | Orchestrator | #155 |
+| `debug_sessions` | `debug_sessions` | Orchestrator | #155 |
+| `diagnoses` | `diagnoses` | Orchestrator | #155 |
 | `run_evaluations` | `run_evaluations` | Orchestrator | #32 |
-| `run_changes` | `run_changes` | API | #29 |
+| `run_changes` | `run_changes` | Orchestrator | #172 |
 | `run_feedback` | None | API | |
+| `policies` | `policies` | API | #180 |
+| `guidelines` | `guidelines` | API | #180 |
+| `policy_results` | `policy_results` | Orchestrator | #180 |
+| `policy_exceptions` | `policy_exceptions` | API | #180 |
+| `benchmark_tasks` | None | API | |
+| `benchmarks` | None | API | |
+| `benchmark_setups` | None | API | |
+| `benchmark_tries` | None | API | |
 | `stories` | `stories` | API | #29 |
 | `story_tasks` | `story_tasks` | API | #29 |
 | `project_boards` | None | API | |
 | `story_external_links` | None | API | |
-| `story_activity` | None | API | |
-| `audit_log` | `audit_log` | API and orchestrator | #31 |
+| `story_activity` | `story_activity` | API and orchestrator | #29 |
+| `audit_log` | None | API | |
 | `memory_items` | None | API | |
+| `chat_sessions` | None | API | |
+| `chat_messages` | None | API | |
+| `chat_drafts` | None | API | |
 | `git_connections` | None | API | |
 | `github_user_tokens` | None | API | |
 | `project_repositories` | None | API | |
@@ -44,10 +64,21 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `repo_files` | None | API | |
 | `repo_file_drafts` | None | API | |
 | `repo_syncs` | None | API | |
+| `code_blobs` | None | API | |
+| `code_symbols` | None | API | |
+| `code_chunks` | None | API | |
+| `code_edges` | None | API | |
+| `code_index_jobs` | None | API | |
+| `context_packages` | None | API | |
+| `context_choices` | None | API | |
+| `computers` | None | API | |
+| `environment_checks` | `environment_checks` | API | #193 |
+| `run_environments` | None | API | |
 
 `db:seed` in the API also writes the built-in agents and the workflow templates.
 
-A trigger refuses every update, delete and truncate on `audit_log`, so both sides can only add entries.
+A trigger refuses every update, delete and truncate on `audit_log`, so an entry can only be added. The API writes them
+all, those of catalog changes included.
 
 ## Types
 
@@ -71,12 +102,14 @@ A trigger refuses every update, delete and truncate on `audit_log`, so both side
 `memory_items.embedding` is a `vector(1536)`. The size is `EMBEDDING_DIMENSIONS` in
 [`packages/contracts/src/memory.ts`](../../packages/contracts/src/memory.ts), and the model in `AI_EMBEDDING_MODEL` must
 return vectors of exactly that length. To change it, change the constant, generate and commit a migration, and embed
-every memory item again. A Python mirror must use the same size.
+every memory item again. `code_chunks.embedding` is a `halfvec` of the same size, and is filled again by a rebuild of the
+code index. A Python mirror must use the same size.
 
 ## The `orchestrator` schema
 
 Migrations create the schema `orchestrator` and leave it empty. It is reserved for the checkpoint tables of LangGraph,
-which LangGraph creates and changes itself (#29). Never add a table to it in `schema.ts`.
+which LangGraph creates and changes itself when the
+orchestrator starts (`app/runs/checkpoints.py`). Never add a table to it in `schema.ts`.
 
 ## When you change `schema.ts`
 

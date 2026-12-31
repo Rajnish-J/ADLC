@@ -1,13 +1,156 @@
-import Fastify, { type FastifyInstance } from 'fastify'
+import { API_BASE_PATH } from '@adlc/contracts'
+import type { AiSettings } from '@adlc/core/env'
+import Fastify, { type FastifyInstance, type FastifyLoggerOptions, type FastifyServerOptions } from 'fastify'
+import { createAiClient } from './ai/client.js'
+import { aiRoutes } from './ai/routes.js'
+import { auditRoutes } from './audit/routes.js'
+import { approvalKey } from './chat/approvals.js'
+import { chatRoutes } from './chat/routes.js'
+import { requireUser } from './auth/bearer.js'
+import { devAuthRoutes } from './auth/devRoutes.js'
 import { internalAuthRoutes, type InternalAuthOptions } from './auth/routes.js'
+import { tokenRoutes } from './auth/tokenRoutes.js'
+import { catalogRoutes } from './catalog/routes.js'
+import { contextRoutes } from './context/routes.js'
+import type { CodeIndexRunner } from './context/jobs.js'
+import { debugRoutes } from './debug/routes.js'
+import { environmentRoutes } from './environments/routes.js'
+import { sendError, sendNotFound } from './errors.js'
+import { EventBus } from './events/bus.js'
+import { eventRoutes } from './events/routes.js'
+import { harnessRoutes } from './harness/routes.js'
+import { healthRoutes, type HealthProbes } from './health.js'
+import { memoryRoutes } from './memory/routes.js'
+import { OrchestratorClient, type OrchestratorOptions } from './orchestrator/client.js'
+import { orchestratorRoutes } from './orchestrator/internalRoutes.js'
+import { notificationRoutes } from './notifications/routes.js'
+import { orgRoutes } from './org/routes.js'
+import { platformRoutes } from './platform/routes.js'
+import { projectRoutes } from './projects/routes.js'
+import { FailureLimiter, limitUser } from './rateLimit.js'
+import { DeliveryReader } from './repos/delivery.js'
+import type { RepoSyncRunner } from './repos/jobs.js'
+import { policyRoutes } from './policies/routes.js'
+import { benchmarkRoutes } from './quality/benchmarkRoutes.js'
+import { qualityRoutes } from './quality/routes.js'
+import { recordingRoutes } from './recordings/routes.js'
+import { repoRoutes } from './repos/routes.js'
+import { githubWebhookRoutes } from './repos/webhooks.js'
+import { runRoutes } from './runs/routes.js'
+import { storyRoutes } from './stories/routes.js'
+import { userRoutes } from './users/routes.js'
+
+export interface AppOptions {
+  /** Off when left out. */
+  logger?: FastifyServerOptions['logger'] & (boolean | FastifyLoggerOptions)
+  /** What GET /healthz checks. Without it the route does not exist. */
+  health?: HealthProbes
+  bus?: EventBus
+  /** Who changes runs and the catalog. Without it they answer 503, and the orchestrator has no route to call. */
+  orchestrator?: OrchestratorOptions
+  /** The AI provider. Left out or null, AI is not configured. */
+  ai?: AiSettings | null
+  /** Runs the repository syncs while the API is up. Without it, linking and syncing answer 503. */
+  repoSync?: RepoSyncRunner
+  /** Keeps the code index up to date with the syncs while the API is up. */
+  codeIndex?: CodeIndexRunner
+  /** GITHUB_WEBHOOK_SECRET. Without it, or without `repoSync`, there is no webhook route. */
+  githubWebhookSecret?: string | null
+  /** How often an open event stream gets a sign of life. */
+  heartbeatMs?: number
+  /** Who may say, in X-Forwarded-For, which address a request came from. Without it, that is who opened the connection. */
+  trustedProxies?: string[] | null
+}
+
+/** What the routes for signed-in people need. */
+export interface RouteOptions extends InternalAuthOptions {
+  bus: EventBus
+  /** Null without an orchestrator. Changes of access use it to cancel runs (#134). */
+  orchestrator?: OrchestratorClient | null
+}
 
 /**
- * Builds the API without starting it. Without `auth` there are no sign-in routes.
- * The gateway skeleton task (#19) adds middleware and routes.
+ * Builds the API without starting it. Without `auth` there are no sign-in routes and no routes for signed-in people.
  */
-export function buildApp(auth?: InternalAuthOptions): FastifyInstance {
-  const app = Fastify({ logger: false })
+export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): FastifyInstance {
+  const app: FastifyInstance = Fastify({
+    logger: options.logger ?? false,
+    trustProxy: options.trustedProxies ?? false,
+  })
+  app.setErrorHandler(sendError)
+  app.setNotFoundHandler(sendNotFound)
+  acceptEmptyJson(app)
+
+  const { repoSync, codeIndex } = options
+  const failures = new FailureLimiter()
+  const delivery = repoSync ? new DeliveryReader(repoSync.deps) : null
+  if (repoSync) {
+    // Not awaited: the API answers while the syncs run.
+    app.addHook('onReady', async () => void repoSync.start(app.log))
+    // Before the database pool closes.
+    app.addHook('preClose', () => repoSync.stop())
+  }
+  if (codeIndex) {
+    app.addHook('onReady', async () => void codeIndex.start(app.log))
+    app.addHook('preClose', () => codeIndex.stop())
+  }
+
   app.get('/health', async () => ({ status: 'ok', service: 'adlc-api' }))
-  if (auth) app.register(internalAuthRoutes, auth)
+  if (options.health) app.register(healthRoutes, options.health)
+  if (repoSync && delivery && options.githubWebhookSecret) {
+    app.register(githubWebhookRoutes, { sync: repoSync, delivery, secret: options.githubWebhookSecret, failures })
+  }
+  if (auth) {
+    app.register(internalAuthRoutes, auth)
+    if (auth.devSignIn) app.register(devAuthRoutes, auth)
+
+    const { bus = new EventBus(), heartbeatMs } = options
+    const orchestrator = options.orchestrator ? new OrchestratorClient(options.orchestrator) : null
+    if (options.orchestrator) {
+      app.register(orchestratorRoutes, { db: auth.db, bus, token: options.orchestrator.token })
+    }
+    const ai = createAiClient(options.ai ?? null)
+    const cardKey = approvalKey(options.orchestrator?.token ?? null)
+    const signedIn = async (v1: FastifyInstance) => {
+      // Every route below needs a signed-in caller.
+      v1.addHook('onRequest', requireUser(auth, failures))
+      v1.addHook('onRequest', limitUser())
+      const routeOptions: RouteOptions = { ...auth, bus, orchestrator }
+      v1.register(aiRoutes, { ai })
+      v1.register(userRoutes, routeOptions)
+      v1.register(orgRoutes, routeOptions)
+      v1.register(tokenRoutes, routeOptions)
+      v1.register(notificationRoutes, routeOptions)
+      v1.register(platformRoutes, routeOptions)
+      v1.register(projectRoutes, routeOptions)
+      v1.register(storyRoutes, routeOptions)
+      v1.register(memoryRoutes, { db: auth.db, bus, ai })
+      v1.register(runRoutes, { db: auth.db, bus, orchestrator })
+      v1.register(debugRoutes, { db: auth.db, bus, orchestrator, ai })
+      v1.register(environmentRoutes, { db: auth.db, bus, orchestrator })
+      v1.register(recordingRoutes, { db: auth.db, ai })
+      v1.register(qualityRoutes, { db: auth.db })
+      v1.register(benchmarkRoutes, { db: auth.db, bus, orchestrator, ai })
+      v1.register(policyRoutes, { db: auth.db, bus })
+      v1.register(contextRoutes, { db: auth.db, bus, ai, index: codeIndex ?? null })
+      v1.register(harnessRoutes, { db: auth.db, orchestrator })
+      v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null, delivery, orchestrator })
+      v1.register(catalogRoutes, { db: auth.db, orchestrator })
+      v1.register(chatRoutes, { db: auth.db, bus, orchestrator, ai, approvalKey: cardKey, heartbeatMs })
+      v1.register(auditRoutes, routeOptions)
+      v1.register(eventRoutes, { db: auth.db, bus, heartbeatMs })
+    }
+    app.register(signedIn, { prefix: API_BASE_PATH })
+  }
   return app
+}
+
+/** Some actions take no body. Clients may still call them JSON, which Fastify refuses when the body is empty. */
+function acceptEmptyJson(app: FastifyInstance): void {
+  const parseJson = app.getDefaultJsonParser('error', 'error')
+  app.removeContentTypeParser('application/json')
+  app.addContentTypeParser<string>('application/json', { parseAs: 'string' }, (request, body, done) => {
+    if (body.trim() === '') done(null, undefined)
+    else parseJson(request, body, done)
+  })
 }

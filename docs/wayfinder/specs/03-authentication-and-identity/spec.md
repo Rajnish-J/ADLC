@@ -2,7 +2,7 @@
 issue: 66
 title: "[Spec] Authentication and identity"
 url: https://github.com/Rajnish-J/ADLC/issues/66
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"
@@ -42,6 +42,8 @@ Let people sign in with Google or GitHub and act with exactly the permissions th
 
 ## Specification
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 ### Identity linking
 
 One platform user may link a Google identity and a GitHub identity. First sign-in matches on verified email; a conflicting or unverified email is rejected. Unlinking is allowed only when another identity remains.
@@ -69,21 +71,21 @@ Every auth, member, story, workflow, run and repository mutation writes actor, a
 ## Acceptance criteria
 
 - [ ] Both providers sign in end to end.
-- [ ] Sessions survive normal navigation and expire safely.
-- [ ] RBAC is enforced in services, not only routes.
-- [ ] Auth and admin actions appear in the audit log.
-- [ ] No Microsoft, Entra or Azure auth code remains.
+- [x] Sessions survive normal navigation and expire safely.
+- [x] RBAC is enforced in services, not only routes.
+- [x] Auth and admin actions appear in the audit log.
+- [x] No Microsoft, Entra or Azure auth code remains.
 
 ## Tasks
 
 - [x] #9 [Auth] Decide identity linking and session model
 - [x] #10 [Auth] Google OAuth sign-in
 - [x] #11 [Auth] GitHub OAuth sign-in
-- [ ] #12 [Auth] BFF sessions and API bearer verification
-- [ ] #13 [Auth] Env-gated dev bypass
-- [ ] #14 [Auth] Personal access tokens for the extension
-- [ ] #15 [Auth] RBAC enforcement
-- [ ] #16 [Auth] Audit log
+- [x] #12 [Auth] BFF sessions and API bearer verification
+- [x] #13 [Auth] Env-gated dev bypass
+- [x] #14 [Auth] Personal access tokens for the extension
+- [x] #15 [Auth] RBAC enforcement
+- [x] #16 [Auth] Audit log
 
 ## Risks and open questions
 

@@ -2,7 +2,7 @@
 issue: 72
 title: "[Spec] VS Code extension"
 url: https://github.com/Rajnish-J/ADLC/issues/72
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"
@@ -45,6 +45,8 @@ Let a developer discover project agents and skills, run governed workflows insid
 
 ## Specification
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 ### Auth
 
 Sign in with the platform URL and a personal access token. The status bar shows connection state. All Microsoft, Entra and Foundry auth code is deleted.
@@ -63,16 +65,16 @@ Platform stories view and chat participant use the same API as the web.
 
 ## Acceptance criteria
 
-- [ ] Sign in with a platform PAT, not Microsoft or Azure.
-- [ ] Discovery reads the documented project files.
-- [ ] A governed run hands steps to the right harness.
-- [ ] MCP server binds loopback only.
+- [x] Sign in with a platform PAT, not Microsoft or Azure.
+- [x] Discovery reads the documented project files.
+- [x] A governed run hands steps to the right harness.
+- [x] MCP server binds loopback only.
 
 ## Tasks
 
-- [ ] #42 [Extension] Extension skeleton and platform PAT sign-in
-- [ ] #43 [Extension] Agent and skill discovery plus catalog sync
-- [ ] #44 [Extension] Governed runs, MCP server and platform views
+- [x] #42 [Extension] Extension skeleton and platform PAT sign-in
+- [x] #43 [Extension] Agent and skill discovery plus catalog sync
+- [x] #44 [Extension] Governed runs, MCP server and platform views
 
 ## Risks and open questions
 

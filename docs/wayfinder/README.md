@@ -18,12 +18,13 @@ There are two levels: **specs** and their **sub-issues**.
 ```
 map.md                  #1   the map: destination, rules, open questions, out of scope
 execution-plan.md       #75  the sprint and the order to work things in
+plan-147.md             #147 the second plan: five features for coding agents, their order and open questions
 specs/
   01-foundation-.../
     spec.md                  the spec: the source of truth for scope and acceptance criteria
     tasks/02-....md          its sub-issues, each sized to one agent session
   ...
-  11-research-.../
+  17-environment-.../
 ```
 
 Every file starts with front-matter giving the issue number, URL, state, parent, and the tickets it
@@ -42,12 +43,19 @@ is **blocked by** and **blocking**.
 | 09 | VS Code extension | #72 | #42 to #44 |
 | 10 | Launch, security and Azure removal | #73 | #45 to #48 |
 | 11 | Research and technical spikes | #74 | #49, #50 |
+| 12 | Common (shared parts of specs 13 to 17) | #148 | #149 to #152 |
+| 13 | Agentic testing and debugging | #153 | #154 to #161 |
+| 14 | Context engineering for coding agents | #162 | #163 to #169 |
+| 15 | Agent execution recorder and replay | #170 | #171 to #177 |
+| 16 | Agent quality, benchmarking and governance | #178 | #179 to #187 |
+| 17 | Environment and infrastructure manager (last) | #188 | #189 to #195 |
+
+Specs 01 to 11 are the v2 rebuild (#75). Specs 12 to 17 are the second effort (#147).
 
 ### Adding work
 
 - Make each new task a sub-issue of the spec it belongs to, and add it to that spec's Tasks list.
-- If it fits no spec, put it under one shared issue titled `[Spec] Common`. Create that issue the first
-  time it is needed: label it `spec` and make it a sub-issue of the map (#1).
+- If it fits no spec, put it under the shared issue `[Spec] Common` (#148).
 - If a task needs work from another spec, mark both the task and its spec as blocked by that issue.
 - `sync.mjs` warns about open tasks that have no spec.
 
@@ -57,7 +65,8 @@ A spec is blocked by the sub-issues it needs from other specs, and opens when th
 **closed**. `develop` is the default branch, so merging a PR into it closes the issues on its `Closes` lines.
 A task in a blocked spec may open earlier than the spec itself.
 
-`next.mjs` shows what is ready. #75 lists what each spec waits for.
+`next.mjs` shows what is ready. #75 lists what each spec of the rebuild waits for, and #147 gives the order of the
+second effort.
 
 ## Working a task
 

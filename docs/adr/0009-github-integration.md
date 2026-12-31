@@ -1,10 +1,10 @@
 # 0009: One GitHub App for sign-in and repository access
 
-**Status:** proposed, 2026-12-22 ([#47](https://github.com/Rajnish-J/ADLC/issues/47)), from the research in
-[#49](https://github.com/Rajnish-J/ADLC/issues/49). Accepted when GitHub sign-in
+**Status:** accepted, 2026-12-25. Proposed 2026-12-22 ([#47](https://github.com/Rajnish-J/ADLC/issues/47)), from the research in
+[#49](https://github.com/Rajnish-J/ADLC/issues/49), and accepted as GitHub sign-in
 ([#11](https://github.com/Rajnish-J/ADLC/issues/11)) and the GitHub provider core
-([#40](https://github.com/Rajnish-J/ADLC/issues/40)) ship. Specs [#66](https://github.com/Rajnish-J/ADLC/issues/66) and
-[#71](https://github.com/Rajnish-J/ADLC/issues/71).
+([#40](https://github.com/Rajnish-J/ADLC/issues/40)) shipped. Connecting an installation is [not built yet](#not-built-yet).
+Specs [#66](https://github.com/Rajnish-J/ADLC/issues/66) and [#71](https://github.com/Rajnish-J/ADLC/issues/71).
 
 ## Context
 
@@ -35,11 +35,18 @@ The deciding facts:
 
 - **Permissions:** Account → Email addresses (read), Repository → Metadata (read) and Contents (read and write).
   Nothing else until a feature needs it (for example, Pull requests: write when v2 opens pull requests).
+- **Added for CI and deployments** ([#194](https://github.com/Rajnish-J/ADLC/issues/194)): Repository → **Actions (read)** and
+  **Deployments (read)**, and the events *Workflow run* and *Deployment status*. The platform never writes either. Each is
+  asked for in a token of its own, because GitHub refuses a token as a whole when one right is missing. So an app without
+  them still syncs, and the page says which right is missing. The owner of an installation has to accept new permissions
+  at GitHub. A fine-grained PAT needs the same two, and cannot get webhooks: its page is up to a minute old.
 - **Writes use the user's token.** GitHub then enforces the user's own repository rights and branch protection, and
   commits are attributed to the user. When refresh fails, the user re-authorizes. There is no fallback to the
   installation token for writes.
-- **Storage:** refresh tokens and PATs are encrypted with AES-256-GCM, with a random IV per value and a key-version
-  prefix (`v1:`), under `REPO_CREDENTIAL_KEY`. Refresh tokens are single-use, so the new pair is stored in the same
+- **Storage:** refresh tokens and PATs are encrypted with AES-256-GCM, with a random IV per value and a format prefix,
+  under `REPO_CREDENTIAL_KEY`. Since [#136](https://github.com/Rajnish-J/ADLC/issues/136) the prefix is `v2:`. The table
+  and the id of the row are authenticated with the value, so a value copied to another row does not decrypt. `v1:`
+  values, which have no binding, are still read, and are written again as `v2:` when they are next used. Refresh tokens are single-use, so the new pair is stored in the same
   transaction and refreshes are serialized per user. The app private key lives in a secret store, or in an environment
   variable in development only.
 - **One connection per GitHub owner:** one row per app installation (or per PAT), and a project's repository points at
@@ -50,17 +57,27 @@ The deciding facts:
 ## Consequences
 
 - No long-lived GitHub secret sits in the database on the main path. Only the user's rotating refresh token is stored.
-- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` become the GitHub App's credentials. The provider core adds
-  `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_SLUG` and `GITHUB_WEBHOOK_SECRET`.
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` become the GitHub App's credentials. `GITHUB_APP_ID` and
+  `GITHUB_APP_PRIVATE_KEY` came with the provider core, and `GITHUB_WEBHOOK_SECRET` with the repository endpoints.
 - The schema already follows this design ([#8](https://github.com/Rajnish-J/ADLC/issues/8), migration `0007`).
   `git_connections` rows have a `kind` (`app_installation` or `pat`), with `installation_id`, `account_type` and
   `repository_selection` for installations, and an encrypted credential only for PATs. Refresh tokens live encrypted in
   `github_user_tokens`, one row per user.
-- Linking a repository means "install the app on the owner and pick the repository". Disconnecting revokes the grant.
+- Linking a repository is meant to be "install the app on the owner and pick the repository".
+- Disconnecting deletes the stored refresh token. It does not revoke the grant at GitHub, which the user can do there.
 - Key rotation is a background re-encrypt under a new prefix (`v2:`). A KMS adapter can wrap the key later without a
   schema change, which keeps the design cloud-agnostic.
-- GitHub changes these rules often. Re-check lifetimes, install URLs and webhook events when #11 and #40 start.
-  GitHub Enterprise Server is not covered.
+- GitHub changes these rules often. Check lifetimes, install URLs and webhook events again before changing this
+  integration. GitHub Enterprise Server is not covered.
+
+## Not built yet
+
+As of 2026-12-27:
+
+- **Connecting an installation of the app.** The API can already read with installation tokens, but it does not accept an
+  installation id from a person: nothing proves yet that the installation is theirs, and it would open another owner's
+  private code. Until then, private repositories are connected with a fine-grained PAT, the fallback in the table above.
+- **`GITHUB_APP_SLUG`,** which the link to the install page needs. It was planned but not added.
 
 ## Alternatives considered
 

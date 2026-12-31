@@ -1,7 +1,7 @@
 # 0007: One OpenAI-compatible AI provider
 
-**Status:** proposed, 2026-12-22 ([#47](https://github.com/Rajnish-J/ADLC/issues/47)). Accepted when the model client
-([#52](https://github.com/Rajnish-J/ADLC/issues/52)) ships, using the provider findings of
+**Status:** accepted, 2026-12-24 ([#52](https://github.com/Rajnish-J/ADLC/issues/52)), proposed in
+[#47](https://github.com/Rajnish-J/ADLC/issues/47) and checked against the provider findings of
 [#50](https://github.com/Rajnish-J/ADLC/issues/50). Spec [#67](https://github.com/Rajnish-J/ADLC/issues/67).
 
 ## Context
@@ -17,9 +17,10 @@ whether embeddings are offered at all.
 
 ## Decision
 
-- **One client, one wire format.** The API and the orchestrator talk to the model through one OpenAI-compatible client
-  that speaks **Chat Completions** (not the Responses API) for streaming, tool calls and embeddings. Chat, memory and
-  the gate all use it. No vendor SDK is imported.
+- **One client, one wire format.** The API (TypeScript) and the orchestrator (Python) each have one OpenAI-compatible
+  client. They follow the same rules, checked by shared test cases, and speak **Chat Completions** (not the Responses
+  API) for streaming and tool calls. The API's client also does embeddings. Chat and memory use the API's client and
+  the gate uses the orchestrator's. No vendor SDK is imported.
 - **Configured by five variables**, validated like every other setting ([ADR 0005](0005-environment-loading.md)):
   `AI_BASE_URL`, `AI_API_KEY` and `AI_CHAT_MODEL` together, plus the optional `AI_EMBEDDING_MODEL` and
   `AI_CONTEXT_WINDOW`. With none set, AI is off and every AI surface shows a clear "not configured" state.

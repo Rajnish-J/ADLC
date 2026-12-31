@@ -2,7 +2,7 @@
 issue: 46
 title: "[Launch] Security review"
 url: https://github.com/Rajnish-J/ADLC/issues/46
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#73 [Spec] Launch, security and Azure removal"
@@ -24,12 +24,14 @@ As a security reviewer, I want the rebuild reviewed before launch so that OAuth,
 
 ## Acceptance criteria
 
-- [ ] Review OAuth state/PKCE, cookie flags, CSRF and session rotation.
-- [ ] Review PAT hashing, repo token encryption and MCP loopback binding.
-- [ ] Dependency audit and secret scanning in CI.
-- [ ] Threat model documented for web, API, orchestrator and extension.
-- [ ] Findings fixed or ticketed before cutover.
+- [x] Review OAuth state/PKCE, cookie flags, CSRF and session rotation.
+- [x] Review PAT hashing, repo token encryption and MCP loopback binding.
+- [x] Dependency audit and secret scanning in CI.
+- [x] Threat model documented for web, API, orchestrator and extension.
+- [x] Findings fixed or ticketed before cutover.
 
 ## Notes
+
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
 
 Reference: legacy security notes in ADRs and `REPO_CREDENTIAL_KEY` handling.

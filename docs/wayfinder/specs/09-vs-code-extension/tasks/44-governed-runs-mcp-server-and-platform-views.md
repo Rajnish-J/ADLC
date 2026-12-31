@@ -2,7 +2,7 @@
 issue: 44
 title: "[Extension] Governed runs, MCP server and platform views"
 url: https://github.com/Rajnish-J/ADLC/issues/44
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#72 [Spec] VS Code extension"
@@ -26,12 +26,14 @@ As a developer, I want governed runs and platform views inside VS Code so that I
 
 ## Acceptance criteria
 
-- [ ] Request and claim a run; open the browser handoff link.
-- [ ] Loopback MCP server exposes next-step, submit-plan, complete-step and memory tools.
-- [ ] Per-harness config for MCP/hooks; basic file checkpoints for others.
-- [ ] Platform stories view and chat participant.
-- [ ] Tests cover the protocol and handoff.
+- [x] Request and claim a run; open the browser handoff link.
+- [x] Loopback MCP server exposes next-step, submit-plan, complete-step and memory tools.
+- [x] Per-harness config for MCP/hooks; basic file checkpoints for others.
+- [x] Platform stories view and chat participant.
+- [x] Tests cover the protocol and handoff.
 
 ## Notes
+
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
 
 Reference: legacy `src/runtime`, `src/chat`, `src/platform`; keep the MCP loopback-only.

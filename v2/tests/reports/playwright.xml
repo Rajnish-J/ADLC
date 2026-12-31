@@ -1,0 +1,104 @@
+<testsuites id="" name="" tests="4" failures="1" skipped="1" errors="0" time="4.536322">
+<testsuite name="shop.spec.js" timestamp="2026-12-29T03:40:57.447Z" hostname="" tests="4" failures="1" skipped="1" time="2.596" errors="0">
+<testcase name="opens the shop" classname="shop.spec.js" time="0.231">
+</testcase>
+<testcase name="pays for the cart" classname="shop.spec.js" time="2.35">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|pw/shop-pays-for-the-cart/error-context.md]]
+
+[[ATTACHMENT|pw/shop-pays-for-the-cart/trace.zip]]
+
+[[ATTACHMENT|pw/shop-pays-for-the-cart-retry1/error-context.md]]
+
+[[ATTACHMENT|pw/shop-pays-for-the-cart-retry1/trace.zip]]
+]]>
+</system-out>
+<failure message="expect(page).toHaveTitle(expected) failed" type="expect.toHaveTitle">
+<![CDATA[  shop.spec.js:8:1 › pays for the cart ─────────────────────────────────────────────────────────────
+
+    Error: expect(page).toHaveTitle(expected) failed
+
+    Expected: "Paid"
+    Received: "Failed"
+    Timeout:  1000ms
+
+    Call log:
+      - Expect "toHaveTitle" with timeout 1000ms
+        11 × locator resolved to <html>…</html>
+           - unexpected value "Failed"
+
+
+       9 |   await page.goto('/')
+      10 |   await page.getByRole('button').click()
+    > 11 |   await expect(page).toHaveTitle('Paid', { timeout: 1000 })
+         |                      ^
+      12 | })
+      13 |
+      14 | test('answers at the second try', async ({}, info) => {
+        at /project/shop.spec.js:11:22
+
+    Error Context: test-results/shop-pays-for-the-cart/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/shop-pays-for-the-cart/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/shop-pays-for-the-cart/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: expect(page).toHaveTitle(expected) failed
+
+    Expected: "Paid"
+    Received: "Failed"
+    Timeout:  1000ms
+
+    Call log:
+      - Expect "toHaveTitle" with timeout 1000ms
+        11 × locator resolved to <html>…</html>
+           - unexpected value "Failed"
+
+
+       9 |   await page.goto('/')
+      10 |   await page.getByRole('button').click()
+    > 11 |   await expect(page).toHaveTitle('Paid', { timeout: 1000 })
+         |                      ^
+      12 | })
+      13 |
+      14 | test('answers at the second try', async ({}, info) => {
+        at /project/shop.spec.js:11:22
+
+    Error Context: test-results/shop-pays-for-the-cart-retry1/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/shop-pays-for-the-cart-retry1/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/shop-pays-for-the-cart-retry1/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+<testcase name="answers at the second try" classname="shop.spec.js" time="0.015">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|pw/shop-answers-at-the-second-try/error-context.md]]
+
+[[ATTACHMENT|pw/shop-answers-at-the-second-try/trace.zip]]
+]]>
+</system-out>
+</testcase>
+<testcase name="knows discounts" classname="shop.spec.js">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+</testsuite>
+</testsuites>

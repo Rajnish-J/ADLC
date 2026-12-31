@@ -3,7 +3,15 @@
     "name": "only the required values",
     "env": { "DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db", "ORCHESTRATOR_TOKEN": "t" },
     "problems": [],
-    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "AI", "repo vault"]
+    "notConfigured": [
+      "web sessions",
+      "Google sign-in",
+      "GitHub sign-in",
+      "GitHub App",
+      "GitHub webhooks",
+      "AI",
+      "repo vault"
+    ]
   },
   {
     "name": "everything set",
@@ -19,12 +27,15 @@
       "GOOGLE_CLIENT_SECRET": "gs",
       "GITHUB_CLIENT_ID": "h",
       "GITHUB_CLIENT_SECRET": "hs",
+      "GITHUB_APP_ID": "1",
+      "GITHUB_APP_PRIVATE_KEY": "pem",
       "AI_BASE_URL": "https://ai.example.com/v1",
       "AI_API_KEY": "k",
       "AI_CHAT_MODEL": "chat",
       "AI_EMBEDDING_MODEL": "embed",
       "AI_CONTEXT_WINDOW": "128000",
-      "REPO_CREDENTIAL_KEY": "r"
+      "REPO_CREDENTIAL_KEY": "r",
+      "GITHUB_WEBHOOK_SECRET": "w"
     },
     "problems": [],
     "notConfigured": []
@@ -59,7 +70,15 @@
     "name": "AI extras alone do not switch AI on",
     "env": { "DATABASE_URL": "postgres://u:p@db/db", "ORCHESTRATOR_TOKEN": "t", "AI_CONTEXT_WINDOW": "128000" },
     "problems": [],
-    "notConfigured": ["web sessions", "Google sign-in", "GitHub sign-in", "AI", "repo vault"]
+    "notConfigured": [
+      "web sessions",
+      "Google sign-in",
+      "GitHub sign-in",
+      "GitHub App",
+      "GitHub webhooks",
+      "AI",
+      "repo vault"
+    ]
   },
   {
     "name": "malformed values",
@@ -84,5 +103,117 @@
       "AI_BASE_URL must start with http:// or https://.",
       "AI_CONTEXT_WINDOW must be a positive whole number."
     ]
+  },
+  {
+    "name": "dev mode on a local development machine",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "t",
+      "AUTH_MODE": "dev",
+      "NODE_ENV": "development"
+    },
+    "problems": [],
+    "notConfigured": [
+      "web sessions",
+      "Google sign-in",
+      "GitHub sign-in",
+      "GitHub App",
+      "GitHub webhooks",
+      "AI",
+      "repo vault"
+    ]
+  },
+  {
+    "name": "dev mode in tests on the loopback address",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "t",
+      "AUTH_MODE": "dev",
+      "NODE_ENV": "test",
+      "WEB_URL": "http://127.0.0.1:3000"
+    },
+    "problems": [],
+    "notConfigured": [
+      "web sessions",
+      "Google sign-in",
+      "GitHub sign-in",
+      "GitHub App",
+      "GitHub webhooks",
+      "AI",
+      "repo vault"
+    ]
+  },
+  {
+    "name": "dev mode is refused in production",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "a-token-of-32-characters-or-more",
+      "AUTH_MODE": "dev",
+      "NODE_ENV": "production"
+    },
+    "problems": ["AUTH_MODE=dev needs NODE_ENV to be development or test."]
+  },
+  {
+    "name": "production refuses a token of 31 characters",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "a-token-of-32-characters-or-mor",
+      "NODE_ENV": "production"
+    },
+    "problems": ["ORCHESTRATOR_TOKEN must be at least 32 characters in production (openssl rand -base64 32)."]
+  },
+  {
+    "name": "production takes a token of 32 characters",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "a-token-of-32-characters-or-more",
+      "NODE_ENV": "production"
+    },
+    "problems": [],
+    "notConfigured": [
+      "web sessions",
+      "Google sign-in",
+      "GitHub sign-in",
+      "GitHub App",
+      "GitHub webhooks",
+      "AI",
+      "repo vault"
+    ]
+  },
+  {
+    "name": "production without a token names only what is missing",
+    "env": { "DATABASE_URL": "postgres://u:p@db/db", "NODE_ENV": "production" },
+    "problems": ["ORCHESTRATOR_TOKEN is required."]
+  },
+  {
+    "name": "dev mode is refused when NODE_ENV is not set",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "t",
+      "AUTH_MODE": "dev"
+    },
+    "problems": ["AUTH_MODE=dev needs NODE_ENV to be development or test."]
+  },
+  {
+    "name": "dev mode is refused on a public address",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "t",
+      "AUTH_MODE": "dev",
+      "NODE_ENV": "development",
+      "WEB_URL": "http://adlc.example.com"
+    },
+    "problems": ["AUTH_MODE=dev needs WEB_URL to be http://localhost or http://127.0.0.1."]
+  },
+  {
+    "name": "dev mode is refused over https",
+    "env": {
+      "DATABASE_URL": "postgres://u:p@db/db",
+      "ORCHESTRATOR_TOKEN": "t",
+      "AUTH_MODE": "dev",
+      "NODE_ENV": "development",
+      "WEB_URL": "https://localhost:3000"
+    },
+    "problems": ["AUTH_MODE=dev needs WEB_URL to be http://localhost or http://127.0.0.1."]
   }
 ]

@@ -2,7 +2,7 @@
 issue: 34
 title: "[Web] Dashboard, projects and project home"
 url: https://github.com/Rajnish-J/ADLC/issues/34
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#70 [Spec] Web application"
@@ -24,11 +24,11 @@ As a user, I want a dashboard and project list so that I can see my work and ope
 
 ## Acceptance criteria
 
-- [ ] Dashboard shows my stories, recent runs and project cards.
-- [ ] Projects list with search and create dialog.
-- [ ] Project home with tabs for stories, workflow, agents, code, members, memory, activity and settings.
-- [ ] Empty, loading and error states.
-- [ ] E2E smoke covers create project and open it.
+- [x] Dashboard shows my stories, recent runs and project cards.
+- [x] Projects list with search and create dialog.
+- [x] Project home with tabs for stories, workflow, agents, code, members, memory, activity and settings.
+- [x] Empty, loading and error states.
+- [x] E2E smoke covers create project and open it.
 
 ## Notes
 

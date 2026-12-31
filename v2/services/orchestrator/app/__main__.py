@@ -31,7 +31,9 @@ def main() -> None:
         sys.exit(str(error))
     if config.not_configured:
         print(f"Not configured (optional): {', '.join(config.not_configured)}", flush=True)
-    uvicorn.run("app.main:create_app", factory=True, host=args.host, port=PORT, reload=args.reload)
+    # psycopg cannot work with the event loop that uvicorn picks on Windows.
+    loop = "asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto"
+    uvicorn.run("app.main:create_app", factory=True, host=args.host, port=PORT, reload=args.reload, loop=loop)
 
 
 if __name__ == "__main__":

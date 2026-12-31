@@ -2,7 +2,7 @@
 issue: 73
 title: "[Spec] Launch, security and Azure removal"
 url: https://github.com/Rajnish-J/ADLC/issues/73
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"
@@ -44,6 +44,8 @@ Ship v2 as a secure, documented, Azure-free replacement for v1, with a proven en
 
 ## Specification
 
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
+
 ### Smoke path
 
 Sign in, create a project, create a story, start a run, approve a step and complete. Playwright covers the web path; an API test covers the orchestrator path. Runs in CI with artifacts.
@@ -62,17 +64,17 @@ Delete legacy `apps/`, `packages/`, `services/`, `spike/`, `azure-pipelines.yml`
 
 ## Acceptance criteria
 
-- [ ] The smoke path passes in CI.
-- [ ] Security findings are fixed or ticketed.
+- [x] The smoke path passes in CI.
+- [x] Security findings are fixed or ticketed.
 - [x] Docs cover run, install, usage and deployment.
-- [ ] A grep gate proves no Azure reference remains.
+- [x] A grep gate proves no Azure reference remains.
 
 ## Tasks
 
-- [ ] #45 [Launch] End-to-end smoke path
-- [ ] #46 [Launch] Security review
-- [ ] #47 [Launch] Documentation and ADRs
-- [ ] #48 [Launch] Remove Azure and legacy code, cut over to v2
+- [x] #45 [Launch] End-to-end smoke path
+- [x] #46 [Launch] Security review
+- [x] #47 [Launch] Documentation and ADRs
+- [x] #48 [Launch] Remove Azure and legacy code, cut over to v2
 
 ## Risks and open questions
 

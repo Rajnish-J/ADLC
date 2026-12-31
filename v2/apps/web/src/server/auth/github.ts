@@ -120,6 +120,9 @@ const github: Provider = {
   },
 }
 
+/** The same app and PKCE as sign-in; only the callback differs. */
+export const gitHubAuthorizationUrl = github.authorizationUrl
+
 /** GET /api/auth/github/start?returnTo=/path */
 export const startGitHubSignIn = (request: Request): Promise<Response> => startSignIn(github, request)
 

@@ -2,7 +2,7 @@
 issue: 43
 title: "[Extension] Agent and skill discovery plus catalog sync"
 url: https://github.com/Rajnish-J/ADLC/issues/43
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#72 [Spec] VS Code extension"
@@ -23,12 +23,14 @@ As a developer, I want agent and skill discovery in VS Code so that project defi
 
 ## Acceptance criteria
 
-- [ ] Discover `.claude/agents`, `.claude/skills/*/SKILL.md`, `.github/agents`, `AGENTS.md`, `agent.yaml` and Cursor rules.
-- [ ] Tree view groups by source; invalid files show a diagnostic.
-- [ ] Sync pushes the catalog to the platform.
-- [ ] Deduplicate identical definitions.
-- [ ] Tests cover each adapter and a malformed file.
+- [x] Discover `.claude/agents`, `.claude/skills/*/SKILL.md`, `.github/agents`, `AGENTS.md`, `agent.yaml` and Cursor rules.
+- [x] Tree view groups by source; invalid files show a diagnostic.
+- [x] Sync pushes the catalog to the platform.
+- [x] Deduplicate identical definitions.
+- [x] Tests cover each adapter and a malformed file.
 
 ## Notes
+
+**Local database:** use the hosted Postgres in `DATABASE_URL` (`v2/.env`). Do not use Docker or Docker Desktop without the owner's permission. CI keeps its own Postgres service.
 
 Reference: legacy `src/discovery` and `packages/core/src/discovery`.

@@ -4,6 +4,8 @@ import {
   AuditEntrySchema,
   BoardSchema,
   EMBEDDING_DIMENSIONS,
+  DebugSessionSchema,
+  DiagnosisSchema,
   GitConnectionSchema,
   GitHubAuthorizationSchema,
   MemberSchema,
@@ -30,12 +32,14 @@ import {
   storyKey,
   StorySchema,
   StoryTaskSchema,
+  TestCaseSchema,
+  TestRunSchema,
   UserSchema,
   WorkflowSchema,
 } from '@adlc/contracts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { STORY_DELIVERY } from './catalog.js'
+import { STORY_DELIVERY, WORKFLOW_TEMPLATES } from './catalog.js'
 import { withDb } from './client.js'
 import { runMigrations } from './migrate.js'
 import {
@@ -55,6 +59,8 @@ import {
   repoFileDrafts,
   repoFiles,
   repoSyncs,
+  debugSessions,
+  diagnoses,
   runChanges,
   runEvaluations,
   runEvents,
@@ -67,6 +73,8 @@ import {
   storyActivity,
   storyExternalLinks,
   storyTasks,
+  testResults,
+  testRuns,
   users,
   workflows,
 } from './schema.js'
@@ -142,7 +150,7 @@ it('catalog rows are valid Agent, Skill, ProjectAgent and Workflow values', asyn
       projectAgents: (await db.select().from(projectAgents)).map((row) => ProjectAgentSchema.parse(asJson(row))),
       workflows: (await db.select().from(workflows)).map((row) => WorkflowSchema.parse(asJson(row))),
     }
-    expect(Object.values(valid).map((rows) => rows.length)).toEqual([5, 2, 5, 4])
+    expect(Object.values(valid).map((rows) => rows.length)).toEqual([5, 2, 5, 2 * WORKFLOW_TEMPLATES.length])
   })
 })
 
@@ -232,6 +240,18 @@ it('run rows are valid run values, both nearly empty and filled in', async () =>
   })
 })
 
+it('debug rows are valid test, session and diagnosis values', async () => {
+  await withDb(database.url, async (db) => {
+    const rows = {
+      runs: (await db.select().from(testRuns)).map((row) => TestRunSchema.parse(asJson(row))),
+      cases: (await db.select().from(testResults)).map((row) => TestCaseSchema.parse(asJson(row))),
+      sessions: (await db.select().from(debugSessions)).map((row) => DebugSessionSchema.parse(asJson(row))),
+      diagnoses: (await db.select().from(diagnoses)).map((row) => DiagnosisSchema.parse(asJson(row))),
+    }
+    expect(Object.values(rows).map((list) => list.length)).toEqual([1, 2, 1, 1])
+  })
+})
+
 it('story rows are valid story, task, link, activity and run values, both nearly empty and filled in', async () => {
   const now = new Date()
   const issue = {
@@ -247,11 +267,11 @@ it('story rows are valid story, task, link, activity and run values, both nearly
     const [empty, full] = await db
       .insert(stories)
       .values([
-        { projectId, number: 1, title: 'Nearly empty' },
+        { projectId, number: 101, title: 'Nearly empty' },
         {
           ...people,
           projectId,
-          number: 2,
+          number: 102,
           title: 'Filled in',
           status: 'in_progress',
           priority: 'critical',
@@ -268,8 +288,8 @@ it('story rows are valid story, task, link, activity and run values, both nearly
       StorySchema.parse(
         asJson({ ...row, key: storyKey(project!.key, row!.number), assignee: person, createdBy: person }),
       )
-    expect(storyDto(empty, null)).toMatchObject({ key: 'DEMO-1', status: 'draft', priority: 'medium', dueDate: null })
-    expect(storyDto(full, user!)).toMatchObject({ key: 'DEMO-2', dueDate: '2026-12-31', assignee: { id: user!.id } })
+    expect(storyDto(empty, null)).toMatchObject({ key: 'DEMO-101', status: 'draft', priority: 'medium', dueDate: null })
+    expect(storyDto(full, user!)).toMatchObject({ key: 'DEMO-102', dueDate: '2026-12-31', assignee: { id: user!.id } })
 
     const storyId = full!.id
     const tasks = await db

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_RUN_BUDGET,
@@ -33,6 +34,28 @@ const spec: WorkflowSpec = {
   budget: DEFAULT_RUN_BUDGET,
 }
 
+interface Case {
+  name: string
+  spec: unknown
+  /** With the defaults filled in. Left out when that changes nothing. */
+  parsed?: unknown
+}
+// services/orchestrator/tests/test_workflow_spec.py runs the same cases against the Python models.
+const cases = JSON.parse(readFileSync(new URL('../../../tests/workflow-cases.json', import.meta.url), 'utf8')) as {
+  accepted: Case[]
+  rejected: Case[]
+}
+
+describe('the cases shared with the orchestrator', () => {
+  it.each(cases.accepted)('accept $name', ({ spec, parsed }) => {
+    expect(WorkflowSpecSchema.parse(spec)).toEqual(parsed ?? spec)
+  })
+
+  it.each(cases.rejected)('refuse $name', ({ spec }) => {
+    expect(WorkflowSpecSchema.safeParse(spec).success).toBe(false)
+  })
+})
+
 describe('workflow nodes', () => {
   it('have a kind for every shape', () => {
     expect(WorkflowNodeSchema.options.map((option) => option.shape.kind.value)).toEqual([...NODE_KINDS])
@@ -49,6 +72,7 @@ describe('workflow nodes', () => {
       harness: null,
       requirePlanApproval: true,
       sdlcStep: null,
+      context: 'auto',
       outputVar: null,
     })
   })

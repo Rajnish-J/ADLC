@@ -2,7 +2,7 @@
 issue: 71
 title: "[Spec] GitHub repository integration"
 url: https://github.com/Rajnish-J/ADLC/issues/71
-state: open
+state: closed
 labels: [spec]
 assignees: []
 parent: "#1 Wayfinder map - v2 greenfield rebuild of the SDLC platform (Azure-free)"
@@ -65,16 +65,16 @@ Import agents and skills from `.claude/agents`, `.claude/skills/*/SKILL.md`, `.g
 
 ## Acceptance criteria
 
-- [ ] Only github.com URLs are accepted.
-- [ ] Tokens are validated before save and encrypted at rest.
-- [ ] No Azure Repos code or fields remain.
-- [ ] Conflicting drafts are flagged, not overwritten.
+- [x] Only github.com URLs are accepted.
+- [x] Tokens are validated before save and encrypted at rest.
+- [x] No Azure Repos code or fields remain.
+- [x] Conflicting drafts are flagged, not overwritten.
 
 ## Tasks
 
-- [ ] #40 [Repo] GitHub provider core
-- [ ] #26 [API] Repository endpoints (GitHub only)
-- [ ] #41 [Repo] Code editing, commit, branch and catalog import
+- [x] #40 [Repo] GitHub provider core
+- [x] #26 [API] Repository endpoints (GitHub only)
+- [x] #41 [Repo] Code editing, commit, branch and catalog import
 
 ## Risks and open questions
 

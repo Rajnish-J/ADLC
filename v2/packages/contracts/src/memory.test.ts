@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CreateMemoryInputSchema,
+  DecideMemoryInputSchema,
   EMBEDDING_DIMENSIONS,
   FileRefSchema,
   MAX_MEMORY_FILE_REFS,
@@ -10,6 +11,11 @@ import {
   MEMORY_SOURCES,
   MEMORY_STATUSES,
   MemoryItemSchema,
+  MemoryListQuerySchema,
+  MemorySearchQuerySchema,
+  PlatformEventSchema,
+  MemorySearchInputSchema,
+  MemorySearchResultSchema,
   UpdateMemoryInputSchema,
 } from '@adlc/contracts'
 
@@ -20,12 +26,28 @@ describe('value lists', () => {
     expect(MEMORY_SCOPES).toEqual(['story', 'project'])
     expect(MEMORY_KINDS).toEqual(['note', 'decision', 'convention', 'learning', 'summary'])
     expect(MEMORY_STATUSES).toEqual(['proposed', 'accepted', 'rejected', 'archived'])
-    expect(MEMORY_SOURCES).toEqual(['manual', 'run', 'story_done', 'promotion', 'profile'])
+    expect(MEMORY_SOURCES).toEqual(['manual', 'run', 'story_done', 'promotion', 'profile', 'debug'])
   })
 
   it('fix the embedding size the database column has', () => {
     expect(EMBEDDING_DIMENSIONS).toBe(1536)
   })
+})
+
+it('DecideMemoryInputSchema needs a yes or no, and takes a comment', () => {
+  expect(DecideMemoryInputSchema.parse({ accepted: false, comment: ' Outdated ' })).toEqual({
+    accepted: false,
+    comment: 'Outdated',
+  })
+  expect(DecideMemoryInputSchema.parse({ accepted: true })).toEqual({ accepted: true })
+  for (const input of [
+    {},
+    { accepted: 'yes' },
+    { accepted: true, comment: 'x'.repeat(2_001) },
+    { accepted: true, status: 'accepted' },
+  ]) {
+    expect(DecideMemoryInputSchema.safeParse(input).success).toBe(false)
+  }
 })
 
 describe('CreateMemoryInputSchema', () => {
@@ -120,4 +142,45 @@ describe('MemoryItemSchema', () => {
     expect(item).not.toHaveProperty('search')
     expect(item.embeddingModel).toBe('text-embedding-3-small')
   })
+})
+
+describe('search', () => {
+  it('asks for 20 results unless told otherwise, and at most 50', () => {
+    expect(MemorySearchInputSchema.parse({ q: ' money ' })).toEqual({ q: 'money', limit: 20 })
+    expect(MemorySearchInputSchema.safeParse({ q: 'money', limit: 51 }).success).toBe(false)
+    expect(MemorySearchInputSchema.safeParse({ q: ' ' }).success).toBe(false)
+  })
+
+  it('gives every result a score and how it was found', () => {
+    const { shape } = MemorySearchResultSchema
+    expect(shape.match.options).toEqual(['semantic', 'keyword', 'both'])
+    expect(shape.score.safeParse(1.5).success).toBe(false)
+  })
+})
+
+describe('queries of the routes', () => {
+  it('turns the limit of a query string into a number', () => {
+    expect(MemorySearchQuerySchema.parse({ q: 'money', limit: '5' })).toEqual({ q: 'money', limit: 5 })
+    expect(MemorySearchQuerySchema.parse({ q: 'money' }).limit).toBe(20)
+    expect(MemorySearchQuerySchema.safeParse({ q: 'money', limit: '51' }).success).toBe(false)
+  })
+
+  it('refuses an unknown filter of the list', () => {
+    expect(MemoryListQuerySchema.parse({ scope: 'story' })).toEqual({ scope: 'story' })
+    expect(MemoryListQuerySchema.safeParse({ q: 'money' }).success).toBe(false)
+  })
+})
+
+it('knows the memory event', () => {
+  const id = '00000000-0000-4000-8000-000000000000'
+  const event = {
+    type: 'memory.changed',
+    projectKey: 'DEMO',
+    memoryId: id,
+    storyNumber: null,
+    action: 'created',
+    actorId: null,
+  }
+  expect(PlatformEventSchema.parse(event)).toEqual(event)
+  expect(PlatformEventSchema.safeParse({ ...event, memoryId: 'x' }).success).toBe(false)
 })
