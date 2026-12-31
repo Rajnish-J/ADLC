@@ -232,7 +232,8 @@ describe('services', () => {
     const shown = here.shown.length
     // A second window of the same computer finds it.
     here.start()
-    await vi.waitFor(() => expect(here.shown.slice(shown).join()).toContain('still run: api'))
+    // It asks the system about each process first. On Windows every question starts PowerShell.
+    await vi.waitFor(() => expect(here.shown.slice(shown).join()).toContain('still run: api'), 20_000)
     await vi.waitFor(async () => expect(await isAnswering(port)).toBe(false), 20_000)
   })
 })
