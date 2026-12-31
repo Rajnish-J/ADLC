@@ -11,7 +11,7 @@ with a matrix generated from the one in `@adlc/contracts`.
 - Sub-issue: [#31 Catalog ownership](https://github.com/Rajnish-J/ADLC/issues/31)
 - Parent spec: [#69 Orchestrator and workflow engine](https://github.com/Rajnish-J/ADLC/issues/69). #31 is its last
   open sub-issue.
-- Branch: [`feat/catalog-ownership`](https://github.com/Rajnish-J/ADLC/tree/feat/catalog-ownership)
+- Branch: [`feat/catalog-ownership`](https://github.com/Rajnish-J/ADLC/tree/eed7acd982651b71e702c8cf3f9e5eb8f1ca3fca)
 - Background: [ADR 0008](../../adr/0008-orchestrator.md) (orchestrator),
   [ADR 0010](../../adr/0010-role-based-access-control.md) (permissions)
 

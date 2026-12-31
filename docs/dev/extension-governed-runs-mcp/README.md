@@ -9,7 +9,7 @@ assistants in the chat of VS Code.
 
 - Sub-issue: [#44 Governed runs, MCP server and platform views](https://github.com/Rajnish-J/ADLC/issues/44)
 - Parent spec: [#72 VS Code extension](https://github.com/Rajnish-J/ADLC/issues/72). #44 is its last sub-issue.
-- Branch: [`feat/extension-governed-runs-mcp`](https://github.com/Rajnish-J/ADLC/tree/feat/extension-governed-runs-mcp),
+- Branch: [`feat/extension-governed-runs-mcp`](https://github.com/Rajnish-J/ADLC/tree/4ffd5339b2c8cdf8b9fdd5027c84a5ce181be098),
   pull request [#129](https://github.com/Rajnish-J/ADLC/pull/129)
 - Builds on [the harness protocol](../harness-assignment-protocol/README.md),
   [the sign-in](../extension-pat-sign-in/README.md) and

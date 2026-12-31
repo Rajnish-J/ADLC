@@ -9,7 +9,7 @@ rules are [ADR 0006](../../adr/0006-identity-linking-and-session-model.md).
 - Sub-issue: [#12 BFF sessions and API bearer verification](https://github.com/Rajnish-J/ADLC/issues/12)
 - Parent spec: [#66 Authentication and identity](https://github.com/Rajnish-J/ADLC/issues/66). This work covers
   **only #12**.
-- Branch: [`feat/bff-sessions-api-bearer`](https://github.com/Rajnish-J/ADLC/tree/feat/bff-sessions-api-bearer)
+- Branch: [`feat/bff-sessions-api-bearer`](https://github.com/Rajnish-J/ADLC/tree/43f6be13d6e68896371ffa546c9eb3452ac5d4df)
 
 A real Google or GitHub sign-in has not been run against this branch. It needs real OAuth credentials.
 

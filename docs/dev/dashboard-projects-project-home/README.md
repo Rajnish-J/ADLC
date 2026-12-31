@@ -9,7 +9,7 @@ with the full features.
 
 - Spec: [#70](https://github.com/Rajnish-J/ADLC/issues/70), Web application
 - Sub-issue: [#34](https://github.com/Rajnish-J/ADLC/issues/34)
-- Branch: [`feat/dashboard-projects-project-home`](https://github.com/Rajnish-J/ADLC/tree/feat/dashboard-projects-project-home)
+- Branch: [`feat/dashboard-projects-project-home`](https://github.com/Rajnish-J/ADLC/tree/94581a8fca25666d1ecd6289abf04df8a1207f38)
 
 ## What was built
 

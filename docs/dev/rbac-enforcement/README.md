@@ -12,8 +12,8 @@ uses them, viewing and editing a project. The other project, story, run and repo
 - Sub-issue: [#15 RBAC enforcement](https://github.com/Rajnish-J/ADLC/issues/15)
 - Parent spec: [#66 Authentication and identity](https://github.com/Rajnish-J/ADLC/issues/66). This work covers
   **only #15**.
-- Branches: [`feat/rbac-enforcement`](https://github.com/Rajnish-J/ADLC/tree/feat/rbac-enforcement), then
-  [`feat/rbac-project-details`](https://github.com/Rajnish-J/ADLC/tree/feat/rbac-project-details)
+- Branches: [`feat/rbac-enforcement`](https://github.com/Rajnish-J/ADLC/tree/5fcdbf3e123035ff7afcfd40bb3911ca753fba7b), then
+  [`feat/rbac-project-details`](https://github.com/Rajnish-J/ADLC/tree/510fd1efb96b5e57257b2c3239cf17e5b5e9f302)
 
 ## What was built
 

@@ -9,7 +9,7 @@ and GitHub can tell the platform about pushes.
 
 - Sub-issue: [#26 [API] Repository endpoints](https://github.com/Rajnish-J/ADLC/issues/26)
 - Parent spec: [#71 GitHub repository integration](https://github.com/Rajnish-J/ADLC/issues/71). #41 is still open.
-- Branch: [`feat/repository-endpoints`](https://github.com/Rajnish-J/ADLC/tree/feat/repository-endpoints), from
+- Branch: [`feat/repository-endpoints`](https://github.com/Rajnish-J/ADLC/tree/d57776febd1087d1895ca7b2df6ac28c035ab7cb), from
   `develop`
 - Design: [ADR 0009](../../adr/0009-github-integration.md) and [ADR 0010](../../adr/0010-role-based-access-control.md)
 

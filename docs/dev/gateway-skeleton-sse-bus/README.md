@@ -8,7 +8,7 @@ share one base. Most of it is the working v1 gateway (tag `legacy-v1`), adapted 
 
 - Sub-issue: [#19 Gateway skeleton, identity middleware and SSE bus](https://github.com/Rajnish-J/ADLC/issues/19)
 - Parent spec: [#68 API gateway](https://github.com/Rajnish-J/ADLC/issues/68)
-- Branch: [`feat/gateway-skeleton-sse-bus`](https://github.com/Rajnish-J/ADLC/tree/feat/gateway-skeleton-sse-bus)
+- Branch: [`feat/gateway-skeleton-sse-bus`](https://github.com/Rajnish-J/ADLC/tree/83743b7e698ee4cf63c309c5ea810e071b2d32ad)
 
 ## What was built
 

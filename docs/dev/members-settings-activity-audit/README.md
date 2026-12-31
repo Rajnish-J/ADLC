@@ -8,7 +8,7 @@ limit which coding agents in VS Code (*harnesses*) its runs may use, and the orc
 
 - Spec: [#70](https://github.com/Rajnish-J/ADLC/issues/70), Web application
 - Sub-issue: [#36](https://github.com/Rajnish-J/ADLC/issues/36)
-- Branch: [`feat/members-settings-activity-audit`](https://github.com/Rajnish-J/ADLC/tree/feat/members-settings-activity-audit)
+- Branch: [`feat/members-settings-activity-audit`](https://github.com/Rajnish-J/ADLC/tree/67a50106dbe8d2376b36373d26bb4f5ef36488d0)
 
 ## What was built
 

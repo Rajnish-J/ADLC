@@ -10,7 +10,7 @@ served `/health`.
 - Sub-issue: [#29 Run lifecycle with durable checkpoints](https://github.com/Rajnish-J/ADLC/issues/29)
 - Parent spec: [#69 Orchestrator and workflow engine](https://github.com/Rajnish-J/ADLC/issues/69). This work covers
   **only #29**. Still open: harness protocol (#30), catalog ownership (#31) and the gate evaluator (#32).
-- Branch: [`feat/run-lifecycle-durable-checkpoints`](https://github.com/Rajnish-J/ADLC/tree/feat/run-lifecycle-durable-checkpoints)
+- Branch: [`feat/run-lifecycle-durable-checkpoints`](https://github.com/Rajnish-J/ADLC/tree/975360d7ba81e057adb215d315bab645d5dc5d8a)
 - Background: [the checkpoint research](../../research/50-langgraph-checkpointing-and-providers.md),
   [ADR 0008](../../adr/0008-orchestrator.md), [the compiler](../workflow-spec-compiler/README.md) and
   [the gateway's run routes](../runs-approvals-sse/README.md)

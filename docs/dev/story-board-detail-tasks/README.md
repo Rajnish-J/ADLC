@@ -7,7 +7,7 @@ own page, and a team can plan, move and complete work in the browser. The pages 
 
 - Spec: [#70](https://github.com/Rajnish-J/ADLC/issues/70), Web application
 - Sub-issue: [#35](https://github.com/Rajnish-J/ADLC/issues/35)
-- Branch: [`feat/story-board-detail-tasks`](https://github.com/Rajnish-J/ADLC/tree/feat/story-board-detail-tasks)
+- Branch: [`feat/story-board-detail-tasks`](https://github.com/Rajnish-J/ADLC/tree/fe7ce72308229bd5e61a30519cbc788650f9cb14)
 
 ## What was built
 

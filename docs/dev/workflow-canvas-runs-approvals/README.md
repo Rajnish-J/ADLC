@@ -8,7 +8,7 @@ reject the step it waits for.
 
 - Spec: [#70](https://github.com/Rajnish-J/ADLC/issues/70), Web application
 - Sub-issue: [#38](https://github.com/Rajnish-J/ADLC/issues/38)
-- Branch: [`feat/workflow-canvas-runs-approvals`](https://github.com/Rajnish-J/ADLC/tree/feat/workflow-canvas-runs-approvals)
+- Branch: [`feat/workflow-canvas-runs-approvals`](https://github.com/Rajnish-J/ADLC/tree/f77b72c839f2af1b27ad3bb80d9a88181a53e183)
 
 ## What was built
 

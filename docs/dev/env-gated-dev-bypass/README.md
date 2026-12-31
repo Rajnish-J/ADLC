@@ -9,7 +9,7 @@ on a developer's own machine. The rules are in [ADR 0006](../../adr/0006-identit
 - Sub-issue: [#13 Env-gated dev bypass](https://github.com/Rajnish-J/ADLC/issues/13)
 - Parent spec: [#66 Authentication and identity](https://github.com/Rajnish-J/ADLC/issues/66). This work covers
   **only #13**.
-- Branch: [`feat/env-gated-dev-bypass`](https://github.com/Rajnish-J/ADLC/tree/feat/env-gated-dev-bypass)
+- Branch: [`feat/env-gated-dev-bypass`](https://github.com/Rajnish-J/ADLC/tree/1d54b2d464304f9ac3921cc433ca5d9f95d156b8)
 
 ## What was built
 

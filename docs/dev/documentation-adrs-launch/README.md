@@ -9,7 +9,7 @@ brings the guides and the ADRs in line with the code, and closes the last open c
 - Sub-issue: [#47 Documentation and ADRs](https://github.com/Rajnish-J/ADLC/issues/47)
 - Parent spec: [#73 Launch, security and Azure removal](https://github.com/Rajnish-J/ADLC/issues/73). This work covers
   **only #47**.
-- Branch: [`feat/documentation-adrs-launch`](https://github.com/Rajnish-J/ADLC/tree/feat/documentation-adrs-launch)
+- Branch: [`feat/documentation-adrs-launch`](https://github.com/Rajnish-J/ADLC/tree/77d2676c903592772ec4b40407a173845be1a4c8)
 - Builds on [the first part of #47](../documentation-and-adrs/README.md) (pull request
   [#87](https://github.com/Rajnish-J/ADLC/pull/87)), which made the guides, the removal note, the generated API reference
   and the `Docs` job in CI.

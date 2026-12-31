@@ -8,7 +8,7 @@ branch, and have the agents and skills defined in the repository show up in the 
 - Spec: [#71](https://github.com/Rajnish-J/ADLC/issues/71), GitHub repository integration
 - Sub-issue: [#41](https://github.com/Rajnish-J/ADLC/issues/41), the last one of the spec. Earlier ones:
   [#40](../github-provider-core/README.md) and [#26](../repository-endpoints/README.md)
-- Branch: [`feat/repo-editing-commit-import`](https://github.com/Rajnish-J/ADLC/tree/feat/repo-editing-commit-import)
+- Branch: [`feat/repo-editing-commit-import`](https://github.com/Rajnish-J/ADLC/tree/a44cab4dfec8039f38f4a6e08de3ef86a165fe20)
 
 There is no user interface yet. The code editor and the "Connect GitHub" button belong to
 [#39](https://github.com/Rajnish-J/ADLC/issues/39).

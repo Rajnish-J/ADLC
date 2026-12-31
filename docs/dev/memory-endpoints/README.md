@@ -10,7 +10,7 @@ and search memory.
 
 - Sub-issue: [#22 Memory endpoints](https://github.com/Rajnish-J/ADLC/issues/22)
 - Parent spec: [#68 API gateway](https://github.com/Rajnish-J/ADLC/issues/68). #22 was its last open sub-issue.
-- Branch: [`feat/memory-endpoints`](https://github.com/Rajnish-J/ADLC/tree/feat/memory-endpoints), from `develop`
+- Branch: [`feat/memory-endpoints`](https://github.com/Rajnish-J/ADLC/tree/84c725e28da45455159bf24ab2b0fb73bf168ce4), from `develop`
 
 ## What was built
 

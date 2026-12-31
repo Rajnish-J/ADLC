@@ -8,7 +8,7 @@ cloud vendor of v1, and the notes for the first release are written.
 - Sub-issue: [#48 Remove Azure and legacy code, cut over to v2](https://github.com/Rajnish-J/ADLC/issues/48). Everything
   is done except publishing the release, which waits for `develop` to be merged into `main`.
 - Parent spec: [#73 Launch, security and Azure removal](https://github.com/Rajnish-J/ADLC/issues/73). #48 is its last task.
-- Branch: [`feat/cut-over-to-v2`](https://github.com/Rajnish-J/ADLC/tree/feat/cut-over-to-v2)
+- Branch: [`feat/cut-over-to-v2`](https://github.com/Rajnish-J/ADLC/tree/383363dd86f02f8f65abb38270d5466154392540)
 
 The v1 code itself (`apps/`, `packages/`, `services/`, `spike/`, the root `package.json` and `azure-pipelines.yml`) left the
 tree earlier, in [#76](https://github.com/Rajnish-J/ADLC/pull/76). It is kept at the tag `legacy-v1`.

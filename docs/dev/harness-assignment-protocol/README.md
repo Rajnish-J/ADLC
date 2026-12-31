@@ -9,7 +9,7 @@ has, takes the step, and hands in the result. A run whose harnesses no open wind
 - Sub-issue: [#30 Harness assignment protocol](https://github.com/Rajnish-J/ADLC/issues/30)
 - Parent spec: [#69 Orchestrator and workflow engine](https://github.com/Rajnish-J/ADLC/issues/69). This work covers
   **only #30**. Still open: catalog ownership (#31) and the gate evaluator (#32).
-- Branch: [`feat/harness-assignment-protocol`](https://github.com/Rajnish-J/ADLC/tree/feat/harness-assignment-protocol)
+- Branch: [`feat/harness-assignment-protocol`](https://github.com/Rajnish-J/ADLC/tree/90a5d43124e4f8ad0b8e7feedbd26e229577a7d3)
 - Background: [ADR 0008](../../adr/0008-orchestrator.md),
   [the run lifecycle](../run-lifecycle-durable-checkpoints/README.md),
   [the compiler](../workflow-spec-compiler/README.md) and [the gateway's run routes](../runs-approvals-sse/README.md)

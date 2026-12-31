@@ -8,7 +8,7 @@ say what is wrong with it, and turn it into a LangGraph graph that can wait for 
 - Sub-issue: [#28 Workflow spec models, validation and LangGraph compiler](https://github.com/Rajnish-J/ADLC/issues/28)
 - Parent spec: [#69 Orchestrator and workflow engine](https://github.com/Rajnish-J/ADLC/issues/69). This work covers
   **only #28**. Still open: run lifecycle (#29), harness protocol (#30), catalog ownership (#31), gate evaluator (#32).
-- Branch: [`feat/workflow-spec-compiler`](https://github.com/Rajnish-J/ADLC/tree/feat/workflow-spec-compiler)
+- Branch: [`feat/workflow-spec-compiler`](https://github.com/Rajnish-J/ADLC/tree/a9d18e97c8fe93824b84f72a58167764f3d37df8)
 
 It is a library. No route, table or startup code uses it yet: #29 is the first caller.
 
