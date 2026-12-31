@@ -2,7 +2,7 @@
 issue: 192
 title: "[Env] Check, start and stop environments from VS Code"
 url: https://github.com/Rajnish-J/ADLC/issues/192
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#188 [Spec] Environment and infrastructure manager"

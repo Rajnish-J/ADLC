@@ -122,7 +122,7 @@ database:
 | Work of the page for one frame while scrolling | 4.5 ms |
 
 Drawing took about 40 ms a frame, with 10,000 events and with 300, because the container has no graphics card. Reading from
-Postgres comes on top and was not measured.
+Postgres comes on top: 0.1 to 0.2 s for all 10,000 events, measured with a local one.
 
 ## What was tested, and what was not
 
@@ -130,10 +130,10 @@ Postgres comes on top and was not measured.
 |---|---|
 | Rules for the timeline, the comparison, the summary and mistakes | Unit tests. Each kind of mistake has a recording that shows it and one that does not |
 | The pages | Unit tests of the HTML, and by hand in a browser on 2026-12-30: wide, 360 px, dark, with the keyboard, with a run that grows |
-| Saving, restoring, trying again in the extension | Unit tests with real git repositories, on Linux |
-| Endpoints, permissions, migrations | Database tests. **They have not run yet**, because no database could be reached |
-| Open, try again and compare, from end to end | `e2e/recordings.spec.ts`. **It has not run yet**, for the same reason |
-| A real coding agent, a real VS Code window, Windows | **Not tried yet** |
+| Saving, restoring, trying again in the extension | Unit tests with real git repositories, on Linux and, in CI, on Windows |
+| Endpoints, permissions, migrations | Database tests, here on 2026-12-30 and in CI |
+| Open, try again and compare, from end to end | `e2e/recordings.spec.ts`, here on 2026-12-30 and in CI |
+| A real coding agent, a real VS Code window | **Not tried yet** |
 | Someone who has not seen the run finds the bad edit within a minute | **Needs a person.** Not tried yet |
 
 ## Known limitations

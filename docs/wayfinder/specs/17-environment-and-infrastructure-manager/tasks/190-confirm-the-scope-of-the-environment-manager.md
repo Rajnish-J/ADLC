@@ -2,7 +2,7 @@
 issue: 190
 title: "[Env] Confirm the scope of the environment manager"
 url: https://github.com/Rajnish-J/ADLC/issues/190
-state: open
+state: closed
 labels: [wayfinder:grilling]
 assignees: []
 parent: "#188 [Spec] Environment and infrastructure manager"

@@ -50,7 +50,8 @@ Measured on 2026-12-29 with this repository in the cloud container, without a da
 | Working out 15,948 relations | 0.2 s |
 | Fetching the history from GitHub | 0.7 s |
 
-Writing to Postgres comes on top and was not measured.
+With Postgres, on 2026-12-30: 9,998 files (changed copies of this repository) with 46,701 pieces and 146,361 relations took
+3.5 minutes the first time. A later sync reads only what changed.
 
 ## From a task to a package
 
@@ -83,7 +84,8 @@ The same task on the same commit gives the same package. Only the places and the
 The search asks its questions through one small interface (`context/store.ts`). In the platform, Postgres answers. The
 tests and the measurements answer from memory with the same rules, so they need no database.
 
-With 10,000 files, ranking and filling took about 0.2 s without the time in Postgres, which was not measured.
+With 10,000 files, ranking and filling took about 0.2 s without the time in Postgres. With it, a package took 0.5 to 0.8 s
+for a short task and 1.2 to 1.6 s for a long one (2026-12-30, a local Postgres, without the embedding call).
 
 ## In a run
 
@@ -221,6 +223,6 @@ mean *of no use*.
 | Reading code, relations, search, packages, the page | Unit tests, without a database |
 | The same on a real repository | The evaluation above, in every pull request |
 | The page in a browser | By hand on 2026-12-29, with this repository and an API that was stood in for |
-| Tables, jobs, permissions, a step with its package | Database tests (`*.db.test.ts`). **They have not run yet**, because no database could be reached. CI runs them |
-| From a story to the package of a run | `e2e/context.spec.ts`. **It has not run yet**, for the same reason |
+| Tables, jobs, permissions, a step with its package | Database tests (`*.db.test.ts`), here on 2026-12-30 and in CI |
+| From a story to the package of a run | `e2e/context.spec.ts`, here on 2026-12-30 and in CI |
 | Search by meaning | Not measured. It needs an AI provider |

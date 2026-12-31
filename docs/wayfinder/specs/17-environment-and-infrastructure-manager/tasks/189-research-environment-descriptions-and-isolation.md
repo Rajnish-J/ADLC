@@ -2,7 +2,7 @@
 issue: 189
 title: "[Env] Research environment descriptions and isolation"
 url: https://github.com/Rajnish-J/ADLC/issues/189
-state: open
+state: closed
 labels: [wayfinder:research]
 assignees: []
 parent: "#188 [Spec] Environment and infrastructure manager"

@@ -2,7 +2,7 @@
 issue: 194
 title: "[Env] State of CI and deployments from GitHub"
 url: https://github.com/Rajnish-J/ADLC/issues/194
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#188 [Spec] Environment and infrastructure manager"
