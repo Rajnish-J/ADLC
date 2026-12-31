@@ -18,6 +18,8 @@ of the server is out of scope.
 | GitHub App private key, `REPO_CREDENTIAL_KEY` | Environment of the API | Access to every connected repository |
 | `AUTH_SIGNING_KEY`, `AUTH_SESSION_SECRET` | Environment of the web app | The signing key can speak for the web app, and so for any user |
 | `ORCHESTRATOR_TOKEN` | Environment of the API and the orchestrator | Full control of runs |
+| Keys of AI providers, credentials of MCP servers and of web search ([ADR 0016](adr/0016-several-ai-providers.md), [ADR 0017](adr/0017-mcp-servers-and-web-access.md)) | Database, encrypted | Cost at the provider, and access to the systems behind the servers |
+| Stored values of environment variables ([ADR 0018](adr/0018-stored-values-of-variables.md)) | Database, encrypted; `.env` files of developers | Access to whatever the values open |
 | Sessions and personal access tokens | Browser cookie, VS Code secret storage; hashes in the database | Acting as that person |
 | Source code, stories, memory, chat | Database | Loss of confidential work |
 | Evidence of runs: commands, test output, logs ([ADR 0011](adr/0011-evidence-of-a-run.md)) | Database, after redaction | Confidential work, and secrets that redaction missed |
@@ -28,7 +30,8 @@ of the server is out of scope.
 - **Someone on the internet** without an account.
 - **Another website** open in the browser of a signed-in person.
 - **A member** who wants more than their role allows, or something of a project they are not in.
-- **Text an AI model reads**: a story, a file or a memory entry that holds instructions (prompt injection).
+- **Text an AI model reads**: a story, a file, a memory entry, a web page or the answer of an MCP server that holds
+  instructions (prompt injection).
 - **Another program or web page** on a developer's computer, while a run is open.
 - **A package or a CI action** that turns malicious or has a known hole.
 
@@ -48,7 +51,8 @@ flowchart LR
     D[(Postgres)]
   end
   G[GitHub, Google]
-  M[AI provider]
+  M[AI providers]
+  T[MCP servers, web pages]
 
   B -- "1 session cookie" --> W
   W -- "2 signed token, 5 minutes" --> A
@@ -62,6 +66,8 @@ flowchart LR
   A -- "7 GitHub tokens" --> G
   A -- "8 prompts" --> M
   O -- "8 prompts" --> M
+  A -- "9 calls, guarded addresses" --> T
+  X -- "9 local commands" --> T
 ```
 
 ## Web app
@@ -97,6 +103,11 @@ flowchart LR
 | Somebody loosens a rule, or lets a secret through, without anyone noticing | Only owners, leads and organization admins can. A personal rule can only add. An exception is for one place, has a reason, a person and an end of at most a year, and nobody can switch off the rule about secrets. The activity of the project and the audit log keep each change ([#186](https://github.com/Rajnish-J/ADLC/issues/186)) | A lead can make an exception for a real secret. Its reason and its person stay on the page |
 | The rules that a person set for themselves are shown to others | The page **Governance** shows a person's rules, and what those found, only to that person | The page of a run shows each rule that found something in it, also a personal one, to everyone who may see the run. A lead may have to decide about it |
 | Numbers about coding agents are used to judge people | No answer of the scorecards names a person or can be grouped by one. Only owners, leads and organization admins see them ([#181](https://github.com/Rajnish-J/ADLC/issues/181)) | Each number leads to its runs, and a run says who started it |
+| The key of an AI provider leaks through the app ([#214](https://github.com/Rajnish-J/ADLC/issues/214)) | Only organization admins can store one. It is encrypted and bound to its row, never part of an answer, an error, a log or the audit log, and can only be replaced | `REPO_CREDENTIAL_KEY` together with the database opens all of them |
+| The credentials of an MCP server leak, or an error of the server repeats them ([#219](https://github.com/Rajnish-J/ADLC/issues/219)) | Encrypted, bound to their row and never returned; errors are cleaned of them before anyone sees them | The server itself sees them, and everything that is sent to it |
+| An address that a person or a model chose leads into the network of the server ([#219](https://github.com/Rajnish-J/ADLC/issues/219), [#222](https://github.com/Rajnish-J/ADLC/issues/222)) | One guard for AI providers, MCP servers and web pages: only http and https, no private, local or reserved address. It checks what a name resolves to, connects to exactly that, and checks each redirect again | An operator can allow private addresses for AI providers |
+| A web page or the answer of an MCP server gives the assistant orders ([#218](https://github.com/Rajnish-J/ADLC/issues/218), [#222](https://github.com/Rajnish-J/ADLC/issues/222)) | Both are off until an organization admin adds them. Their text is marked as data. A tool that changes something waits for the yes of the person, and one that does not say what it does counts as one that changes something | The answer can still be wrong or misleading. What the model sends to a server or an address can hold content of the project |
+| A stored value of a variable is read by someone who should not ([#234](https://github.com/Rajnish-J/ADLC/issues/234)) | Encrypted and bound to its row. The web app never gets a secret value; VS Code gets it for developers and up. Each fetch is in the audit log | A person who leaves the project still has what they fetched. The page says that such values should be changed |
 | Forged webhooks | HMAC signature over the exact body, compared in constant time | A replayed webhook only syncs again, or marks an uninstalled connection as revoked again |
 | Flooding, and cost through the AI provider | Size limits on requests, time limits on calls, and [limits on how often](DEPLOYMENT.md#request-limits) per person and, for bad tokens and webhooks, per address | Sign-in is limited only by the [reverse proxy](DEPLOYMENT.md#reverse-proxy), which each deployment has to set up. There is no budget for the AI provider: set one there |
 | Covering one's tracks | A database trigger refuses to change or delete audit entries | The owner of the database can remove the trigger |
@@ -133,6 +144,10 @@ flowchart LR
 | An agent adds a package that nobody wanted, or one with a known hole | New packages are found in the lock files, and known holes with the audit of npm or pnpm ([#184](https://github.com/Rajnish-J/ADLC/issues/184)). A project can make that a rule that blocks | For other package managers, holes are "not checked". The audit sends the names of all packages to the registry. Code of a package can run as soon as the agent installs it |
 | The secret that a check found leaks through the platform | Only the file, the line, the kind and a slow keyed hash are sent, never the value | Someone who may read the results of the project could guess a very weak password from the hash |
 | A benchmark runs commands that somebody else set | Only owners and leads can make its tasks. VS Code shows every command before the first try and asks again when one changed. Links only name a benchmark ([#182](https://github.com/Rajnish-J/ADLC/issues/182)) | They run with the person's rights, once for each try and without another question. The folder of a try is no sandbox: the agent can reach the rest of the computer as in any run |
+| The coding agent of ADLC runs a harmful command ([#228](https://github.com/Rajnish-J/ADLC/issues/228)) | Only in a trusted folder, and only after a yes to exactly that command. It has no tool for push, reset or force, and `run_command` refuses these words too | **Refusing words in a command is not a wall:** a script or another spelling gets past it. The yes of the person is the control. An allowed command has the rights of the person |
+| The coding agent of ADLC reads or changes what it should not ([#226](https://github.com/Rajnish-J/ADLC/issues/226)) | Every path goes through one guard: nothing outside the folder, also through links; no `.git`, no files that usually hold secrets. Changes are shown before the yes | A command that was allowed is not bound by the guard. A secret in a file with an ordinary name can be read |
+| Code goes to an AI provider through the coding agent without the project wanting it ([#225](https://github.com/Rajnish-J/ADLC/issues/225)) | Off until the owner switches on `codeToAi`, a setting apart from the one for evidence. The API checks it for each request | Switching it off does not take back what the provider already has |
+| An MCP server that is a local command does harm ([#219](https://github.com/Rajnish-J/ADLC/issues/219)) | The platform never starts one. VS Code asks for the exact command, only in a trusted folder, and again when it changed | It runs with the rights of the person |
 | The secret of a run is committed | git ignores the settings files during a run, and they are cleaned up after it | None known |
 | Text in a story or a file tells the agent what to do | Plans can need approval, and each step and changed file is on the run page | The agent acts on the developer's computer with their rights. **This is the largest risk that is left** |
 

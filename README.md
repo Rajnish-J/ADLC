@@ -9,6 +9,10 @@ clients: a web app and a VS Code extension.
 **v2 is a rebuild from scratch under `v2/`, and it replaces v1.** v1 is no longer in the working tree. It is
 kept at the git tag `legacy-v1` for reference only (`git show legacy-v1:<path>`).
 
+Harness, a separate application whose features move into ADLC ([#212](https://github.com/Rajnish-J/ADLC/issues/212)), is kept in the same way at the tag
+`legacy-harness`. In a clone without it, run `git fetch --tags` first. Then read a file with
+`git show legacy-harness:<path>`.
+
 What works today:
 
 - **Planning:** projects, members and roles, stories, tasks and boards, with live updates and an audit log.

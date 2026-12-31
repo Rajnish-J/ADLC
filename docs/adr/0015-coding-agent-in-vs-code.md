@@ -1,0 +1,67 @@
+# 0015: A coding agent of ADLC's own, in VS Code
+
+**Status:** accepted, 2026-12-31 ([#213](https://github.com/Rajnish-J/ADLC/issues/213), spec
+[#212](https://github.com/Rajnish-J/ADLC/issues/212)). The repo owner decided where it works and answered the question about
+consent on 2026-12-31. To be built by [#225](https://github.com/Rajnish-J/ADLC/issues/225) to
+[#229](https://github.com/Rajnish-J/ADLC/issues/229).
+
+## Context
+
+ADLC hands the steps of a run to a coding agent that the developer already has, such as Claude Code. Without one, nobody
+can work on a story. The old application Harness had an agent of its own, but it ran on the server, for one person
+without sign-in, on copies of the code that the server kept.
+
+ADLC has many people. Code is worked on in VS Code, with the tools, the credentials and the open files of the developer.
+
+## Decision
+
+**The agent runs inside the ADLC extension.** The platform keeps no checkout and starts no container for it.
+
+| Topic | Rule |
+| --- | --- |
+| **Models** | Through a gateway of the API. The extension signs in as the person, and provider keys never leave the server |
+| **Which models** | Only those of the catalog ([ADR 0016](0016-several-ai-providers.md)) |
+| **Who** | People who may edit code in the project: developers and up |
+| **Where** | Only in a trusted folder |
+| **Changes** | Each tool that changes something waits for a yes. A person can allow one exact command for the rest of the session |
+| **Files** | One guard for every path: nothing outside the folder, no `.git`, no files that hold secrets |
+| **Git** | It can add, commit, branch and stash. It has no tool for push, reset, force or deleting a branch |
+
+### Consent
+
+- Code goes to an AI provider only when the owner of the project switched it on. It is **off** until then, and the audit
+  log keeps each change.
+- **It is a setting of its own, `codeToAi`.** `evidenceToAi` ([ADR 0011](0011-evidence-of-a-run.md)) covers the output of a
+  run, and an owner who allowed that did not think of the whole source code. Neither setting switches on the other.
+- The API checks the setting for each request to the gateway, not only when the agent starts.
+
+### The gateway
+
+- It takes a conversation and a list of tools, and streams the answer. It does not run tools and does not keep the
+  conversation. It counts the tokens and the model of each request.
+- It never returns the key or the address of a provider, also not in an error.
+- It has a limit on how often a person can call it, apart from the limit for other requests.
+
+### In a run
+
+- The agent is one more entry in the list of coding agents. The list knew two ways to connect, `mcp` and `files`. This is
+  a third, `builtin`.
+- Rules of the project, evidence, checkpoints and gates treat it like the others. The facts for a rule still come from git.
+
+## Consequences
+
+- A developer needs nothing but the extension and a provider that an administrator has set up.
+- The agent acts with the rights of the developer on their computer. The path guard, the yes to exact commands and the
+  trusted folder limit what goes wrong. They are not a sandbox: a program that was allowed to run can do anything the
+  person can.
+- Looking for dangerous words in a command helps against accidents only. The yes of the person is the control.
+- It costs money for each request. There is no budget in ADLC: set one at the provider.
+
+## Alternatives considered
+
+- **On the server, with a container for each project,** as Harness did. It needs checkouts, containers and credentials for
+  every person's code on the platform, and people would have to leave their editor.
+- **The key of the provider in the extension.** No gateway is needed, but each developer would hold the key.
+- **One consent for evidence and code.** Fewer settings, but projects that allowed the first would silently allow the
+  second.
+- **The language models of VS Code.** They need a subscription to another product, which this agent is meant to replace.

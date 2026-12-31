@@ -4,6 +4,8 @@
 [#188](https://github.com/Rajnish-J/ADLC/issues/188)). The repo owner decided the scope on 2026-12-29. The research is in
 [#189](../research/189-environment-descriptions-and-isolation.md). [#191](https://github.com/Rajnish-J/ADLC/issues/191) to
 [#195](https://github.com/Rajnish-J/ADLC/issues/195) built it.
+**Changed by [ADR 0018](0018-stored-values-of-variables.md):** a project can store values. The file and the check still
+hold names only.
 
 ## Context
 
@@ -21,7 +23,7 @@ host anything, does not start deployments, and does not touch cloud resources.
 | Topic | Rule |
 | --- | --- |
 | **Description** | `.adlc/environment.yaml` in the repository. The extension can propose it, and a person saves it |
-| **Secrets** | Names only. The file cannot hold a value of a variable that a person must set |
+| **Secrets** | Names only in the file and the check ([ADR 0018](0018-stored-values-of-variables.md) lets a project store values). The file cannot hold a value of a variable that a person must set |
 | **Drivers** | Processes by default. Containers only with the setting of the project, the setting of the computer, and a yes |
 | **Isolation** | A git worktree and free ports for a run that wants an environment of its own |
 | **Database** | Shared. ADLC warns when two runs on a computer use the same one |

@@ -3,6 +3,8 @@
 **Status:** accepted, 2026-12-24 ([#52](https://github.com/Rajnish-J/ADLC/issues/52)), proposed in
 [#47](https://github.com/Rajnish-J/ADLC/issues/47) and checked against the provider findings of
 [#50](https://github.com/Rajnish-J/ADLC/issues/50). Spec [#67](https://github.com/Rajnish-J/ADLC/issues/67).
+**Changed by [ADR 0016](0016-several-ai-providers.md):** there can be several providers, with keys in the app. The one
+client and its wire format stay.
 
 ## Context
 

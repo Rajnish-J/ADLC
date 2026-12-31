@@ -1,0 +1,60 @@
+# 0017: MCP servers and web access
+
+**Status:** accepted, 2026-12-31 ([#213](https://github.com/Rajnish-J/ADLC/issues/213), spec
+[#212](https://github.com/Rajnish-J/ADLC/issues/212)). The repo owner decided on 2026-12-31 who may add servers. To be built
+by [#219](https://github.com/Rajnish-J/ADLC/issues/219) to [#222](https://github.com/Rajnish-J/ADLC/issues/222).
+
+## Context
+
+Assistants of ADLC can only use what is built in. Teams have other systems with MCP servers, and answers about a library
+need its current documentation. Both bring text from outside into a prompt, and both let the server of ADLC open
+connections that somebody else chose.
+
+ADLC already offers its own tools to coding agents through MCP ([ADR 0008](0008-orchestrator.md)). This is the other
+direction. In the code, the servers that ADLC connects to are always called **MCP connections**.
+
+## Decision
+
+### Servers
+
+- **Only organization admins** can add, change, test and remove a server. Each change is in the audit log.
+- **Remote servers** (Streamable HTTP) are called by the API.
+- **Local commands** (stdio) are stored, but the platform never starts one. Only the VS Code extension does, in a trusted
+  folder, after a yes to the exact command. A changed command asks again.
+- Credentials are encrypted with the cipher of [ADR 0009](0009-github-integration.md), bound to their row, and are never
+  returned. They are removed from every error before anyone sees it.
+- A tool is named `mcp__<server>__<tool>`, so it can never replace one that is built in.
+- A tool that does not say that it only reads counts as one that changes something, and needs an approval.
+- Limits: 20 s to connect, 15 s to list the tools, 60 s for a call. A connection closes after 300 s without use. After a
+  failure, the server is left alone for 30 s.
+
+### Web
+
+- `fetch_url` and `web_search` are **off** until an organization admin switches them on. A list of allowed domains is
+  optional. Search needs a key of its own.
+- Limits: 15 s, 2,000,000 bytes and 3 redirects for a page. Only text is read.
+
+### Addresses
+
+One guard, in `@adlc/core`, decides for every address that a person or a model can choose. It allows only `http` and
+`https`, and refuses private, local and reserved networks. It looks at the address that a name **resolves to**, connects to
+exactly that one, and does it again for each redirect. AI providers use the same guard
+([ADR 0016](0016-several-ai-providers.md)).
+
+### Text from outside
+
+What a tool returns is data. The prompt says so, and marks where it starts and ends. That is a request to the model, not
+a wall. The wall is that a change needs the approval of a person, in every mode of the chat.
+
+## Consequences
+
+- Without a server and with the web off, everything works as before.
+- A server in the internal network of a company cannot be connected. This needs a decision of its own.
+- An MCP server sees what the model sends to it, which can hold content of the project. The page says so.
+
+## Alternatives considered
+
+- **Local commands on the server,** as in Harness. Anyone who can add a server could then run any program there.
+- **Servers for each project.** Closer to who needs them, but the credentials would spread over many people.
+- **Only checking the name of an address.** A name can point to a private address, and can change between the check and the
+  connection.
