@@ -77,8 +77,8 @@ failure. It is asked only for projects whose owner allows it, so the other tests
 | --- | --- |
 | Measures, conclusions, rules, the preview, the security checks, the pages | Unit tests, without a database |
 | The workflow with rules that stop, ask and note | Tests of the orchestrator, without a database |
-| A benchmark with a fake agent, and that a try cannot see the solution | Tests of the extension with real git repositories |
+| A benchmark with a fake agent, and that a try cannot see the solution | Tests of the extension with real git repositories. Five tasks, two setups and three tries were run once with a temporary test, also stopped and continued |
 | The pages in a browser, on a large and a small screen | By hand, with an API that was stood in for |
-| Tables, permissions, and 10,000 runs in less than a second | Database tests (`*.db.test.ts`). **They have not run yet**, because no database could be reached. CI runs them |
-| `e2e/story.spec.ts`, `quality.spec.ts` and `governance.spec.ts` | **They have not run yet**, for the same reason |
+| Tables, permissions, and 10,000 runs in less than a second | Database tests (`*.db.test.ts`), here on 2026-12-30 and in CI |
+| `e2e/story.spec.ts`, `quality.spec.ts` and `governance.spec.ts` | Here on 2026-12-30 and in CI |
 | Claude Code and another agent at a protected folder, and a real benchmark | **Not tried yet.** The script is in [SMOKE_TEST](../../SMOKE_TEST.md#script-every-feature) |
