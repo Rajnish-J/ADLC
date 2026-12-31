@@ -11,7 +11,8 @@ export function ProjectCards({ projects }: { projects: ProjectDetails[] }) {
   if (projects.length === 0) {
     return (
       <EmptyState icon={FolderKanban} title="No projects yet">
-        Projects you create or are added to show up here.
+        Projects you create or are added to show up here. To see code from GitHub, create a project and link a
+        repository on its Code tab.
       </EmptyState>
     )
   }

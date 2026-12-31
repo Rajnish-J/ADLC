@@ -10,8 +10,10 @@ import { Page } from '../../../../components/Page.tsx'
 import { queryOf } from '../../../../lib/forms.ts'
 import { getFromApi } from '../../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../../server/auth/getMe.ts'
+import { getDataSource } from '../../../../server/dataSource.ts'
 import { NewChatButton } from '../NewChat.tsx'
 import { SessionList } from '../SessionList.tsx'
+import { sessionsIn } from '../sessionsIn.ts'
 import { ChatView } from './ChatView.tsx'
 
 export const metadata: Metadata = { title: 'Chat' }
@@ -27,8 +29,9 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
     getFromApi('/ai/models', path),
   ])
   const detail = ChatSessionDetailSchema.parse(answer)
-  const { sessions } = ChatSessionListSchema.parse(sessionList)
   const projects = ProjectListSchema.parse(projectList).projects.map(({ project }) => project)
+  // Temporary: data source switch.
+  const sessions = sessionsIn(await getDataSource(), ChatSessionListSchema.parse(sessionList).sessions, projects)
   const project = projects.find((one) => one.id === detail.session.projectId)?.key ?? null
   const { assistants } = ChatAssistantListSchema.parse(
     await getFromApi(`/chat/assistants${queryOf({ project })}`, path),

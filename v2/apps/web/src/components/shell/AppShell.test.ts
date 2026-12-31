@@ -6,14 +6,14 @@ import { SessionProvider } from '../SessionProvider.tsx'
 import { AppShell } from './AppShell.tsx'
 import { isCurrent } from './nav.ts'
 
-vi.mock('next/navigation.js', () => ({ usePathname: () => '/projects/demo' }))
+vi.mock('next/navigation.js', () => ({ usePathname: () => '/projects/demo', useRouter: () => ({}) }))
 
 const me = { user: { displayName: 'Ada Lovelace' }, organization: { name: 'Analytical Engines' } } as Me
 
 const html = renderToStaticMarkup(
   createElement(SessionProvider, {
     me,
-    children: createElement(AppShell, { sidebarOpen: true, children: 'the page' }),
+    children: createElement(AppShell, { sidebarOpen: true, dataSource: 'mock', children: 'the page' }),
   }),
 )
 
@@ -26,6 +26,11 @@ it('has a skip link to the main content, and landmarks', () => {
 it('marks Projects as current on a project page', () => {
   // Once in the sidebar, once in the phone dock.
   expect(html.match(/aria-current="page"/g)).toHaveLength(2)
+})
+
+it('says which data is shown', () => {
+  expect(html).toContain('Mock<')
+  expect(html).toMatch(/role="switch"[^>]*aria-checked="false"|aria-checked="false"[^>]*role="switch"/)
 })
 
 it('names who is signed in', () => {

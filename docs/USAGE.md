@@ -245,11 +245,24 @@ The [extension README](../v2/apps/extension/README.md#environment) has the detai
 - the organization **Demo Organization** (`demo`);
 - three users: `admin@adlc.local` (organization admin), `owner@adlc.local` and `developer@adlc.local`;
 - the project **Demo Project** (key `DEMO`), with the owner and the developer as members and a default board;
+- a little made-up work in that project: 6 stories with 6 tasks, 5 memories and 5 runs, one of them failed;
 - the built-in agents (Planner, Implementer, Tester, Reviewer and PR Author) and the built-in workflows, such as
   **Story delivery**.
 
 Running the seed again changes nothing, except that it updates the built-in agents and workflows to match the code. No
 one can edit those in the platform. With `AUTH_MODE=dev` in `.env`, the sign-in page lets you pick one of the three users.
+
+The stories, memories and runs are added only while the project has never had a story, so nothing you delete comes back.
+
+### Mock or real data
+
+The switch in the header is temporary. **Mock** shows only Demo Project in the lists across projects: the dashboard,
+Projects, Work items, Code and Chat. **Real**, the default, shows every other project. Chats without a project show in both.
+
+To see code from GitHub, switch to **Real**, create a project and link a repository on its **Code** tab. A public
+repository needs nothing else. For a private one, set `REPO_CREDENTIAL_KEY` in `.env`, restart the API, and let an
+organization admin add a fine-grained token with **Contents: read-only** at `/settings/connections`. The code is read when
+you link it and when you press **Sync**; a webhook from GitHub does the same, but cannot reach a local machine.
 
 ## Change the database schema
 
@@ -308,6 +321,8 @@ uv audit --locked        # known vulnerabilities in the packages
 ```
 
 Each database test file creates its own database and drops it afterwards, so `test:db` never touches your development
-data. `test:e2e` does: it signs in as a seeded user and creates projects on every run.
+data. `test:e2e` does: it signs in as a seeded user and creates projects on every run, which
+it deletes at the end. After a run that was stopped halfway, `npm run db:clean-tests` lists what is left, and
+`npm run db:clean-tests -- --yes` deletes it.
 [Smoke test](SMOKE_TEST.md) says where a failure leaves its screenshots and logs, and has the manual script for a coding
 agent in VS Code.

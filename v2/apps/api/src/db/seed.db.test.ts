@@ -8,11 +8,16 @@ import {
   agents,
   debugSessions,
   diagnoses,
+  memoryItems,
   organizations,
   projectAgents,
   projectBoards,
   projectMembers,
   projects,
+  runs,
+  stories,
+  storyActivity,
+  storyTasks,
   users,
   workflows,
 } from './schema.js'
@@ -32,6 +37,11 @@ const contents = async (db: Db) => ({
   boards: await db.select().from(projectBoards),
   sessions: await db.select().from(debugSessions),
   diagnoses: await db.select().from(diagnoses),
+  stories: await db.select().from(stories).orderBy(stories.number),
+  tasks: await db.select().from(storyTasks).orderBy(storyTasks.id),
+  activity: await db.select().from(storyActivity).orderBy(storyActivity.id),
+  memories: await db.select().from(memoryItems).orderBy(memoryItems.id),
+  runs: await db.select().from(runs).orderBy(runs.id),
 })
 
 beforeAll(async () => {
@@ -96,6 +106,26 @@ it('gives the demo project a failed run with a session and its diagnosis', async
   const data = await withDb(database.url, contents)
   expect(data.sessions).toMatchObject([{ status: 'diagnosed', trigger: 'tests_failed' }])
   expect(data.diagnoses).toMatchObject([{ sessionId: data.sessions[0]!.id, version: 1 }])
+})
+
+it('gives the demo project a little work, with numbers left for new stories and tasks', async () => {
+  const data = await withDb(database.url, contents)
+  expect(data.stories.map(({ number }) => number)).toEqual([1, 2, 3, 4, 5, 6])
+  expect(data.projects[0]!.nextStoryNumber).toBe(7)
+  expect(data.stories.map(({ nextTaskNumber }) => nextTaskNumber)).toEqual([2, 3, 2, 2, 2, 1])
+  expect(data.tasks).toHaveLength(6)
+  expect(data.memories).toHaveLength(5)
+  expect(data.runs).toHaveLength(5)
+  // Nothing for the orchestrator to pick up.
+  expect(data.runs.every(({ status }) => ['completed', 'cancelled', 'failed'].includes(status))).toBe(true)
+})
+
+it('does not bring back a story that was deleted', async () => {
+  await withDb(database.url, async (db) => {
+    await db.delete(stories).where(eq(stories.number, 6))
+    await seed(db)
+    expect((await contents(db)).stories).toHaveLength(5)
+  })
 })
 
 it('gives the demo project a default board with a column for every status', async () => {

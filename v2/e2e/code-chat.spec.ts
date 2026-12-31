@@ -122,7 +122,7 @@ test('assistants answer, ask before a change, and prepare a draft', async ({ pag
 
   // Send a message. The answer is shown while it is written.
   await page.goto('/chat')
-  await page.getByRole('button', { name: 'New chat' }).click()
+  await page.getByRole('button', { name: 'New chat', exact: true }).click()
   await expect(page).toHaveURL(/\/chat\/[\w-]+$/)
   const box = page.getByRole('textbox', { name: 'Message' })
   const log = page.getByRole('log', { name: 'Conversation' })

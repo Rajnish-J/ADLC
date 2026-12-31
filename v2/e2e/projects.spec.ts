@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('an org admin creates a project, finds it and opens it', async ({ page }) => {
-  // Projects cannot be deleted, so every run makes one of its own.
+  // Every run makes a project of its own. globalTeardown.ts deletes it.
   const id = Date.now().toString(36).toUpperCase().slice(-8)
   const key = `E${id}`
   const name = `Smoke ${id}`
@@ -12,7 +12,17 @@ test('an org admin creates a project, finds it and opens it', async ({ page }) =
   for (const section of ['My stories', 'Recent runs', 'Projects']) {
     await expect(page.getByRole('region', { name: section })).toBeVisible()
   }
-  await expect(page.getByRole('link', { name: /Demo Project/ })).toBeVisible()
+  // Temporary: data source switch. The demo project is mock data, and the choice survives a reload.
+  const demo = page.getByRole('link', { name: /Demo Project/ })
+  const real = page.getByRole('switch', { name: 'Real data' })
+  await expect(demo).toBeHidden()
+  await real.click()
+  await expect(demo).toBeVisible()
+  await page.reload()
+  await expect(real).not.toBeChecked()
+  await expect(demo).toBeVisible()
+  await real.click()
+  await expect(demo).toBeHidden()
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Projects' }).click()
   await page.getByRole('button', { name: 'New project' }).click()

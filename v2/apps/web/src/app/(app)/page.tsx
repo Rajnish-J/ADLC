@@ -5,8 +5,10 @@ import Link from 'next/link'
 import { LiveRefresh } from '../../components/LiveRefresh.tsx'
 import { Page } from '../../components/Page.tsx'
 import { RowListSkeleton } from '../../components/RowList.tsx'
+import { inSource, projectKeyOf } from '../../lib/dataSource.ts'
 import { getFromApi } from '../../server/auth/getFromApi.ts'
 import { getMe } from '../../server/auth/getMe.ts'
+import { getDataSource } from '../../server/dataSource.ts'
 import { MyStories } from './MyStories.tsx'
 import { ProjectCards, ProjectCardsSkeleton } from './ProjectCards.tsx'
 import { RecentRuns } from './RecentRuns.tsx'
@@ -15,10 +17,13 @@ import { Section } from './Section.tsx'
 export const metadata: Metadata = { title: 'Dashboard' }
 
 const PROJECTS_SHOWN = 6
+const RUNS_SHOWN = 8
 
 export default async function DashboardPage() {
   // Awaited here, so that a visitor without a session is redirected before anything is sent.
   await getMe('/')
+  // Temporary: data source switch.
+  const source = await getDataSource()
   return (
     <Page crumbs={{ section: 'Dashboard' }} title="Dashboard" description="Your work, across your projects.">
       <LiveRefresh />
@@ -26,12 +31,20 @@ export default async function DashboardPage() {
         <Section
           title="My stories"
           skeleton={<RowListSkeleton label="Loading your stories" />}
-          load={async () => <MyStories {...StoryListSchema.parse(await getFromApi('/me/stories'))} />}
+          load={async () => {
+            const { stories } = StoryListSchema.parse(await getFromApi('/me/stories'))
+            return <MyStories stories={stories.filter(({ key }) => inSource(source, projectKeyOf(key)))} />
+          }}
         />
         <Section
           title="Recent runs"
           skeleton={<RowListSkeleton label="Loading recent runs" />}
-          load={async () => <RecentRuns {...MyRunListSchema.parse(await getFromApi('/me/runs?limit=8'))} />}
+          load={async () => {
+            // As many as the API gives, because some are left out here.
+            const { runs } = MyRunListSchema.parse(await getFromApi('/me/runs?limit=100'))
+            const shown = runs.filter(({ projectKey }) => inSource(source, projectKey))
+            return <RecentRuns runs={shown.slice(0, RUNS_SHOWN)} />
+          }}
         />
       </div>
       <Section
@@ -44,7 +57,8 @@ export default async function DashboardPage() {
         skeleton={<ProjectCardsSkeleton />}
         load={async () => {
           const { projects } = ProjectListSchema.parse(await getFromApi('/projects'))
-          return <ProjectCards projects={projects.slice(0, PROJECTS_SHOWN)} />
+          const shown = projects.filter(({ project }) => inSource(source, project.key))
+          return <ProjectCards projects={shown.slice(0, PROJECTS_SHOWN)} />
         }}
       />
     </Page>

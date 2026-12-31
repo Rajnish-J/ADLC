@@ -10,6 +10,7 @@ const AI_ENV = { AI_BASE_URL: FAKE_AI, AI_API_KEY: 'fake', AI_CHAT_MODEL: FAKE_M
 // seeded. The servers run in dev mode, because signing in as a seeded user is refused in production (ADR 0006).
 export default defineConfig({
   testDir: 'e2e',
+  globalTeardown: './e2e/globalTeardown.ts',
   // The first visit of a page also compiles it.
   timeout: 60_000,
   expect: { timeout: 20_000 },

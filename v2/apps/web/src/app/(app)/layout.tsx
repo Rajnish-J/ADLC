@@ -6,6 +6,7 @@ import { SessionProvider } from '../../components/SessionProvider.tsx'
 import { AppShell } from '../../components/shell/AppShell.tsx'
 import { AccountAppearance } from '../../components/theme/AccountAppearance.tsx'
 import { findMe } from '../../server/auth/findMe.ts'
+import { getDataSource } from '../../server/dataSource.ts'
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const me = await findMe()
@@ -15,7 +16,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <SessionProvider me={me}>
       <AccountAppearance preferences={me.preferences}>
-        <AppShell sidebarOpen={sidebarOpen}>{children}</AppShell>
+        <AppShell sidebarOpen={sidebarOpen} dataSource={await getDataSource()}>
+          {children}
+        </AppShell>
       </AccountAppearance>
     </SessionProvider>
   )
