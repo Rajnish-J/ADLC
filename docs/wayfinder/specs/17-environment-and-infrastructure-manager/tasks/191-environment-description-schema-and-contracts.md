@@ -2,7 +2,7 @@
 issue: 191
 title: "[Env] Environment description, schema and contracts"
 url: https://github.com/Rajnish-J/ADLC/issues/191
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#188 [Spec] Environment and infrastructure manager"

@@ -2,7 +2,7 @@
 issue: 195
 title: "[Env] Environments page"
 url: https://github.com/Rajnish-J/ADLC/issues/195
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#188 [Spec] Environment and infrastructure manager"

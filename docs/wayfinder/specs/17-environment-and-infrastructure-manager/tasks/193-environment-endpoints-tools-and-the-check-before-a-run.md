@@ -2,7 +2,7 @@
 issue: 193
 title: "[Env] Environment endpoints, tools and the check before a run"
 url: https://github.com/Rajnish-J/ADLC/issues/193
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#188 [Spec] Environment and infrastructure manager"
