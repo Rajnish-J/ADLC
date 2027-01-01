@@ -21,6 +21,7 @@ export const TEST_PROJECTS = [
   'Recordings',
   'Rules',
   'Runs',
+  'Settings',
   'Smoke',
   'Stories',
   'Story',

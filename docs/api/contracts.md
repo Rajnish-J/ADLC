@@ -48,6 +48,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [roles](#roles)
 - [runEvents](#runevents)
 - [runs](#runs)
+- [stepPrompt](#stepprompt)
 - [stories](#stories)
 - [tasks](#tasks)
 - [testProposals](#testproposals)
@@ -3915,6 +3916,34 @@ Whether a project uses an agent.
                             "type": "null"
                           }
                         ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "tools": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "onError": {
+                        "type": "string",
+                        "const": "continue"
                       }
                     },
                     "required": [
@@ -4997,6 +5026,34 @@ The body of POST /projects/:key/workflows. The name and description are those of
                             "type": "null"
                           }
                         ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "tools": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "onError": {
+                        "type": "string",
+                        "const": "continue"
                       }
                     },
                     "required": [
@@ -5705,6 +5762,34 @@ The body of PATCH /projects/:key/workflows/:id.
                             "type": "null"
                           }
                         ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "tools": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "onError": {
+                        "type": "string",
+                        "const": "continue"
                       }
                     },
                     "required": [
@@ -6881,6 +6966,34 @@ A workflow as a project sees it: the answer of GET /projects/:key/workflows/:id.
                             "type": "null"
                           }
                         ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "tools": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "onError": {
+                        "type": "string",
+                        "const": "continue"
                       }
                     },
                     "required": [
@@ -9391,6 +9504,109 @@ What the data of a draft must look like before it can be submitted.
                                         "defaultValue": null
                                       },
                                       "type": "default"
+                                    },
+                                    "prompt": {
+                                      "def": {
+                                        "type": "optional",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "optional"
+                                    },
+                                    "tools": {
+                                      "def": {
+                                        "type": "optional",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "array",
+                                            "element": {
+                                              "def": {
+                                                "type": "string",
+                                                "checks": [
+                                                  {},
+                                                  {}
+                                                ]
+                                              },
+                                              "type": "string"
+                                            },
+                                            "checks": [
+                                              {}
+                                            ]
+                                          },
+                                          "type": "array",
+                                          "element": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "type": "optional"
+                                    },
+                                    "model": {
+                                      "def": {
+                                        "type": "optional",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "optional"
+                                    },
+                                    "maxTurns": {
+                                      "def": {
+                                        "type": "optional",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "number",
+                                            "check": "number_format",
+                                            "abort": false,
+                                            "format": "safeint",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      },
+                                      "type": "optional"
+                                    },
+                                    "onError": {
+                                      "def": {
+                                        "type": "optional",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "literal",
+                                            "values": [
+                                              "continue"
+                                            ]
+                                          },
+                                          "type": "literal",
+                                          "values": {}
+                                        }
+                                      },
+                                      "type": "optional"
                                     }
                                   },
                                   "catchall": {
@@ -10554,6 +10770,109 @@ What the data of a draft must look like before it can be submitted.
                                       "defaultValue": null
                                     },
                                     "type": "default"
+                                  },
+                                  "prompt": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "tools": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "array",
+                                          "element": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          },
+                                          "checks": [
+                                            {}
+                                          ]
+                                        },
+                                        "type": "array",
+                                        "element": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "model": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "maxTurns": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "number",
+                                          "check": "number_format",
+                                          "abort": false,
+                                          "format": "safeint",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "onError": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "literal",
+                                          "values": [
+                                            "continue"
+                                          ]
+                                        },
+                                        "type": "literal",
+                                        "values": {}
+                                      }
+                                    },
+                                    "type": "optional"
                                   }
                                 },
                                 "catchall": {
@@ -11719,6 +12038,109 @@ What the data of a draft must look like before it can be submitted.
                                       "defaultValue": null
                                     },
                                     "type": "default"
+                                  },
+                                  "prompt": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "tools": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "array",
+                                          "element": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          },
+                                          "checks": [
+                                            {}
+                                          ]
+                                        },
+                                        "type": "array",
+                                        "element": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "model": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "maxTurns": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "number",
+                                          "check": "number_format",
+                                          "abort": false,
+                                          "format": "safeint",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "onError": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "literal",
+                                          "values": [
+                                            "continue"
+                                          ]
+                                        },
+                                        "type": "literal",
+                                        "values": {}
+                                      }
+                                    },
+                                    "type": "optional"
                                   }
                                 },
                                 "catchall": {
@@ -12882,6 +13304,109 @@ What the data of a draft must look like before it can be submitted.
                                     "defaultValue": null
                                   },
                                   "type": "default"
+                                },
+                                "prompt": {
+                                  "def": {
+                                    "type": "optional",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "optional"
+                                },
+                                "tools": {
+                                  "def": {
+                                    "type": "optional",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "array",
+                                        "element": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        },
+                                        "checks": [
+                                          {}
+                                        ]
+                                      },
+                                      "type": "array",
+                                      "element": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "type": "optional"
+                                },
+                                "model": {
+                                  "def": {
+                                    "type": "optional",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "optional"
+                                },
+                                "maxTurns": {
+                                  "def": {
+                                    "type": "optional",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "number",
+                                        "check": "number_format",
+                                        "abort": false,
+                                        "format": "safeint",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    }
+                                  },
+                                  "type": "optional"
+                                },
+                                "onError": {
+                                  "def": {
+                                    "type": "optional",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "literal",
+                                        "values": [
+                                          "continue"
+                                        ]
+                                      },
+                                      "type": "literal",
+                                      "values": {}
+                                    }
+                                  },
+                                  "type": "optional"
                                 }
                               },
                               "catchall": {
@@ -49437,6 +49962,34 @@ A try whose run waits for the window that asked for it.
                                 "type": "null"
                               }
                             ]
+                          },
+                          "prompt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20000
+                          },
+                          "tools": {
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "maxTurns": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50
+                          },
+                          "onError": {
+                            "type": "string",
+                            "const": "continue"
                           }
                         },
                         "required": [
@@ -59423,6 +59976,34 @@ What a paused run waits for.
                             "type": "null"
                           }
                         ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "tools": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "onError": {
+                        "type": "string",
+                        "const": "continue"
                       }
                     },
                     "required": [
@@ -61869,7 +62450,11 @@ One phase of a step, as a harness gets it.
 | `harness` | `string` | yes |  |
 | `agentSlug` | `string` | yes |  |
 | `skills` | `string[]` | yes |  |
-| `task` | `string` | yes | The output of the agent step before this one, or the task of the run. |
+| `task` | `string` | yes | The prompt of the step. Without one, the output of the agent step before this one, or the task of the run. |
+| `tools` | `string[]` | no | The only tools of the agent that it may use in this step. Left out for all of them. |
+| `model` | `string` | no | The model that the workflow wants. It comes before that of the agent. |
+| `maxTurns` | `integer` | no | How often the agent may ask the model. |
+| `goesOn` | `true` | no | The run goes on after an error. The rules look at what changed, so an error needs `checks` too. |
 | `approvedPlan` | `string \| null` | yes | The plan that was approved. Null for a plan, and for a step that needs no approval. |
 | `findings` | `string` | no | Set when a gate sent the run back because of the tests: why, and the diagnosis. It quotes evidence, so it is written when the step is given out and not kept with it. |
 | `toolGroups` | `string[]` | no | The groups of tools the step needs, as in TOOL_GROUPS. Left out, it gets the default ones. A client ignores a name it does not know, so that an older extension can still do the step. |
@@ -61918,6 +62503,24 @@ One phase of a step, as a harness gets it.
     },
     "task": {
       "type": "string"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "model": {
+      "type": "string"
+    },
+    "maxTurns": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "goesOn": {
+      "type": "boolean",
+      "const": true
     },
     "approvedPlan": {
       "type": [
@@ -62305,6 +62908,24 @@ Type: `{ status: "assignment" } | { status: "handoff" } | { status: "wait" } | {
             },
             "task": {
               "type": "string"
+            },
+            "tools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "model": {
+              "type": "string"
+            },
+            "maxTurns": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "goesOn": {
+              "type": "boolean",
+              "const": true
             },
             "approvedPlan": {
               "type": [
@@ -63442,6 +64063,34 @@ The answer of GET /projects/:key/runs.
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "prompt": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 20000
+                            },
+                            "tools": {
+                              "maxItems": 100,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "model": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "maxTurns": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 50
+                            },
+                            "onError": {
+                              "type": "string",
+                              "const": "continue"
                             }
                           },
                           "required": [
@@ -64515,6 +65164,34 @@ The answer of GET /me/runs.
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "prompt": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 20000
+                                },
+                                "tools": {
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "model": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 300
+                                },
+                                "maxTurns": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 50
+                                },
+                                "onError": {
+                                  "type": "string",
+                                  "const": "continue"
                                 }
                               },
                               "required": [
@@ -65583,6 +66260,34 @@ The answer of GET /projects/:key/runs/:id.
                                 "type": "null"
                               }
                             ]
+                          },
+                          "prompt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20000
+                          },
+                          "tools": {
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "maxTurns": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50
+                          },
+                          "onError": {
+                            "type": "string",
+                            "const": "continue"
                           }
                         },
                         "required": [
@@ -67827,6 +68532,56 @@ The body of POST /internal/runs/:id/changed, which the orchestrator calls after 
 ```
 
 </details>
+
+## stepPrompt
+
+Source: [`stepPrompt.ts`](../../v2/packages/contracts/src/stepPrompt.ts)
+
+### STEP_PROMPT_MAX
+
+Characters of a prompt.
+
+```json
+20000
+```
+
+### PROMPT_INPUT
+
+The task of the run.
+
+```json
+"input"
+```
+
+### PROMPT_FIELDS
+
+What can be inserted of an earlier step, as in `{{ build.output }}`.
+
+Values: `output`, `status`, `error`
+
+### KINDS_WITH_RESULT
+
+The kinds of steps that have a result.
+
+Values: `agent`, `gate`, `approval`
+
+### referencesOf()
+
+What a prompt inserts, each once and in order. Anything else between braces is text.
+
+A helper function. See the source for its signature.
+
+### stepReference()
+
+The id of the step and the field. An id can have dots, and a field cannot. Null when it is no value of a step.
+
+A helper function. See the source for its signature.
+
+### canBeReferenced()
+
+Whether a prompt can name the step.
+
+A helper function. See the source for its signature.
 
 ## stories
 
@@ -71389,6 +72144,14 @@ Type: `string`
 
 </details>
 
+### STEP_TURNS_MAX
+
+How often the agent of a step may ask the model, at most.
+
+```json
+50
+```
+
 ### SDLC_STEPS
 
 The stage whose quality rules a gate applies.
@@ -71654,6 +72417,34 @@ Type: `{ kind: "trigger" } | { kind: "agent" } | { kind: "gate" } | { kind: "app
                   "type": "null"
                 }
               ]
+            },
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            },
+            "tools": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "maxTurns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "onError": {
+              "type": "string",
+              "const": "continue"
             }
           },
           "required": [
@@ -72407,6 +73198,34 @@ Limits that stop a run that loops or hangs.
                         "type": "null"
                       }
                     ]
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "tools": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "maxTurns": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "onError": {
+                    "type": "string",
+                    "const": "continue"
                   }
                 },
                 "required": [

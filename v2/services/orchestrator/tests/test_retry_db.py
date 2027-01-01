@@ -246,3 +246,21 @@ def test_a_step_gets_the_tool_for_recordings_when_there_was_an_attempt(database:
                 assert await groups(alone) is None
 
     asyncio.run(scenario())
+
+
+def test_a_step_that_failed_is_not_done_again_when_the_run_went_on_after_it(database: str) -> None:
+    async def scenario() -> None:
+        hooks = Hooks()
+        spec = in_a_row(agent("lint", onError="continue"), agent("build"))
+        async with project_in(database) as project, process(database, hooks) as runner:
+            first = await project.start(runner, spec)
+            await answer(runner, first, "lint-1", error="No linter")
+            await answer(runner, first, "build-1", error="No compiler")
+            assert (await project.run(first))["status"] == "failed"
+            hooks.requests.clear()
+            second = await retry(project, runner, first, "build-1")
+            assert [request.step_id for request in hooks.requests] == ["build-1"]
+            assert "No linter" in hooks.requests[0].task
+            assert await project.steps(second) == [("lint-1", "failed"), ("build-1", "running")]
+
+    asyncio.run(scenario())

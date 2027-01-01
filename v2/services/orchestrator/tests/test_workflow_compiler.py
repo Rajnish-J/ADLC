@@ -871,3 +871,84 @@ def test_a_run_ends_when_nobody_can_make_its_environment_ready() -> None:
 def test_without_the_setting_the_graph_is_the_same_as_before() -> None:
     graph = World(in_a_row(agent("a"))).graph
     assert not any("environment" in name for name in graph.get_graph().nodes)
+
+
+def test_a_step_gets_its_own_settings() -> None:
+    step = agent("b", prompt="Check {{ a.output }} of {{ input }}", tools=["read"], model="m", maxTurns=3)
+    world = World(in_a_row(agent("a"), step, agent("c"))).start()
+    world.work("a-1", output="a change")
+    world.work("b-1", output="Fine")
+    first, second, third = world.requests
+    assert (first.tools, first.model, first.max_turns, first.goes_on) == (None, None, None, False)
+    assert (second.tools, second.model, second.max_turns) == (("read",), "m", 3)
+    assert second.task.startswith("Check") and "a change" in second.task and second.task.endswith("of Fix the login")
+    assert third.task == "Fine"
+
+
+def going_on(**data: Any) -> WorkflowSpec:
+    """A step that may fail, and then a way for each outcome."""
+    return workflow(
+        [
+            agent("a", onError="continue", outputVar="Local.A", **data),
+            when("failed", '=System.Steps.a.status = "failed" And Local.A = ""'),
+            otherwise("fine"),
+            agent("repair", prompt="{{ a.status }}: {{ a.error }}"),
+            agent("next"),
+        ],
+        "start a failed repair next done",
+        "a fine done",
+    )
+
+
+@pytest.mark.parametrize("plan", [False, True])
+def test_after_an_error_a_run_can_go_on_and_everybody_sees_it(plan: bool) -> None:
+    world = World(going_on(requirePlanApproval=plan)).start()
+    world.answer("a-1", {"error": "No disk", "tokensIn": 2, "tokensOut": 1})
+    step = world.step("a-1")
+    assert (step["status"], step["error"], step["output"], step["tokensIn"]) == ("failed", "No disk", None, 2)
+    assert world.state["tokens"] == 3
+    assert world.asked == [("repair-1", "execute")]
+    task = world.requests[-1].task
+    assert task.startswith("failed:") and "No disk" in task
+    assert task.endswith('The step "A" before this one failed, and the workflow goes on: No disk')
+    world.work("repair-1")
+    # The one after that is not told any more.
+    assert world.requests[-1].task == "Done"
+    world.work("next-1")
+    world.assert_completed()
+
+
+def test_a_step_that_did_not_fail_goes_the_other_way() -> None:
+    world = World(going_on()).start()
+    world.work("a-1")
+    world.assert_completed()
+
+
+def test_what_a_failed_step_changed_is_checked_before_the_run_goes_on() -> None:
+    world = World(going_on())
+    world.rules = {"a-1": PolicyVerdict(blocked="A secret")}
+    world.start().answer("a-1", {"error": "No disk"})
+    world.assert_failed("A secret")
+    assert world.requests[0].goes_on
+
+    asked = World(going_on())
+    asked.rules = {"a-1": PolicyVerdict(question="Fine?", context="a.ts")}
+    asked.start().answer("a-1", {"error": "No disk"})
+    asked.answer("a-1", APPROVE)
+    assert asked.step("a-1")["status"] == "failed"
+    assert asked.asked == [("repair-1", "execute")]
+
+
+def test_a_gate_after_a_failed_step_judges_the_failure_and_not_older_work() -> None:
+    spec = in_a_row(agent("a"), agent("b", onError="continue"), node("check", "gate"))
+    world = World(spec, [True]).start()
+    world.work("a-1")
+    world.answer("b-1", {"error": "No disk"})
+    assert world.gates[0].output == 'The step "B" failed: No disk'
+
+
+def test_a_rejected_plan_ends_the_run_also_when_errors_do_not() -> None:
+    world = World(going_on(requirePlanApproval=True)).start()
+    world.answer("a-1", {"plan": "Delete all"})
+    world.answer("a-1", REJECT)
+    world.assert_failed('The plan for "A" was rejected: Too risky')

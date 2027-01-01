@@ -47,6 +47,7 @@ import {
   StoryDetailsSchema,
   StoryListSchema,
   TestReportReceiptSchema,
+  WorkflowDetailSchema,
   WorkflowListSchema,
   type AddBenchmarkTaskInput,
   type AgentDetail,
@@ -112,6 +113,7 @@ import {
   type TestReport,
   type TestReportReceipt,
   type ThisComputer,
+  type WorkflowDetail,
   type WorkflowList,
 } from '@adlc/contracts'
 import { readEvents } from './eventStream.js'
@@ -303,6 +305,10 @@ export class PlatformClient {
 
   async workflows(projectKey: string): Promise<WorkflowList> {
     return this.read(`${projectPath(projectKey)}/workflows`, WorkflowListSchema)
+  }
+
+  async workflow(projectKey: string, id: string): Promise<WorkflowDetail> {
+    return this.read(`${projectPath(projectKey)}/workflows/${id}`, WorkflowDetailSchema)
   }
 
   /** How good each coding agent was on the runs of the project. Only for those who lead it. */

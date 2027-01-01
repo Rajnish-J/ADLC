@@ -37,6 +37,7 @@ import {
   refusalOf,
   removeNode,
   sameSpec,
+  startWith,
   toEditable,
 } from '../../../../../../components/workflow/editor.ts'
 import { KINDS } from '../../../../../../components/workflow/kinds.ts'
@@ -46,6 +47,7 @@ import { Part } from '../../stories/[number]/Part.tsx'
 import { EditorCanvas } from './EditorCanvas.tsx'
 import { edit, startEditing, type Selection } from './history.ts'
 import { Inspector, titleOf, type Catalog } from './Inspector.tsx'
+import { StartAgents } from './StartAgents.tsx'
 import { useLeaveGuard } from '../../../../../../hooks/use-leave-guard.ts'
 
 /** From here on the settings fit beside the canvas. The same as `lg:`. */
@@ -235,6 +237,8 @@ export function WorkflowEditor({
     />
   )
   const title = titleOf(spec, selection)
+  // Only while the workflow has just its first steps, so that it never takes the place of somebody's work.
+  const isBlank = !workflow && spec.nodes === base.spec.nodes
   return (
     <div className="space-y-4" inert={creating} onKeyDown={press}>
       <div className="flex flex-wrap items-center gap-2">
@@ -278,6 +282,16 @@ export function WorkflowEditor({
             </Button>
           </div>
         </div>
+      )}
+
+      {isBlank && (
+        <StartAgents
+          agents={catalog.agents}
+          onStart={(agents) => {
+            change({ ...spec, ...startWith(agents) }, undefined, null)
+            focusCanvas()
+          }}
+        />
       )}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[10rem_minmax(0,1fr)_20rem]">

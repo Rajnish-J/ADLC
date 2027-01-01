@@ -194,13 +194,15 @@ class Runner:
     @staticmethod
     async def _create(connection: Any, user_id: str, request: RunRequest, about: dict[str, Any]) -> str:
         """Adds the run once its workflow can run in the project. `about` has the columns of its workflow."""
+        # An entry of the project comes before one of the platform, as in the extension, so it is the last one here.
         enabled = (
-            select(agents.c.slug)
+            select(agents.c.slug, agents.c.tools)
             .join(project_agents, project_agents.c.agent_id == agents.c.id)
             .where(project_agents.c.project_id == request.project_id, project_agents.c.enabled)
+            .order_by(agents.c.source != "builtin")
         )
         spec = about["spec_snapshot"]
-        _check_workflow(spec, set((await connection.execute(enabled)).scalars()))
+        _check_workflow(spec, {row.slug: row.tools for row in await connection.execute(enabled)})
         required = required_harnesses(parse_spec(spec), request.harness)
         await require_allowed(connection, request.project_id, required)
         waits = await waits_for_environment(connection, request.project_id, parse_spec(spec))
@@ -543,11 +545,11 @@ def _config(run_id: str) -> RunnableConfig:
     return {"configurable": {"thread_id": run_id}}
 
 
-def _check_workflow(spec: Any, enabled_agents: set[str]) -> None:
+def _check_workflow(spec: Any, enabled_agents: dict[str, list[str]]) -> None:
     try:
         problems = [
             {"code": problem.code, "message": problem.message, "nodeId": problem.node_id}
-            for problem in validate_workflow(parse_spec(spec), enabled_agents)
+            for problem in validate_workflow(parse_spec(spec), enabled_agents, enabled_agents)
         ]
     except ValidationError as error:
         problems = [

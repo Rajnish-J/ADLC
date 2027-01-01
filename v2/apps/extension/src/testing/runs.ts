@@ -19,12 +19,14 @@ export interface FakeStep {
   toolGroups?: string[]
   context?: HarnessAssignment['context']
   rules?: HarnessAssignment['rules']
+  /** What the workflow says about the work of the agent. */
+  settings?: Pick<HarnessAssignment, 'tools' | 'model' | 'maxTurns' | 'goesOn'>
 }
 export const uuid = (number: number) => `3f0f3c58-6a3c-4e0b-9d5c-${number.toString(16).padStart(12, '0')}`
 const TIME = '2026-12-01T08:00:00.000Z'
 const refuse = (code: string, message = code) => new PlatformError('unexpected', message, code)
 
-const SPEC: Run['specSnapshot'] = {
+export const SPEC: Run['specSnapshot'] = {
   specVersion: 1,
   name: 'Fix',
   description: '',
@@ -107,6 +109,7 @@ export class FakeRun {
       ...(step.toolGroups ? { toolGroups: step.toolGroups } : {}),
       ...(step.context ? { context: step.context } : {}),
       ...(step.rules ? { rules: step.rules } : {}),
+      ...step.settings,
     }
   }
 

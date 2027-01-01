@@ -310,7 +310,9 @@ export class RunSession {
     const log = this.options.activityOf?.(harness)
     const found = (await this.options.onStepEnded?.(assignment.stepId).catch(() => [])) ?? []
     const treeHash = summary === undefined ? null : await this.codeAfter(assignment)
-    const checks = summary === undefined ? null : await this.checksAfter(harness)
+    // The run goes on after some errors, and then the rules look at what changed until then.
+    const isChecked = summary !== undefined || (assignment.phase === 'execute' && assignment.goesOn === true)
+    const checks = isChecked ? await this.checksAfter(harness) : null
     await this.submit(assignment, {
       ...(summary === undefined ? { error: error! } : { output: summary }),
       ...(treeHash ? { treeHash } : {}),

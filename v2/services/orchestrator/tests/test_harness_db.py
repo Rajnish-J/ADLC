@@ -415,3 +415,41 @@ def test_a_try_of_a_benchmark_waits_for_nobody_and_gets_nothing_that_knows_the_s
             assert await refusal(runner.retry(project.user_id, again)) == (409, "benchmark_run")
 
     asyncio.run(scenario())
+
+
+def test_a_step_gets_the_settings_of_the_workflow_and_an_error_lets_the_run_go_on(database: str) -> None:
+    async def scenario() -> None:
+        settings = {"tools": ["read_files"], "model": "m", "maxTurns": 3, "onError": "continue"}
+        spec = in_a_row(
+            agent("try", prompt="Look at {{ input }}", **settings),
+            agent("after", prompt="It {{ try.status }}: {{ try.error }}"),
+        )
+        async with project_in(database) as project, service(database) as runner:
+            with pytest.raises(HttpError) as caught:
+                await project.request(runner, spec)
+            assert caught.value.code == "invalid_workflow"
+            assert caught.value.details[0]["code"] == "unknown_tool"  # type: ignore[index]
+            await project.execute("UPDATE agents SET tools = '{read_files,edit_files}'")
+
+            run_id = await project.start(runner, spec)
+            first = (await take(project, runner, run_id))["assignment"]
+            assert first["task"].startswith("Look at DEMO-1: Login")
+            given = {name: first[name] for name in ("tools", "model", "maxTurns", "goesOn")}
+            assert given == {"tools": ["read_files"], "model": "m", "maxTurns": 3, "goesOn": True}
+            await hand_in(project, runner, run_id, first["id"], {"error": "No disk", "checks": CHECKS})
+
+            second = (await take(project, runner, run_id))["assignment"]
+            assert second["task"].startswith("It failed:") and "No disk" in second["task"]
+            assert not {"tools", "model", "maxTurns", "goesOn"} & second.keys()
+            await hand_in(project, runner, run_id, second["id"], DONE_WORK)
+            assert (await project.run(run_id))["status"] == "completed"
+            assert await project.steps(run_id) == [("try-1", "failed"), ("after-1", "succeeded")]
+
+            # What it changed is not known without the checks, so the rules stop the run.
+            blind = await project.start(runner, spec)
+            first = (await take(project, runner, blind))["assignment"]
+            await hand_in(project, runner, blind, first["id"], {"error": "No disk"})
+            assert (await project.run(blind))["status"] == "failed"
+            assert await project.steps(blind) == [("try-1", "blocked")]
+
+    asyncio.run(scenario())

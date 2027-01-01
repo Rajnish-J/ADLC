@@ -3,6 +3,7 @@
 // validator in the orchestrator (#28), so an unfinished workflow can still be saved.
 import { z } from 'zod'
 import { ContextBudgetSchema } from './codeContext.js'
+import { STEP_PROMPT_MAX } from './stepPrompt.js'
 
 /** The slug of an agent or skill, for example pr-author. */
 export const SlugSchema = z
@@ -12,6 +13,9 @@ export const SlugSchema = z
 
 /** A coding agent that runs steps in VS Code, for example claude-code or copilot. The set is open. */
 export const HarnessIdSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)
+
+/** How often the agent of a step may ask the model, at most. */
+export const STEP_TURNS_MAX = 50
 
 /** The stage whose quality rules a gate applies. */
 export const SDLC_STEPS = ['design', 'implement', 'review', 'release'] as const
@@ -65,6 +69,16 @@ const AgentNodeSchema = z.strictObject({
     context: StepContextSettingSchema.default('auto'),
     /** The variable that receives the agent's output. */
     outputVar: VariableSchema.nullable().default(null),
+    // These are left out when nobody set them, so that a workflow from before them stays as it is.
+    /** What the agent works on, with values as in stepPrompt.ts. Left out, it works on the output of the step before. */
+    prompt: z.string().min(1).max(STEP_PROMPT_MAX).optional(),
+    /** The only tools of its agent that it may use here, as the agent lists them. Left out for all of them. */
+    tools: z.array(z.string().min(1).max(200)).max(100).optional(),
+    /** Comes before the model of the agent. */
+    model: z.string().min(1).max(300).optional(),
+    maxTurns: z.int().min(1).max(STEP_TURNS_MAX).optional(),
+    /** The run goes on when the agent could not do the step. Left out, it ends then. */
+    onError: z.literal('continue').optional(),
   }),
 })
 

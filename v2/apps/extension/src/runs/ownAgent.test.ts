@@ -138,6 +138,30 @@ it('offers only the tools that the agent lists, and refuses the others', async (
   await here.says('lists tools that are not here: WebFetch')
 })
 
+it('follows what the workflow says about a step', async () => {
+  here.platform.agents = [agentWith('builder', ['read_files', 'search_code'], { model: 'small' })]
+  const settings = { tools: ['read_files', 'edit_files'], model: 'large', maxTurns: 2, goesOn: true } as const
+  const LOOK: Said = [['read_file', { path: 'login.txt' }]]
+  const { run, model } = requested(
+    [{ settings: { ...settings, tools: [...settings.tools] } }],
+    'Plan',
+    LOOK,
+    LOOK,
+    LOOK,
+  )
+  begin()
+  await here.says('DEMO-12 failed')
+  // The step can leave out tools of its agent, and cannot add any.
+  expect(toolsIn(model, 1)).toContain('read_file')
+  for (const name of ['edit_file', 'search_files']) expect(toolsIn(model, 1)).not.toContain(name)
+  expect(model.asked.map(({ model }) => model)).toEqual(['large', 'large', 'large'])
+  // The run goes on after the error, so the platform has to know what changed until then.
+  expect(submitted(run)[1]).toMatchObject({
+    error: 'It did not finish within 2 requests to the model, the limit of this step.',
+    checks: { commandsSeen: true },
+  })
+})
+
 it('ends a step that cannot be done as failed', async () => {
   const { run } = requested([{}], 'Plan', [['adlc_cannot_do_step', { reason: 'There is no login.' }]], 'It is over.')
   begin()

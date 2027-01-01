@@ -4,12 +4,20 @@ import {
   CONTEXT_BUDGET_MAX,
   CONTEXT_BUDGET_MIN,
   DEFAULT_RUN_BUDGET,
+  KINDS_WITH_RESULT,
+  PROMPT_INPUT,
+  STEP_PROMPT_MAX,
+  STEP_TURNS_MAX,
   WorkflowSpecSchema,
+  canBeReferenced,
+  referencesOf,
+  stepReference,
   type AgentList,
   type NodeKind,
   type WorkflowNode,
   type WorkflowSpec,
 } from '@adlc/contracts'
+import { isVariable } from './conditionForm.ts'
 import { NODE_HEIGHT, NODE_WIDTH, toFlow } from './flow.ts'
 import { KINDS } from './kinds.ts'
 
@@ -17,7 +25,10 @@ import { KINDS } from './kinds.ts'
 const GAP_X = 80
 const GAP_Y = 32
 
-export type AgentChoice = Pick<AgentList['agents'][number], 'slug' | 'name' | 'enabled'>
+export type AgentChoice = Pick<AgentList['agents'][number], 'slug' | 'name' | 'enabled'> & {
+  /** What the agent lists. Left out when nobody asked. */
+  tools?: readonly string[]
+}
 
 export const nameOf = (node: WorkflowNode) => node.label.trim() || node.id
 export const findNode = (spec: WorkflowSpec, id: string) => spec.nodes.find((node) => node.id === id)
@@ -47,6 +58,81 @@ export const blankWorkflow = (): WorkflowSpec => ({
   edges: [{ source: 'start', target: 'done' }],
   budget: { ...DEFAULT_RUN_BUDGET },
 })
+
+/** The nodes and edges of a workflow that runs these agents one after the other. */
+export function startWith(
+  agents: readonly Pick<AgentChoice, 'slug' | 'name'>[],
+): Pick<WorkflowSpec, 'nodes' | 'edges'> {
+  let spec = blankWorkflow()
+  let after = 'start'
+  for (const { slug, name } of agents) {
+    const added = addNode(spec, 'agent', after)
+    after = added.id
+    spec = updateNode(added.spec, after, (node) =>
+      node.kind === 'agent' ? { ...node, label: name, data: { ...node.data, agentSlug: slug } } : node,
+    )
+  }
+  return { nodes: spec.nodes, edges: spec.edges }
+}
+
+const hasResult = ({ kind }: WorkflowNode) => (KINDS_WITH_RESULT as readonly string[]).includes(kind)
+
+/** The steps from which a run can get to this one. In a loop, that is also the step itself. */
+function idsBefore(spec: WorkflowSpec, id: string): Set<string> {
+  const { edges } = toFlow(spec)
+  const before = new Set<string>()
+  const open = [id]
+  while (open.length > 0) {
+    const next = open.pop()!
+    for (const { source, target } of edges) {
+      if (target !== next || before.has(source)) continue
+      before.add(source)
+      open.push(source)
+    }
+  }
+  return before
+}
+
+/** The earlier steps with a result that a prompt can insert. */
+export function stepsToInsert(spec: WorkflowSpec, id: string): WorkflowNode[] {
+  const before = idsBefore(spec, id)
+  return spec.nodes.filter((node) => before.has(node.id) && hasResult(node) && canBeReferenced(node.id))
+}
+
+/** Why a value that the prompt inserts does not exist. The same rules as in app/workflows/prompts.py. */
+function promptProblems(spec: WorkflowSpec, id: string, prompt: string): string[] {
+  const names = referencesOf(prompt).filter((name) => name !== PROMPT_INPUT)
+  if (names.length === 0) return []
+  const before = idsBefore(spec, id)
+  return names.flatMap((name) => {
+    const reference = stepReference(name)
+    if (!reference) return `{{ ${name} }} is not a value. Use input, or a step with .output, .status or .error`
+    const step = findNode(spec, reference.step)
+    const names = `{{ ${name} }} names the step "${reference.step}", which`
+    if (!step) return `${names} does not exist`
+    if (!hasResult(step)) return `${names} has no result`
+    return before.has(step.id) ? [] : `${names} does not come before this one`
+  })
+}
+
+/** The fields of what a step saves in its variable. */
+const FIELDS_SAVED: Partial<Record<NodeKind, string[]>> = {
+  gate: ['.pass', '.reason', '.attempt'],
+  approval: ['.approved', '.comment'],
+}
+
+/** The variables that a condition can ask for, as far as the workflow tells. */
+export function variablesOf(spec: WorkflowSpec): string[] {
+  const saved = spec.nodes.flatMap((node) => {
+    if (node.kind === 'set-variable') return node.data.variable
+    const name = 'outputVar' in node.data ? node.data.outputVar : null
+    return name ? (FIELDS_SAVED[node.kind] ?? ['']).map((field) => name + field) : []
+  })
+  const ended = spec.nodes
+    .filter(hasResult)
+    .flatMap(({ id }) => [`System.Steps.${id}.status`, `System.Steps.${id}.output`])
+  return [...new Set([...saved, ...ended, 'System.LastMessage.Text'])].filter(isVariable)
+}
 
 /** Every node gets a place. Edges that the canvas cannot show, and so nobody could remove, are left out. */
 export function toEditable(spec: WorkflowSpec): WorkflowSpec {
@@ -198,9 +284,6 @@ export interface Problem {
   nodeId: string | null
 }
 
-const KEYWORDS = ['and', 'or', 'not', 'true', 'false']
-const isVariable = (name: string) => /^[A-Za-z_][\w-]*(\.[\w-]+)*$/.test(name) && !KEYWORDS.includes(name.toLowerCase())
-
 /** What stops the workflow from running. It can be saved with these. */
 export function problemsOf(
   spec: WorkflowSpec,
@@ -244,6 +327,12 @@ export function problemsOf(
       else if (!agent.enabled) add(`${name} uses the agent "${agentSlug}", which is off in this project.`, node.id)
       if (harness !== null && allowedHarnesses.length > 0 && !allowedHarnesses.includes(harness)) {
         add(`${name} runs in "${harness}", which this project does not allow.`, node.id)
+      }
+      const { prompt, tools } = node.data
+      const added = agent?.tools ? (tools ?? []).filter((tool) => !agent.tools!.includes(tool)) : []
+      if (added.length > 0) add(`${name} names tools that its agent does not have: ${added.join(', ')}.`, node.id)
+      for (const problem of promptProblems(spec, node.id, prompt ?? '')) {
+        add(`In the prompt of ${name}, ${problem}.`, node.id)
       }
     }
     if (node.kind === 'condition') {
@@ -301,6 +390,10 @@ const MESSAGES: Record<string, string> = {
   variable: 'Give a variable name, such as Local.Result.',
   outputVar: 'Use at most 200 characters.',
   targetId: 'Choose the step to continue at.',
+  prompt: `Use at most ${STEP_PROMPT_MAX} characters.`,
+  tools: 'Choose at most 100 tools.',
+  model: 'Use at most 300 characters.',
+  maxTurns: `Use a whole number from 1 to ${STEP_TURNS_MAX}.`,
   context: `Use a whole number from ${CONTEXT_BUDGET_MIN} to ${CONTEXT_BUDGET_MAX}.`,
 }
 

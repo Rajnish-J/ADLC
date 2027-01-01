@@ -6,15 +6,23 @@ import { addNode, blankWorkflow, removeNode, updateNode } from '../../../../../.
 import { mayEdit } from '../[id]/mayEdit.ts'
 import { WorkflowActions } from '../[id]/WorkflowActions.tsx'
 import { edit, startEditing, type EditorState, type Selection } from './history.ts'
-import { agentChoices, Inspector, skillChoices, titleOf, type Catalog } from './Inspector.tsx'
+import {
+  agentChoices,
+  insertChoices,
+  Inspector,
+  modelChoices,
+  skillChoices,
+  titleOf,
+  type Catalog,
+} from './Inspector.tsx'
 import { WorkflowEditor } from './WorkflowEditor.tsx'
 
 vi.mock('next/navigation.js', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }) }))
 
 const CATALOG: Catalog = {
   agents: [
-    { slug: 'planner', name: 'Planner', enabled: true },
-    { slug: 'planner', name: 'Planner', enabled: true },
+    { slug: 'planner', name: 'Planner', enabled: true, tools: ['Read', 'Bash'] },
+    { slug: 'planner', name: 'Planner', enabled: true, tools: ['Read', 'Bash'] },
     { slug: 'resting', name: 'Resting', enabled: false },
   ],
   skills: [
@@ -75,7 +83,12 @@ describe('the settings', () => {
       [
         'Agent',
         'Harness',
+        'Prompt',
         'Skills',
+        'Tools',
+        'Model',
+        'Most requests to the model',
+        'After an error',
         'A person approves the plan first',
         'Stage',
         'Context',
@@ -145,6 +158,64 @@ describe('the settings', () => {
     expect(inspect(chosen, { nodeId: 'agent' }).match(/aria-pressed="true"/g)).toHaveLength(1)
   })
 
+  const agentWith = (data: object) =>
+    updateNode(
+      addNode(blankWorkflow(), 'agent', 'start').spec,
+      'agent',
+      (n) => ({ ...n, data: { ...n.data, agentSlug: 'planner', ...data } }) as WorkflowNode,
+    )
+  const pressed = (html: string) =>
+    [...html.matchAll(/aria-pressed="true"[^>]*>(?:<span[^>]*>)?([^<]*)/g)].map((m) => m[1])
+
+  it('has all tools of the agent on, unless the step leaves some out', () => {
+    expect(pressed(inspect(agentWith({}), { nodeId: 'agent' }))).toEqual(['Read', 'Bash'])
+    expect(pressed(inspect(agentWith({ tools: ['Read'] }), { nodeId: 'agent' }))).toEqual(['Read'])
+    expect(pressed(inspect(agentWith({ tools: ['Old'] }), { nodeId: 'agent' }))).toEqual(['Old (missing)'])
+    expect(inspect(agentWith({ agentSlug: 'resting' }), { nodeId: 'agent' })).toContain('The agent lists no tools.')
+  })
+
+  it('offers the models that answer, and keeps one that is missing', () => {
+    const models = [
+      { id: 'small', label: 'Small' },
+      { id: 'old', label: 'Old', problem: 'No key.' },
+    ] as Parameters<typeof modelChoices>[0]
+    const labels = (chosen?: string) => modelChoices(models, chosen).map(({ label }) => label)
+    expect(labels()).toEqual(['The model of the agent', 'Small'])
+    expect(labels('old')).toEqual(['The model of the agent', 'Small', 'Old (not available)'])
+    expect(labels('gone')).toEqual(['The model of the agent', 'Small', 'gone (missing)'])
+  })
+
+  it('offers to insert the task and the results of the steps before', () => {
+    const { spec, id } = addNode(agentWith({}), 'agent', 'agent')
+    expect(insertChoices(spec, 'agent').map(({ value }) => value)).toEqual(['{{ input }}'])
+    expect(insertChoices(spec, id).map(({ value }) => value)).toEqual([
+      '{{ input }}',
+      '{{ agent.output }}',
+      '{{ agent.status }}',
+      '{{ agent.error }}',
+    ])
+  })
+
+  it('shows a condition as a form, and as text when the form cannot', () => {
+    const withPredicate = (predicate: string | null) => {
+      const { spec, id } = addNode(blankWorkflow(), 'condition', 'start')
+      return inspect(
+        updateNode(spec, id, (n) => ({ ...n, data: { ...n.data, predicate } }) as WorkflowNode),
+        { nodeId: id },
+      )
+    }
+    const form = withPredicate('=Local.Kind = "bug" Or (Local.Yes And Local.No)')
+    for (const text of ['aria-label="Row 1"', 'aria-label="Group 2"', 'value="Local.Kind"', 'value="bug"', 'Add row']) {
+      expect(form).toContain(text)
+    }
+    expect(form).not.toContain('Condition as text')
+    expect(withPredicate(null)).toContain('aria-label="Row 1"')
+    const text = withPredicate('=1 &lt; Local.Count'.replace('&lt;', '<'))
+    expect(text).toContain('Condition as text')
+    expect(text).toContain('The form cannot show this condition')
+    expect(text).not.toContain('Add row')
+  })
+
   it('offers each agent and skill once, and keeps the ones that are missing', () => {
     expect(agentChoices(CATALOG.agents, 'gone').map(({ label }) => label)).toEqual([
       'Planner',
@@ -165,10 +236,14 @@ it('renders the editor, for a new workflow and for one that exists', () => {
     expect(created).toContain(text)
   }
   expect(created).not.toContain('unsaved changes')
+  expect(created).toContain('Start with agents')
+  // An agent that is off cannot start.
+  expect(created).not.toContain('>Resting<')
   const existing = render({ id: 'w', version: 4, spec: addNode(blankWorkflow(), 'agent', 'start').spec })
   for (const text of ['version 4', '>Save<', '1 to fix', '&quot;Agent&quot; has no agent.']) {
     expect(existing).toContain(text)
   }
+  expect(existing).not.toContain('Start with agents')
 })
 
 describe('who can change a workflow', () => {

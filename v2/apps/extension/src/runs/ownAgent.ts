@@ -88,6 +88,8 @@ interface Work {
   brief: string | null
   /** Why it says that the step cannot be done. */
   cannot: string | null
+  /** How often it asked the model. */
+  turns: number
   /** What it hands in, once it is done. */
   answer: string | null
   close(): Promise<void>
@@ -104,7 +106,7 @@ export class OwnAgent implements ActivityLog {
   private readonly skills = new Set<string>()
   private running: Promise<void> | null = null
   private own: Promise<OwnTools> | null = null
-  /** By the slug of the agent. */
+  /** By the agent and its tools. */
   private readonly servers = new Map<string, Promise<OpenServers>>()
   private work: Work | null = null
   private state: State | null = null
@@ -199,14 +201,21 @@ export class OwnAgent implements ActivityLog {
   /** Lets the agent work until it has an answer. */
   private async think(work: Work, signal: AbortSignal): Promise<Stopped> {
     const { ui, name, limits } = this.deps
+    const { maxTurns } = work.assignment
     let say = work.brief
     for (let tries = 0; ;) {
+      const steps = maxTurns === undefined ? undefined : maxTurns - work.turns
+      const tooLong = `It did not finish within ${maxTurns} requests to the model, the limit of this step.`
+      if (steps !== undefined && steps <= 0) {
+        work.cannot = tooLong
+        return null
+      }
       const end: AgentEnd = await work.agent.run({
         ...(say === null ? {} : { say }),
         signal,
         approve: (question, stop) => ui.approve(question, stop),
         on: (event) => this.heard(event),
-        ...(limits ? { limits } : {}),
+        limits: { ...limits, ...(steps === undefined ? {} : { steps }) },
       })
       say = work.brief = null
       if (work.cannot !== null) return null
@@ -216,6 +225,10 @@ export class OwnAgent implements ActivityLog {
       }
       if (end.status === 'stopped') return `You stopped ADLC in ${name}. The step is not done.`
       if (end.status === 'limit') {
+        if (end.limit === 'steps' && steps !== undefined) {
+          work.cannot = tooLong
+          return null
+        }
         if (end.limit === 'answer' && tries++ < RETRIES.length) {
           say = 'Your answer was too long and was cut off. Give all of it once more, in fewer words.'
           continue
@@ -261,7 +274,10 @@ export class OwnAgent implements ActivityLog {
       ...assignment.skills.map((slug) => materials.skillOf(slug)),
     ])
     // Without an agent nobody said what it may do.
-    const listed = agent?.tools ?? []
+    const all = agent?.tools ?? []
+    // The workflow can leave out some of them, and cannot add any.
+    const { tools: wanted, model } = assignment
+    const listed = wanted ? all.filter((tool) => wanted.includes(tool)) : all
     const [own, servers] = await Promise.all([this.ownTools(), this.serversFor(assignment.agentSlug, listed, signal)])
     const groups = session.toolGroupsFor(ADLC_HARNESS)
     const ofRun: Connected = await toolsInProcess(
@@ -273,7 +289,7 @@ export class OwnAgent implements ActivityLog {
       const { tools, unknown } = chosenTools(listed, [...own.tools, ...ofRun.tools], servers.tools)
       // While it plans, nothing changes: a person may have to approve the plan first.
       const usable = assignment.phase === 'plan' ? tools.filter(({ changes }) => !changes) : tools
-      this.tellAbout(assignment.agentSlug, agent !== null, listed, unknown, servers.problems)
+      this.tellAbout(assignment.agentSlug, agent !== null, all, unknown, servers.problems)
       const given = [...usable.slice(0, AGENT_TOOLS_MAX - 1), this.cannotTool()]
       const known = skills.filter((skill) => skill !== null)
       const started = await AgentSession.start(access, {
@@ -283,12 +299,21 @@ export class OwnAgent implements ActivityLog {
         servers: servers.names,
         skills: known.map((skill) => ({ name: skill.name, content: skill.instructions })),
         ...(agent ? { agent: { name: agent.name, instructions: agent.instructions } } : {}),
-        ...(agent?.model ? { wishedModel: agent.model } : {}),
+        // That of the workflow is not only a wish.
+        ...(model ? { model } : agent?.model ? { wishedModel: agent.model } : {}),
       })
       // It has all of them in front of it.
       for (const { slug } of known) this.skills.add(slug)
       const brief = ownText(turn, isAgain)
-      this.work = { assignment, agent: started, brief, cannot: null, answer: null, close: () => ofRun.close() }
+      this.work = {
+        assignment,
+        agent: started,
+        brief,
+        cannot: null,
+        turns: 0,
+        answer: null,
+        close: () => ofRun.close(),
+      }
       return this.work
     } catch (error) {
       await ofRun.close()
@@ -306,15 +331,16 @@ export class OwnAgent implements ActivityLog {
   }
 
   private serversFor(slug: string, listed: readonly string[], signal: AbortSignal): Promise<OpenServers> {
-    const known = this.servers.get(slug)
+    const key = JSON.stringify([slug, listed])
+    const known = this.servers.get(key)
     if (known) return known
     const { servers, projectKey } = this.deps
     const nothing = { tools: [], names: [], problems: [], close: async () => {} }
     if (!namesServers(listed)) return Promise.resolve(nothing)
     const clean = async (text: string) => shown((await this.ownTools()).shell, text)
     const opening = openServers({ ...servers, projectKey, clean }, ({ name }) => usesServer(listed, name), signal)
-    this.servers.set(slug, opening)
-    opening.catch(() => this.servers.delete(slug))
+    this.servers.set(key, opening)
+    opening.catch(() => this.servers.delete(key))
     return opening
   }
 
@@ -354,6 +380,7 @@ export class OwnAgent implements ActivityLog {
     if (!state) return
     if (event.type === 'request') {
       const { model, usage, ms } = event
+      if (this.work) this.work.turns++
       const tokens = usage && { tokensIn: usage.promptTokens, tokensOut: usage.completionTokens }
       record({ type: 'usage', ...about, model: model.slice(0, 300) || 'unknown', ...tokens, durationMs: ms })
       state.model = model.slice(0, MODEL_MAX) || null

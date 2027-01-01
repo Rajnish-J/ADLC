@@ -429,8 +429,16 @@ export const HarnessAssignmentSchema = z.object({
   harness: HarnessIdSchema,
   agentSlug: z.string(),
   skills: z.array(z.string()),
-  /** The output of the agent step before this one, or the task of the run. */
+  /** The prompt of the step. Without one, the output of the agent step before this one, or the task of the run. */
   task: z.string(),
+  /** The only tools of the agent that it may use in this step. Left out for all of them. */
+  tools: z.array(z.string()).optional(),
+  /** The model that the workflow wants. It comes before that of the agent. */
+  model: z.string().optional(),
+  /** How often the agent may ask the model. */
+  maxTurns: z.int().positive().optional(),
+  /** The run goes on after an error. The rules look at what changed, so an error needs `checks` too. */
+  goesOn: z.literal(true).optional(),
   /** The plan that was approved. Null for a plan, and for a step that needs no approval. */
   approvedPlan: z.string().nullable(),
   /**

@@ -50,7 +50,7 @@ import {
 import { PlatformError } from '../platform/client.js'
 import { receiptOf } from './debug.js'
 import { savedTask, type FakeBenchmark } from './benchmarks.js'
-import type { FakeRun } from './runs.js'
+import { SPEC, type FakeRun } from './runs.js'
 
 /** Made up. Built from the prefix, so that secret scanners do not take it for a real token. */
 export const TOKEN = `${ACCESS_TOKEN_PREFIX}for-tests`
@@ -149,6 +149,8 @@ export async function startPlatform() {
     windows: new Map<string, string[]>(),
     stories: [] as Story[],
     workflows: [workflowWith(1, 'Fix', true)],
+    /** Of every workflow. */
+    workflowSpec: SPEC,
     /** Undefined: there is none for the person. */
     scorecard: undefined as Scorecard | undefined,
     benchmark: null as FakeBenchmark | null,
@@ -262,6 +264,7 @@ type FakePlatform = Pick<
   | 'windows'
   | 'stories'
   | 'workflows'
+  | 'workflowSpec'
   | 'scorecard'
   | 'benchmark'
   | 'benchmarkTasks'
@@ -342,6 +345,10 @@ function workspaceAnswer(
   if (inProject === undefined) return undefined
   if (inProject === '/coding-agent/answers') return platform.onAgent(AskAgentModelInputSchema.parse(body))
   if (inProject === '/workflows') return { workflows: platform.workflows }
+  if (inProject?.startsWith('/workflows/')) {
+    const workflow = platform.workflows.find(({ id }) => inProject.endsWith(id))
+    return workflow && { ...workflow, spec: platform.workflowSpec }
+  }
   if (inProject === '/coding-agent/tools') {
     const ids = new URLSearchParams(path.split('?')[1]).get('servers')!.split(',')
     return { servers: platform.agentServers.filter(({ id }) => ids.includes(id)) }

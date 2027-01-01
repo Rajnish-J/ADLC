@@ -14,6 +14,7 @@ import type { CodeConsent } from './consent.js'
 import { HARNESSES, type Harness } from './harnesses.js'
 import type { RunManager } from './manager.js'
 import { isInstalled } from './openHarness.js'
+import { missingModels, notFollowed } from './stepSettings.js'
 
 export interface StartDeps extends PlatformAccess {
   runs: RunManager
@@ -57,6 +58,7 @@ export async function startRun(deps: StartDeps, story?: StoryRef, instructions?:
     if (!workflow) return
     const harness = await pickHarness(settings, () => scoreHints(deps, project))
     if (!harness) return
+    if (!(await acceptsSettings(deps, key, workflow.id, harness.id))) return
     const prompt = instructions?.trim() || (chosen ? undefined : await askForFix())
     if (!chosen && !prompt) return
     if (!(await deps.canStartHere())) return
@@ -73,6 +75,8 @@ export async function startRun(deps: StartDeps, story?: StoryRef, instructions?:
   })
   return isStarted
 }
+
+const START = 'Start'
 
 const tell = (message: string) => void vscode.window.showInformationMessage(message)
 
@@ -127,6 +131,19 @@ async function pickHarness(
     usable.map((value) => ({ label: value.label, detail: hintOf(value.id) ?? '', value })),
     'Which coding agent?',
   )
+}
+
+/** Says what the coding agents cannot do as the workflow wants it. False when the person does not want that. */
+async function acceptsSettings({ connection }: StartDeps, key: string, id: string, harness: string): Promise<boolean> {
+  const { spec } = await connection.call((client) => client.workflow(key, id))
+  const ignored = [
+    ...notFollowed(spec, harness),
+    ...(await missingModels(spec, harness, () => connection.call((client) => client.models()))),
+  ]
+  if (ignored.length === 0) return true
+  const question = 'This workflow has settings that will not be followed. Start the run all the same?'
+  const answer = await vscode.window.showWarningMessage(question, { modal: true, detail: ignored.join('\n') }, START)
+  return answer === START
 }
 
 const askForFix = async () =>

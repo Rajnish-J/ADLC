@@ -71,6 +71,9 @@ be a developer, a lead or an owner of it.
 - **What it says and does** is in the output **ADLC Agent**.
 - **Its tools** are those that the agent of the step lists. ADLC tells you about names that it does not know. An agent
   without tools can only answer.
+- **A step of a workflow can have settings of its own:** fewer tools, another model, or a limit of requests to the model.
+  Other coding agents do not follow the model and the limit, and are only asked to use fewer tools. ADLC then says so and
+  asks you before the run starts.
 - **MCP servers** are used when the list names them, such as `mcp__github` for all tools of a server, or
   `mcp__github__get_me` for one. A call that changes something waits for your yes.
 - **It never** pushes, resets or deletes a branch, and it does not open files that usually hold secrets.

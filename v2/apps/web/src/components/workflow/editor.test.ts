@@ -16,7 +16,10 @@ import {
   refusalOf,
   removeNode,
   sameSpec,
+  startWith,
+  stepsToInsert,
   toEditable,
+  variablesOf,
   updateNode,
 } from './editor.ts'
 import { NODE_HEIGHT, NODE_WIDTH } from './flow.ts'
@@ -198,6 +201,41 @@ describe('problems', () => {
     expect(problemsOf(unpinned, AGENTS, ['claude-code'])).toEqual([])
   })
 
+  it('finds values of a prompt that do not exist', () => {
+    const spec = chain('agent', 'set-variable', 'agent')
+    const found = (prompt: string) =>
+      messages(setData(spec, 'agent', { prompt })).flatMap(
+        (one) => one.match(/^In the prompt of "Agent", (.*)$/)?.[1] ?? [],
+      )
+    expect(found('{{ input }} {{ x y }} {% if %}')).toEqual([])
+    expect(found('{{ gone.output }}')).toEqual(['{{ gone.output }} names the step "gone", which does not exist.'])
+    expect(found('{{ set-variable.output }}')[0]).toContain('which has no result.')
+    for (const id of ['agent', 'agent-2']) {
+      expect(found(`{{ ${id}.status }}`)[0]).toContain('which does not come before this one.')
+    }
+    for (const name of ['build', 'agent.secret', 'agent-2.output.x']) {
+      expect(found(`{{ ${name} }}`)[0]).toContain('is not a value.')
+    }
+    expect(messages(setData(spec, 'agent-2', { prompt: '{{ agent.output }}' })).join()).not.toContain('In the prompt')
+  })
+
+  it('knows that in a loop a step also comes before itself', () => {
+    const before = (spec: WorkflowSpec) => stepsToInsert(spec, 'agent').map(({ id }) => id)
+    const spec = chain('agent', 'gate', 'condition')
+    expect(before(spec)).toEqual([])
+    const looping = addNode(spec, 'goto', 'condition')
+    expect(before(setData(looping.spec, looping.id, { targetId: 'agent' }))).toEqual(['agent', 'gate'])
+  })
+
+  it('finds tools that the agent does not have', () => {
+    const spec = setData(chain('agent'), 'agent', { agentSlug: 'planner', tools: ['Read', 'Bash'] })
+    const found = (tools?: string[]) =>
+      problemsOf(spec, [{ slug: 'planner', name: 'Planner', enabled: true, ...(tools && { tools }) }])
+    expect(found(['Read', 'Bash', 'Write'])).toEqual([])
+    expect(found()).toEqual([])
+    expect(found(['Read'])[0]!.message).toBe('"Agent" names tools that its agent does not have: Bash.')
+  })
+
   it('finds more than one ELSE', () => {
     let spec = chain('gate', 'condition')
     for (let i = 0; i < 2; i++) spec = addNode(spec, 'condition', 'gate').spec
@@ -215,6 +253,8 @@ describe('settings that cannot be saved', () => {
   it.each([
     ['harness', setData(chain('agent'), 'agent', { harness: 'Claude Code' }), 'agent'],
     ['context', setData(chain('agent'), 'agent', { context: 10 }), 'agent'],
+    ['prompt', setData(chain('agent'), 'agent', { prompt: 'x'.repeat(20_001) }), 'agent'],
+    ['maxTurns', setData(chain('agent'), 'agent', { maxTurns: 51 }), 'agent'],
     ['question', setData(chain('approval'), 'approval', { question: '' }), 'approval'],
     ['variable', setData(chain('set-variable'), 'set-variable', { variable: '' }), 'set-variable'],
     ['targetId', chain('goto'), 'goto'],
@@ -238,4 +278,27 @@ it('says whether a run checks the environment first, and leaves it to the projec
   expect(always.checkEnvironment).toBe(true)
   expect(environmentChoiceOf(withEnvironmentChoice(always, 'never'))).toBe('never')
   expect(withEnvironmentChoice(always, 'project')).toEqual(spec)
+})
+
+it('starts a workflow with agents, one after the other', () => {
+  const spec = { ...blankWorkflow(), ...startWith([...AGENTS, AGENTS[0]!]) }
+  expect(edgesOf(spec).sort()).toEqual(['agent > agent-2', 'agent-2 > agent-3', 'agent-3 > done', 'start > agent'])
+  expect(spec.nodes.map(({ label }) => label).sort()).toEqual(['Done', 'Planner', 'Planner', 'Resting', 'Start'])
+  expect(fieldErrorsOf(spec)).toEqual([])
+  expect(messages({ ...blankWorkflow(), ...startWith([AGENTS[0]!]) })).toEqual([])
+  expect(startWith([])).toEqual({ nodes: blankWorkflow().nodes, edges: blankWorkflow().edges })
+})
+
+it('offers the variables that the steps save, and how the steps ended', () => {
+  let spec = setData(chain('agent', 'gate', 'approval', 'set-variable'), 'gate', { outputVar: 'Local.Gate' })
+  spec = setData(setData(spec, 'approval', { outputVar: 'Local.Asked' }), 'agent', { outputVar: 'Local.Plan' })
+  const found = variablesOf(spec)
+  for (const name of [
+    ...['Local.Gate.pass', 'Local.Gate.reason', 'Local.Asked.approved', 'Local.Plan', 'Local.Value'],
+    ...['System.Steps.agent.status', 'System.LastMessage.Text'],
+  ]) {
+    expect(found).toContain(name)
+  }
+  expect(found).not.toContain('System.Steps.set-variable.status')
+  expect(variablesOf(setData(spec, 'agent', { outputVar: 'not a name' }))).not.toContain('not a name')
 })

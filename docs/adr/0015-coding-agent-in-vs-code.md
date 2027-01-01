@@ -98,6 +98,10 @@ ADLC has many people. Code is worked on in VS Code, with the tools, the credenti
   but an MCP server always has to be named. The names that other coding agents use, such as `Read` and `Bash`, work too.
 - When the model of the agent is not in the catalog of the organization, it uses the usual one.
 - While it plans, it gets only tools that change nothing.
+- **A step can narrow this** ([#230](https://github.com/Rajnish-J/ADLC/issues/230)): fewer tools, another model and a limit
+  of requests to the model. It works only with a model that the platform has, and ends with an error at the limit. Other
+  coding agents choose their own model and limit, and are only asked to use fewer tools. So the extension says what will
+  not be followed, and asks before the run starts.
 - It counts its tool calls and tokens in a file of the run. After VS Code was closed, the step is given again and begins
   with what is on the disk. The conversation itself is gone.
 - It reports each request to a model as an event `usage`, with the model, the time and the tokens. What a provider did not

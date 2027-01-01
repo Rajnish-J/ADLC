@@ -77,6 +77,27 @@ The web app has no button that starts a run, but the **Runs** assistant in its c
 whether to take it, and has two minutes to do so. The [smoke test](SMOKE_TEST.md) has this path in detail, with what to
 expect at each step.
 
+### Make a workflow of your own
+
+Leads and owners make one on the **Workflow** tab of a project, with **New workflow**. Choose the agents to start with, or
+add the steps yourself. Select a step to change its settings. Below the canvas you see what still stops the workflow.
+
+An agent step has these settings next to its agent, skills and approval. Leave them as they are when you do not need them.
+
+| Setting                        | What it does                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Prompt**                     | What the step works on. **Insert a value** puts in the task of the run, or the result, the error or the end of an earlier step. It can do nothing else |
+| **Tools**                      | Switch off tools that the agent has but this step does not need. A step cannot add a tool                                                              |
+| **Model**                      | Another model than that of the agent. Only the coding agent of ADLC follows it                                                                         |
+| **Most requests to the model** | The step ends with an error when it needs more. Only the coding agent of ADLC follows it                                                               |
+| **After an error**             | Stop the run, or go on with the next step. The next agent is told what went wrong                                                                      |
+
+When the coding agent of a run cannot follow a setting, VS Code says so and asks before the run starts.
+
+A condition says when its way is taken. In the form, choose a variable, how to compare it and with what. Add a group when
+some rows belong together. **Text** shows the same condition as it is saved, and takes what the form cannot show. To ask how
+a step ended, compare `System.Steps.<id of the step>.status` with the text `succeeded` or `failed`.
+
 ### The same story with every feature
 
 Every project, new or old, has the pages below **Insights**. Nothing has to be installed or switched on to open them, and

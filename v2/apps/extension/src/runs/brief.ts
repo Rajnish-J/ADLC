@@ -57,7 +57,7 @@ type StepTurn = Extract<Turn, { kind: 'step' }>
  * @param hasInstructions The agent got its role and its skills already, so it is not told where to read them.
  */
 export function stepText({ assignment, material, contextFile }: StepTurn, hasInstructions = false): string {
-  const { phase, task, approvedPlan, findings, agentSlug, id, guidelines, rules = [] } = assignment
+  const { phase, task, approvedPlan, findings, agentSlug, id, guidelines, rules = [], tools } = assignment
   const isPlan = phase === 'plan'
   const { agentFile, skills } = material
   const found = skills.filter(({ file }) => file !== null)
@@ -91,6 +91,16 @@ export function stepText({ assignment, material, contextFile }: StepTurn, hasIns
               ...(found.length > 0 ? ['', 'Read the ones that fit the task and follow them.'] : []),
               ...(missing.length > 0 ? [`Not available: ${missing.join(', ')}.`] : []),
             ].join('\n'),
+          ),
+        ]),
+    ...(tools === undefined || hasInstructions
+      ? []
+      : [
+          section(
+            'Tools',
+            tools.length > 0
+              ? `Of the tools of your role, use only these in this step: ${tools.join(', ')}.`
+              : 'Use no tools of your role in this step. Only answer.',
           ),
         ]),
     section('Rules', rulesText(rules)),
