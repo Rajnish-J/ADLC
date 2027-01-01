@@ -160,3 +160,46 @@ html[data-font='poppins'] {
     opacity: 1;
   }
 }
+
+/* The colors of code in an answer (highlight.js). They meet WCAG AA on the block behind them. */
+@layer components {
+  .hljs-comment,
+  .hljs-quote,
+  .hljs-meta {
+    @apply text-muted-foreground;
+  }
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-literal,
+  .hljs-deletion {
+    @apply text-rose-700 dark:text-rose-300;
+  }
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-addition {
+    @apply text-emerald-700 dark:text-emerald-300;
+  }
+  .hljs-number,
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-variable,
+  .hljs-template-variable,
+  .hljs-symbol {
+    @apply text-amber-700 dark:text-amber-300;
+  }
+  .hljs-title,
+  .hljs-name,
+  .hljs-section,
+  .hljs-built_in,
+  .hljs-type,
+  .hljs-selector-class,
+  .hljs-selector-id {
+    @apply text-indigo-700 dark:text-indigo-300;
+  }
+  .hljs-emphasis {
+    font-style: italic;
+  }
+  .hljs-strong {
+    font-weight: 600;
+  }
+}

@@ -7860,6 +7860,54 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
 
 </details>
 
+### ChatUsageSchema
+
+What one request to a model took. It is `usage` in the metadata of the assistant message that came out of it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `model` | `string` | yes | The model, as GET /ai/models names it. |
+| `promptTokens` | `integer` | no | Left out when the provider does not say. |
+| `completionTokens` | `integer` | no |  |
+| `ms` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatUsageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "model": {
+      "type": "string"
+    },
+    "promptTokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "completionTokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "model",
+    "ms"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### ChatSessionMessageSchema
 
 | Field | Type | Required | Description |
@@ -17174,6 +17222,9 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
         },
         "label": {
           "type": "string"
+        },
+        "arguments": {
+          "type": "string"
         }
       },
       "required": [
@@ -17199,6 +17250,14 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
         },
         "ok": {
           "type": "boolean"
+        },
+        "content": {
+          "type": "string"
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": [

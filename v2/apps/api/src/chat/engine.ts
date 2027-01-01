@@ -7,9 +7,10 @@ import {
   type ChatSession,
   type ChatSessionMessage,
   type ChatStreamEvent,
+  type ChatUsage,
 } from '@adlc/contracts'
 import type { FastifyBaseLogger } from 'fastify'
-import { AiError, type ToolCall } from '../ai/client.js'
+import { AiError, type ToolCall, type Usage } from '../ai/client.js'
 import type { ModelSource } from '../ai/models.js'
 import { chatClientOf } from '../audit/record.js'
 import { findProjectById } from '../auth/access.js'
@@ -104,6 +105,12 @@ async function runNow(tool: ChatTool, context: ToolContext, args: string, log: F
 
 const UNKNOWN_TOOL = 'You cannot use this tool. Use only the tools you were given.'
 
+/** Starts a clock that gives whole milliseconds. */
+function clock(): () => number {
+  const start = performance.now()
+  return () => Math.round(performance.now() - start)
+}
+
 const chatCaller = (caller: Caller): Caller => ({ ...caller, client: chatClientOf(caller) })
 
 /** A card as the person sees it, signed for them. */
@@ -179,10 +186,12 @@ export async function startAnswer(
   await answerCard(db, caller.me, sessionId, callId, approved ? 'approved' : 'rejected')
 
   return async () => {
+    const time = clock()
     const result = approved ? await runApproved(context, call, card) : { ok: false, content: rejection(reason) }
+    const ms = time()
     // Saved even when the person has left: the change is made.
-    await appendMessages(db, caller.me, sessionId, [{ role: 'tool', content: result.content, toolCallId: callId }])
-    emit({ type: 'tool_result', callId, tool: card.tool, ok: result.ok })
+    await appendMessages(db, caller.me, sessionId, [toolMessage(callId, result.content, approved ? ms : null)])
+    emit({ type: 'tool_result', callId, tool: card.tool, ok: result.ok, content: result.content, ms })
     log.info({ tool: card.tool, approved, ok: result.ok }, 'A chat card was answered')
     const others = openCards(context, await listMessages(db, caller.me, sessionId))
     if (others.length > 0) emit({ type: 'done', reason: 'awaiting_approval' })
@@ -198,6 +207,16 @@ async function runApproved({ deps, caller, sessionId, log }: TurnContext, call: 
   if (!offered?.info.available) return failed(offered?.info.reason ?? 'This action is no longer available.')
   return run(offered.tool, { deps, caller: chatCaller(caller), sessionId, access }, call.arguments, log)
 }
+
+const toolMessage = (toolCallId: string, content: string, ms: number | null) =>
+  ({ role: 'tool', content, toolCallId, ...(ms === null ? {} : { metadata: { ms } }) }) as const
+
+/** A provider that does not count tokens gives zeros. */
+const usageOf = (model: string, usage: Usage | null, ms: number): ChatUsage => ({
+  model,
+  ...(usage && usage.promptTokens + usage.completionTokens > 0 ? usage : {}),
+  ms,
+})
 
 /** Asks the model until it is done, waits for the person, or has used all its steps. */
 async function answer(context: TurnContext): Promise<void> {
@@ -219,7 +238,7 @@ async function takeStep(
   const { deps, caller, sessionId, signal, emit, log } = context
   const { db } = deps
   const { me } = caller
-  const { ai, model } = await deps.models.choose(me.organization.id, session.model)
+  const { ai, model, id: modelId } = await deps.models.choose(me.organization.id, session.model)
   const assistant = assistantOf(session.assistant)
   const access = session.projectId ? await findProjectById(db, me, session.projectId) : null
   const offered = toolsFor(assistant, me, access)
@@ -230,23 +249,28 @@ async function takeStep(
   const messages = modelMessages(history, ai.contextWindow, system.length + JSON.stringify(tools).length)
 
   let text = ''
+  let used: Usage | null = null
   const calls: ToolCall[] = []
+  const time = clock()
   try {
     for await (const event of ai.streamChat({ system, messages, tools, signal, model })) {
       if (event.type === 'text') {
         text += event.text
         emit(event)
       } else if (event.type === 'tool_call') calls.push(event.call)
+      else used = event.usage
     }
   } catch (error) {
     // What the person has read stays in the conversation. Calls of an answer that was cut off are not run.
     if (text) {
-      const cut = { role: 'assistant', content: storable(text), metadata: { interrupted: true } } as const
+      const metadata = { interrupted: true, usage: usageOf(modelId, used, time()) }
+      const cut = { role: 'assistant', content: storable(text), metadata } as const
       await appendMessages(db, me, sessionId, [cut])
     }
     throw error
   }
 
+  const usage = usageOf(modelId, used, time())
   const taken = new Set(history.flatMap(({ toolCalls }) => toolCalls.map(({ id }) => id)))
   const cards: Record<string, StoredCard> = {}
   const planned = calls.map((raw) => {
@@ -274,13 +298,13 @@ async function takeStep(
       role: 'assistant',
       content: storable(text),
       toolCalls: planned.map(({ call }) => call),
-      ...(planned.some(({ call }) => cards[call.id]) ? { metadata: { cards } } : {}),
+      metadata: { usage, ...(planned.some(({ call }) => cards[call.id]) ? { cards } : {}) },
     },
   ])
 
   for (const { call, tool } of planned) {
     const { id: callId, name } = call
-    emit({ type: 'tool_call', callId, tool: name, label: tool?.label ?? name })
+    emit({ type: 'tool_call', callId, tool: name, label: tool?.label ?? name, arguments: call.arguments })
     const card = cards[callId]
     if (card) {
       const shown = presentCard(context, call, card)
@@ -289,9 +313,11 @@ async function takeStep(
     }
     const onDraft: ToolContext['onDraft'] = (draft) => emit({ type: 'draft', draft })
     const toolContext: ToolContext = { deps, caller: chatCaller(caller), sessionId, access, onDraft }
+    const toolTime = clock()
     const result = tool ? await runNow(tool, toolContext, call.arguments, log) : failed(UNKNOWN_TOOL)
-    await appendMessages(db, me, sessionId, [{ role: 'tool', content: result.content, toolCallId: callId }])
-    emit({ type: 'tool_result', callId, tool: name, ok: result.ok })
+    const ms = toolTime()
+    await appendMessages(db, me, sessionId, [toolMessage(callId, result.content, ms)])
+    emit({ type: 'tool_result', callId, tool: name, ok: result.ok, content: result.content, ms })
   }
   if (Object.keys(cards).length > 0) return 'awaiting_approval'
   return planned.length > 0 ? 'continue' : 'complete'

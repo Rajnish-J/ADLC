@@ -304,6 +304,31 @@ describe('an answer', () => {
     }
   })
 
+  it('keeps what it took and how long its tools ran, and no tokens when the provider does not count them', async () => {
+    const session = await lead.start('default')
+    const usage = data({ choices: [], usage: { prompt_tokens: 120, completion_tokens: 7 } })
+    const [first, last] = [chunks({ calls: [['list_projects', {}]] }), 'data: [DONE]\n\n']
+    replies.push((response) => sendStream(response, [...first.slice(0, -1), usage, last]), { text: 'Done' })
+    const events = await lead.say(session)
+    expect(events.find(({ type }) => type === 'tool_call')).toMatchObject({ arguments: '{}' })
+    const result = events.find((event) => event.type === 'tool_result')
+    const { messages } = await lead.detail(session)
+    expect(result).toEqual({
+      type: 'tool_result',
+      callId: messages[1]!.toolCalls[0]!.id,
+      tool: 'list_projects',
+      ok: true,
+      content: messages[2]!.content,
+      ms: expect.any(Number),
+    })
+    expect(messages.map(({ metadata }) => metadata)).toEqual([
+      null,
+      { usage: { model: 'chat-model', promptTokens: 120, completionTokens: 7, ms: expect.any(Number) } },
+      { ms: result!.type === 'tool_result' && result!.ms },
+      { usage: { model: 'chat-model', ms: expect.any(Number) } },
+    ])
+  })
+
   it('needs a provider, a message and a chat of the person', async () => {
     const session = await lead.start('default')
     const turn = (path: string, payload: object, who = lead) => who.call('POST', `/sessions/${path}/turns`, payload)

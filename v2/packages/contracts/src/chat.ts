@@ -50,6 +50,17 @@ export const ChatSessionSchema = z.object({
 })
 export type ChatSession = z.infer<typeof ChatSessionSchema>
 
+/** What one request to a model took. It is `usage` in the metadata of the assistant message that came out of it. */
+export const ChatUsageSchema = z.object({
+  /** The model, as GET /ai/models names it. */
+  model: z.string(),
+  /** Left out when the provider does not say. */
+  promptTokens: z.int().nonnegative().optional(),
+  completionTokens: z.int().nonnegative().optional(),
+  ms: z.int().nonnegative(),
+})
+export type ChatUsage = z.infer<typeof ChatUsageSchema>
+
 /** What a client shows or a tool needs beyond the text, such as a card waiting for an answer. */
 const metadata = z.record(z.string(), z.unknown())
 
@@ -291,8 +302,23 @@ export const CHAT_END_REASONS = ['complete', 'awaiting_approval', 'step_limit'] 
 /** One event of the stream that answers a turn or an approval, sent as the `data` of a server-sent event. */
 export const ChatStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
-  z.object({ type: z.literal('tool_call'), callId: z.string(), tool: z.string(), label: z.string() }),
-  z.object({ type: z.literal('tool_result'), callId: z.string(), tool: z.string(), ok: z.boolean() }),
+  z.object({
+    type: z.literal('tool_call'),
+    callId: z.string(),
+    tool: z.string(),
+    label: z.string(),
+    /** The JSON text the model wrote. */
+    arguments: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('tool_result'),
+    callId: z.string(),
+    tool: z.string(),
+    ok: z.boolean(),
+    /** What the model gets to read, and how long the tool took. */
+    content: z.string().optional(),
+    ms: z.int().nonnegative().optional(),
+  }),
   z.object({ type: z.literal('approval_required'), card: ApprovalCardSchema }),
   z.object({ type: z.literal('draft'), draft: ChatDraftSchema }),
   z.object({ type: z.literal('done'), reason: z.enum(CHAT_END_REASONS) }),

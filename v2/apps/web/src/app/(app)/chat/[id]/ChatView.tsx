@@ -20,10 +20,20 @@ import { Button } from '../../../../components/ui/button.tsx'
 import { Textarea } from '../../../../components/ui/textarea.tsx'
 import { callApi } from '../../../../lib/callApi.ts'
 import { streamChat } from '../../../../lib/chatStream.ts'
+import {
+  mergeDetails,
+  summariesOf,
+  summaryText,
+  toolDetails,
+  transcriptOf,
+  withEvent,
+  type ToolDetail,
+} from '../answers.ts'
 import { ApprovalCardView } from '../ApprovalCardView.tsx'
 import { applyEvent, conversationOf, IDLE, isSaved, startLive, toolLabels, withDraft, type Live } from '../chat.ts'
 import { DraftCard } from '../DraftCard.tsx'
-import { problemWith } from '../models.ts'
+import { modelLabels, problemWith } from '../models.ts'
+import { ExportMenu } from './ExportMenu.tsx'
 import { Messages } from './Messages.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { ToolList } from './ToolList.tsx'
@@ -46,6 +56,8 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
   const router = useRouter()
   const [detail, setDetail] = useState(initial)
   const [live, setLive] = useState(IDLE)
+  /** What the tools of the answer under way did. */
+  const [liveTools, setLiveTools] = useState<ReadonlyMap<string, ToolDetail>>(new Map())
   const [text, setText] = useState('')
   const [streaming, setStreaming] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -57,6 +69,13 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
   const path = `/chat/sessions/${session.id}` as const
   const labels = useMemo(() => toolLabels(assistants), [assistants])
   const { items, cards, drafts } = conversationOf(detail, live, labels)
+  const names = useMemo(() => modelLabels(ai), [ai])
+  const savedTools = useMemo(() => toolDetails(detail.messages), [detail.messages])
+  const details = useMemo(() => mergeDetails(savedTools, liveTools), [savedTools, liveTools])
+  const summaries = useMemo(
+    () => summariesOf(detail.messages).map((summary) => summaryText(summary, names)),
+    [detail.messages, names],
+  )
   const assistant = assistants.find(({ name }) => name === session.assistant)
   const keyOf = (projectId: string | null) => projects.find(({ id }) => id === projectId)?.key ?? null
   const busy = streaming || saving
@@ -92,6 +111,7 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
     if (!saved || !isSaved(shown, saved.messages)) return
     setDetail(saved)
     setLive({ ...IDLE, notice: shown.notice })
+    setLiveTools(new Map())
   }
 
   /** Sends something that is answered with a stream. Gives false when the API did not take it. */
@@ -106,7 +126,10 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
     follow.current = true
     show(shown)
     setStreaming(true)
-    const result = await streamChat(`${path}/${to}`, body, controller.signal, (event) => show(applyEvent(shown, event)))
+    const result = await streamChat(`${path}/${to}`, body, controller.signal, (event) => {
+      show(applyEvent(shown, event))
+      setLiveTools((current) => withEvent(current, event))
+    })
     if (result.end === 'refused') {
       show({ ...IDLE, notice: { text: result.problem, failed: true } })
       // Usually something has changed, such as a card that was answered in another tab.
@@ -173,7 +196,14 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
           {assistant?.description}
         </EmptyState>
       ) : (
-        <Messages items={items} answering={streaming} />
+        <>
+          <ExportMenu
+            title={session.title}
+            disabled={streaming || detail.messages.length === 0}
+            transcript={() => transcriptOf(session, detail.messages, labels, names)}
+          />
+          <Messages items={items} answering={streaming} details={details} summaries={summaries} />
+        </>
       )}
       {cards.map((card) => (
         <ApprovalCardView key={card.callId} card={card} busy={busy || !ai.configured} onAnswer={answer} />

@@ -21,6 +21,10 @@ export interface ModelGroup {
 const OF_PROVIDER = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\//
 export const nameOf = (id: string) => id.replace(OF_PROVIDER, '')
 
+/** The names people know the models by. */
+export const modelLabels = ({ models }: AiModels) =>
+  new Map(models.flatMap(({ id, label }) => (label ? [[id, label] as const] : [])))
+
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: 3 })
 /** Dollars, with cents only when there are some. */
 const dollars = (amount: number) => `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`
