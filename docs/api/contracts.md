@@ -46,6 +46,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [rbac](#rbac)
 - [recordings](#recordings)
 - [repositories](#repositories)
+- [repositoryChoices](#repositorychoices)
 - [roles](#roles)
 - [runEvents](#runevents)
 - [runs](#runs)
@@ -59767,6 +59768,475 @@ What a person reviews before committing: the texts to compare. The client shows 
     "draft",
     "base",
     "current"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## repositoryChoices
+
+Source: [`repositoryChoices.ts`](../../v2/packages/contracts/src/repositoryChoices.ts)
+
+### REPOSITORY_CHOICES_PAGE
+
+How many a page of the list has.
+
+```json
+30
+```
+
+### BRANCH_CHOICES
+
+How many branches are offered. Any other can be typed.
+
+```json
+100
+```
+
+### RepositoryChoicesQuerySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `search` | `string` | yes | A part of the name. |
+| `page` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of RepositoryChoicesQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "search": {
+      "default": "",
+      "type": "string",
+      "maxLength": 200
+    },
+    "page": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    }
+  },
+  "required": [
+    "search",
+    "page"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepositoryChoiceSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `owner` | `string` | yes |  |
+| `name` | `string` | yes |  |
+| `private` | `boolean` | yes |  |
+| `defaultBranch` | `string` | yes |  |
+| `changedAt` | `string (date-time) \| null` | yes | The last push. Null when there was none. |
+| `connectionId` | `string (uuid)` | yes | The connection that reaches it. |
+
+<details>
+<summary>JSON Schema of RepositoryChoiceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "owner": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "private": {
+      "type": "boolean"
+    },
+    "defaultBranch": {
+      "type": "string"
+    },
+    "changedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "connectionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "owner",
+    "name",
+    "private",
+    "defaultBranch",
+    "changedAt",
+    "connectionId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepositorySourceSchema
+
+One connection of the organization, and what stands in the way of its repositories.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `owner` | `string` | yes |  |
+| `kind` | `"app_installation" \| "pat"` | yes |  |
+| `problem` | `"person" \| "missing_rights" \| "not_found" \| "token_rejected" \| "rate_limited" \| "unreachable" \| "not_configured" \| null` | yes | `person`: their GitHub account reaches nothing of this owner that the connection reaches. |
+| `partial` | `boolean` | yes | True when the connection may not reach everything of the owner, or the person cannot see all that it reaches. |
+| `manageUrl` | `string (uri) \| null` | yes | Where the owner gives the GitHub App more repositories. Null for a token. |
+
+<details>
+<summary>JSON Schema of RepositorySourceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "owner": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "app_installation",
+        "pat"
+      ]
+    },
+    "problem": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "person"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "missing_rights",
+                "not_found",
+                "token_rejected",
+                "rate_limited",
+                "unreachable",
+                "not_configured"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "partial": {
+      "type": "boolean"
+    },
+    "manageUrl": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "owner",
+    "kind",
+    "problem",
+    "partial",
+    "manageUrl"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepositoryChoicesSchema
+
+The answer of GET /projects/:key/repository/choices.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repositories` | `object[]` | yes | The last change first. |
+| `total` | `integer` | yes | How many match the search, on all pages. |
+| `cut` | `boolean` | yes | True when GitHub has more than the platform asks for. |
+| `sources` | `object[]` | yes | Empty when the organization has no connection that works. |
+
+<details>
+<summary>JSON Schema of RepositoryChoicesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "repositories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "private": {
+            "type": "boolean"
+          },
+          "defaultBranch": {
+            "type": "string"
+          },
+          "changedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connectionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "owner",
+          "name",
+          "private",
+          "defaultBranch",
+          "changedAt",
+          "connectionId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "cut": {
+      "type": "boolean"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "app_installation",
+              "pat"
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "person"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "missing_rights",
+                      "not_found",
+                      "token_rejected",
+                      "rate_limited",
+                      "unreachable",
+                      "not_configured"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "manageUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "owner",
+          "kind",
+          "problem",
+          "partial",
+          "manageUrl"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "repositories",
+    "total",
+    "cut",
+    "sources"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### BranchChoicesQuerySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `owner` | `string` | yes |  |
+| `name` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of BranchChoicesQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    }
+  },
+  "required": [
+    "owner",
+    "name"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### BranchChoicesSchema
+
+The answer of GET /projects/:key/repository/choices/branches.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `names` | `string[]` | yes |  |
+| `more` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of BranchChoicesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "more": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "names",
+    "more"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepositoryArchiveQuerySchema
+
+What GET /projects/:key/repository/archive takes. With `check`, it only says whether the download would work.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branch` | `string` | yes |  |
+| `check` | `"true" \| "false"` | yes |  |
+
+<details>
+<summary>JSON Schema of RepositoryArchiveQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "check": {
+      "default": "false",
+      "type": "string",
+      "enum": [
+        "true",
+        "false"
+      ]
+    }
+  },
+  "required": [
+    "branch",
+    "check"
   ],
   "additionalProperties": false
 }

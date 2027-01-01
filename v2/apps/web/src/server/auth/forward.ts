@@ -9,10 +9,12 @@ const PREFIX = `${API_BASE_PATH}/`
 const EVENTS_PATH = `${PREFIX}events`
 /** An assistant's answer, which can take minutes. */
 const CHAT_STREAM_PATH = /^\/chat\/sessions\/[^/]+\/(turns|approvals)$/
+/** The zip of a repository, which can be large. */
+const ARCHIVE_PATH = /^\/projects\/[^/]+\/repository\/archive$/
 const TIMEOUT_MS = 30_000
 /** Only these headers cross, so the browser's Cookie and Authorization never reach the API. */
 const REQUEST_HEADERS = ['accept', 'content-type']
-const RESPONSE_HEADERS = ['content-type', 'retry-after']
+const RESPONSE_HEADERS = ['content-type', 'content-disposition', 'retry-after']
 
 const answer = (status: number, error: string, message: string) =>
   Response.json({ error, message }, { status, headers: { 'cache-control': 'no-store' } })
@@ -32,9 +34,12 @@ function apiPath(pathname: string): string | null {
   return pathname
 }
 
-/** Whether the answer is a stream that stays open. */
-const isStreamed = (method: string, path: string) =>
-  method === 'POST' ? CHAT_STREAM_PATH.test(path.slice(API_BASE_PATH.length)) : method === 'GET' && path === EVENTS_PATH
+/** Whether the answer is a stream that may take longer than any other answer. */
+function isStreamed(method: string, path: string): boolean {
+  const route = path.slice(API_BASE_PATH.length)
+  if (method === 'POST') return CHAT_STREAM_PATH.test(route)
+  return method === 'GET' && (path === EVENTS_PATH || ARCHIVE_PATH.test(route))
+}
 
 const pick = (from: Headers, names: readonly string[]) => {
   const result = new Headers()

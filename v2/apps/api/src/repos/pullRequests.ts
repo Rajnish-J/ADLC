@@ -29,7 +29,7 @@ import { GitHubRefusal } from './github.js'
 import type { RepoSyncRunner } from './jobs.js'
 import { requireRepository } from './link.js'
 import type { RepositoryRow } from './sync.js'
-import { authorizationRequired, userAccessToken } from './userTokens.js'
+import { asOwner, userAccessToken } from './userTokens.js'
 
 /** GitHub's own words are shown, up to here. */
 const REASON_MAX = 300
@@ -193,13 +193,8 @@ async function asPerson<T>(sync: RepoSyncRunner, caller: Caller, work: (token: s
   const userId = caller.me.user.id
   const token = await userAccessToken(sync.deps, userId)
   try {
-    return await work(token)
+    return await asOwner(sync.deps.github, userId, () => work(token))
   } catch (error) {
-    if (error instanceof HttpError && error.code === 'token_rejected') {
-      // Taken back at GitHub. The next call asks for a new one, which then fails too and deletes what is stored.
-      sync.deps.github.forgetUserToken(userId)
-      throw authorizationRequired()
-    }
     if (error instanceof HttpError && error.code === 'github_missing_rights') throw missingPermission()
     if (error instanceof HttpError && error.code === 'github_not_found') throw noAccess()
     if (error instanceof GitHubRefusal) {

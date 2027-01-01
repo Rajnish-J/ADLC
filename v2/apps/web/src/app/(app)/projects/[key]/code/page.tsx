@@ -82,6 +82,7 @@ async function Code({ projectKey, actor, location }: CodeProps) {
             <LinkRepositoryDialog
               projectKey={projectKey}
               connections={connections && usableConnections(connections, Date.now())}
+              returnTo={returnTo}
             />
           </div>
         )}

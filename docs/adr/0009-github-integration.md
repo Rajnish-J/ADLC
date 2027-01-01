@@ -52,6 +52,13 @@ The deciding facts:
   - GitHub gives one answer, 405, for every reason why it does not merge. Only its words tell them apart
     (`whyNotMerged`). Words that the platform does not know are shown as they are.
   - When GitHub does not answer, the platform says that it may be done all the same, and does not try again.
+- **Added for choosing a repository** ([#232](https://github.com/Rajnish-J/ADLC/issues/232)): no new permission.
+  - An installation is listed with the token of the person (`/user/installations/<id>/repositories`), so GitHub itself
+    answers with what both reach. What a stored PAT reaches is listed with that token, and its private repositories are
+    left out unless the PAT is the person's own or their account reaches them too. The app only sees what it is installed
+    on, so some that the person could open are left out. An address still links them.
+  - GitHub cannot search in these lists. The API reads all pages (up to 10,000 repositories) and searches itself.
+  - The zip of a branch needs *Contents (read)*, which the connection has. The API passes it on and keeps nothing.
 - **Writes use the user's token.** GitHub then enforces the user's own repository rights and branch protection, and
   commits are attributed to the user. When refresh fails, the user re-authorizes. There is no fallback to the
   installation token for writes.

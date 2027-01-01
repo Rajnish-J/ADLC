@@ -249,7 +249,10 @@ function streamingApi(delay = 0) {
     return new Promise<Response>((resolve, reject) => {
       signal.addEventListener('abort', () => reject(new Error('aborted')))
       setTimeout(() => {
-        const headers = { 'content-type': 'text/event-stream; charset=utf-8' }
+        const headers = {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'content-disposition': 'attachment; filename="shop-main.zip"',
+        }
         resolve(new Response(new ReadableStream(), { headers }))
       }, delay)
     })
@@ -274,6 +277,19 @@ it('keeps the event stream open past the time limit, until the browser leaves', 
   expect(signals[0]!.aborted).toBe(false)
   browser.abort()
   expect(signals[0]!.aborted).toBe(true)
+})
+
+it('passes on a large zip for as long as it takes, with its name', async () => {
+  const headers = { cookie: await signedIn() }
+  const signals = streamingApi()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const pending = forwardToApi(request('/api/v1/projects/DEMO/repository/archive?branch=main', { headers }))
+  await vi.waitFor(() => expect(signals).toHaveLength(1))
+  await vi.advanceTimersByTimeAsync(1)
+  const response = await pending
+  expect(response.headers.get('content-disposition')).toBe('attachment; filename="shop-main.zip"')
+  await vi.advanceTimersByTimeAsync(120_000)
+  expect(signals[0]!.aborted).toBe(false)
 })
 
 it('gives up on an event stream that does not open in time', async () => {

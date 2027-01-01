@@ -29,6 +29,7 @@ import {
   type Sync,
 } from './code.ts'
 import { CommitDialog } from './CommitDialog.tsx'
+import { DownloadButton } from './DownloadButton.tsx'
 import { FilePane } from './FilePane.tsx'
 import { FileTree } from './FileTree.tsx'
 import { NewBranchDialog } from './NewBranchDialog.tsx'
@@ -107,32 +108,35 @@ export function CodeWorkbench(props: CodeWorkbenchProps) {
             empty="No branch found. Sync to see new ones."
           />
         </div>
-        {controls.edit && (
-          <div className="flex flex-wrap gap-2 sm:ml-auto">
-            <NewBranchDialog
-              projectKey={projectKey}
-              from={branch.name}
-              returnTo={returnTo}
-              onCreated={(created) => {
-                router.push(codeHref(projectKey, { branch: created, path }))
-                router.refresh()
-              }}
-            />
-            <CommitDialog
-              projectKey={projectKey}
-              branch={branch.name}
-              drafts={ofBranch}
-              edits={edits}
-              returnTo={returnTo}
-              onCommitted={(result) => {
-                setCommitted(result)
-                setEdits((current) => withoutSaved(current, result.branch, result.paths))
-                router.replace(codeHref(projectKey, { branch: branch.name, path }), { scroll: false })
-                router.refresh()
-              }}
-            />
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
+          <DownloadButton key={branch.name} projectKey={projectKey} branch={branch.name} />
+          {controls.edit && (
+            <>
+              <NewBranchDialog
+                projectKey={projectKey}
+                from={branch.name}
+                returnTo={returnTo}
+                onCreated={(created) => {
+                  router.push(codeHref(projectKey, { branch: created, path }))
+                  router.refresh()
+                }}
+              />
+              <CommitDialog
+                projectKey={projectKey}
+                branch={branch.name}
+                drafts={ofBranch}
+                edits={edits}
+                returnTo={returnTo}
+                onCommitted={(result) => {
+                  setCommitted(result)
+                  setEdits((current) => withoutSaved(current, result.branch, result.paths))
+                  router.replace(codeHref(projectKey, { branch: branch.name, path }), { scroll: false })
+                  router.refresh()
+                }}
+              />
+            </>
+          )}
+        </div>
       </div>
       {branch.commitMessage && (
         <p className="truncate text-xs text-muted-foreground tabular-nums">

@@ -143,6 +143,8 @@ it('limits the expensive routes', async () => {
     'diagnosis: POST /api/v1/projects/:key/runs/:id/recording/summary',
     'evidence: POST /api/v1/projects/:key/runs/:id/changes',
     'evidence: POST /api/v1/projects/:key/runs/:id/evidence',
+    `git: GET ${REPOSITORY}/archive`,
+    `git: GET ${REPOSITORY}/choices/branches`,
     'git: POST /api/v1/git-connections',
     'git: POST /api/v1/me/github-authorization',
     'git: POST /api/v1/projects/:key/catalog/sync',

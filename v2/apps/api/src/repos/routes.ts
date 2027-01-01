@@ -12,7 +12,9 @@ import { describeFailure, HttpError, parse } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
 import type { OrchestratorClient } from '../orchestrator/client.js'
 import type { Caller } from '../projects/service.js'
+import { downloadArchive } from './archive.js'
 import { clearRepositoryCatalog } from './catalogImport.js'
+import { RepositoryChooser } from './choices.js'
 import { discardDraft, listDrafts, listFolder, readFile, reviewDraft, saveDraft } from './code.js'
 import { debugCiRun } from './ciReport.js'
 import { commitDrafts, createBranch } from './commit.js'
@@ -54,18 +56,26 @@ const callerOf = ({ me, authMethod, auditClient }: FastifyRequest): Caller => ({
 
 const PROJECT = '/projects/:key/repository'
 
+const unavailable = () => new HttpError(503, 'repo_sync_unavailable', 'Repository syncs are not running on the server.')
+
 export async function repoRoutes(
   app: FastifyInstance,
   { db, bus, sync, delivery, orchestrator }: RepoRouteOptions,
 ): Promise<void> {
   const syncs = () => {
     if (sync) return sync
-    throw new HttpError(503, 'repo_sync_unavailable', 'Repository syncs are not running on the server.')
+    throw unavailable()
   }
 
   const reader = () => {
     if (delivery) return delivery
-    throw new HttpError(503, 'repo_sync_unavailable', 'Repository syncs are not running on the server.')
+    throw unavailable()
+  }
+
+  const chooser = sync && new RepositoryChooser(sync.deps)
+  const choices = () => {
+    if (chooser) return chooser
+    throw unavailable()
   }
 
   app.get<ProjectRoute>('/projects/:key/delivery', (request) =>
@@ -130,6 +140,27 @@ export async function repoRoutes(
     const queued = await requestSync(syncs(), callerOf(request), request.params.key)
     return reply.code(202).send(queued)
   })
+
+  app.get<ProjectRoute>(`${PROJECT}/choices`, (request) =>
+    choices().list(callerOf(request), request.params.key, request.query),
+  )
+
+  app.get<ProjectRoute>(`${PROJECT}/choices/branches`, { config: { limit: 'git' } }, (request) =>
+    choices().branches(callerOf(request), request.params.key, request.query),
+  )
+
+  app.get<ProjectRoute>(
+    `${PROJECT}/archive`,
+    { config: { limit: 'git' }, exposeHeadRoute: false },
+    async (request, reply) => {
+      const archive = await downloadArchive(syncs().deps, callerOf(request), request.params.key, request.query)
+      if (!archive) return reply.code(204).send()
+      return reply
+        .header('content-type', 'application/zip')
+        .header('content-disposition', `attachment; filename="${archive.name}"`)
+        .send(archive.file)
+    },
+  )
 
   app.get<ProjectRoute>(`${PROJECT}/syncs`, (request) => listRepositorySyncs(db, request.me!, request.params.key))
 

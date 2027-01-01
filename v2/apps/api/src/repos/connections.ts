@@ -25,7 +25,7 @@ export interface ProviderDeps {
   cipher: CredentialCipher | null
 }
 
-type ConnectionRow = typeof gitConnections.$inferSelect
+export type ConnectionRow = typeof gitConnections.$inferSelect
 type ConnectionValues = typeof gitConnections.$inferInsert
 
 /** The row a token is bound to. The id is made before the insert, so that the token can name it (#136). */
@@ -213,17 +213,39 @@ export async function connectionKind(
   return (await pickConnection(db, repository))?.kind ?? null
 }
 
+/** The connections of an organization that work now. */
+export const usableConnections = (db: Db, orgId: string): Promise<ConnectionRow[]> =>
+  db
+    .select()
+    .from(gitConnections)
+    .where(
+      and(
+        eq(gitConnections.orgId, orgId),
+        isNull(gitConnections.revokedAt),
+        or(isNull(gitConnections.expiresAt), gt(gitConnections.expiresAt, new Date())),
+      ),
+    )
+    .orderBy(gitConnections.kind, gitConnections.createdAt)
+
 /**
  * The token git reads a repository with, or null for an anonymous read. It is never stored or logged.
  * @param right For what is not a file: CI, deployments or pull requests.
  */
 export async function repositoryToken(
-  { db, github, cipher }: ProviderDeps,
+  deps: ProviderDeps,
   repository: typeof projectRepositories.$inferSelect,
   right?: ReadRight,
 ): Promise<string | null> {
-  const connection = await pickConnection(db, repository)
-  if (!connection) return null
+  const connection = await pickConnection(deps.db, repository)
+  return connection && connectionToken(deps, connection, right)
+}
+
+/** The token of one connection. It is never stored or logged. */
+export async function connectionToken(
+  { db, github, cipher }: ProviderDeps,
+  connection: ConnectionRow,
+  right?: ReadRight,
+): Promise<string> {
   let token: string
   let rewritten: string | undefined
   if (connection.kind === 'pat') {

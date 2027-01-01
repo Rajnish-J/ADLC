@@ -447,6 +447,13 @@ repository needs nothing else. For a private one, set `REPO_CREDENTIAL_KEY` in `
 organization admin add a fine-grained token with **Contents: read-only** at `/settings/connections`. The code is read when
 you link it and when you press **Sync**; a webhook from GitHub does the same, but cannot reach a local machine.
 
+The dialog that links a repository lists those that both your GitHub account and a connection of the organization reach. For
+that, the GitHub App has to be set up in `.env`, and you connect your account from the dialog. An address works without all
+of this.
+
+**Download as ZIP** on the **Code** tab gives every member the files of the chosen branch as they are at GitHub now, without
+`.git` and without drafts. Files that the repository marks with `export-ignore` are not in it.
+
 ## Change the database schema
 
 The schema is `apps/api/src/db/schema.ts` (Drizzle ORM). After you change it:
