@@ -77,9 +77,9 @@ def validate_workflow(
 
 def _tools(spec: WorkflowSpec, listed: Mapping[str, Collection[str]]) -> Iterator[Problem]:
     for node in spec.nodes:
-        if not isinstance(node, AgentNode) or node.data.agent_slug not in listed:
+        if not isinstance(node, AgentNode) or (slug := node.data.agent_slug) is None or slug not in listed:
             continue
-        added = [tool for tool in node.data.tools or [] if tool not in listed[node.data.agent_slug]]
+        added = [tool for tool in node.data.tools or [] if tool not in listed[slug]]
         if added:
             message = f"{_name(node)} names tools that its agent does not have: {', '.join(added)}."
             yield Problem("unknown_tool", message, node.id)

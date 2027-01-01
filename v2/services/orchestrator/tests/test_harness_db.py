@@ -419,7 +419,7 @@ def test_a_try_of_a_benchmark_waits_for_nobody_and_gets_nothing_that_knows_the_s
 
 def test_a_step_gets_the_settings_of_the_workflow_and_an_error_lets_the_run_go_on(database: str) -> None:
     async def scenario() -> None:
-        settings = {"tools": ["read_files"], "model": "m", "maxTurns": 3, "onError": "continue"}
+        settings: dict[str, Any] = {"tools": ["read_files"], "model": "m", "maxTurns": 3, "onError": "continue"}
         spec = in_a_row(
             agent("try", prompt="Look at {{ input }}", **settings),
             agent("after", prompt="It {{ try.status }}: {{ try.error }}"),
@@ -428,7 +428,7 @@ def test_a_step_gets_the_settings_of_the_workflow_and_an_error_lets_the_run_go_o
             with pytest.raises(HttpError) as caught:
                 await project.request(runner, spec)
             assert caught.value.code == "invalid_workflow"
-            assert caught.value.details[0]["code"] == "unknown_tool"  # type: ignore[index]
+            assert caught.value.details[0]["code"] == "unknown_tool"
             await project.execute("UPDATE agents SET tools = '{read_files,edit_files}'")
 
             run_id = await project.start(runner, spec)
