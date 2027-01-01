@@ -17,15 +17,15 @@ ADLC has many people. Code is worked on in VS Code, with the tools, the credenti
 
 **The agent runs inside the ADLC extension.** The platform keeps no checkout and starts no container for it.
 
-| Topic | Rule |
-| --- | --- |
-| **Models** | Through a gateway of the API. The extension signs in as the person, and provider keys never leave the server |
-| **Which models** | Only those of the catalog ([ADR 0016](0016-several-ai-providers.md)) |
-| **Who** | People who may edit code in the project: developers and up |
-| **Where** | Only in a trusted folder |
-| **Changes** | Each tool that changes something waits for a yes. A person can allow one exact command for the rest of the session |
-| **Files** | One guard for every path: nothing outside the folder, no `.git`, no files that hold secrets |
-| **Git** | It can add, commit, branch and stash. It has no tool for push, reset, force or deleting a branch |
+| Topic            | Rule                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Models**       | Through a gateway of the API. The extension signs in as the person, and provider keys never leave the server       |
+| **Which models** | Only those of the catalog ([ADR 0016](0016-several-ai-providers.md))                                               |
+| **Who**          | People who may edit code in the project: developers and up                                                         |
+| **Where**        | Only in a trusted folder                                                                                           |
+| **Changes**      | Each tool that changes something waits for a yes. A person can allow one exact command for the rest of the session |
+| **Files**        | One guard for every path: nothing outside the folder, no `.git`, no files that hold secrets                        |
+| **Git**          | It can add, commit, branch and stash. It has no tool for push, reset, force or deleting a branch                   |
 
 ### Consent
 
@@ -52,6 +52,17 @@ ADLC has many people. Code is worked on in VS Code, with the tools, the credenti
 - A conversation that gets too long loses old results first and old steps after that. What the person said stays.
 - It uses at most 200,000 tokens of a model that takes more, because the whole conversation is paid for again at each step.
 - The instructions go from what never changes to what changes most, so that a provider can reuse the start of a request.
+
+### Files
+
+- The guard has the same rules on every system. It refuses absolute paths, `..`, other drives, names of Windows devices,
+  every link and junction, `.git`, `.adlc` for changes, and names of files that usually hold secrets. It uses the name that
+  the disk has, so that a short name or other capitals lead to the same answer.
+- A change is worked out first and shown. After the yes it goes through VS Code in one edit, so that one undo takes it
+  back. When the file is not as it was shown any more, nothing happens. When a part fails, all files are put back.
+- The bytes that an edit does not touch stay: the encoding, and the end of each line. A file with both kinds of line ends is
+  written without the editor, which would make them the same. There is no undo for it.
+- Searches run in a thread of their own with a time limit. A model can write a pattern that never ends.
 
 ### In a run
 

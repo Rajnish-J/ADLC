@@ -1,9 +1,11 @@
 // Stands in for the `vscode` module, which exists only inside VS Code. It has only what the extension uses, and
 // vitest.config.ts puts it in place.
+import { mkdir, readFile as readRealFile, rename, rm, writeFile as writeRealFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import picomatch from 'picomatch'
 import { vi } from 'vitest'
+import { encode, type Encoding } from '../agent/text.js'
 
 type Listener<T> = (event: T) => void
 
@@ -44,7 +46,7 @@ export const Uri = {
     const { protocol, pathname, search } = new URL(value)
     return { scheme: protocol.slice(0, -1), path: pathname, query: search.slice(1), toString: () => value }
   },
-  file: fileUri,
+  file: (fsPath: string) => ({ ...fileUri(fsPath.replaceAll('\\', '/').replace(/^(?!\/)/, '/')), fsPath }),
   joinPath: (base: FakeUri, ...parts: string[]) => fileUri([base.path, ...parts].join('/')),
 }
 export const env = {
@@ -211,7 +213,16 @@ export const workspace = {
   onDidGrantWorkspaceTrust: trusted.event,
   workspaceFolders: undefined as FakeFolder[] | undefined,
   onDidChangeWorkspaceFolders: foldersChanged.event,
-  openTextDocument: async ({ content }: { content: string }) => ({ getText: () => editor.write(content) }),
+  openTextDocument: async (what: { content: string } | FakeUri, options?: { encoding?: string }) => {
+    if ('content' in what) return { getText: () => editor.write(what.content) }
+    return openDocument(what.fsPath, options?.encoding)
+  },
+  /** The open editors, with a real file behind each. */
+  textDocuments: [] as FakeDocument[],
+  applyEdit: vi.fn(async (edit: WorkspaceEdit) => {
+    for (const step of edit.steps) await step()
+    return true
+  }),
   findFiles: vi.fn(async (include: RelativePattern, exclude: string) => {
     const isWanted = matcher(include)
     const isExcluded = matcher(new RelativePattern(include.folder, exclude))
@@ -237,7 +248,71 @@ export const workspace = {
   fs: {
     stat: async (uri: FakeUri) => ({ size: existing(uri).byteLength }),
     readFile: vi.fn(async (uri: FakeUri) => existing(uri)),
+    writeFile: (uri: FakeUri, bytes: Uint8Array) => writeRealFile(uri.fsPath, bytes),
   },
+}
+
+const DECODERS: Record<string, string> = { utf16le: 'utf-16le', utf16be: 'utf-16be', windows1252: 'windows-1252' }
+/** A file in an editor. As in VS Code, one line end counts for all of its lines. */
+export class FakeDocument {
+  isDirty = false
+  readonly uri: FakeUri
+  constructor(
+    readonly fsPath: string,
+    private text: string,
+    readonly encoding: string,
+  ) {
+    this.uri = Uri.file(fsPath)
+  }
+  getText = () => this.text
+  positionAt = (at: number) => at
+  /** What the person types, or an edit. */
+  change(text: string): void {
+    this.text = text
+    this.isDirty = true
+  }
+  async save(): Promise<boolean> {
+    const bytes = encode({ text: editor.write(this.text), encoding: this.encoding as Encoding })
+    await writeRealFile(this.fsPath, bytes!)
+    this.isDirty = false
+    return true
+  }
+}
+/** Opens a file that is really on this computer. */
+export async function openDocument(fsPath: string, encoding = 'utf8'): Promise<FakeDocument> {
+  const open = workspace.textDocuments.find(({ uri }) => uri.path === Uri.file(fsPath).path)
+  if (open) return open
+  const text = new TextDecoder(DECODERS[encoding] ?? 'utf-8').decode(await readRealFile(fsPath))
+  const document = new FakeDocument(fsPath, text, encoding)
+  workspace.textDocuments.push(document)
+  return document
+}
+export class WorkspaceEdit {
+  readonly steps: (() => Promise<void>)[] = []
+  get size() {
+    return this.steps.length
+  }
+  replace(uri: FakeUri, { startLine: from, startCharacter: to }: Range, text: string): void {
+    this.steps.push(async () => {
+      const document = await openDocument(uri.fsPath)
+      document.change(document.getText().slice(0, from) + text + document.getText().slice(to))
+    })
+  }
+  createFile(uri: FakeUri, { contents }: { contents: Uint8Array }): void {
+    this.steps.push(async () => {
+      await mkdir(dirname(uri.fsPath), { recursive: true })
+      await writeRealFile(uri.fsPath, contents, { flag: 'wx' })
+    })
+  }
+  deleteFile(uri: FakeUri): void {
+    this.steps.push(() => rm(uri.fsPath))
+  }
+  renameFile(from: FakeUri, to: FakeUri): void {
+    this.steps.push(async () => {
+      await mkdir(dirname(to.fsPath), { recursive: true })
+      await rename(from.fsPath, to.fsPath)
+    })
+  }
 }
 
 /** Opens folders with these files, by path in the folder. Without an argument, closes them all. */
