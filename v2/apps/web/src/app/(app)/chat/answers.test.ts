@@ -243,3 +243,12 @@ it('exports the text, the tool calls and the dates', () => {
   )
   expect(['Über "Stories"?', '...'].map(fileName)).toEqual(['uber-stories.md', 'chat.md'])
 })
+
+it('counts picking the tools as a part of the answer', () => {
+  const selection = { by: 'model', picked: [], total: 30, reason: '', ms: 400 }
+  const picking = { ...selection, usage: { model: 'haiku', promptTokens: 700, completionTokens: 30, ms: 400 } }
+  const answer = message('assistant', 'Yes', { metadata: { ...usage(), selection: picking } })
+  expect(summariesOf([message('user', 'Hi'), answer])).toEqual([
+    { models: ['opus', 'haiku'], promptTokens: 1700, completionTokens: 80, ms: 1300 },
+  ])
+})

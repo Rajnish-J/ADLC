@@ -2,8 +2,8 @@
 
 **Status:** accepted, 2026-12-31 ([#213](https://github.com/Rajnish-J/ADLC/issues/213), spec
 [#212](https://github.com/Rajnish-J/ADLC/issues/212)). The repo owner decided on 2026-12-31 who may add servers. Built by
-[#219](https://github.com/Rajnish-J/ADLC/issues/219) (servers) and [#220](https://github.com/Rajnish-J/ADLC/issues/220) (the
-pages and switches), and to be built by [#221](https://github.com/Rajnish-J/ADLC/issues/221) (choosing tools) and
+[#219](https://github.com/Rajnish-J/ADLC/issues/219) (servers), [#220](https://github.com/Rajnish-J/ADLC/issues/220) (the
+pages and switches) and [#221](https://github.com/Rajnish-J/ADLC/issues/221) (choosing tools), and to be built by
 [#222](https://github.com/Rajnish-J/ADLC/issues/222) (the web).
 
 ## Context
@@ -46,6 +46,30 @@ direction. In the code, the servers that ADLC connects to are always called **MC
   approved. Hiding a tool on a page is not a check.
 - Only tools that a test found are offered. So an admin has seen every tool before a model gets it. A tool counts as
   reading only when the server says so both in the test and now.
+
+### Choosing tools
+
+The definitions of all tools go into every request to a model. One server can bring 40 of them, which makes each answer
+slower and dearer, and the model picks the wrong one more often.
+
+- From **25** tools on that could be left out, a step before the answer picks **12** at most. First an index of the words
+  in names and descriptions, which takes no time. When that is not clear, the cheapest model of the same provider gets the
+  message, the answer before it, and the names and first sentences of the tools. It has **20 s**.
+- It can only leave tools out. What it names is looked up among the tools that the person, the mode and the switches
+  allow. When it fails, all of them are offered.
+- Always offered: a tool that is attached by itself, those of every chat, those used in the last three turns, and
+  `request_tools`, with which the model gets one that was left out.
+- The choice is kept until the next message, also after a card. Its tokens count for the answer. It can be switched off
+  for a chat.
+- When a message needs a server that is not attached, the person gets a card. Yes attaches it to this chat. A no is kept
+  for this chat: neither this step nor the assistant can ask again. With fewer tools no model is asked, so there the
+  message has to name the server.
+- Groq refuses the whole request when its model calls a tool that it was not given, or with wrong arguments. The engine
+  then tries once more, with that tool if it is allowed, and tells the model what was wrong.
+
+Measured on 2027-01-01 with 38 messages and the 41 tools of a GitHub and a calendar server
+(`v2/apps/api/src/chat/select/examples.ts`): the index decided 18 of them, and a needed tool was among its picks every
+time. The other 20 go to the model. How often that one is right was not measured, because no real provider was at hand.
 
 ### Web
 

@@ -1,7 +1,7 @@
 // The OpenAI Chat Completions wire format, and the only place that deals with how providers differ (ADR 0007).
 // services/orchestrator/app/ai/wire.py follows the same rules; tests/ai-cases.json is run against both.
 import { randomUUID } from 'node:crypto'
-import { AiError, badResponse } from './errors.js'
+import { AiError, badResponse, refusedCallIn, ToolCallRefused } from './errors.js'
 
 export interface ToolCall {
   id: string
@@ -147,7 +147,11 @@ export class Completion {
       return ''
     }
     const chunk = parseChunk(data)
-    if (chunk.error) throw new AiError('rejected', 'The AI provider stopped the answer with an error.')
+    if (chunk.error) {
+      const message = 'The AI provider stopped the answer with an error.'
+      const call = refusedCallIn(JSON.stringify(chunk.error))
+      throw call ? new ToolCallRefused(message, undefined, call.tool) : new AiError('rejected', message)
+    }
     // Some providers send usage in a chunk of its own, others on the last chunk with text.
     if (chunk.usage) {
       this.usage = {

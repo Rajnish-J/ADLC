@@ -7915,6 +7915,7 @@ What is attached to a chat. Its name is kept, so that a person knows what is mis
 | `model` | `string \| null` | yes | The model the person picked. Null for the default one. |
 | `mode` | `"normal" \| "ask" \| "chat"` | yes |  |
 | `attachments` | `object[]` | yes | In the order they were attached. |
+| `selectTools` | `boolean` | yes | Whether only the tools that a message needs are offered when there are many. Otherwise all of them are. |
 | `createdAt` | `string (date-time)` | yes |  |
 | `updatedAt` | `string (date-time)` | yes |  |
 | `archivedAt` | `string (date-time) \| null` | yes |  |
@@ -8008,6 +8009,9 @@ What is attached to a chat. Its name is kept, so that a person knows what is mis
         "additionalProperties": false
       }
     },
+    "selectTools": {
+      "type": "boolean"
+    },
     "createdAt": {
       "type": "string",
       "format": "date-time",
@@ -8051,6 +8055,7 @@ What is attached to a chat. Its name is kept, so that a person knows what is mis
     "model",
     "mode",
     "attachments",
+    "selectTools",
     "createdAt",
     "updatedAt",
     "archivedAt",
@@ -8102,6 +8107,109 @@ What one request to a model took. It is `usage` in the metadata of the assistant
   },
   "required": [
     "model",
+    "ms"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatSelectionSchema
+
+Which tools were picked for an answer. It is `selection` in the metadata of its first assistant message.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `by` | `"words" \| "model" \| "none"` | yes | `words`: the words of the message were clear. `model`: a model picked. `none`: it did not work, so all are offered. |
+| `picked` | `object[]` | yes |  |
+| `total` | `integer` | yes | How many there were to pick from. Attached tools and those of every chat are always offered, and not counted. |
+| `reason` | `string` | yes |  |
+| `ms` | `integer` | yes |  |
+| `usage` | `object` | no | What the model took. It counts for the answer. |
+
+<details>
+<summary>JSON Schema of ChatSelectionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "by": {
+      "type": "string",
+      "enum": [
+        "words",
+        "model",
+        "none"
+      ]
+    },
+    "picked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "reason": {
+      "type": "string"
+    },
+    "ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "usage": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "promptTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "completionTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "model",
+        "ms"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "by",
+    "picked",
+    "total",
+    "reason",
     "ms"
   ],
   "additionalProperties": false
@@ -8236,6 +8344,7 @@ What one request to a model took. It is `usage` in the metadata of the assistant
 | `model` | `string \| null` | yes |  |
 | `mode` | `"normal" \| "ask" \| "chat"` | yes |  |
 | `attachments` | `object[]` | yes |  |
+| `selectTools` | `boolean` | yes |  |
 
 <details>
 <summary>JSON Schema of CreateChatSessionInputSchema</summary>
@@ -8330,6 +8439,10 @@ What one request to a model took. It is `usage` in the metadata of the assistant
         ],
         "additionalProperties": false
       }
+    },
+    "selectTools": {
+      "default": true,
+      "type": "boolean"
     }
   },
   "required": [
@@ -8338,7 +8451,8 @@ What one request to a model took. It is `usage` in the metadata of the assistant
     "projectId",
     "model",
     "mode",
-    "attachments"
+    "attachments",
+    "selectTools"
   ],
   "additionalProperties": false
 }
@@ -8358,6 +8472,7 @@ Fields that are left out do not change.
 | `model` | `string \| null` | no |  |
 | `mode` | `"normal" \| "ask" \| "chat"` | no |  |
 | `attachments` | `object[]` | no | Replaces the whole list. |
+| `selectTools` | `boolean` | no |  |
 | `archived` | `boolean` | no |  |
 | `pinned` | `boolean` | no |  |
 
@@ -8448,6 +8563,9 @@ Fields that are left out do not change.
         ],
         "additionalProperties": false
       }
+    },
+    "selectTools": {
+      "type": "boolean"
     },
     "archived": {
       "type": "boolean"
@@ -17350,6 +17468,9 @@ The answer of GET /chat/sessions.
               "additionalProperties": false
             }
           },
+          "selectTools": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -17393,6 +17514,7 @@ The answer of GET /chat/sessions.
           "model",
           "mode",
           "attachments",
+          "selectTools",
           "createdAt",
           "updatedAt",
           "archivedAt",
@@ -17516,6 +17638,9 @@ The answer of GET /chat/sessions/:id.
             "additionalProperties": false
           }
         },
+        "selectTools": {
+          "type": "boolean"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -17559,6 +17684,7 @@ The answer of GET /chat/sessions/:id.
         "model",
         "mode",
         "attachments",
+        "selectTools",
         "createdAt",
         "updatedAt",
         "archivedAt",
@@ -18041,7 +18167,7 @@ Values: `complete`, `awaiting_approval`, `step_limit`
 
 One event of the stream that answers a turn or an approval, sent as the `data` of a server-sent event.
 
-Type: `{ type: "text" } | { type: "note" } | { type: "tool_call" } | { type: "tool_result" } | { type: "approval_required" } | { type: "draft" } | { type: "done" } | { type: "error" }`
+Type: `{ type: "text" } | { type: "note" } | { type: "selection" } | { type: "tool_call" } | { type: "tool_result" } | { type: "approval_required" } | { type: "draft" } | { type: "done" } | { type: "error" }`
 
 <details>
 <summary>JSON Schema of ChatStreamEventSchema</summary>
@@ -18081,6 +18207,101 @@ Type: `{ type: "text" } | { type: "note" } | { type: "tool_call" } | { type: "to
       "required": [
         "type",
         "text"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "selection"
+        },
+        "selection": {
+          "type": "object",
+          "properties": {
+            "by": {
+              "type": "string",
+              "enum": [
+                "words",
+                "model",
+                "none"
+              ]
+            },
+            "picked": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "reason": {
+              "type": "string"
+            },
+            "ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "usage": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "promptTokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "completionTokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "model",
+                "ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "by",
+            "picked",
+            "total",
+            "reason",
+            "ms"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "selection"
       ],
       "additionalProperties": false
     },

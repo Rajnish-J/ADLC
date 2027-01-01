@@ -301,6 +301,14 @@ you can remove it. It is kept with the chat.
 - **An MCP server** gives its tools, and **a tool** gives only itself. A tool that changes something, or does not say what
   it does, asks you first. A server that runs as a command on your computer cannot be used in a chat on the platform.
 
+With an MCP server, a chat can have a lot of tools. From 25 on, only those that a message needs are given to the model,
+12 at most, which keeps answers fast and cheap. A line in the answer says which ones and why: open it to read them. The
+assistant can ask for the others, and a tool that you attached by itself is always there. To offer all of them, open the
+list of tools below the message box and switch the picking off for this chat.
+
+When a message needs an MCP server that is connected but not attached, you are asked first. Yes attaches it to this chat
+only. After a no, or when you write something else instead, you are not asked about it again in this chat.
+
 **Use in chat** on the page of an agent or skill opens a new chat with it. An assistant can also propose to attach
 something, and you decide on a card.
 

@@ -75,3 +75,51 @@ test('an agent and a tool are attached, stay after a reload, and the mode decide
   await page.getByRole('button', { name: 'Remove Planner' }).click()
   await expect(attached.getByRole('listitem')).toHaveCount(1)
 })
+
+test('the step that picks tools can be read, and switched off for a chat', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Continue as Owen Owner' }).click()
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
+  await page.goto('/chat')
+  await page.getByRole('button', { name: 'New chat', exact: true }).click()
+  const box = page.getByRole('textbox', { name: 'Message' })
+  await expect(box).toBeVisible()
+
+  // Many tools need an MCP server, which these tests do not have, so the stream is made up.
+  const selection = {
+    ...{ by: 'model', total: 41, ms: 800, reason: 'The message is about open issues.' },
+    picked: [{ name: 'mcp__github__list_issues', label: 'List issues (GitHub)' }],
+  }
+  const events = [
+    { type: 'selection', selection },
+    { type: 'text', text: 'There are two.' },
+    { type: 'done', reason: 'complete' },
+  ]
+  await page.route('**/turns', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''),
+    }),
+  )
+  // The saved chat does not have this answer, so it must not take its place.
+  await page.route(/\/chat\/sessions\/[^/]+$/, (route) =>
+    route.request().method() === 'GET' ? route.abort() : route.continue(),
+  )
+  await box.fill('Which issues are open?')
+  await box.press('Enter')
+  const log = page.getByRole('log')
+  await log.getByText('1 of 41 tools picked').click()
+  await expect(log).toContainText('The message is about open issues.')
+  await expect(log).toContainText('List issues (GitHub)')
+
+  await page.getByText(/^\d+ of \d+ tools available$/).click()
+  const setting = page.getByRole('checkbox', { name: 'With many tools, pick those that a message needs' })
+  await expect(setting).toBeChecked()
+  const saved = page.waitForResponse((response) => response.request().method() === 'PATCH')
+  await setting.click()
+  expect((await saved).status()).toBe(200)
+  await page.reload()
+  await page.getByText(/^\d+ of \d+ tools available$/).click()
+  await expect(setting).not.toBeChecked()
+})

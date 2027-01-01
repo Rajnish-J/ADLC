@@ -36,6 +36,7 @@ const toSession = (row: typeof chatSessions.$inferSelect): ChatSession => ({
   model: row.model,
   mode: row.mode,
   attachments: row.attachments,
+  selectTools: row.selectTools,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
   archivedAt: row.archivedAt?.toISOString() ?? null,

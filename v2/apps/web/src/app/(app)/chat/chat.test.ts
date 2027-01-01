@@ -1,6 +1,7 @@
 import type {
   ApprovalCard,
   ChatDraft,
+  ChatSelection,
   ChatSessionDetail,
   ChatSessionMessage,
   ChatStreamEvent,
@@ -21,6 +22,7 @@ import {
   isExpired,
   isSaved,
   itemsOf,
+  selectionText,
   startLive,
   toolLabels,
   withDraft,
@@ -263,7 +265,28 @@ it('says why a tool cannot be used', () => {
     },
   ]
   const assistant = { name: 'stories' as const, label: 'Stories', description: '', draft: null, tools }
-  const html = renderToStaticMarkup(createElement(ToolList, { assistant }))
+  const props = { assistant, select: true, disabled: false, onSelect: () => {} }
+  const html = renderToStaticMarkup(createElement(ToolList, props))
   for (const text of ['1 of 2 tools available', 'looks up', 'Pick a project.']) expect(html).toContain(text)
   expect(toolLabels([assistant]).get('create_story')).toBe('Create story')
+})
+
+const selection = (more: Partial<ChatSelection> = {}): ChatSelection => ({
+  ...{ by: 'model', picked: [{ name: 'a', label: 'Read a note' }], total: 30, reason: 'It reads notes.', ms: 1200 },
+  ...more,
+})
+
+it('shows which tools were picked and why, as it happens and when it is saved', () => {
+  const live = play([
+    { type: 'selection', selection: selection() },
+    { type: 'text', text: 'Hello' },
+  ])
+  const answer = message('assistant', 'Hello', { metadata: { selection: selection() } })
+  expect(itemsOf([message('user', 'Hi'), answer], LABELS)).toEqual(live.items)
+  const html = renderToStaticMarkup(createElement(Messages, { items: live.items, answering: false }))
+  for (const text of ['1 of 30 tools picked', '1.2 s', 'It reads notes.', 'Read a note']) expect(html).toContain(text)
+  expect(selectionText(selection({ picked: [] }))).toBe('None of 30 tools picked')
+  expect(selectionText(selection({ by: 'none', picked: [] }))).toBe('All 30 tools are offered')
+  // Something else in its place does not break the chat.
+  expect(itemsOf([message('assistant', 'Hello', { metadata: { selection: 'x' } })], LABELS)).toHaveLength(1)
 })

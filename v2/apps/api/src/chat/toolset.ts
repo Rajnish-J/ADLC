@@ -40,6 +40,10 @@ export const chatToolsFor = (
   ...[...ownTools, ...attachTools].map((tool) => offer(tool, me, access, switches)),
 ]
 
+/** Whether every chat has it, or it is the one for the draft. Such a tool is never left out of an answer. */
+export const isInEveryChat = (tool: ChatTool): boolean =>
+  tool.access === 'draft' || [...ownTools, ...attachTools].some(({ name }) => name === tool.name)
+
 /** A tool that a chat with this assistant can have had, also one that the person attached. */
 export function findTool(assistant: Assistant, name: string): ChatTool | null {
   const own = [...toolsOf(assistant), ...ownTools, ...attachTools]

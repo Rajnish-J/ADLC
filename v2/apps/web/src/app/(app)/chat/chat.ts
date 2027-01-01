@@ -1,13 +1,15 @@
 // A conversation, without React: what its saved messages and the answer under way look like, and where a draft leads.
-import type {
-  ApprovalCard,
-  ChatAssistantInfo,
-  ChatDraft,
-  ChatOption,
-  ChatSessionDetail,
-  ChatSessionMessage,
-  ChatStreamEvent,
-  DraftKind,
+import {
+  ChatSelectionSchema,
+  type ApprovalCard,
+  type ChatAssistantInfo,
+  type ChatDraft,
+  type ChatOption,
+  type ChatSelection,
+  type ChatSessionDetail,
+  type ChatSessionMessage,
+  type ChatStreamEvent,
+  type DraftKind,
 } from '@adlc/contracts'
 import { z } from 'zod'
 
@@ -17,11 +19,14 @@ export type ChatItem =
   | { kind: 'user'; text: string }
   | { kind: 'text'; text: string; interrupted: boolean }
   | { kind: 'note'; text: string }
+  | { kind: 'selection'; selection: ChatSelection }
   | { kind: 'tool'; callId: string; label: string; state: ToolState }
 
 /** The names people know the tools by. */
 export const toolLabels = (assistants: readonly ChatAssistantInfo[], options: readonly ChatOption[] = []) =>
   new Map([
+    // Only an answer with many tools has it.
+    ['request_tools', 'Get more tools'] as const,
     ...options.flatMap(({ kind, id, name }) => (kind === 'tool' ? [[id, name] as const] : [])),
     ...assistants.flatMap(({ tools }) => tools.map(({ name, label }) => [name, label] as const)),
   ])
@@ -29,6 +34,7 @@ export const toolLabels = (assistants: readonly ChatAssistantInfo[], options: re
 const MetadataSchema = z.object({
   interrupted: z.boolean().optional().catch(undefined),
   notes: z.array(z.string()).optional().catch(undefined),
+  selection: ChatSelectionSchema.optional().catch(undefined),
   cards: z
     .record(z.string(), z.object({ label: z.string(), status: z.string() }))
     .optional()
@@ -48,7 +54,7 @@ export function itemsOf(messages: readonly ChatSessionMessage[], labels: Readonl
     const { role, content, toolCalls } = message
     if (role === 'tool') return []
     if (role === 'user') return [{ kind: 'user', text: content }]
-    const { interrupted = false, cards = {}, notes = [] } = metadataOf(message)
+    const { interrupted = false, cards = {}, notes = [], selection } = metadataOf(message)
     const tools = toolCalls.map(({ id, name }): ChatItem => {
       const card = Object.hasOwn(cards, id) ? cards[id] : undefined
       const result = results.get(id)
@@ -66,6 +72,7 @@ export function itemsOf(messages: readonly ChatSessionMessage[], labels: Readonl
     })
     return [
       ...notes.map((text) => ({ kind: 'note' as const, text })),
+      ...(selection ? [{ kind: 'selection' as const, selection }] : []),
       ...(content ? [{ kind: 'text' as const, text: content, interrupted }] : []),
       ...tools,
     ]
@@ -102,6 +109,8 @@ export function applyEvent(live: Live, event: ChatStreamEvent): Live {
     }
     case 'note':
       return { ...live, items: [...items, { kind: 'note', text: event.text }] }
+    case 'selection':
+      return { ...live, items: [...items, { kind: 'selection', selection: event.selection }] }
     case 'tool_call': {
       const { callId, label } = event
       return { ...live, items: [...items, { kind: 'tool', callId, label, state: 'running' }] }
@@ -131,6 +140,13 @@ export function applyEvent(live: Live, event: ChatStreamEvent): Live {
     case 'error':
       return { ...live, notice: { text: event.message, failed: true } }
   }
+}
+
+/** What the step in which tools were picked says, in one line. */
+export function selectionText({ by, picked, total }: ChatSelection): string {
+  if (by === 'none') return `All ${total} tools are offered`
+  if (picked.length === 0) return `None of ${total} tools picked`
+  return `${picked.length} of ${total} tools picked`
 }
 
 /** The drafts with the newest version of one of them, which stays where it is. New ones come first. */

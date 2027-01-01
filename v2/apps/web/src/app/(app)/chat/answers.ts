@@ -1,5 +1,6 @@
 // What stands below and behind an answer, without React: what it took, what its tools did, and the chat as a file.
 import {
+  ChatSelectionSchema,
   ChatUsageSchema,
   RememberedSchema,
   type ChatSession,
@@ -14,6 +15,7 @@ import { nameOf } from './models.ts'
 
 const MetadataSchema = z.object({
   usage: ChatUsageSchema.optional().catch(undefined),
+  selection: ChatSelectionSchema.optional().catch(undefined),
   ms: z.number().optional().catch(undefined),
 })
 const metadataOf = ({ metadata }: ChatSessionMessage) => MetadataSchema.safeParse(metadata ?? {}).data ?? {}
@@ -38,11 +40,14 @@ export function summariesOf(messages: readonly ChatSessionMessage[]): TurnSummar
       turns.push({ models: [], promptTokens: null, completionTokens: null, ms: null })
     }
     const turn = turns.at(-1)!
-    const { usage, ms } = metadataOf(message)
-    if (usage && !turn.models.includes(usage.model)) turn.models.push(usage.model)
-    turn.promptTokens = add(turn.promptTokens, usage?.promptTokens)
-    turn.completionTokens = add(turn.completionTokens, usage?.completionTokens)
-    turn.ms = add(turn.ms, usage?.ms ?? ms)
+    const { usage, selection, ms } = metadataOf(message)
+    // Picking the tools came first, and is part of what the answer took.
+    for (const one of [usage, selection?.usage]) {
+      if (one && !turn.models.includes(one.model)) turn.models.push(one.model)
+      turn.promptTokens = add(turn.promptTokens, one?.promptTokens)
+      turn.completionTokens = add(turn.completionTokens, one?.completionTokens)
+    }
+    turn.ms = add(add(turn.ms, selection?.ms), usage?.ms ?? ms)
   }
   return turns
 }

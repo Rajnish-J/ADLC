@@ -403,7 +403,14 @@ export function ChatView({ initial, assistants, options, projects, ai }: ChatVie
             {MODES.find(({ value }) => value === session.mode)?.description}
           </p>
         )}
-        {assistant && session.mode !== 'chat' && <ToolList assistant={assistant} />}
+        {assistant && session.mode !== 'chat' && (
+          <ToolList
+            assistant={assistant}
+            select={session.selectTools}
+            disabled={busy}
+            onSelect={(selectTools) => void change({ selectTools })}
+          />
+        )}
       </section>
       <div ref={end} aria-hidden className="max-md:scroll-mb-(--dock-clearance)" />
     </div>

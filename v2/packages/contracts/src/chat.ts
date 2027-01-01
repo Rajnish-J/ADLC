@@ -72,6 +72,8 @@ export const ChatSessionSchema = z.object({
   mode: ChatModeSchema,
   /** In the order they were attached. */
   attachments: z.array(ChatAttachmentSchema),
+  /** Whether only the tools that a message needs are offered when there are many. Otherwise all of them are. */
+  selectTools: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   archivedAt: z.iso.datetime().nullable(),
@@ -90,6 +92,20 @@ export const ChatUsageSchema = z.object({
   ms: z.int().nonnegative(),
 })
 export type ChatUsage = z.infer<typeof ChatUsageSchema>
+
+/** Which tools were picked for an answer. It is `selection` in the metadata of its first assistant message. */
+export const ChatSelectionSchema = z.object({
+  /** `words`: the words of the message were clear. `model`: a model picked. `none`: it did not work, so all are offered. */
+  by: z.enum(['words', 'model', 'none']),
+  picked: z.array(z.object({ name: z.string(), label: z.string() })),
+  /** How many there were to pick from. Attached tools and those of every chat are always offered, and not counted. */
+  total: z.int().nonnegative(),
+  reason: z.string(),
+  ms: z.int().nonnegative(),
+  /** What the model took. It counts for the answer. */
+  usage: ChatUsageSchema.optional(),
+})
+export type ChatSelection = z.infer<typeof ChatSelectionSchema>
 
 /** What a client shows or a tool needs beyond the text, such as a card waiting for an answer. */
 const metadata = z.record(z.string(), z.unknown())
@@ -128,6 +144,7 @@ export const CreateChatSessionInputSchema = z.strictObject({
   model: model.nullable().default(null),
   mode: ChatModeSchema.default('normal'),
   attachments: attachments.default([]),
+  selectTools: z.boolean().default(true),
 })
 export type CreateChatSessionInput = z.input<typeof CreateChatSessionInputSchema>
 
@@ -140,6 +157,7 @@ export const UpdateChatSessionInputSchema = z.strictObject({
   mode: ChatModeSchema.optional(),
   /** Replaces the whole list. */
   attachments: attachments.optional(),
+  selectTools: z.boolean().optional(),
   archived: z.boolean().optional(),
   pinned: z.boolean().optional(),
 })
@@ -400,6 +418,8 @@ export const ChatStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
   /** Something the person should know about the answer, such as an attached agent that is gone. */
   z.object({ type: z.literal('note'), text: z.string() }),
+  /** Before the first text, when there are many tools. */
+  z.object({ type: z.literal('selection'), selection: ChatSelectionSchema }),
   z.object({
     type: z.literal('tool_call'),
     callId: z.string(),

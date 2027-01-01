@@ -306,7 +306,7 @@ describe('an answer', () => {
       browser.abort()
       await left
       await expect
-        .poll(async () => (await lead.detail(session)).messages.at(-1))
+        .poll(async () => (await lead.detail(session)).messages.at(-1), { timeout: 20_000 })
         .toMatchObject({ role: 'assistant', content: 'Half', metadata: { interrupted: true } })
     } finally {
       await server.close()

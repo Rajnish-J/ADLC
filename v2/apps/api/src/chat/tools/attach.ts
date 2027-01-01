@@ -3,8 +3,9 @@
 import { ChatAttachmentInputSchema } from '@adlc/contracts'
 import { z } from 'zod'
 import { HttpError } from '../../errors.js'
+import { refusedServers } from '../approvals.js'
 import { listOptions, nameAttachments } from '../attached.js'
-import { getSession, updateSession } from '../store.js'
+import { getSession, listMessages, updateSession } from '../store.js'
 import { readTool, type ChatTool, type ToolContext } from './tool.js'
 
 const MAX_LISTED = 60
@@ -40,14 +41,23 @@ async function withProposal({ deps, caller, sessionId, access }: ToolContext, { 
   if (attachments.some((one) => one.kind === kind && one.id === id)) {
     throw new HttpError(409, 'already_attached', 'It is already attached.')
   }
+  if (kind === 'mcp' && refusedServers(await listMessages(deps.db, caller.me, sessionId)).has(id)) {
+    throw new HttpError(
+      409,
+      'refused_before',
+      'The person said no to this server in this chat. They can attach it themselves.',
+    )
+  }
   if (attachments.length >= 20) throw new HttpError(409, 'too_many', 'The chat has 20 attachments, which is the limit.')
   const kept = attachments.filter((one) => kind !== 'agent' || one.kind !== 'agent')
   const all = await nameAttachments(deps.db, caller.me, access, [...kept, { kind, id }], attachments)
   return { all, added: all.at(-1)! }
 }
 
+export const PROPOSE_ATTACHMENT = 'propose_attachment'
+
 const propose: ChatTool = {
-  name: 'propose_attachment',
+  name: PROPOSE_ATTACHMENT,
   label: 'Attach to this chat',
   access: 'write',
   needsProject: false,

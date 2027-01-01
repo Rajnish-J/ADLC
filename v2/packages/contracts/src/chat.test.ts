@@ -36,6 +36,7 @@ describe('session input', () => {
       model: null,
       mode: 'normal',
       attachments: [],
+      selectTools: true,
     })
   })
 

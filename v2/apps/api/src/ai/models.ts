@@ -10,6 +10,8 @@ import { clientFor, providersOf, type ProviderDeps, type ProviderRow } from './p
 /** `<id of a stored provider>/<model>`. Anything else is a model of the AI_* settings, also with a slash in its name. */
 const STORED = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(.+)$/s
 
+const OWN_MODELS_MS = 10 * 60_000
+
 export interface ChosenModel {
   /** Sends the requests. Its `chatModel` is the chosen one. */
   ai: AiClient
@@ -47,6 +49,17 @@ export class ModelSource {
 
   private stored = async (orgId: string) => (await providersOf(this.deps.db, orgId)).filter(({ enabled }) => enabled)
 
+  private own: { models: Promise<string[]>; until: number } | null = null
+
+  /** The models of the AI_* settings. They hardly ever change, and an answer should not wait for the list. */
+  private ownModels(log: FastifyBaseLogger): Promise<string[]> {
+    if (!this.fallback) return Promise.resolve([])
+    if (!this.own || this.own.until < Date.now()) {
+      this.own = { models: fallbackModels(this.fallback, log), until: Date.now() + OWN_MODELS_MS }
+    }
+    return this.own.models
+  }
+
   /** Every model a person of the organization can pick. */
   async list(orgId: string, log: FastifyBaseLogger): Promise<AiModels> {
     const stored = this.deps.cipher ? await this.stored(orgId) : []
@@ -66,6 +79,25 @@ export class ModelSource {
     const found = stored.find(({ id, problem }) => !problem && (id === name || id.endsWith(`/${name}`)))
     if (found) return found.id
     return this.fallback && (await fallbackModels(this.fallback, log)).includes(name) ? name : null
+  }
+
+  /**
+   * The cheapest model that is known of the same provider, for small work around an answer. Without a known price it is
+   * the model of the answer itself.
+   */
+  async cheapest(orgId: string, id: string | null, log: FastifyBaseLogger): Promise<ChosenModel> {
+    const chosen = await this.choose(orgId, id)
+    const providerId = STORED.exec(chosen.id)?.[1]
+    const row = providerId && (await providersOf(this.deps.db, orgId)).find((provider) => provider.id === providerId)
+    const models = row
+      ? modelsOf(row)
+      : (await this.ownModels(log)).map((name) => ({ id: name, ...describeModel(name) }))
+    const priced = models.flatMap(({ id: model, price }) =>
+      price ? [{ model, price: price.input + price.output }] : [],
+    )
+    const own = priced.find(({ model }) => model === chosen.id)
+    const cheap = priced.sort((a, b) => a.price - b.price)[0]
+    return own && cheap && cheap.price < own.price ? this.choose(orgId, cheap.model) : chosen
   }
 
   /** The provider and the model behind an id. Null: the default one. Throws when there is none, or it is gone. */

@@ -1370,6 +1370,8 @@ export const chatSessions = pgTable(
     mode: text('mode').$type<ChatMode>().notNull().default('normal'),
     /** Checked again for every message: the person may no longer see them, and they may be gone. */
     attachments: jsonb('attachments').$type<ChatAttachment[]>().notNull().default([]),
+    /** Whether only the tools that a message needs are offered when there are many. */
+    selectTools: boolean('select_tools').notNull().default(true),
     createdAt,
     updatedAt,
     archivedAt: timestamp('archived_at', { withTimezone: true }),

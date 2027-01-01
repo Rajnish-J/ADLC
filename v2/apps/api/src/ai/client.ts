@@ -4,10 +4,10 @@ import { EMBEDDING_DIMENSIONS } from '@adlc/contracts'
 import type { AiSettings } from '@adlc/core/env'
 import { HttpError } from '../errors.js'
 import { AddressRefused } from '../net/addresses.js'
-import { AiError, badResponse } from './errors.js'
+import { AiError, badResponse, refusedCallIn, ToolCallRefused } from './errors.js'
 import { chatBody, Completion, SseParser, type ChatEvent, type ChatRequest, type ToolCall, type Usage } from './wire.js'
 
-export { AiError, type AiErrorCode } from './errors.js'
+export { AiError, ToolCallRefused, type AiErrorCode } from './errors.js'
 export type { ChatEvent, ChatMessage, ChatRequest, ToolCall, ToolDefinition, Usage } from './wire.js'
 
 /** How long the provider may stay silent. */
@@ -113,7 +113,12 @@ export class AiClient {
     try {
       const body = chatBody(request.model ?? this.chatModel, request)
       const response = await this.send('/chat/completions', watch.signal, body)
-      if (!response.ok) throw refused(response.status, this.name && (await response.text()), this.name)
+      if (!response.ok) {
+        const said = await response.text()
+        const error = refused(response.status, said, this.name)
+        const call = request.tools?.length && response.status === 400 ? refusedCallIn(said) : null
+        throw call ? new ToolCallRefused(error.message, error.status, call.tool) : error
+      }
       if (!response.body) throw badResponse()
 
       const parser = new SseParser()

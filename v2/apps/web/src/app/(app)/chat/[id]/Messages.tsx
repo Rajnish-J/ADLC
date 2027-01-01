@@ -1,10 +1,11 @@
 'use client'
 // What was said and done. An answer is read as Markdown. What the person wrote is shown as it is.
-import { Check, CircleSlash, Clock, Copy, LoaderCircle, X, type LucideIcon } from 'lucide-react'
+import type { ChatSelection } from '@adlc/contracts'
+import { Check, CircleSlash, Clock, Copy, LoaderCircle, ListFilter, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
 import { Button } from '../../../../components/ui/button.tsx'
 import { answerText, SHOWN_CHARS, timeText, turnsIn, type ToolDetail } from '../answers.ts'
-import type { ChatItem, ToolState } from '../chat.ts'
+import { selectionText, type ChatItem, type ToolState } from '../chat.ts'
 import { copyText, Markdown } from './Markdown.tsx'
 
 const STATES: Record<ToolState, { icon: LucideIcon; text: string; className: string }> = {
@@ -90,6 +91,7 @@ function Item({ item, details }: { item: ChatItem; details: ReadonlyMap<string, 
       </div>
     )
   }
+  if (item.kind === 'selection') return <Selection selection={item.selection} />
   if (item.kind === 'note') return <p className="text-xs text-muted-foreground">{item.text}</p>
   return (
     <div className="max-w-[95%] text-sm">
@@ -97,6 +99,39 @@ function Item({ item, details }: { item: ChatItem; details: ReadonlyMap<string, 
       <Markdown text={item.text} />
       {item.interrupted && <p className="mt-1 text-xs text-muted-foreground">This answer was cut off.</p>}
     </div>
+  )
+}
+
+/** Which tools the answer got, and why. */
+function Selection({ selection }: { selection: ChatSelection }) {
+  const { by, picked, reason, ms } = selection
+  return (
+    <details className="text-xs text-muted-foreground">
+      <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <span className="ml-1 inline-flex items-center gap-2 align-middle">
+          <ListFilter aria-hidden className="size-3.5 shrink-0" />
+          <span className="tabular-nums">
+            {selectionText(selection)}, {timeText(ms)}
+          </span>
+        </span>
+      </summary>
+      <div className="mt-2 space-y-2 border-l pl-4 break-words">
+        <p>{reason || 'The model gave no reason.'}</p>
+        {picked.length > 0 && (
+          <ul className="list-disc pl-4">
+            {picked.map(({ name, label }) => (
+              <li key={name}>{label}</li>
+            ))}
+          </ul>
+        )}
+        {by !== 'none' && (
+          <p>
+            The assistant can ask for the others. To offer all tools, open the list of tools below the message box and
+            switch this off.
+          </p>
+        )}
+      </div>
+    </details>
   )
 }
 

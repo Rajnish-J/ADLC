@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs'
 import { EMBEDDING_DIMENSIONS } from '@adlc/contracts'
 import type { AiSettings } from '@adlc/core/env'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { AiError, createAiClient, requireAi, type AiClientOptions, type ChatRequest } from './client.js'
+import {
+  AiError,
+  createAiClient,
+  requireAi,
+  ToolCallRefused,
+  type AiClientOptions,
+  type ChatRequest,
+} from './client.js'
 import { sendJson, sendStream, startFakeProvider, type FakeHandler } from './fakeProvider.js'
 
 interface Cases {
@@ -269,5 +276,45 @@ describe('a stored provider', () => {
     const [{ path, headers }] = provider.requests as [(typeof provider.requests)[0]]
     expect(path).toBe('/v1/models?limit=1000')
     expect(headers).toMatchObject({ 'anthropic-version': '2023-06-01', authorization: 'Bearer secret-key' })
+  })
+})
+
+describe('a call that the provider refuses', () => {
+  const tools = [{ name: 'search', description: '', parameters: {} }]
+  const ask = (name?: string) => failure(client({}, name ? { name } : {}).chat({ ...hi, tools }))
+  const unknown = `tool call validation failed: attempted to call tool 'get_me' which was not in request.tools`
+  const wrong = `tool call validation failed: parameters for tool search did not match schema: errors: [secret]`
+
+  it('names the tool, without what the provider wrote', async () => {
+    for (const [message, tool] of [
+      [unknown, 'get_me'],
+      [wrong, 'search'],
+      ['Failed to call a function. Please adjust your prompt.', null],
+    ] as const) {
+      const error = { message, code: 'tool_use_failed', failed_generation: 'secret' }
+      provider.answer((_request, response) => sendJson(response, 400, { error }))
+      for (const name of [undefined, 'Groq']) {
+        const refusal = await ask(name)
+        expect(refusal).toBeInstanceOf(ToolCallRefused)
+        expect(refusal).toMatchObject({ code: 'rejected', status: 400, tool })
+        expect(refusal.message).not.toContain('secret')
+      }
+    }
+  })
+
+  it('is seen in the middle of an answer too', async () => {
+    const chunk = `data: ${JSON.stringify({ error: { message: unknown, code: 'tool_use_failed' } })}\n\n`
+    provider.answer((_request, response) => sendStream(response, [chunk]))
+    expect(await ask()).toMatchObject({ code: 'rejected', tool: 'get_me' })
+  })
+
+  it('is not any other refusal', async () => {
+    for (const [status, message] of [
+      [400, 'The model is overloaded with tools'],
+      [401, unknown],
+    ] as const) {
+      provider.answer((_request, response) => sendJson(response, status, { error: { message } }))
+      expect(await ask()).not.toBeInstanceOf(ToolCallRefused)
+    }
   })
 })

@@ -293,7 +293,7 @@ function workspaceAnswer(
     const { projectId } = body as { projectId: string | null }
     platform.chats.push({ projectId })
     const more = { archivedAt: null, createdAt: TIME, updatedAt: TIME }
-    const setup = { model: null, mode: 'normal', attachments: [] }
+    const setup = { model: null, mode: 'normal', attachments: [], selectTools: true }
     return { id: CHAT_ID, title: 'New chat', assistant: 'default', projectId, ...setup, pinnedAt: null, ...more }
   }
   if (match(/^POST \/chat\/sessions\/[\w-]+\/(turns|approvals)$/)) {

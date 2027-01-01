@@ -18,6 +18,7 @@ import { HttpError } from '../errors.js'
 import { McpProblem, type McpConnections, type McpServerRow } from '../mcp/connections.js'
 import { foundToolsOf, mcpServersOf } from '../mcp/servers.js'
 import { SWITCHED_OFF, switchesOf } from '../tools/switches.js'
+import type { Choice } from './select/words.js'
 import { toolsOfServer } from './tools/mcp.js'
 import { PLATFORM_TOOLS, refusal } from './tools/platform.js'
 import type { ChatTool } from './tools/tool.js'
@@ -184,6 +185,21 @@ export async function loadSetup(
     servers: remote.filter(({ tools }) => tools.length > 0).map(({ name }) => name),
     notes,
   }
+}
+
+/** The tools of MCP servers that the person could attach, without those that the chat has. No server is asked. */
+export async function otherTools(db: Db, me: Me, attachments: readonly ChatAttachmentInput[]): Promise<Choice[]> {
+  const [rows, switches] = await Promise.all([mcpServersOf(db, me.organization.id), switchesOf(db, me.organization.id)])
+  const has = (kind: ChatAttachmentInput['kind'], id: string) =>
+    attachments.some((one) => one.kind === kind && one.id === id)
+  return rows
+    .filter((row) => serverProblem(row) === null && !has('mcp', row.id))
+    .flatMap((row) =>
+      foundToolsOf(row).flatMap(({ name, tool, label, description }): Choice[] => {
+        const server = { id: row.id, name: row.name, tool }
+        return has('tool', name) || !switches.allows({ name, server }) ? [] : [{ name, label, description, server }]
+      }),
+    )
 }
 
 /** Everything that the person can attach to a chat about this project. */

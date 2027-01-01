@@ -2,7 +2,7 @@
 // person sends the card back with the signature the API gave them. The model never sees a signature. In the mode `ask`,
 // every call is kept like that.
 import { createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
-import type { ChatAssistant, ChatToolAccess } from '@adlc/contracts'
+import type { ChatAssistant, ChatSessionMessage, ChatToolAccess } from '@adlc/contracts'
 
 export const CARD_LIFETIME_MS = 60 * 60_000
 
@@ -26,6 +26,21 @@ export interface StoredCard {
 /** The cards of a message, by the id of their call. */
 export const cardsOf = (metadata: Record<string, unknown> | null): Record<string, StoredCard> =>
   (metadata?.cards as Record<string, StoredCard> | undefined) ?? {}
+
+/** The MCP servers that the person did not want in this chat. A card that they passed over counts as a no as well. */
+export function refusedServers(messages: readonly Pick<ChatSessionMessage, 'toolCalls' | 'metadata'>[]): Set<string> {
+  const ids = messages.flatMap(({ toolCalls, metadata }) =>
+    toolCalls.flatMap(({ id: callId, name, arguments: text }) => {
+      const cards = cardsOf(metadata)
+      const isNo = Object.hasOwn(cards, callId) && cards[callId]!.status === 'rejected'
+      if (name !== 'propose_attachment' || !isNo) return []
+      // A card is only made for arguments that are valid.
+      const { kind, id } = JSON.parse(text) as { kind: string; id: string }
+      return kind === 'mcp' ? [id] : []
+    }),
+  )
+  return new Set(ids)
+}
 
 /** The signing key. Without a secret it lasts as long as this process. */
 export const approvalKey = (secret: string | null): Buffer =>

@@ -2,10 +2,12 @@
 // until the model is done. A call that would change something is never run here. It becomes a card, and the answer ends.
 // So does every call when the person wants to be asked first.
 import {
+  ChatSelectionSchema,
   DEFAULT_CHAT_TITLE,
   type AnswerApprovalInput,
   type ApprovalCard,
   type ChatMode,
+  type ChatSelection,
   type ChatSession,
   type ChatSessionMessage,
   type ChatStreamEvent,
@@ -13,7 +15,7 @@ import {
   type Me,
 } from '@adlc/contracts'
 import type { FastifyBaseLogger } from 'fastify'
-import { AiError, type ToolCall, type Usage } from '../ai/client.js'
+import { AiError, ToolCallRefused, type ToolCall, type Usage } from '../ai/client.js'
 import type { ModelSource } from '../ai/models.js'
 import { chatClientOf } from '../audit/record.js'
 import { findProjectById, type ProjectAccess } from '../auth/access.js'
@@ -24,10 +26,12 @@ import { describeFailure, HttpError, notFound } from '../errors.js'
 import { McpProblem } from '../mcp/connections.js'
 import type { Caller } from '../projects/service.js'
 import { SWITCHED_OFF, switchesOf } from '../tools/switches.js'
-import { CARD_LIFETIME_MS, cardsOf, isSignedBy, signCard, type StoredCard } from './approvals.js'
+import { CARD_LIFETIME_MS, cardsOf, isSignedBy, refusedServers, signCard, type StoredCard } from './approvals.js'
 import { assistantOf, type Assistant } from './assistants.js'
-import { loadSetup, type Setup } from './attached.js'
+import { loadSetup, otherTools, type Setup } from './attached.js'
 import { modelMessages, systemPrompt } from './prompt.js'
+import { MIN_TOOLS, selectTools, type Ask } from './select/select.js'
+import { serverFor } from './select/words.js'
 import {
   addUserMessage,
   answerCard,
@@ -38,10 +42,12 @@ import {
   listRatings,
   updateSession,
 } from './store.js'
+import { PROPOSE_ATTACHMENT } from './tools/attach.js'
 import { fromCard } from './tools/mcp.js'
 import { offer, type OfferedTool } from './tools/platform.js'
+import { REQUEST_TOOLS, requestedIn, requestTools } from './tools/request.js'
 import { definitionOf, type ChatDeps, type ChatTool, type ToolContext } from './tools/tool.js'
-import { chatToolsFor, findTool } from './toolset.js'
+import { chatToolsFor, findTool, isInEveryChat } from './toolset.js'
 
 export interface EngineDeps extends ChatDeps {
   /** Finds the provider of the model that a chat uses. */
@@ -113,7 +119,9 @@ async function run(tool: ChatTool, context: ToolContext, args: string, log: Fast
   }
 }
 
-const needsApproval = (tool: ChatTool, mode: ChatMode) => tool.access === 'write' || mode !== 'normal'
+/** Getting a tool looks nothing up and changes nothing. Calling it then needs what it always needs. */
+const needsApproval = (tool: ChatTool, mode: ChatMode) =>
+  tool.access === 'write' || (mode !== 'normal' && tool.name !== REQUEST_TOOLS)
 
 /** Runs a tool without asking the person. A change is never made here, whatever the model sent. */
 async function runNow(tool: ChatTool, context: ToolContext, args: string, mode: ChatMode, log: FastifyBaseLogger) {
@@ -142,6 +150,7 @@ async function labelFor(
 }
 
 const UNKNOWN_TOOL = 'You cannot use this tool. Use only the tools you were given.'
+const LEFT_OUT = 'This tool was left out to keep the request small. You have it now: call it again.'
 
 /** Starts a clock that gives whole milliseconds. */
 function clock(): () => number {
@@ -296,6 +305,12 @@ interface Plan {
   setup: Setup
   /** Notes that are not saved yet. */
   news: string[]
+  /** The tools that were picked for this answer. Null without a selection: then all are offered. */
+  selection: ChatSelection | null
+  /** Whether the selection is not saved yet. */
+  isNewSelection: boolean
+  /** The provider refused a call of the model before. That is corrected once. */
+  corrected: { tool: string | null } | null
 }
 
 async function planFor({ deps, caller, sessionId, signal, log }: TurnContext): Promise<Plan> {
@@ -313,10 +328,11 @@ async function planFor({ deps, caller, sessionId, signal, log }: TurnContext): P
     if (!model)
       setup.notes.push(`The model of ${agent.name}, ${agent.model}, is not available here. The default is used.`)
   }
-  return { session, model, setup, news: [...setup.notes] }
+  const selection = { selection: null, isNewSelection: false }
+  return { session, model, setup, news: [...setup.notes], ...selection, corrected: null }
 }
 
-/** The tools of a request, each name once. In the mode `chat` there are none. */
+/** All tools that the chat may use, each name once. In the mode `chat` there are none. */
 async function toolsFor(db: Db, assistant: Assistant, me: Me, access: ProjectAccess | null, { session, setup }: Plan) {
   if (session.mode === 'chat') return { offered: [], usable: new Map<string, ChatTool>() }
   const switches = await switchesOf(db, me.organization.id)
@@ -324,16 +340,150 @@ async function toolsFor(db: Db, assistant: Assistant, me: Me, access: ProjectAcc
   const offered = [...own, ...setup.tools.map((tool) => offer(tool, me, access, switches))]
   const usable = new Map<string, ChatTool>()
   for (const { tool, info } of offered) {
-    if (info.available && !usable.has(tool.name) && usable.size < MAX_REQUEST_TOOLS) usable.set(tool.name, tool)
+    if (info.available && !usable.has(tool.name)) usable.set(tool.name, tool)
   }
   return { offered, usable }
 }
+
+/** The last thing that the person said, and what followed it. */
+function sinceLastMessage(history: readonly ChatSessionMessage[]) {
+  const at = history.map(({ role }) => role).lastIndexOf('user')
+  return { at, since: history.slice(at + 1) }
+}
+
+/** A tool that was used a moment ago is likely to be needed again. */
+const RECENT_TURNS = 3
+
+/** The tools of one request: those that were picked, those that are always there, and a way to get the others. */
+function offeredNow(
+  { session, selection, corrected }: Plan,
+  usable: ReadonlyMap<string, ChatTool>,
+  history: readonly ChatSessionMessage[],
+): Map<string, ChatTool> {
+  const all = [...usable]
+  if (!selection || selection.by === 'none') return new Map(all.slice(0, MAX_REQUEST_TOOLS))
+  const asked = history.flatMap(({ role }, i) => (role === 'user' ? [i] : []))
+  const recent = history.slice(asked.at(-RECENT_TURNS) ?? 0).flatMap(({ toolCalls }) => toolCalls)
+  const requested = sinceLastMessage(history).since.flatMap(({ toolCalls }) =>
+    toolCalls.flatMap(({ name, arguments: text }) => (name === REQUEST_TOOLS ? requestedIn(text) : [])),
+  )
+  const keep = new Set([
+    ...selection.picked.map(({ name }) => name),
+    ...recent.map(({ name }) => name),
+    ...requested,
+    ...session.attachments.flatMap(({ kind, id }) => (kind === 'tool' ? [id] : [])),
+    ...(corrected?.tool ? [corrected.tool] : []),
+  ])
+  const isKept = (tool: ChatTool) => keep.has(tool.name) || isInEveryChat(tool)
+  const kept = all.filter(([, tool]) => isKept(tool)).slice(0, MAX_REQUEST_TOOLS - 1)
+  const names = new Set(kept.map(([name]) => name))
+  const leftOut = all.flatMap(([name, tool]) => (names.has(name) ? [] : [tool]))
+  return new Map(leftOut.length > 0 ? [...kept, [REQUEST_TOOLS, requestTools(leftOut)]] : kept)
+}
+
+/**
+ * Picks the tools of an answer when there are many. It waits for the person when the message needs an MCP server that is
+ * not attached. An answer that goes on after a card keeps what was picked.
+ */
+async function pickTools(context: TurnContext, plan: Plan): Promise<'ready' | 'awaiting_approval'> {
+  const { deps, caller, sessionId, signal, emit, log } = context
+  const { db } = deps
+  const { me } = caller
+  const { session } = plan
+  if (session.mode === 'chat' || !session.selectTools) return 'ready'
+  const history = await listMessages(db, me, sessionId)
+  const { at, since } = sinceLastMessage(history)
+  const question = history[at]
+  if (!question) return 'ready'
+  for (const { metadata } of since) {
+    // A question about a server was answered since, so there is another choice now.
+    if (!metadata?.selection || metadata.asksForServer) continue
+    plan.selection = ChatSelectionSchema.safeParse(metadata.selection).data ?? null
+    return 'ready'
+  }
+
+  const access = session.projectId ? await findProjectById(db, me, session.projectId) : null
+  const { usable } = await toolsFor(db, assistantOf(session.assistant), me, access, plan)
+  const isAttached = (name: string) => session.attachments.some(({ kind, id }) => kind === 'tool' && id === name)
+  const tools = [...usable.values()].filter((tool) => !isInEveryChat(tool) && !isAttached(tool.name))
+  const propose = usable.get(PROPOSE_ATTACHMENT)
+  const refused = refusedServers(history)
+  const others = propose
+    ? (await otherTools(db, me, session.attachments)).filter(({ server }) => !refused.has(server!.id))
+    : []
+
+  let server: { id: string; name: string } | null
+  if (tools.length < MIN_TOOLS) server = serverFor(question.content, tools, others)?.server ?? null
+  else {
+    const ask: Ask = async (system, prompt, stop) => {
+      const { ai, model, id } = await deps.models.cheapest(me.organization.id, plan.model, log)
+      const messages = [{ role: 'user', content: prompt }] as const
+      const { text, usage } = await ai.chat({ system, messages, model, signal: stop })
+      return { text, usage, model: id }
+    }
+    const before = history
+      .slice(0, at)
+      .flatMap(({ role, content }) => (role === 'assistant' && content ? [content] : []))
+    const selected = await selectTools({
+      ...{ tools, others, ask, signal },
+      message: question.content,
+      before: before.at(-1) ?? '',
+    })
+    ;({ selection: plan.selection, server } = selected)
+    plan.isNewSelection = true
+    emit({ type: 'selection', selection: selected.selection })
+    const { by, picked, total, ms } = selected.selection
+    log.info({ by, picked: picked.length, total, ms }, 'The tools of a chat answer were picked')
+  }
+  return server && propose ? askForServer(context, plan, access, propose, server) : 'ready'
+}
+
+/** Shows the card that attaches a server to this chat, as if the assistant had proposed it. */
+async function askForServer(
+  context: TurnContext,
+  plan: Plan,
+  access: ProjectAccess | null,
+  propose: ChatTool,
+  { id, name }: { id: string; name: string },
+): Promise<'ready' | 'awaiting_approval'> {
+  const { deps, caller, sessionId, emit, log } = context
+  const reason = `Your message seems to need ${name}. Yes counts for this chat only.`
+  const call = {
+    id: `call_${crypto.randomUUID()}`,
+    name: propose.name,
+    arguments: JSON.stringify({ kind: 'mcp', id, reason }),
+  }
+  const named = await labelFor(propose, toolContextOf(context, access), call.arguments, log)
+  // Something changed in between. The answer goes on without the server.
+  if ('refused' in named) return 'ready'
+  const card = newCard(propose, named.label, assistantOf(plan.session.assistant), access)
+  const metadata = { ...newsOf(plan), asksForServer: true, cards: { [call.id]: card } }
+  await appendMessages(deps.db, caller.me, sessionId, [{ role: 'assistant', content: '', toolCalls: [call], metadata }])
+  emit({ type: 'tool_call', callId: call.id, tool: propose.name, label: card.label, arguments: call.arguments })
+  const shown = presentCard(context, call, card)
+  if (shown) emit({ type: 'approval_required', card: shown })
+  return 'awaiting_approval'
+}
+
+const newCard = (tool: ChatTool, label: string, assistant: Assistant, access: ProjectAccess | null): StoredCard => ({
+  tool: tool.name,
+  label: storable(label),
+  access: tool.access,
+  ...(tool.server ? { server: tool.server } : {}),
+  assistant: assistant.name,
+  projectId: access?.project.id ?? null,
+  projectKey: access?.project.key ?? null,
+  expiresAt: new Date(Date.now() + CARD_LIFETIME_MS).toISOString(),
+  status: 'pending',
+})
 
 /** Asks the model until it is done, waits for the person, or has used all its steps. */
 async function answer(context: TurnContext): Promise<void> {
   const { signal, emit } = context
   const plan = await planFor(context)
   plan.news.forEach((text) => emit({ type: 'note', text }))
+  if ((await pickTools(context, plan)) === 'awaiting_approval')
+    return emit({ type: 'done', reason: 'awaiting_approval' })
   const { maxSteps } = assistantOf(plan.session.assistant)
   for (let step = 0; step < maxSteps; step++) {
     if (signal.aborted) return
@@ -343,8 +493,16 @@ async function answer(context: TurnContext): Promise<void> {
   emit({ type: 'done', reason: 'step_limit' })
 }
 
-/** The notes that are not saved yet, for the metadata of the next message. */
-const notesOf = ({ news }: Plan) => (news.length > 0 ? { notes: news.splice(0) } : {})
+/** What is not saved yet, for the metadata of the next message. */
+function newsOf(plan: Plan) {
+  const { news, selection, isNewSelection } = plan
+  plan.isNewSelection = false
+  return { ...(news.length > 0 ? { notes: news.splice(0) } : {}), ...(isNewSelection ? { selection } : {}) }
+}
+
+/** For the model, after its provider refused a call. It is part of this one request and is not saved. */
+const correction = (tool: string | null) =>
+  `\n\n## Your last call was refused\n\nYour last call${tool ? ` of ${tool}` : ''} did not run: it named a tool that you were not given, or its arguments did not fit. Call only the tools you have, with arguments that follow their schema, or answer without one.`
 
 async function takeStep(context: TurnContext, plan: Plan): Promise<'continue' | 'complete' | 'awaiting_approval'> {
   const { deps, caller, sessionId, signal, emit, log } = context
@@ -359,8 +517,9 @@ async function takeStep(context: TurnContext, plan: Plan): Promise<'continue' | 
   const history = await listMessages(db, me, sessionId)
   const drafts = await listDrafts(db, me, sessionId)
   const memory = await memoryOf(db, me, sessionId, access?.project.id ?? null)
-  const system = systemPrompt(assistant, me, access, offered, drafts, memory, { mode, setup })
-  const tools = [...usable.values()].map(definitionOf)
+  let system = systemPrompt(assistant, me, access, offered, drafts, memory, { mode, setup })
+  let given = offeredNow(plan, usable, history)
+  let tools = [...given.values()].map(definitionOf)
   const messages = modelMessages(
     history,
     ai.contextWindow,
@@ -372,7 +531,7 @@ async function takeStep(context: TurnContext, plan: Plan): Promise<'continue' | 
   let used: Usage | null = null
   const calls: ToolCall[] = []
   const time = clock()
-  try {
+  const ask = async () => {
     for await (const event of ai.streamChat({ system, messages, tools, signal, model })) {
       if (event.type === 'text') {
         text += event.text
@@ -380,10 +539,29 @@ async function takeStep(context: TurnContext, plan: Plan): Promise<'continue' | 
       } else if (event.type === 'tool_call') calls.push(event.call)
       else used = event.usage
     }
+  }
+  try {
+    try {
+      await ask()
+    } catch (error) {
+      if (!(error instanceof ToolCallRefused) || plan.corrected) throw error
+      log.info('The provider refused a call of a tool, which is corrected once')
+      plan.corrected = { tool: error.tool }
+      given = offeredNow(plan, usable, history)
+      tools = [...given.values()].map(definitionOf)
+      // Its name comes from the model.
+      system += correction(error.tool && given.has(error.tool) ? error.tool : null)
+      calls.length = 0
+      if (text) {
+        text += '\n\n'
+        emit({ type: 'text', text: '\n\n' })
+      }
+      await ask()
+    }
   } catch (error) {
     // What the person has read stays in the conversation. Calls of an answer that was cut off are not run.
     if (text) {
-      const metadata = { interrupted: true, usage: usageOf(modelId, used, time()), ...notesOf(plan) }
+      const metadata = { interrupted: true, usage: usageOf(modelId, used, time()), ...newsOf(plan) }
       const cut = { role: 'assistant', content: storable(text), metadata } as const
       await appendMessages(db, me, sessionId, [cut])
     }
@@ -400,7 +578,7 @@ async function takeStep(context: TurnContext, plan: Plan): Promise<'continue' | 
     // Some providers use the same ids in every answer. An id must name one call, or an approval could mean another.
     if (taken.has(call.id)) call.id = `call_${crypto.randomUUID()}`
     taken.add(call.id)
-    const tool = usable.get(call.name)
+    const tool = given.get(call.name)
     if (!tool || !needsApproval(tool, mode)) {
       planned.push({ call, tool, refused: null })
       continue
@@ -408,24 +586,14 @@ async function takeStep(context: TurnContext, plan: Plan): Promise<'continue' | 
     const named = await labelFor(tool, toolContext, call.arguments, log)
     planned.push({ call, tool, refused: 'refused' in named ? named.refused : null })
     if ('refused' in named) continue
-    cards[call.id] = {
-      tool: tool.name,
-      label: storable(named.label),
-      access: tool.access,
-      ...(tool.server ? { server: tool.server } : {}),
-      assistant: assistant.name,
-      projectId: access?.project.id ?? null,
-      projectKey: access?.project.key ?? null,
-      expiresAt: new Date(Date.now() + CARD_LIFETIME_MS).toISOString(),
-      status: 'pending',
-    }
+    cards[call.id] = newCard(tool, named.label, assistant, access)
   }
   await appendMessages(db, me, sessionId, [
     {
       role: 'assistant',
       content: storable(text),
       toolCalls: planned.map(({ call }) => call),
-      metadata: { usage, ...notesOf(plan), ...(Object.keys(cards).length > 0 ? { cards } : {}) },
+      metadata: { usage, ...newsOf(plan), ...(Object.keys(cards).length > 0 ? { cards } : {}) },
     },
   ])
 
@@ -444,7 +612,7 @@ async function takeStep(context: TurnContext, plan: Plan): Promise<'continue' | 
         ? failed(refused)
         : tool
           ? await runNow(tool, toolContext, call.arguments, mode, log)
-          : failed(UNKNOWN_TOOL)
+          : failed(usable.has(name) ? LEFT_OUT : UNKNOWN_TOOL)
     const ms = toolTime()
     await appendMessages(db, me, sessionId, [toolMessage(callId, result.content, ms)])
     emit({ type: 'tool_result', callId, tool: name, ok: result.ok, content: result.content, ms })
