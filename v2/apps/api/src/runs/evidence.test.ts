@@ -88,6 +88,10 @@ it('keeps the facts of the other types', () => {
   expect(
     stored({ type: 'browser.request', method: 'GET', url: 'https://a.example/?token=abc', status: 500 }),
   ).toMatchObject({ summary: 'GET https://a.example/?token=***', data: { status: 500 } })
+  const asked = { type: 'usage', model: 'big', durationMs: 900 }
+  const tokens = { tokensIn: 1200, tokensOut: 0 }
+  expect(stored({ ...asked, ...tokens })).toMatchObject({ summary: 'big', data: { durationMs: 900, ...tokens } })
+  expect(stored(asked).data).not.toHaveProperty('tokensIn')
 })
 
 it('cuts what is too long in the middle, and marks it', () => {

@@ -1,5 +1,5 @@
-// Refuses what a rule forbids before a coding agent does it, as far as the agent asks first. Only Claude Code does. A
-// help and not the wall: the platform checks what changed when the step is handed in (ADR 0013).
+// Refuses what a rule forbids before a coding agent does it, as far as the agent asks first. Claude Code and the
+// agent of ADLC do. A help and not the wall: the platform checks what changed when the step is handed in (ADR 0013).
 import { describeRule, matchesCommand, matchesPath, type LayeredRule, type RunChecks } from '@adlc/contracts'
 
 type Action = RunChecks['actions'][number]

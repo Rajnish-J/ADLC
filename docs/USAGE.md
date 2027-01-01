@@ -210,7 +210,7 @@ Each rule either **stops the run**, **asks a person** or only **notes** it. When
 and whom to ask. After an exception, you can try again from that step.
 
 - **Secrets always stop a run,** in every project. Nobody can switch that off. For a false alarm, make an exception.
-- **What was refused and what was found later:** Claude Code is refused before it changes a protected file. With other
+- **What was refused and what was found later:** Claude Code and the coding agent of ADLC are refused before they change a protected file. With other
   coding agents, the change is found when the step is handed in. The files on your computer have changed by then, but the
   run does not go on. The page says for each rule which of the two holds.
 - **Rules need git.** A run in a folder without it does not start.
@@ -255,7 +255,7 @@ variables. So does a chat without a picked model.
 An address on a private network is refused, unless the server has `AI_ALLOW_PRIVATE_ADDRESSES=true`. What works with each
 provider is in [ADR 0016](adr/0016-several-ai-providers.md#what-the-providers-say).
 
-## Let the coding agent of ADLC see the code
+## Use the coding agent of ADLC
 
 ADLC has a coding agent of its own, which works in VS Code ([ADR 0015](adr/0015-coding-agent-in-vs-code.md)). It needs an
 AI provider (see above), and the yes of each project, because it sends parts of the code to that provider.
@@ -265,6 +265,18 @@ AI provider (see above), and the yes of each project, because it sends parts of 
 
 It is off in every project until then. It has nothing to do with the setting for recordings: neither switches on the other.
 Switching it off counts from the next request on. **Activity** shows who changed it and when.
+
+Then there are two ways to use it in VS Code:
+
+- **For a story:** start a run as usual and pick **ADLC** as the coding agent. A workflow can name it too. No other coding
+  agent has to be installed. It works by itself, and asks you before it changes a file or runs a command.
+- **For a quick change without a story:** write `@adlc /code` and what you want in the chat of VS Code. Nothing of it
+  is recorded on the platform.
+
+In a run it can only use the tools that the agent of the step lists, under **Agents** in the project. An agent without
+tools can only answer. To let an agent use an MCP server, add `mcp__` and the name of the server to its tools, such as
+`mcp__github`. For the chat, run **ADLC: Choose MCP Servers for the Coding Agent**. The
+[guide of the extension](../v2/apps/extension/README.md#the-coding-agent-of-adlc) has the details.
 
 ## Connect an MCP server
 

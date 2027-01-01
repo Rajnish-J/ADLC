@@ -7,7 +7,13 @@ import {
   AskAgentModelInputSchema,
   DEFAULT_BOARD_COLUMNS,
   type AddBenchmarkTaskInput,
+  type AgentDetail,
   type AgentModelEvent,
+  type AgentServers,
+  type CallAgentToolInput,
+  type PolicyException,
+  type PolicyRule,
+  type Skill,
   type AiModels,
   type AskAgentModelInput,
   type AnswerApprovalInput,
@@ -164,6 +170,15 @@ export async function startPlatform() {
       { type: 'text', text: 'Done.' },
       { type: 'done', model: 'small', cut: false, usage: null },
     ]) as (input: AskAgentModelInput) => AgentModelEvent[],
+    /** The agents and the skills of the project. */
+    agents: [] as AgentDetail[],
+    skills: [] as Skill[],
+    /** What the platform knows about the remote MCP servers, and each call of one of their tools. */
+    agentServers: [] as AgentServers['servers'],
+    agentCalls: [] as CallAgentToolInput[],
+    /** The rules of the project, and the exceptions from them. */
+    rules: [] as PolicyRule[],
+    exceptions: [] as PolicyException[],
     /** The MCP servers of the organization. */
     mcpServers: [] as McpServer[],
     /** Each batch of evidence that was taken. */
@@ -255,6 +270,12 @@ type FakePlatform = Pick<
   | 'models'
   | 'onAgent'
   | 'mcpServers'
+  | 'agents'
+  | 'skills'
+  | 'agentServers'
+  | 'agentCalls'
+  | 'rules'
+  | 'exceptions'
   | 'evidence'
   | 'changes'
   | 'testRuns'
@@ -321,8 +342,24 @@ function workspaceAnswer(
   if (inProject === undefined) return undefined
   if (inProject === '/coding-agent/answers') return platform.onAgent(AskAgentModelInputSchema.parse(body))
   if (inProject === '/workflows') return { workflows: platform.workflows }
-  if (inProject === '/agents') return { agents: [] }
-  if (inProject === '/skills') return { skills: [] }
+  if (inProject === '/coding-agent/tools') {
+    const ids = new URLSearchParams(path.split('?')[1]).get('servers')!.split(',')
+    return { servers: platform.agentServers.filter(({ id }) => ids.includes(id)) }
+  }
+  if (inProject === '/coding-agent/tools/call') {
+    const call = body as CallAgentToolInput
+    platform.agentCalls.push(call)
+    return { text: `Did ${call.tool}.`, isError: false }
+  }
+  if (inProject === '/policies') {
+    const none = { rules: [], version: 0, updatedAt: null, updatedBy: null }
+    return { platform: [], project: { ...none, rules: platform.rules }, mine: none, overruled: [] }
+  }
+  if (inProject === '/policies/exceptions') return { exceptions: platform.exceptions }
+  if (inProject === '/agents') return { agents: platform.agents }
+  if (inProject === '/skills') return { skills: platform.skills }
+  const catalogId = /^\/(?:agents|skills)\/([\w-]+)$/.exec(inProject)?.[1]
+  if (catalogId) return [...platform.agents, ...platform.skills].find(({ id }) => id === catalogId)
   if (inProject === '/quality/scorecard') return platform.scorecard
   if (inProject === '/environment/checks') {
     const input = ReportCheckInputSchema.parse(body)

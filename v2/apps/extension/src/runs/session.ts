@@ -124,7 +124,7 @@ export interface SessionOptions {
   call: CallPlatform<SessionClient>
   materials: Pick<Materials, 'prepare'>
   host: SessionHost
-  /** What was seen of a harness. Only Claude Code reports that. */
+  /** What was seen of a harness. Only Claude Code and the coding agent of ADLC report that. */
   activityOf?: (harness: string) => ActivityLog | undefined
   /** What a harness can do about the tests of the project. Null without a folder to run them in. */
   debug?: DebugActions
@@ -180,6 +180,11 @@ export class RunSession {
 
   get runId(): string {
     return this.options.run.id
+  }
+
+  /** Whose turn it is. Null until the first step is known. */
+  get harness(): string | null {
+    return this.turn
   }
 
   /** The step that a harness works on now. */
@@ -289,7 +294,7 @@ export class RunSession {
     if (assignment.phase !== 'plan') {
       throw new StepRefused('This step has its plan already. Do it, then hand in the result.')
     }
-    await this.submit(assignment, { plan })
+    await this.submit(assignment, { plan, ...this.options.activityOf?.(harness)?.current.usage })
   }
 
   async complete(harness: string, step: CompletedStep): Promise<void> {
@@ -614,7 +619,7 @@ function workOf({ skillsUsed = [], changedFiles = [] }: CompletedStep, log: Acti
   return {
     skillsUsed: [...skills.values()].slice(0, 100),
     changedFiles: [...files].filter((path) => path.length <= PATH_MAX).slice(0, CHANGED_FILES_MAX),
-    ...(seen ? { toolCalls: seen.toolCalls } : {}),
+    ...(seen ? { toolCalls: seen.toolCalls, ...seen.usage } : {}),
   }
 }
 

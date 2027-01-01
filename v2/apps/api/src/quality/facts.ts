@@ -64,7 +64,8 @@ export async function factsOf(db: Db, projectId: string, from: Date, to: Date): 
         harness: runSteps.harness,
         model: runSteps.model,
         toolCalls: told(runSteps.toolCalls),
-        tokens: told(sql`(${runSteps.tokensIn} + ${runSteps.tokensOut})`),
+        // Steps from before missing numbers were kept as missing have a zero. No model answers for nothing.
+        tokens: told(sql`nullif(${runSteps.tokensIn} + ${runSteps.tokensOut}, 0)`),
       })
       .from(runSteps)
       .where(and(inArray(runSteps.runId, ids), eq(runSteps.kind, 'agent'), own))

@@ -15,7 +15,7 @@ import type { mcpServers } from '../db/schema.js'
 import { AddressRefused } from '../net/addresses.js'
 import { guardedFetch, type GuardOptions } from '../net/guardedFetch.js'
 import type { CredentialBinding, CredentialCipher } from '../repos/cipher.js'
-import { resultText, toRemoteTools, type ListedTool, type RemoteTool } from './tools.js'
+import { resultText, toRemoteTools, type ListedTool, type RemoteTool } from '@adlc/code/mcp-tools'
 
 export type McpServerRow = typeof mcpServers.$inferSelect
 

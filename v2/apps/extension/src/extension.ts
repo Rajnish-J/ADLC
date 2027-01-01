@@ -3,8 +3,12 @@ import { useGrammars } from '@adlc/code'
 import { PLATFORM_NAME } from '@adlc/core'
 import { join } from 'node:path'
 import * as vscode from 'vscode'
+import { registerAgentUi } from './agent/ask.js'
+import { vscodeEditor } from './agent/editor.js'
+import { CodingChat } from './chat/coding.js'
 import { registerChat } from './chat/participant.js'
 import { registerCommands } from './commands.js'
+import { gitPath } from './discovery/branch.js'
 import { registerDiscovery } from './discovery/index.js'
 import { registerLocalMcp } from './mcp/localCommand.js'
 import type { LocalMcpServers } from './mcp/localServers.js'
@@ -44,15 +48,24 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
   const ready = connection.reload()
   const access = { connection, ready }
   const stories = registerStories(access)
+  const local = registerLocalMcp({ ...access, secrets: context.secrets, memento: context.workspaceState })
+  localMcp = local.servers
+  const agentUi = registerAgentUi()
+  const ownAgent = {
+    access: { connection, isTrusted: () => vscode.workspace.isTrusted },
+    servers: local.servers,
+    computer: { editor: vscodeEditor, git: gitPath },
+    ui: agentUi.ui,
+  }
   const started = registerRuns({
     ...access,
+    ownAgent,
     memento: context.workspaceState,
     globalState: context.globalState,
     storage: context.globalStorageUri.fsPath,
   })
   runs = started
-  const local = registerLocalMcp({ ...access, secrets: context.secrets, memento: context.workspaceState })
-  localMcp = local.servers
+  const coding = new CodingChat({ ...access, ...ownAgent, memento: context.workspaceState, runs: started.manager })
   const live = new LiveEvents(connection, (event) => {
     stories.tree.onEvent(event)
     started.manager.onEvent(event)
@@ -66,7 +79,9 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     ...stories.disposables,
     ...started.disposables,
     ...local.disposables,
-    registerChat({ ...access, startRun: started.startRun, memento: context.workspaceState }),
+    ...agentUi.disposables,
+    coding,
+    registerChat({ ...access, startRun: started.startRun, memento: context.workspaceState, coding }),
     ...registerCommands({ connection, ready, memento: context.globalState }),
     ...registerDiscovery({ connection, ready, memento: context.workspaceState }),
     // Every window hears about a change, the one that made it too.

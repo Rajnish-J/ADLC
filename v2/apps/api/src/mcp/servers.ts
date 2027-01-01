@@ -23,7 +23,7 @@ import { AddressRefused, checkAddress } from '../net/addresses.js'
 import type { Caller } from '../projects/service.js'
 import type { CredentialCipher } from '../repos/cipher.js'
 import { mcpBinding, McpProblem, type McpConnections, type McpServerRow } from './connections.js'
-import { modelNames, slugOf } from './tools.js'
+import { modelNames, slugOf } from '@adlc/code/mcp-tools'
 
 export interface McpDeps {
   db: Db

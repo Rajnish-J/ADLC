@@ -21,6 +21,17 @@ export interface CodingAgentDeps {
 }
 
 /** Refuses who may not use it. The consent of the project is asked for each request: an owner can take it back. */
+export async function assertMayUse(db: Db, me: Me, projectKey: string): Promise<void> {
+  const { actor, project } = await loadProjectAccess(db, me, projectKey)
+  assertCan(actor, 'code.edit')
+  if (codeToAiOf(project.settings)) return
+  throw new HttpError(
+    403,
+    CODE_NOT_ALLOWED,
+    `${project.key} does not allow that code goes to an AI provider. An owner can switch it on in the project settings.`,
+  )
+}
+
 export async function prepareRequest(
   { db, models }: CodingAgentDeps,
   me: Me,
@@ -28,15 +39,7 @@ export async function prepareRequest(
   model: string | null,
   log: FastifyBaseLogger,
 ): Promise<ChosenModel> {
-  const { actor, project } = await loadProjectAccess(db, me, projectKey)
-  assertCan(actor, 'code.edit')
-  if (!codeToAiOf(project.settings)) {
-    throw new HttpError(
-      403,
-      CODE_NOT_ALLOWED,
-      `${project.key} does not allow that code goes to an AI provider. An owner can switch it on in the project settings.`,
-    )
-  }
+  await assertMayUse(db, me, projectKey)
   return models.chooseListed(me.organization.id, model, log)
 }
 

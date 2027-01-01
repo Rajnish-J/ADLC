@@ -113,7 +113,7 @@ class ContentBody(_Body):
 class EvidenceItem(_Body):
     id: UUID
     at: AwareDatetime
-    type: Annotated[str, Field(pattern=r"^[a-z]{1,40}\.[a-z]{1,40}$")]
+    type: Annotated[str, Field(pattern=r"^[a-z]{1,40}(\.[a-z]{1,40})?$")]
     step_id: Short | None = None
     agent_name: Short | None = None
     tool: Short | None = None

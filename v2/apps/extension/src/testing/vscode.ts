@@ -47,6 +47,10 @@ export const Uri = {
     return { scheme: protocol.slice(0, -1), path: pathname, query: search.slice(1), toString: () => value }
   },
   file: (fsPath: string) => ({ ...fileUri(fsPath.replaceAll('\\', '/').replace(/^(?!\/)/, '/')), fsPath }),
+  from: ({ scheme, path, query }: { scheme: string; path: string; query: string }) => ({
+    ...{ scheme, path, query, fsPath: path },
+    toString: () => `${scheme}:${path}?${query}`,
+  }),
   joinPath: (base: FakeUri, ...parts: string[]) => fileUri([base.path, ...parts].join('/')),
 }
 export const env = {
@@ -57,8 +61,27 @@ export const env = {
 
 type Run = (...args: never[]) => unknown
 const registered = new Map<string, Run>()
+interface ContentProvider {
+  provideTextDocumentContent(uri: FakeUri): string
+}
+/** By their scheme. */
+const contentProviders = new Map<string, ContentProvider>()
 /** What VS Code itself and other extensions bring. */
 export const otherCommands = new Map<string, Run>([['setContext', () => {}]])
+/** What the editor shows as a change, as one text: `title: path: before => after`. */
+export const shownDiffs: string[] = []
+const textAt = (uri: FakeUri) => contentProviders.get(uri.scheme)!.provideTextDocumentContent(uri)
+const diffText = (before: FakeUri, after: FakeUri) => `${after.path}: ${textAt(before)} => ${textAt(after)}`
+for (const [id, run] of Object.entries({
+  'vscode.diff': (before: FakeUri, after: FakeUri, title: string) => {
+    shownDiffs.push(`${title}: ${diffText(before, after)}`)
+  },
+  'vscode.changes': (title: string, files: [FakeUri, FakeUri, FakeUri][]) => {
+    shownDiffs.push(`${title}: ${files.map(([, before, after]) => diffText(before, after)).join(', ')}`)
+  },
+})) {
+  otherCommands.set(id, run as Run)
+}
 export const commands = {
   registerCommand: (id: string, run: Run) => {
     registered.set(id, run)
@@ -138,7 +161,15 @@ const cancelled = new Emitter<void>()
 /** Presses Cancel in the notices that are open. */
 export const cancelProgress = () => cancelled.fire()
 
+export class TabInputTextDiff {
+  constructor(
+    readonly original: FakeUri,
+    readonly modified: FakeUri,
+  ) {}
+}
+
 export const window = {
+  tabGroups: { all: [] as { tabs: { input: unknown }[] }[], close: vi.fn(async () => true) },
   state: { focused: true },
   registerUriHandler: (handler: UriHandler) => {
     uriHandler = handler
@@ -211,6 +242,10 @@ export const workspace = {
     get: (key: string, fallback: unknown) => configuration.get(`${section}.${key}`) ?? fallback,
   }),
   onDidGrantWorkspaceTrust: trusted.event,
+  registerTextDocumentContentProvider: (scheme: string, provider: ContentProvider) => {
+    contentProviders.set(scheme, provider)
+    return { dispose: () => void contentProviders.delete(scheme) }
+  },
   workspaceFolders: undefined as FakeFolder[] | undefined,
   onDidChangeWorkspaceFolders: foldersChanged.event,
   openTextDocument: async (what: { content: string } | FakeUri, options?: { encoding?: string }) => {

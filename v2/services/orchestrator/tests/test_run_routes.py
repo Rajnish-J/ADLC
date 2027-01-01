@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import load_config
+from app.harness.routes import EvidenceItem
 from app.main import create_app
 from app.security import TOKEN_HEADER, USER_HEADER
 
@@ -47,6 +48,10 @@ SESSION = "/debug-sessions/0b6f3c1e-5d0a-4f4e-9a52-2f7c7f0e8a11"
 TEST_RUN = f"{RUN}/test-runs"
 CI_TEST_RUN = f"{RUN}/ci-test-runs"
 BATCH = {"clientId": "window-1234", "keepDays": 30, "events": [EVENT]}
+
+
+def test_a_kind_of_evidence_can_be_one_word() -> None:
+    assert EvidenceItem.model_validate({**EVENT, "type": "usage"}).type == "usage"
 
 
 @pytest.mark.parametrize(
@@ -92,6 +97,7 @@ def test_only_the_gateway_may_use_the_harness_routes(method: str, path: str) -> 
         ("POST", EVIDENCE, {**BATCH, "events": []}, "events"),
         ("POST", EVIDENCE, {**BATCH, "events": [{**EVENT, "at": "2026-01-01T00:00:00"}]}, "events.0.at"),
         ("POST", EVIDENCE, {**BATCH, "events": [{**EVENT, "headers": {}}]}, "events.0.headers"),
+        ("POST", EVIDENCE, {**BATCH, "events": [{**EVENT, "type": "usage."}]}, "events.0.type"),
     ],
 )
 def test_a_bad_harness_request_is_refused(method: str, path: str, body: Any, field: str) -> None:

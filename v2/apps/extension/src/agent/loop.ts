@@ -33,7 +33,17 @@ export type AgentEvent =
   /** What one request took. The usage is null when the provider does not say, and not zero. */
   | { type: 'request'; model: string; usage: AgentUsage | null; ms: number }
   | { type: 'call'; id: string; tool: string; label: string }
-  | { type: 'result'; id: string; tool: string; label: string; ok: boolean; content: string; ms: number }
+  | {
+      type: 'result'
+      id: string
+      tool: string
+      label: string
+      ok: boolean
+      content: string
+      ms: number
+      /** What the model gave it. Empty when that was no JSON object. */
+      input: Record<string, unknown>
+    }
 
 export interface AgentWork {
   conversation: Conversation
@@ -216,7 +226,7 @@ class Loop {
     const end = (ok: boolean, text: string) => {
       const content = cutMiddle(text || '(Nothing to show.)', RESULT_MAX).text
       const ms = Math.round(performance.now() - started)
-      on?.({ type: 'result', id, tool: name, label, ok, content, ms })
+      on?.({ type: 'result', id, tool: name, label, ok, content, ms, input: { ...input } })
       return content
     }
     const tell = (text: string) => {

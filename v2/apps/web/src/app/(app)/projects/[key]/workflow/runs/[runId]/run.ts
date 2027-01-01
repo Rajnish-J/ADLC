@@ -4,6 +4,7 @@ import {
   type ChangedFile,
   type ContextMissing,
   type EvidenceContent,
+  type Run,
   type RunChanges,
   type RunEvaluation,
   type RunEvent,
@@ -32,7 +33,7 @@ export const EVENTS: Record<RunEventType, string> = {
   'gate.evaluated': 'Gate evaluated',
   'turn.stopped': 'Turn stopped',
   nudge: 'Reminder sent',
-  usage: 'Usage reported',
+  usage: 'Model asked',
   'command.finished': 'Command ended',
   'test.finished': 'Test ended',
   'log.captured': 'Log recorded',
@@ -67,6 +68,11 @@ export function outcomeOf({ type, data }: RunEvent): string[] {
   if (type === 'browser.request') {
     if (typeof data.status === 'number') parts.push(`status ${data.status}`)
     if (data.status === null) parts.push('no answer')
+  }
+  if (type === 'usage') {
+    const { tokensIn, tokensOut } = data
+    if (typeof tokensIn === 'number') parts.push(`${tokensIn} tokens in`)
+    if (typeof tokensOut === 'number') parts.push(`${tokensOut} tokens out`)
   }
   const content = EvidenceContentSchema.safeParse(data.content).data
   if (content) {
@@ -120,6 +126,18 @@ export function evaluationsByStep(
   return steps
     .map((step) => ({ step, evaluations: evaluations.filter(({ stepId }) => stepId === step.stepId) }))
     .filter((group) => group.evaluations.length > 0 || group.step.gatePass !== null)
+}
+
+/** What a run took. Most coding agents do not tell it, and that is not the same as zero. */
+export function describeTokens(
+  { tokensIn, tokensOut }: Pick<Run, 'tokensIn' | 'tokensOut'>,
+  steps: readonly RunStep[],
+) {
+  if (tokensIn + tokensOut === 0) return 'Not reported'
+  const isPartial = steps.some(({ kind, status, tokensIn: counted }) => {
+    return kind === 'agent' && status === 'succeeded' && counted === null
+  })
+  return `${tokensIn} in, ${tokensOut} out${isPartial ? ', without the steps that do not report them' : ''}`
 }
 
 export interface Bar {

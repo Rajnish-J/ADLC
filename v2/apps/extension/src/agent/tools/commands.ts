@@ -61,7 +61,13 @@ async function commandCall(
     async run(signal) {
       const { launch, env } = launchIn(shell, command, place.full)
       shell.ran?.(command)
-      const { exitCode, seconds, output } = await runLaunch(shell, launch, { cwd: place.full, timeoutMs, env }, signal)
+      const options = { cwd: place.full, timeoutMs, env }
+      const ran = await runLaunch(shell, launch, options, signal).catch((error: unknown) => {
+        shell.ended?.({ command, exitCode: null, output: error instanceof ToolError ? error.message : '' })
+        throw error
+      })
+      const { exitCode, seconds, output } = ran
+      shell.ended?.({ command, exitCode, output })
       const end = exitCode === 0 ? 'It ended well (exit code 0)' : `It failed (exit code ${exitCode ?? 'unknown'})`
       return `${command}\n${end} after ${seconds} seconds.\n\n${output || 'It printed nothing.'}`
     },

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { HttpError } from '../../errors.js'
 import { McpProblem, type McpConnections, type McpServerRow } from '../../mcp/connections.js'
 import { mcpServersOf } from '../../mcp/servers.js'
-import type { RemoteTool } from '../../mcp/tools.js'
+import type { RemoteTool } from '@adlc/code/mcp-tools'
 import type { StoredCard } from '../approvals.js'
 import type { ChatTool, ToolContext } from './tool.js'
 

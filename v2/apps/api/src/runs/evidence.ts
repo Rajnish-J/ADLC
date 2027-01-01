@@ -63,6 +63,7 @@ const KINDS: Partial<Record<EvidenceItem['type'], ArtifactKind>> = {
 function summaryOf(item: EvidenceItem): string | null {
   if (item.type === 'command.finished') return item.command ?? null
   if (item.type === 'test.finished') return item.name
+  if (item.type === 'usage') return item.model
   if (item.type === 'browser.request') return `${item.method} ${item.url}`
   return null
 }
@@ -81,6 +82,9 @@ const FACTS = [
   'changed',
   'folder',
   'reason',
+  'model',
+  'tokensIn',
+  'tokensOut',
 ] as const
 
 /** An item as the orchestrator stores it, without secrets. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_TOOLS, modelNames, resultText, slugOf, toRemoteTools } from './tools.js'
+import { MAX_TOOLS, modelNames, resultText, slugOf, toRemoteTools } from './mcpTools.js'
 
 const same = (text: string) => text
 const listed = (name: string, more: object = {}) => ({ name, inputSchema: { type: 'object' }, ...more })

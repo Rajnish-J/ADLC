@@ -50,8 +50,13 @@ const ENDINGS: Partial<Record<RunStatus, string>> = {
   expired: 'The run expired.',
 }
 
-/** The step of a turn, or why there is none, without how to go on. */
-export function stepText({ assignment, material, contextFile }: Extract<Turn, { kind: 'step' }>): string {
+type StepTurn = Extract<Turn, { kind: 'step' }>
+
+/**
+ * The step of a turn, without how to go on.
+ * @param hasInstructions The agent got its role and its skills already, so it is not told where to read them.
+ */
+export function stepText({ assignment, material, contextFile }: StepTurn, hasInstructions = false): string {
   const { phase, task, approvedPlan, findings, agentSlug, id, guidelines, rules = [] } = assignment
   const isPlan = phase === 'plan'
   const { agentFile, skills } = material
@@ -66,13 +71,17 @@ export function stepText({ assignment, material, contextFile }: Extract<Turn, { 
         ? 'Do the task below.'
         : 'Do the task below by following the approved plan.',
     `Assignment id: ${id}`,
-    section(
-      'Your role',
-      agentFile === null
-        ? `Work as the agent "${agentSlug}". Its instructions are not available, so use your own judgement.`
-        : `Read ${agentFile} first and work as it says.`,
-    ),
-    ...(skills.length === 0
+    ...(hasInstructions
+      ? []
+      : [
+          section(
+            'Your role',
+            agentFile === null
+              ? `Work as the agent "${agentSlug}". Its instructions are not available, so use your own judgement.`
+              : `Read ${agentFile} first and work as it says.`,
+          ),
+        ]),
+    ...(skills.length === 0 || hasInstructions
       ? []
       : [
           section(
@@ -123,35 +132,57 @@ export function toolText(turn: Turn): string {
         : `Call ${TOOLS.completeStep} with the assignment id and a summary: what you did, and what the next step needs ` +
           'to know. Name the skills you followed and the files you changed. If the step cannot be done, call it with ' +
           '`error` instead.'
-    const groups = toolGroupsOf(turn.assignment.toolGroups)
-    const memory = groups.includes('memory')
-      ? `\n\n${TOOLS.searchMemory} finds what the team knows about this project, and ${TOOLS.addMemory} writes down ` +
-        'what later work should know.'
-      : ''
-    const tests = groups.includes('debug')
-      ? `\n\n${TOOLS.runTests} runs the tests of the project. Use it before you hand in work that changes code, and ` +
-        `once more after your last change: a gate only counts tests of the code you hand in. When ` +
-        `tests fail, ${TOOLS.diagnoseFailure} tells the likely cause with its evidence: ask it before you change code.`
-      : ''
-    const history = groups.includes('recordings')
-      ? `\n\nThis story was worked on before. ${TOOLS.runHistory} tells what was tried and how it ended: ask it before ` +
-        'you plan.'
-      : ''
-    const code = groups.includes('context')
-      ? `\n\n${TOOLS.findCode} finds code, ${TOOLS.getDependencies} tells what uses it and which tests cover it, and ` +
-        `${TOOLS.getContext} gathers what matters for a question.`
-      : ''
-    const environment = groups.includes('environment')
-      ? `\n\n${TOOLS.checkEnvironment} tells whether this computer has what the project needs. ` +
-        `${TOOLS.startServices} starts its services, and ${TOOLS.serviceLogs} shows what they wrote.`
-      : ''
-    const more = `${memory}${history}${code}${tests}${environment}`
-    return `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.${more}`
+    return `${stepText(turn)}\n\n## When you are ready\n\n${how} Then call ${TOOLS.nextStep}.${toolHints(turn)}`
   }
   if (turn.kind === 'wait' && !turn.isLong) {
     return `${waitingFor(turn.runStatus)} Call ${TOOLS.nextStep} again now. It waits for you.`
   }
   return endText(turn)
+}
+
+/** What the tools of the step are good for. */
+function toolHints({ assignment }: StepTurn): string {
+  const groups = toolGroupsOf(assignment.toolGroups)
+  const memory = groups.includes('memory')
+    ? `\n\n${TOOLS.searchMemory} finds what the team knows about this project, and ${TOOLS.addMemory} writes down ` +
+      'what later work should know.'
+    : ''
+  const tests = groups.includes('debug')
+    ? `\n\n${TOOLS.runTests} runs the tests of the project. Use it before you hand in work that changes code, and ` +
+      `once more after your last change: a gate only counts tests of the code you hand in. When ` +
+      `tests fail, ${TOOLS.diagnoseFailure} tells the likely cause with its evidence: ask it before you change code.`
+    : ''
+  const history = groups.includes('recordings')
+    ? `\n\nThis story was worked on before. ${TOOLS.runHistory} tells what was tried and how it ended: ask it before ` +
+      'you plan.'
+    : ''
+  const code = groups.includes('context')
+    ? `\n\n${TOOLS.findCode} finds code, ${TOOLS.getDependencies} tells what uses it and which tests cover it, and ` +
+      `${TOOLS.getContext} gathers what matters for a question.`
+    : ''
+  const environment = groups.includes('environment')
+    ? `\n\n${TOOLS.checkEnvironment} tells whether this computer has what the project needs. ` +
+      `${TOOLS.startServices} starts its services, and ${TOOLS.serviceLogs} shows what they wrote.`
+    : ''
+  return `${memory}${history}${code}${tests}${environment}`
+}
+
+/** Says that a step cannot be done. Only the coding agent of ADLC has it: the others hand a step in themselves. */
+export const CANNOT_TOOL = 'adlc_cannot_do_step'
+
+/**
+ * For the coding agent of ADLC. Its last answer is what it hands in.
+ * @param isAgain It was at work on the step before VS Code closed.
+ */
+export function ownText(turn: StepTurn, isAgain: boolean): string {
+  const what =
+    turn.assignment.phase === 'plan'
+      ? 'Your last answer is handed in as the plan, so it has to hold the whole plan, in Markdown.'
+      : 'Your last answer is handed in as the result: what you did, and what the next step needs to know.'
+  const again = isAgain
+    ? '\n\n## You were at work on this already\n\nVS Code was closed in the middle of it. What you did is still in the files, but nobody wrote down how far you were. Look at the changes first, and go on from there.'
+    : ''
+  return `${stepText(turn, true)}${again}\n\n## When you are ready\n\n${what} Nobody answers a question here: when something is open, decide it and say what you assumed. If the step cannot be done, call ${CANNOT_TOOL} with the reason.${toolHints(turn)}`
 }
 
 /** A file that was made ready for a step, and what is in it. */

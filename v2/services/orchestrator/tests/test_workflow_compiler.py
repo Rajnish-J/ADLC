@@ -216,6 +216,29 @@ def test_an_agent_step_plans_waits_for_a_person_and_executes() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("plan", "work", "counted", "used"),
+    [
+        ({}, {}, (None, None), 0),
+        ({"tokensIn": 10, "tokensOut": 1}, {"tokensIn": 20, "tokensOut": 2}, (30, 3), 33),
+        # A part of a number would look like the whole.
+        ({}, {"tokensIn": 20, "tokensOut": 2}, (None, None), 22),
+        ({"tokensIn": 10, "tokensOut": 1}, {}, (None, None), 11),
+        ({"tokensIn": 0, "tokensOut": 0}, {"tokensIn": 0, "tokensOut": 0}, (0, 0), 0),
+    ],
+)
+def test_tokens_that_nobody_counted_are_missing_and_not_zero(
+    plan: dict[str, int], work: dict[str, int], counted: tuple[int | None, int | None], used: int
+) -> None:
+    world = World(in_a_row(agent("a", plan=True))).start()
+    world.answer("a-1", {"plan": "The plan", **plan})
+    world.answer("a-1", APPROVE)
+    world.answer("a-1", {"output": "Done", **work})
+    world.assert_completed()
+    step = world.step("a-1")
+    assert ((step["tokensIn"], step["tokensOut"]), world.state["tokens"]) == (counted, used)
+
+
 def test_without_plan_approval_a_step_is_executed_at_once_in_its_own_harness() -> None:
     world = World(in_a_row(agent("a", harness="claude-code"), agent("b"))).start()
     world.work("a-1", output="From a")

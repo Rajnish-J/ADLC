@@ -22183,6 +22183,14 @@ The answer of GET /projects/:key/context: how the index is, and what is set.
 
 Source: [`codingAgent.ts`](../../v2/packages/contracts/src/codingAgent.ts)
 
+### ADLC_HARNESS
+
+Its name in the list of coding agents, as workflows and projects name it.
+
+```json
+"adlc"
+```
+
 ### CodeToAiSchema
 
 Whether the coding agent may send code of the project to an AI provider. A setting of its own, `codeToAi`.
@@ -22743,6 +22751,268 @@ The project does not allow that code goes to an AI provider.
 ```json
 "code_not_allowed"
 ```
+
+### AgentServersQuerySchema
+
+The query of GET /projects/:key/coding-agent/tools.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `servers` | `(string (uuid))[]` | no | The ids of the servers, with commas between them. Every server that is on when left out. |
+
+<details>
+<summary>JSON Schema of AgentServersQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "servers": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentServerToolSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | For the model: `mcp__<server>__<tool>`. |
+| `tool` | `string` | yes | As the server calls it. |
+| `label` | `string` | yes |  |
+| `description` | `string` | yes |  |
+| `parameters` | `record<string, any>` | yes | A JSON Schema of the arguments. |
+| `readOnly` | `boolean` | yes | Whether it only reads. Anything else waits for a yes of the person in VS Code. |
+
+<details>
+<summary>JSON Schema of AgentServerToolSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "tool": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "parameters": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "readOnly": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "tool",
+    "label",
+    "description",
+    "parameters",
+    "readOnly"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentServersSchema
+
+The answer of GET /projects/:key/coding-agent/tools.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `servers` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of AgentServersSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "tool": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "parameters": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "readOnly": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "tool",
+                "label",
+                "description",
+                "parameters",
+                "readOnly"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "problem",
+          "tools"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "servers"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CallAgentToolInputSchema
+
+The body of POST /projects/:key/coding-agent/tools/call. VS Code asks the person before it sends one that changes something.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `server` | `string (uuid)` | yes |  |
+| `tool` | `string` | yes | As the server calls it. |
+| `arguments` | `record<string, any>` | yes |  |
+
+<details>
+<summary>JSON Schema of CallAgentToolInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "arguments": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "server",
+    "tool",
+    "arguments"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentToolResultSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | yes |  |
+| `isError` | `boolean` | yes | The tool, or the connection to its server, failed. |
+
+<details>
+<summary>JSON Schema of AgentToolResultSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "isError": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "text",
+    "isError"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
 
 ## debug
 
@@ -31645,7 +31915,7 @@ Type: `"passed" | "failed" | "skipped"`
 
 One fact about a run. There is no field for the input of a tool, a header, or the body of a request.
 
-Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed" } | { type: "command.finished" } | { type: "test.finished" } | { type: "log.captured" } | { type: "browser.console" } | { type: "browser.request" } | { type: "capture.paused" } | { type: "capture.resumed" } | { type: "context.given" } | { type: "context.missing" } | { type: "files.saved" }`
+Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed" } | { type: "command.finished" } | { type: "test.finished" } | { type: "log.captured" } | { type: "browser.console" } | { type: "browser.request" } | { type: "capture.paused" } | { type: "capture.resumed" } | { type: "context.given" } | { type: "context.missing" } | { type: "usage" } | { type: "files.saved" }`
 
 <details>
 <summary>JSON Schema of EvidenceItemSchema</summary>
@@ -32316,6 +32586,62 @@ Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed
       "properties": {
         "type": {
           "type": "string",
+          "const": "usage"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "stepId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "tokensIn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "tokensOut": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "at",
+        "model"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
           "const": "files.saved"
         },
         "id": {
@@ -32373,7 +32699,7 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `clientId` | `string` | yes |  |
-| `items` | `({ type: "tool.called" } \| { type: "tool.failed" } \| { type: "file.changed" } \| { type: "command.finished" } \| { type: "test.finished" } \| { type: "log.captured" } \| { type: "browser.console" } \| { type: "browser.request" } \| { type: "capture.paused" } \| { type: "capture.resumed" } \| { type: "context.given" } \| { type: "context.missing" } \| { type: "files.saved" })[]` | yes | In the order in which they happened. |
+| `items` | `({ type: "tool.called" } \| { type: "tool.failed" } \| { type: "file.changed" } \| { type: "command.finished" } \| { type: "test.finished" } \| { type: "log.captured" } \| { type: "browser.console" } \| { type: "browser.request" } \| { type: "capture.paused" } \| { type: "capture.resumed" } \| { type: "context.given" } \| { type: "context.missing" } \| { type: "usage" } \| { type: "files.saved" })[]` | yes | In the order in which they happened. |
 
 <details>
 <summary>JSON Schema of EvidenceBatchSchema</summary>
@@ -33047,6 +33373,62 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
               "at",
               "purpose",
               "reason"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "usage"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "stepId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "agentName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "tokensIn": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "tokensOut": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "at",
+              "model"
             ],
             "additionalProperties": false
           },
@@ -50161,7 +50543,7 @@ Source: [`recordings.ts`](../../v2/packages/contracts/src/recordings.ts)
 
 The coding agents that tell which tools and commands they use. For the others only git and the platform speak.
 
-Values: `claude-code`
+Values: `claude-code`, `adlc`
 
 ### RecordingCompletenessSchema
 
@@ -53941,7 +54323,7 @@ A helper function. See the source for its signature.
 
 The tools with which coding agents change a file.
 
-Values: `Edit`, `MultiEdit`, `Write`, `NotebookEdit`
+Values: `Edit`, `MultiEdit`, `Write`, `NotebookEdit`, `edit_file`, `multi_edit`, `write_file`, `apply_patch`, `delete_file`, `move_file`, `copy_file`
 
 ### isAgentEdit()
 

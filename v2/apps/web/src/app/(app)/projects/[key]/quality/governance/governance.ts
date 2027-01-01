@@ -22,6 +22,7 @@ import {
 } from '@adlc/contracts'
 import type { Choice } from '../../../../../../components/ChoiceSelect.tsx'
 import { queryOf } from '../../../../../../lib/forms.ts'
+import { harnessName } from '../../../../../../lib/harnesses.ts'
 import { counted, type Search } from '../quality.ts'
 
 /** `run`: the run that somebody came from. `problems`: the page of the list of problems. */
@@ -67,25 +68,27 @@ export const CHECK_TEXTS: Record<RequiredCheck, string> = {
 }
 
 const AT_THE_STEP = 'found when a step is done'
-/** What a rule promises. Only Claude Code can be asked before it does something (ADR 0013). */
-const PROMISES: Record<AnyRuleKind, { claude: string; others: string }> = {
-  protected_paths: { claude: 'prevented before a tool changes the file', others: AT_THE_STEP },
-  commands: { claude: 'prevented before it runs', others: 'cannot be seen' },
-  secrets: { claude: AT_THE_STEP, others: AT_THE_STEP },
-  size: { claude: AT_THE_STEP, others: AT_THE_STEP },
-  dependencies: { claude: AT_THE_STEP, others: AT_THE_STEP },
-  risky_changes: { claude: AT_THE_STEP, others: AT_THE_STEP },
-  required_checks: { claude: 'found when the run ends', others: 'found when the run ends' },
+/** These can be asked before they do something (ADR 0013, ADR 0015). */
+const ASKING = ['claude-code', 'adlc']
+/** What a rule promises. */
+const PROMISES: Record<AnyRuleKind, { asking: string; others: string }> = {
+  protected_paths: { asking: 'prevented before a tool changes the file', others: AT_THE_STEP },
+  commands: { asking: 'prevented before it runs', others: 'cannot be seen' },
+  secrets: { asking: AT_THE_STEP, others: AT_THE_STEP },
+  size: { asking: AT_THE_STEP, others: AT_THE_STEP },
+  dependencies: { asking: AT_THE_STEP, others: AT_THE_STEP },
+  risky_changes: { asking: AT_THE_STEP, others: AT_THE_STEP },
+  required_checks: { asking: 'found when the run ends', others: 'found when the run ends' },
 }
 const upper = (text: string) => text[0]!.toUpperCase() + text.slice(1)
 
 /** For the coding agents that the project allows. An empty list allows all. */
 export function promiseOf(kind: AnyRuleKind, allowed: readonly string[]): string {
-  const { claude, others } = PROMISES[kind]
-  const hasClaude = allowed.length === 0 || allowed.includes('claude-code')
-  const hasOthers = allowed.length === 0 || allowed.some((id) => id !== 'claude-code')
-  if (claude === others) return `${upper(claude)}.`
-  return [hasClaude && `Claude Code: ${claude}.`, hasOthers && `Other coding agents: ${others}.`]
+  const { asking, others } = PROMISES[kind]
+  const named = ASKING.filter((id) => allowed.length === 0 || allowed.includes(id)).map(harnessName)
+  const hasOthers = allowed.length === 0 || allowed.some((id) => !ASKING.includes(id))
+  if (asking === others) return `${upper(asking)}.`
+  return [named.length > 0 && `${named.join(' and ')}: ${asking}.`, hasOthers && `Other coding agents: ${others}.`]
     .filter(Boolean)
     .join(' ')
 }

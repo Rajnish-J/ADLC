@@ -144,6 +144,16 @@
         "category": "ADLC"
       },
       {
+        "command": "adlc.continueAgent",
+        "title": "Continue Coding Agent",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.chooseMcpServers",
+        "title": "Choose MCP Servers for the Coding Agent",
+        "category": "ADLC"
+      },
+      {
         "command": "adlc.openStory",
         "title": "Open Story in Browser",
         "category": "ADLC",
@@ -368,6 +378,10 @@
           {
             "name": "run",
             "description": "Start a run for a story, for example DEMO-12"
+          },
+          {
+            "name": "code",
+            "description": "Change the code in the open folder, without a run"
           }
         ]
       }

@@ -136,6 +136,11 @@ export class RunManager {
     return this.active?.isPaused ?? false
   }
 
+  /** Lets the coding agent of ADLC go on after it stopped. */
+  async goOn(): Promise<void> {
+    if (!(await this.active?.goOn())) this.deps.ui.inform('The coding agent of ADLC has no step to go on with here.')
+  }
+
   /** Pauses the recording of the run, or goes on with it. */
   async toggleRecording(): Promise<void> {
     if (!this.active) return this.deps.ui.inform('No run is going on in this window, so nothing is recorded.')

@@ -225,6 +225,20 @@ it('counts the time from the start of the run', () => {
   expect(clock(start, '2026-12-01T09:59:58.000Z')).toBe('00:00')
 })
 
+it('tells what the agent of ADLC did in the same words', () => {
+  const call = (tool: string) => textOf(event('tool.called', { tool, path: 'src/a.ts' }))
+  for (const [tool, text] of [
+    ['read_file', 'Read'],
+    ['search_files', 'Searched'],
+    ['write_file', 'Wrote'],
+    ['multi_edit', 'Changed'],
+  ]) {
+    expect(call(tool!), tool).toContain(text)
+  }
+  const asked = event('usage', { summary: 'big', data: { tokensIn: 9, tokensOut: 2 } })
+  expect(textOf(asked)).toBe('Asked big, 9 tokens in, 2 tokens out')
+})
+
 describe('the part of a patch about one file', () => {
   const patch = [
     'diff --git a/web/src/a.ts b/web/src/a.ts',

@@ -88,8 +88,9 @@ export async function openWindow() {
       await stop()
       vscode.openFolders()
       vscode.configuration.clear()
-      vscode.otherCommands.clear()
-      vscode.otherCommands.set('setContext', () => {})
+      for (const id of vscode.otherCommands.keys()) {
+        if (!['setContext', 'vscode.diff', 'vscode.changes'].includes(id)) vscode.otherCommands.delete(id)
+      }
       vi.clearAllMocks()
       window.showQuickPick.mockReset().mockResolvedValue(undefined)
       window.showInputBox.mockReset().mockResolvedValue(undefined)

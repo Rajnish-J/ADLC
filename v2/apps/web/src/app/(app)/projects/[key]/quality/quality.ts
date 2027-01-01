@@ -102,7 +102,7 @@ export const MEASURES: Record<QualityMeasure, MeasureAbout> = {
     unit: 'count',
     of: 'median',
     help: 'How often the agent read, searched, edited or ran something in a run. Half of the runs had fewer.',
-    missing: 'Only Claude Code tells it. A run in which one step does not tell it is not in it.',
+    missing: 'Only Claude Code and ADLC tell it. A run in which one step does not tell it is not in it.',
   },
   tokens: {
     label: 'Tokens',

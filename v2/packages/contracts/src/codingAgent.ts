@@ -1,6 +1,9 @@
 // The coding agent of ADLC, which works in VS Code (ADR 0015), and the gateway that passes its requests to a model.
 import { z } from 'zod'
 
+/** Its name in the list of coding agents, as workflows and projects name it. */
+export const ADLC_HARNESS = 'adlc'
+
 /** Whether the coding agent may send code of the project to an AI provider. A setting of its own, `codeToAi`. */
 export const CodeToAiSchema = z.boolean()
 
@@ -89,3 +92,61 @@ export type AgentModelEvent = z.infer<typeof AgentModelEventSchema>
 export const TOOL_CALL_REFUSED = 'tool_call_refused'
 /** The project does not allow that code goes to an AI provider. */
 export const CODE_NOT_ALLOWED = 'code_not_allowed'
+
+// The MCP servers that the platform connects to, for the coding agent. Local commands run in VS Code without the platform.
+
+/** The query of GET /projects/:key/coding-agent/tools. */
+export const AgentServersQuerySchema = z.strictObject({
+  /** The ids of the servers, with commas between them. Every server that is on when left out. */
+  servers: z
+    .string()
+    .max(4_000)
+    .transform((text) => text.split(',').filter(Boolean))
+    .pipe(z.array(z.uuid()).max(100))
+    .optional(),
+})
+
+export const AgentServerToolSchema = z.object({
+  /** For the model: `mcp__<server>__<tool>`. */
+  name: z.string(),
+  /** As the server calls it. */
+  tool: z.string(),
+  label: z.string(),
+  description: z.string(),
+  /** A JSON Schema of the arguments. */
+  parameters: z.record(z.string(), z.unknown()),
+  /** Whether it only reads. Anything else waits for a yes of the person in VS Code. */
+  readOnly: z.boolean(),
+})
+export type AgentServerTool = z.infer<typeof AgentServerToolSchema>
+
+/** The answer of GET /projects/:key/coding-agent/tools. */
+export const AgentServersSchema = z.object({
+  servers: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      /** Why its tools cannot be used now. Null when they can. */
+      problem: z.string().nullable(),
+      /** Without those that an admin switched off. */
+      tools: z.array(AgentServerToolSchema),
+    }),
+  ),
+})
+export type AgentServers = z.infer<typeof AgentServersSchema>
+
+/** The body of POST /projects/:key/coding-agent/tools/call. VS Code asks the person before it sends one that changes something. */
+export const CallAgentToolInputSchema = z.strictObject({
+  server: z.uuid(),
+  /** As the server calls it. */
+  tool: z.string().min(1).max(200),
+  arguments: z.record(z.string(), z.unknown()).default({}),
+})
+export type CallAgentToolInput = z.input<typeof CallAgentToolInputSchema>
+
+export const AgentToolResultSchema = z.object({
+  text: z.string(),
+  /** The tool, or the connection to its server, failed. */
+  isError: z.boolean(),
+})
+export type AgentToolResult = z.infer<typeof AgentToolResultSchema>

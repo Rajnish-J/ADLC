@@ -87,8 +87,9 @@ switches it on, because the data then leaves the platform. Without it, a diagnos
 - **What a coding agent gets from its own computer** has no secrets either. The errors in the answer of `adlc_run_tests`
   went through the same redaction as what is sent.
 
-- **What a coding agent does** is sent since [#172](https://github.com/Rajnish-J/ADLC/issues/172). Only Claude Code tells
-  its tools and commands. For every other agent there are only the changed files, which git finds. The
+- **What a coding agent does** is sent since [#172](https://github.com/Rajnish-J/ADLC/issues/172). Only Claude Code
+  and the [coding agent of ADLC](0015-coding-agent-in-vs-code.md) tell their tools and commands, and only the second one
+  its model and tokens. For every other agent there are only the changed files, which git finds. The
   [notes on the recording](../dev/recorder-capture/README.md#what-each-agent-offers) say what each agent offers.
 - **The content of changed files (the patch)** follows the rules for output: only with extended capture, read by
   developers and above, deleted at the same end date and with the evidence of the run. A file that usually holds secrets

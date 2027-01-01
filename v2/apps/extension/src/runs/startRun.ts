@@ -1,8 +1,16 @@
 // The command that starts a run: on a story, or as a quick fix without one.
-import { allowedHarnessesOf, scoreHint, type ProjectDetails, type Story } from '@adlc/contracts'
+import {
+  ADLC_HARNESS,
+  allowedHarnessesOf,
+  codeToAiOf,
+  scoreHint,
+  type ProjectDetails,
+  type Story,
+} from '@adlc/contracts'
 import * as vscode from 'vscode'
 import { partsOf } from '../links.js'
 import { withPlatform, type PlatformAccess } from '../signIn.js'
+import type { CodeConsent } from './consent.js'
 import { HARNESSES, type Harness } from './harnesses.js'
 import type { RunManager } from './manager.js'
 import { isInstalled } from './openHarness.js'
@@ -11,6 +19,7 @@ export interface StartDeps extends PlatformAccess {
   runs: RunManager
   /** Offers another folder when somebody works with this repository already. False when the run should not start here. */
   canStartHere: () => Promise<boolean>
+  consent: Pick<CodeConsent, 'know'>
 }
 export type StoryRef = Pick<Story, 'key' | 'number' | 'title'>
 type Item<Value> = vscode.QuickPickItem & { value: Value }
@@ -28,6 +37,7 @@ export async function startRun(deps: StartDeps, story?: StoryRef, instructions?:
     const { connection, runs } = deps
     const { projects } = await connection.call((client) => client.projects())
     if (projects.length === 0) return tell('You are not a member of a project yet.')
+    deps.consent.know(projects)
     const chosen = story ?? (await pickStory(deps))
     if (chosen === undefined) return
     const project = chosen
@@ -45,7 +55,7 @@ export async function startRun(deps: StartDeps, story?: StoryRef, instructions?:
       'Which workflow?',
     )
     if (!workflow) return
-    const harness = await pickHarness(allowedHarnessesOf(settings), () => scoreHints(deps, project))
+    const harness = await pickHarness(settings, () => scoreHints(deps, project))
     if (!harness) return
     const prompt = instructions?.trim() || (chosen ? undefined : await askForFix())
     if (!chosen && !prompt) return
@@ -99,8 +109,14 @@ async function scoreHints({ connection }: StartDeps, { project, role }: ProjectD
   }
 }
 
-async function pickHarness(allowed: string[], hints: () => Promise<Hints>): Promise<Harness | undefined> {
-  const usable = HARNESSES.filter(isInstalled).filter(({ id }) => allowed.length === 0 || allowed.includes(id))
+async function pickHarness(
+  settings: Record<string, unknown>,
+  hints: () => Promise<Hints>,
+): Promise<Harness | undefined> {
+  const allowed = allowedHarnessesOf(settings)
+  const usable = HARNESSES.filter(isInstalled)
+    .filter(({ id }) => allowed.length === 0 || allowed.includes(id))
+    .filter(({ id }) => id !== ADLC_HARNESS || codeToAiOf(settings))
   if (usable.length === 0) {
     tell('This VS Code has no coding agent that the project may use. Install one, such as Claude Code or Copilot.')
     return undefined

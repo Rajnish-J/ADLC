@@ -266,9 +266,19 @@ def _latest_agent_step(state: RunState) -> Step | None:
 
 
 def _tokens(step: Step, result: dict[str, Any]) -> tuple[Step, int]:
-    """The token counts of the step with those of the result added, and how many were added."""
-    used = {name: int(result.get(name) or 0) for name in ("tokensIn", "tokensOut")}
-    return {name: (step[name] or 0) + count for name, count in used.items()}, sum(used.values())
+    """The token counts of the step with those of the result added, and how many were added.
+
+    Most harnesses do not tell them. Then the count of the step is missing and not zero, also when only its plan or only
+    its execution was counted. A harness that failed may not have had the time to tell, so what was known stays."""
+    counts: dict[str, Any] = {}
+    for name in ("tokensIn", "tokensOut"):
+        known, more = step[name], result.get(name)
+        plan_not_counted = step["plan"] is not None and known is None
+        if more is None:
+            counts[name] = known if result.get("error") else None
+        else:
+            counts[name] = None if plan_not_counted else (known or 0) + int(more)
+    return counts, sum(int(result.get(name) or 0) for name in ("tokensIn", "tokensOut"))
 
 
 class _Compiler:

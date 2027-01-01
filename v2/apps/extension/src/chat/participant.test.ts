@@ -4,7 +4,7 @@ import { CHAT_ID, ME, projectWith, storyWith } from '../testing/platform.js'
 import { startedRun } from '../testing/runs.js'
 import { openWindow } from '../testing/session.js'
 import * as vscode from '../testing/vscode.js'
-import { plain } from './participant.js'
+import { plain } from './text.js'
 
 let here: Awaited<ReturnType<typeof openWindow>>
 beforeEach(async () => {

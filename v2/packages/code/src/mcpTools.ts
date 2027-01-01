@@ -1,5 +1,6 @@
 // The tools of an MCP server as ADLC uses them: names that are unique across all servers, and results as text of a
-// limited size. Everything a server sends is text from outside: nothing in it is trusted.
+// limited size. The API uses it for remote servers and VS Code for local ones. Everything a server sends is text from
+// outside: nothing in it is trusted.
 import { createHash } from 'node:crypto'
 import { MCP_TOOL_PREFIX } from '@adlc/contracts'
 

@@ -27,6 +27,10 @@ export interface AgentSetup extends Omit<InstructionParts, 'project' | 'tools'> 
   tools: readonly AgentTool[]
   /** An id or a name from GET /ai/models. Left out for the default one. */
   model?: string | undefined
+  /** The same, for a name that somebody wrote down without knowing the platform: the default one is good enough. */
+  wishedModel?: string | undefined
+  /** The commands that were allowed for the session, when several conversations share them. */
+  allowed?: Set<string> | undefined
 }
 
 export interface Turn {
@@ -44,14 +48,16 @@ export class AgentSession {
   private readonly conversation = new Conversation()
   private isBusy = false
   /** Commands that the person allowed for the rest of the session, each with its folder. */
-  private readonly allowed = new Set<string>()
+  private readonly allowed: Set<string>
 
   private constructor(
     private readonly access: AgentAccess,
     private readonly setup: AgentSetup,
     private readonly system: string,
     readonly model: { id: string | null; contextWindow: number | null },
-  ) {}
+  ) {
+    this.allowed = setup.allowed ?? new Set()
+  }
 
   /** Checks first what the platform would refuse later, so that the person learns what to do. */
   static async start(access: AgentAccess, setup: AgentSetup): Promise<AgentSession> {
@@ -62,7 +68,8 @@ export class AgentSession {
         client.models(),
       ])
       if (!configured) throw new AgentRefused('No AI provider is set up. Ask an administrator of ADLC.')
-      const found = pick(models, setup.model ?? defaultModel)
+      const wished = setup.wishedModel ? pick(models, setup.wishedModel) : undefined
+      const found = wished ?? pick(models, setup.model ?? defaultModel)
       if (setup.model && !found) throw new AgentRefused(`ADLC does not have the model ${setup.model}.`)
       const window = found?.contextWindow ?? (found?.provider ? null : contextWindow)
       return { project, model: { id: found?.id ?? null, contextWindow: window } }

@@ -14,8 +14,19 @@ export interface Shell {
   env?: NodeJS.ProcessEnv
   /** Why a rule of the project or the person forbids this command. Null when none does. */
   forbids?(command: string): string | null
-  /** A command ran. */
+  /** A command is about to run. */
   ran?(command: string): void
+  /** It is over. */
+  ended?(ended: EndedCommand): void
+}
+
+/** What the recording of a run says about a command. */
+export interface EndedCommand {
+  command: string
+  /** Null when it was stopped before it ended. */
+  exitCode: number | null
+  /** Without secrets. */
+  output: string
 }
 
 /** Of the start and of the end of the output. */

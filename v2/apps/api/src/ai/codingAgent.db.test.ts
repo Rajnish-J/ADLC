@@ -1,6 +1,6 @@
 // The gateway of the coding agent, and the agent of the extension working through it with the fake provider.
 import type { AddressInfo } from 'node:net'
-import { AskAgentModelInputSchema, type AgentModelEvent, type ProjectRole } from '@adlc/contracts'
+import { AskAgentModelInputSchema, type AgentModelEvent, type AgentServers, type ProjectRole } from '@adlc/contracts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -10,7 +10,9 @@ import { runAgent } from '../../../extension/src/agent/loop.js'
 import { defineTool } from '../../../extension/src/agent/tool.js'
 import { PlatformClient } from '../../../extension/src/platform/client.js'
 import { createAccessToken } from '../auth/tokens.js'
-import { projects } from '../db/schema.js'
+import { mcpServers, organizations, projects } from '../db/schema.js'
+import { startFakeMcp } from '../mcp/fakeMcpServer.js'
+import { CredentialCipher } from '../repos/cipher.js'
 import { sendJson, sendStream, startFakeProvider } from './fakeProvider.js'
 
 type Api = Awaited<ReturnType<typeof openTestApi>>
@@ -19,18 +21,20 @@ const KEY = 'made-up-provider-key'
 const ROUTE = '/projects/DEMO/coding-agent/answers'
 let api: Api
 let provider: Awaited<ReturnType<typeof startFakeProvider>>
+let mcp: Awaited<ReturnType<typeof startFakeMcp>>
 let url: string
 let projectId: string
 
 beforeAll(async () => {
-  provider = await startFakeProvider()
+  ;[provider, mcp] = await Promise.all([startFakeProvider(), startFakeMcp()])
   const ai = { baseUrl: provider.url, apiKey: KEY, chatModel: 'm', embeddingModel: 'e', contextWindow: 50_000 }
-  api = await openTestApi({ ai })
+  const cipher = new CredentialCipher(Buffer.alloc(32, 7).toString('base64'))
+  api = await openTestApi({ ai, cipher, allowPrivateMcp: true })
   await api.app.listen({ port: 0, host: '127.0.0.1' })
   url = `http://127.0.0.1:${(api.app.server.address() as AddressInfo).port}`
 })
 afterAll(async () => {
-  await Promise.all([api?.close(), provider?.close()])
+  await Promise.all([api?.close(), provider?.close(), mcp?.close()])
 })
 
 /** What the provider writes for each request, in the format of the provider. */
@@ -232,5 +236,101 @@ describe('the agent of the extension', () => {
     const { run } = await agent(new AbortController().signal)
     expect(await run()).toMatchObject({ status: 'failed', code: 'ai_bad_response' })
     expect(await run()).toEqual({ status: 'done', text: 'Hi' })
+  })
+})
+
+describe('the tools of remote MCP servers', () => {
+  const TOOLS = '/projects/DEMO/coding-agent/tools'
+  const CALL = `${TOOLS}/call`
+  let id: string
+
+  async function addServer(values: Partial<typeof mcpServers.$inferInsert> = {}): Promise<string> {
+    const [organization] = await api.db.select().from(organizations)
+    const foundTools = [
+      { name: 'echo', title: 'Echo', description: 'Says it again.', readOnly: true },
+      { name: 'write', title: null, description: 'Changes something.', readOnly: false },
+    ]
+    const common = { orgId: organization!.id, transport: 'http', url: mcp.url, foundTools } as const
+    const row = { ...common, testedAt: new Date(), name: 'Notes', slug: 'notes', ...values }
+    return (await api.db.insert(mcpServers).values(row).returning())[0]!.id
+  }
+  beforeEach(async () => {
+    await api.db.delete(mcpServers)
+    mcp.reset()
+    id = await addServer()
+  })
+
+  it('are for those who may use the coding agent, in a project that allows it', async () => {
+    const call = { server: id, tool: 'echo' }
+    for (const [role, status] of [
+      [null, 404],
+      ['viewer', 403],
+      ['developer', 200],
+    ] as const) {
+      const person = await api.person(role, projectId)
+      expect((await person.call('GET', TOOLS)).statusCode, `${role}`).toBe(status)
+      expect((await person.call('POST', CALL, call)).statusCode, `${role}`).toBe(status)
+    }
+    await allow(false)
+    mcp.seen.length = 0
+    const { call: send } = await developer()
+    expect((await send('GET', TOOLS)).statusCode).toBe(403)
+    expect((await send('POST', CALL, call)).json<{ error: string }>().error).toBe('code_not_allowed')
+    expect(mcp.seen).toEqual([])
+  })
+
+  it('come with what they do, and say which only read', async () => {
+    const other = await addServer({ name: 'Other', slug: 'other' })
+    const { call } = await developer()
+    const all = (await call('GET', TOOLS)).json<AgentServers>().servers
+    expect(all.map(({ name }) => name).sort()).toEqual(['Notes', 'Other'])
+    const { servers } = (await call('GET', `${TOOLS}?servers=${id}`)).json<AgentServers>()
+    expect(servers).toMatchObject([{ id, name: 'Notes', problem: null }])
+    expect(servers[0]!.tools).toMatchObject([
+      {
+        name: 'mcp__notes__echo',
+        tool: 'echo',
+        description: expect.stringContaining('Says it again.'),
+        readOnly: true,
+      },
+      { name: 'mcp__notes__write', tool: 'write', readOnly: false },
+    ])
+    expect((await call('GET', `${TOOLS}?servers=notes`)).statusCode).toBe(400)
+    await api.db.update(mcpServers).set({ enabled: false }).where(eq(mcpServers.id, other))
+    expect((await call('GET', `${TOOLS}?servers=${other}`)).json()).toEqual({ servers: [] })
+  })
+
+  it('are called with the credentials of the platform, and a failure is an answer', async () => {
+    const { call } = await developer()
+    const say = (tool: string, args: object = {}) => call('POST', CALL, { server: id, tool, arguments: args })
+    expect((await say('echo', { a: 1 })).json()).toEqual({ text: '{"a":1}', isError: false })
+    mcp.tools[1]!.run = () => ({ content: [{ type: 'text', text: 'No.' }], isError: true })
+    expect((await say('write')).json()).toEqual({ text: 'No.', isError: true })
+    await mcp.forgetSessions()
+    await api.db.update(mcpServers).set({ url: 'http://127.0.0.1:1/' }).where(eq(mcpServers.id, id))
+    const away = await say('echo')
+    expect([away.statusCode, away.json<{ isError: boolean }>().isError]).toEqual([200, true])
+  })
+
+  it('cannot be called when they are unknown or switched off', async () => {
+    const { call } = await developer()
+    const problem = async (input: object) => {
+      const response = await call('POST', CALL, { server: id, tool: 'echo', ...input })
+      return [response.statusCode, response.json<{ error: string }>().error]
+    }
+    expect(await problem({ tool: 'secret' })).toEqual([409, 'tool_unavailable'])
+    expect(await problem({ server: crypto.randomUUID() })).toEqual([409, 'server_unavailable'])
+    const local = await addServer({ name: 'Local', slug: 'local', transport: 'stdio', url: null, command: 'npx' })
+    expect(await problem({ server: local })).toEqual([409, 'server_unavailable'])
+    const admin = await (await api.person(null, projectId, 'org_admin')).signIn()
+    expect((await admin('PATCH', '/tools', { group: id, tool: 'mcp__notes__echo', enabled: false })).statusCode).toBe(
+      200,
+    )
+    expect(await problem({})).toEqual([409, 'tool_unavailable'])
+    const { servers } = (await call('GET', TOOLS)).json<AgentServers>()
+    expect(servers[0]!.tools.map(({ tool }) => tool)).toEqual(['write'])
+    await api.db.update(mcpServers).set({ enabled: false }).where(eq(mcpServers.id, id))
+    expect(await problem({ tool: 'write' })).toEqual([409, 'server_unavailable'])
+    expect(mcp.count('tools/call')).toBe(0)
   })
 })

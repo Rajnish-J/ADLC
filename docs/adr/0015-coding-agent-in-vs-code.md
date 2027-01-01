@@ -90,8 +90,32 @@ ADLC has many people. Code is worked on in VS Code, with the tools, the credenti
 ### In a run
 
 - The agent is one more entry in the list of coding agents. The list knew two ways to connect, `mcp` and `files`. This is
-  a third, `builtin`.
+  a third, `own`: it takes its steps inside the extension. VS Code offers it only to a person who has a project that
+  allows `codeToAi`, so nothing changes for everybody else.
 - Rules of the project, evidence, checkpoints and gates treat it like the others. The facts for a rule still come from git.
+- It takes the instructions, the model, the skills and the tools of the agent that the step names. **A tool that the agent
+  does not list is not offered,** and a call to it is refused. An empty list means no tools. `*` means all tools of ADLC,
+  but an MCP server always has to be named. The names that other coding agents use, such as `Read` and `Bash`, work too.
+- When the model of the agent is not in the catalog of the organization, it uses the usual one.
+- While it plans, it gets only tools that change nothing.
+- It counts its tool calls and tokens in a file of the run. After VS Code was closed, the step is given again and begins
+  with what is on the disk. The conversation itself is gone.
+- It reports each request to a model as an event `usage`, with the model, the time and the tokens. What a provider did not
+  count is missing in the measures, and not zero.
+- When it has to stop in the middle of a step, the step stays open. The person lets it go on or gives the run up.
+
+### In the chat
+
+- `@adlc /code` is the same agent without a run. It has all of its tools, and nothing goes to a story or a recording.
+- The rules of the project about paths and commands hold here too. The ones that look at the end of a run do not.
+- It does not start while a run works in the folder. The conversation is only in the memory of VS Code.
+- It uses only the MCP servers that the person chose for this folder.
+
+### MCP servers
+
+- A remote server is called by the API, which has its credentials. The same switches hold as in a chat
+  ([ADR 0017](0017-mcp-servers-and-web-access.md)). A local command runs in VS Code, after a yes to it.
+- Anything that the server does not mark as reading needs a yes for each call, with its arguments shown.
 
 ## Consequences
 

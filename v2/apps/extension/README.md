@@ -24,7 +24,8 @@ Start a run in one of these ways:
   page of the run. A run waits two minutes for VS Code.
 - In the chat, write `@adlc /run DEMO-12`.
 
-You need an open folder that you trust, and a coding agent in VS Code. A window works on one run at a time. Runs that were
+You need an open folder that you trust, and a coding agent: one in VS Code, or [that of
+ADLC](#the-coding-agent-of-adlc). A window works on one run at a time. Runs that were
 started elsewhere never begin without your yes. When a plan waits for approval, **Review in browser** opens the run.
 
 ADLC opens the coding agent with its first message. In Claude Code you send it yourself. For most others the message is
@@ -34,11 +35,12 @@ copied, and you paste it.
 
 | Coding agent                                 | Gets its steps by | Tool calls and skills seen | Changed files         |
 | -------------------------------------------- | ----------------- | -------------------------- | --------------------- |
+| ADLC                                         | the extension     | yes                        | seen by ADLC and git  |
 | Claude Code                                  | MCP tools         | yes, by hooks              | seen by hooks and git |
 | GitHub Copilot, Codex                        | MCP tools         | no                         | seen by git           |
 | Cline, Roo Code, Kilo Code, Continue, Gemini | step files        | no                         | seen by git           |
 
-No agent reports its model or its tokens. In a folder without git, the changed files are those that the agent names.
+Only the agent of ADLC reports its model and its tokens. In a folder without git, the changed files are those that the agent names.
 
 The MCP tools come in groups. A step gets the groups it needs, because every tool takes some of the agent's attention:
 
@@ -54,6 +56,26 @@ takes ten seconds at most. Without it the step starts anyway, and the page of th
 
 Only Claude Code is known to read the list of tools again when it changes, and only with the newer MCP protocol. All other
 agents get every group from the start. An answer with more than 30,000 characters is cut, and says how to get the rest.
+
+### The coding agent of ADLC
+
+ADLC has a coding agent of its own, so a run needs no other one. You find it as **ADLC** in the list of coding agents when a
+project of yours allows that code goes to the AI provider. The owner sets that in the settings of the project. You have to
+be a developer, a lead or an owner of it.
+
+- **It asks before it changes something.** A change opens as a diff with **Allow** and **Reject**. A command is shown
+  word for word, and you can allow the same one for the rest of the run. Closing the question is a no.
+- **It stops when you cancel** the notice that shows its work. The step stays open. **ADLC: Continue Coding Agent** goes on
+  with it, also after the agent stopped because of a problem. So it does after you closed VS Code, when you take up the run
+  again.
+- **What it says and does** is in the output **ADLC Agent**.
+- **Its tools** are those that the agent of the step lists. ADLC tells you about names that it does not know. An agent
+  without tools can only answer.
+- **MCP servers** are used when the list names them, such as `mcp__github` for all tools of a server, or
+  `mcp__github__get_me` for one. A call that changes something waits for your yes.
+- **It never** pushes, resets or deletes a branch, and it does not open files that usually hold secrets.
+
+Without a run, write `@adlc /code` in the [chat](#chat).
 
 ### What a run changes on your computer
 
@@ -72,7 +94,7 @@ agents get every group from the start. An answer with more than 30,000 character
 During a run the status bar says **Recording** with the name of the story. Hold the mouse over it to see how much is
 recorded.
 
-- **In every project:** the names of the tools that Claude Code uses, the paths of files, how commands ended, and which
+- **In every project:** the names of the tools that Claude Code and the agent of ADLC use, the paths of files, how commands ended, and which
   files changed in the folder. That includes files that you change yourself during the run.
 - **Only when the owner of the project switched it on:** command lines, their output, and what changed in the files.
 - **Never:** the content of files such as `.env`. The values in them are taken out of everything else.
@@ -213,6 +235,9 @@ shown first, and happens only when you approve it. The conversation is in the we
 
 - `@adlc /stories` lists your open stories.
 - `@adlc /run DEMO-12` starts a run. Text after the key goes to the agent as instructions.
+- `@adlc /code Add a test for the login` lets the [coding agent of ADLC](#the-coding-agent-of-adlc) change the code in the
+  open folder, without a story. It shows each change first. The rules of the project about files and commands hold. The
+  conversation is only in this window and is not recorded. It does not start while a run is at work here.
 
 ## Agents and skills
 
@@ -245,6 +270,8 @@ Problems panel. When two files define an agent or a skill of the same name, the 
 | **ADLC: Start Run**                                | Starts a run on a story or a quick fix, in this window                                       |
 | **ADLC: Open Run in Browser**                      | Opens the run of this window in the web app                                                  |
 | **ADLC: Pause or Resume Recording**                | Stops recording the run of this window, or goes on with it                                   |
+| **ADLC: Continue Coding Agent**                    | Lets the coding agent of ADLC go on with its step                                            |
+| **ADLC: Choose MCP Servers for the Coding Agent**  | Says which servers `@adlc /code` may use in this folder                                      |
 | **ADLC: Run Tests**                                | Runs the tests of the project for the run of this window                                     |
 | **ADLC: Run or Continue Benchmark**                | Runs a benchmark, or goes on with it                                                         |
 | **ADLC: Stop Benchmark After This Try**            | Starts no other try                                                                          |

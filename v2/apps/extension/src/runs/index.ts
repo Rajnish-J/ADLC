@@ -1,6 +1,6 @@
 // Runs in VS Code: this window as a place where they can happen, the links to them, and the commands.
 import { randomUUID } from 'node:crypto'
-import { RunClientIdSchema } from '@adlc/contracts'
+import { ADLC_HARNESS, RunClientIdSchema } from '@adlc/contracts'
 import { PLATFORM_NAME } from '@adlc/core'
 import * as vscode from 'vscode'
 import manifest from '../../package.json' with { type: 'json' }
@@ -21,6 +21,7 @@ import type { ActiveRunDeps } from './activeRun.js'
 import { WorkFolder } from './folder.js'
 import { GitFiles } from './git.js'
 import { HARNESSES } from './harnesses.js'
+import { CodeConsent } from './consent.js'
 import { RunManager, WINDOW_KEY } from './manager.js'
 import { isInstalled } from './openHarness.js'
 import { startRun, type StoryRef } from './startRun.js'
@@ -41,6 +42,8 @@ export interface RunsDeps extends PlatformAccess {
   globalState: vscode.Memento
   /** A folder for the extension that every window shares. */
   storage: string
+  /** What the coding agent of ADLC needs. */
+  ownAgent: ActiveRunDeps['ownAgent']
 }
 
 export interface Runs {
@@ -52,14 +55,19 @@ export interface Runs {
   disposables: vscode.Disposable[]
 }
 
-export function registerRuns({ connection, ready, memento, globalState, storage }: RunsDeps): Runs {
+export function registerRuns({ connection, ready, memento, globalState, storage, ownAgent }: RunsDeps): Runs {
   const folder = () => vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file')
   const chatServer = new ChatServer(manifest.version)
   const recordingItem = vscode.window.createStatusBarItem('adlc.recording', vscode.StatusBarAlignment.Left)
   recordingItem.name = `${PLATFORM_NAME} recording`
   const place = placeFinder(folder, memento)
   const call = connection.call.bind(connection) as ActiveRunDeps['call']
-  const harnesses = () => (place() ? HARNESSES.filter(isInstalled).map(({ id }) => id) : [])
+  const consent = new CodeConsent(call)
+  const harnesses = async () => {
+    if (!place()) return []
+    const found = HARNESSES.filter(isInstalled).map(({ id }) => id)
+    return (await consent.isGiven()) ? found : found.filter((id) => id !== ADLC_HARNESS)
+  }
   // The rules of a project are checked with git, so no run starts without it.
   const features = async () => ['checks', 'environment', ...((await place()?.git.isReady()) ? ['git'] : [])]
   const computer = thisComputer(storage)
@@ -75,6 +83,7 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
       () => connection.webUrl,
     ),
     version: manifest.version,
+    ownAgent,
     runTests: (input) => withNotice(tests.desk, input),
     environment: {
       get desk() {
@@ -117,7 +126,7 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
     agreed: () => benchmarks.runner.agreed,
   })
   const start: Runs['startRun'] = (story, instructions) =>
-    startRun({ connection, ready, runs: manager, canStartHere: environment.canStartHere }, story, instructions)
+    startRun({ connection, ready, runs: manager, canStartHere: environment.canStartHere, consent }, story, instructions)
 
   const openRun = async () => {
     const run = manager.activeRun
@@ -155,6 +164,7 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
       vscode.commands.registerCommand(COMMANDS.startRun, (node?: { story?: StoryRef }) => start(node?.story)),
       vscode.commands.registerCommand(COMMANDS.openRun, openRun),
       vscode.commands.registerCommand(COMMANDS.toggleRecording, () => manager.toggleRecording()),
+      vscode.commands.registerCommand(COMMANDS.continueAgent, () => manager.goOn()),
       vscode.window.registerUriHandler({
         handleUri: async ({ path, query }) => {
           const parameters = new URLSearchParams(query)

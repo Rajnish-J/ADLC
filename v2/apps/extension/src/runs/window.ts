@@ -18,7 +18,7 @@ export class HarnessWindow {
     readonly id: string,
     private readonly call: CallPlatform<WindowClient>,
     /** What can work here now. Nothing without a trusted folder. */
-    private readonly harnesses: () => string[],
+    private readonly harnesses: () => string[] | Promise<string[]>,
     /** What the window can do, of WINDOW_FEATURES. */
     private readonly features: () => Promise<string[]>,
     /** The computer it is on, for its person. */
@@ -51,7 +51,7 @@ export class HarnessWindow {
 
   private async report(): Promise<void> {
     if (!this.timer) return
-    const harnesses = this.harnesses()
+    const harnesses = await this.harnesses()
     if (harnesses.length === 0) return this.signOff()
     const features = await this.features()
     await this.call((client) => client.windowOpen(this.id, harnesses, features, this.computer?.()))

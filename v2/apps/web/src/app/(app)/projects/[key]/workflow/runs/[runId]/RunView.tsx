@@ -28,7 +28,15 @@ import { EnvironmentWait } from './EnvironmentWait.tsx'
 import { Feedback } from './Feedback.tsx'
 import { LongText } from './LongText.tsx'
 import { RulesOfRun } from './RulesOfRun.tsx'
-import { describeChange, describeContext, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
+import {
+  describeChange,
+  describeContext,
+  describeEvent,
+  describePatch,
+  describeTokens,
+  evaluationsByStep,
+  timeline,
+} from './run.ts'
 import { WhyItFailed } from './WhyItFailed.tsx'
 
 interface RunViewProps {
@@ -207,9 +215,7 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
               )}
               <Detail name="Harness">{run.harness ?? 'None'}</Detail>
               {run.model && <Detail name="Model">{run.model}</Detail>}
-              <Detail name="Tokens">
-                {run.tokensIn} in, {run.tokensOut} out
-              </Detail>
+              <Detail name="Tokens">{describeTokens(run, steps)}</Detail>
               {run.workflowId && (
                 <Detail name="Workflow">
                   <Link href={`/projects/${projectKey}/workflow/${run.workflowId}`} className="hover:underline">

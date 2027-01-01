@@ -3,6 +3,8 @@ import {
   AgentDetailSchema,
   AgentListSchema,
   AgentModelEventSchema,
+  AgentServersSchema,
+  AgentToolResultSchema,
   AiModelsSchema,
   API_BASE_PATH,
   ApiErrorSchema,
@@ -32,6 +34,8 @@ import {
   NextAssignmentSchema,
   PlatformEventSchema,
   PlatformSchema,
+  PolicyExceptionListSchema,
+  PolicyOverviewSchema,
   ProjectListSchema,
   RunDetailSchema,
   RunHistorySchema,
@@ -48,6 +52,8 @@ import {
   type AgentDetail,
   type AgentList,
   type AgentModelEvent,
+  type AgentServers,
+  type AgentToolResult,
   type AiModels,
   type AnswerApprovalInput,
   type AskAgentModelInput,
@@ -55,6 +61,7 @@ import {
   type BenchmarkList,
   type BenchmarkTask,
   type BoardDetails,
+  type CallAgentToolInput,
   type CatalogSyncResult,
   type ChatSession,
   type ChatStreamEvent,
@@ -81,6 +88,8 @@ import {
   type NextAssignmentInput,
   type Platform,
   type PlatformEvent,
+  type PolicyExceptionList,
+  type PolicyOverview,
   type ProjectList,
   type Run,
   type RunHistory,
@@ -112,6 +121,8 @@ const TIMEOUT_MS = 10_000
 const SYNC_TIMEOUT_MS = 60_000
 /** The AI provider reads a whole change. */
 const JUDGE_TIMEOUT_MS = 120_000
+/** A remote MCP server has a minute for a call, and every server for its list. */
+const SERVER_TIMEOUT_MS = 90_000
 /** An open stream says something at least every 15 seconds. One that is silent for longer is dead. */
 const SILENCE_MS = 45_000
 /** A run is asked for within minutes of its start, so it is among the newest. */
@@ -400,6 +411,30 @@ export class PlatformClient {
     return this.stream('POST', `${projectPath(projectKey)}/coding-agent/answers`, AgentModelEventSchema, signal, input)
   }
 
+  /** The tools of remote MCP servers that the coding agent may use. */
+  async agentServers(projectKey: string, ids: readonly string[]): Promise<AgentServers> {
+    const path = `${projectPath(projectKey)}/coding-agent/tools?servers=${ids.map(encodeURIComponent).join(',')}`
+    const timeoutMs = Math.max(this.timeoutMs, SERVER_TIMEOUT_MS)
+    return this.understand(AgentServersSchema, await this.call('GET', path, { timeoutMs }))
+  }
+
+  /** Calls one of them. What changes something was agreed to before. */
+  async callAgentTool(projectKey: string, input: CallAgentToolInput, signal?: AbortSignal): Promise<AgentToolResult> {
+    const path = `${projectPath(projectKey)}/coding-agent/tools/call`
+    const timeoutMs = Math.max(this.timeoutMs, SERVER_TIMEOUT_MS)
+    const more = { body: input, timeoutMs, ...(signal ? { signal } : {}) }
+    return this.understand(AgentToolResultSchema, await this.call('POST', path, more))
+  }
+
+  /** The rules of the project, and those that the person made for their own work. */
+  async policies(projectKey: string): Promise<PolicyOverview> {
+    return this.read(`${projectPath(projectKey)}/policies`, PolicyOverviewSchema)
+  }
+
+  async policyExceptions(projectKey: string): Promise<PolicyExceptionList> {
+    return this.read(`${projectPath(projectKey)}/policies/exceptions`, PolicyExceptionListSchema)
+  }
+
   async startChat(input: CreateChatSessionInput): Promise<ChatSession> {
     return this.send('POST', '/chat/sessions', input, ChatSessionSchema)
   }
@@ -444,12 +479,13 @@ export class PlatformClient {
   private async call(
     method: Method,
     path: string,
-    { body, timeoutMs = this.timeoutMs }: { body?: object; timeoutMs?: number } = {},
+    { body, timeoutMs = this.timeoutMs, signal }: { body?: object; timeoutMs?: number; signal?: AbortSignal } = {},
   ): Promise<unknown> {
     let response: Response
     let text: string
     try {
-      response = await this.request(method, path, body, AbortSignal.timeout(timeoutMs))
+      const limit = AbortSignal.timeout(timeoutMs)
+      response = await this.request(method, path, body, signal ? AbortSignal.any([signal, limit]) : limit)
       text = await response.text()
     } catch {
       throw this.noAnswer()

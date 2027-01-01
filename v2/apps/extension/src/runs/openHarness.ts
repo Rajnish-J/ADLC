@@ -3,7 +3,9 @@
 import * as vscode from 'vscode'
 import type { Harness } from './harnesses.js'
 
-export const isInstalled = ({ extensionId }: Harness) => vscode.extensions.getExtension(extensionId) !== undefined
+/** The one of ADLC is always there. Whether it may work is a setting of the project. */
+export const isInstalled = ({ extensionId }: Harness) =>
+  extensionId === undefined || vscode.extensions.getExtension(extensionId) !== undefined
 
 /** What shows the harness. It is fine when a version of the extension does not have the command. */
 const SHOW: Record<string, string> = {

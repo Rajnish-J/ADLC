@@ -17,6 +17,7 @@ export const COMMANDS = {
   startRun: 'adlc.startRun',
   openRun: 'adlc.openRun',
   toggleRecording: 'adlc.toggleRecording',
+  continueAgent: 'adlc.continueAgent',
   // Registered in debug/index.ts.
   runTests: 'adlc.runTests',
   // Registered in benchmarks/index.ts.
@@ -35,6 +36,8 @@ export const COMMANDS = {
   deleteEnvironment: 'adlc.deleteEnvironment',
   // Registered in mcp/localCommand.ts.
   testMcpServer: 'adlc.testMcpServer',
+  // Registered in chat/coding.ts.
+  chooseMcpServers: 'adlc.chooseMcpServers',
   // Registered in views/stories.ts.
   openStory: 'adlc.openStory',
   refreshStories: 'adlc.refreshStories',

@@ -139,7 +139,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.addHook('onRequest', limitUser())
       const routeOptions: RouteOptions = { ...auth, bus, orchestrator }
       v1.register(aiRoutes, { models, providers })
-      v1.register(codingAgentRoutes, { db: auth.db, models, heartbeatMs })
+      v1.register(codingAgentRoutes, { db: auth.db, models, connections, heartbeatMs })
       v1.register(mcpRoutes, mcp)
       v1.register(toolRoutes, mcp)
       v1.register(webRoutes, { db: auth.db, cipher: providers.cipher })

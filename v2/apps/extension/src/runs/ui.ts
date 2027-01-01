@@ -127,6 +127,7 @@ export function runUi(
       ),
     offerContinue: async ({ name }, { label }) =>
       (await window.showInformationMessage(`The next step of ${name} is ready for ${label}.`, CONTINUE)) === CONTINUE,
+    offerAgain: async (why) => (await window.showWarningMessage(why, CONTINUE)) === CONTINUE,
     offerFiles: async ({ name }, { label }) =>
       (await window.showWarningMessage(
         `${label} did not ask for its step of ${name} yet. If you sent its first message and it does not know the ` +

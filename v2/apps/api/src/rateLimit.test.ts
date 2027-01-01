@@ -132,6 +132,7 @@ it('limits the expensive routes', async () => {
     'chat: POST /api/v1/chat/sessions/:id/approvals',
     'chat: POST /api/v1/chat/sessions/:id/turns',
     'codingAgent: POST /api/v1/projects/:key/coding-agent/answers',
+    'codingAgent: POST /api/v1/projects/:key/coding-agent/tools/call',
     'context: GET /api/v1/projects/:key/context/neighbours',
     'context: GET /api/v1/projects/:key/context/search',
     'context: POST /api/v1/projects/:key/context/packages',
