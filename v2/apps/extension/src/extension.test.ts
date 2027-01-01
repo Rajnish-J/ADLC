@@ -1,4 +1,4 @@
-import { EXTENSION_ID } from '@adlc/contracts'
+import { ComputerRequestSchema, EXTENSION_ID, signedInLinkFor, type ComputerRequest } from '@adlc/contracts'
 import type { ExtensionContext } from 'vscode'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import manifest from '../package.json' with { type: 'json' }
@@ -32,7 +32,7 @@ const answer = (...answers: (string | undefined)[]) => {
 async function signedIn() {
   start()
   answer(platform.url, TOKEN)
-  await commands.executeCommand('adlc.signIn')
+  await commands.executeCommand('adlc.signInWithToken')
   await shows('Connected')
 }
 
@@ -56,13 +56,13 @@ it('registers the view, the chat and the server of the manifest, and has the id 
   expect(`${manifest.publisher}.${manifest.name}`).toBe(EXTENSION_ID)
 })
 
-describe('sign in', () => {
+describe('sign in with a token', () => {
   it('asks for the platform URL and the token, and connects', async () => {
     start()
     await shows('Sign in')
     expect(statusBarItem.command).toBe('adlc.signIn')
     answer(`${platform.url}/`, ` ${TOKEN} `)
-    await commands.executeCommand('adlc.signIn')
+    await commands.executeCommand('adlc.signInWithToken')
     await shows('Connected')
     expect(statusBarItem.tooltip).toContain('Ada')
     const [url, token] = window.showInputBox.mock.calls.map(([options]) => options)
@@ -94,7 +94,7 @@ describe('sign in', () => {
   ])('does nothing when the person closes the box for %s', async (_name, answers) => {
     start()
     answer(...answers)
-    await commands.executeCommand('adlc.signIn')
+    await commands.executeCommand('adlc.signInWithToken')
     expect(window.showInputBox).toHaveBeenCalledTimes(answers.length)
     expect(context.secrets.values.size).toBe(0)
     await shows('Sign in')
@@ -107,7 +107,7 @@ describe('sign in', () => {
       expect(context.secrets.values.size).toBe(0)
       return 'Try again'
     })
-    await commands.executeCommand('adlc.signIn')
+    await commands.executeCommand('adlc.signInWithToken')
     expect(window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('not valid'), 'Try again')
     // The address is filled in again.
     expect(window.showInputBox.mock.calls[2]![0]).toMatchObject({ value: platform.url })
@@ -117,9 +117,108 @@ describe('sign in', () => {
   it('stays signed out when the person gives up', async () => {
     start()
     answer(platform.url, 'sdlc_pat_wrong')
-    await commands.executeCommand('adlc.signIn')
+    await commands.executeCommand('adlc.signInWithToken')
     expect(context.secrets.values.size).toBe(0)
     await shows('Sign in')
+  })
+})
+
+describe('sign in through the browser', () => {
+  /** What the person sees in the browser, where they say yes. The link opens VS Code again. */
+  const sayYes = async (code: string, { challenge, ...request }: ComputerRequest) => {
+    platform.codes.set(code, challenge)
+    await vscode.openLink(signedInLinkFor({ challenge, ...request }, code))
+  }
+  const openedPage = async () => {
+    await vi.waitFor(() => expect(env.openExternal).toHaveBeenCalled())
+    return new URL(String(env.openExternal.mock.lastCall![0]))
+  }
+  const requestOf = (page: URL) => ComputerRequestSchema.parse(Object.fromEntries(page.searchParams))
+  const CODE = 'k'.repeat(43)
+  const begin = async () => {
+    answer(platform.url)
+    const done = commands.executeCommand('adlc.signIn')
+    return { done, page: await openedPage() }
+  }
+
+  it('asks in the web app and connects, without a token in any link', async () => {
+    start()
+    const { done, page } = await begin()
+    expect(page.origin + page.pathname).toBe(`${WEB_URL}/connect`)
+    expect(requestOf(page)).toMatchObject({ editor: 'vscode', window: '3' })
+    await sayYes(CODE, requestOf(page))
+    await done
+    await shows('Connected')
+    expect(window.showInputBox).toHaveBeenCalledOnce()
+    expect(page.href).not.toContain('sdlc_pat_')
+    expect(JSON.parse(context.secrets.values.get('adlc.credentials')!)).toMatchObject({ isOwn: true })
+    // After a restart, years later, with nothing asked.
+    vi.setSystemTime(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000)
+    try {
+      context = vscode.fakeContext(context.secrets)
+      start()
+      await shows('Connected')
+      expect(window.showInputBox).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('takes no code that this window did not ask for, and none twice', async () => {
+    start()
+    await vscode.openLink(`vscode://adlc.adlc-extension/signed-in?code=${CODE}&state=${CODE}`)
+    expect(window.showWarningMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('did not ask'))
+    const { done, page } = await begin()
+    await sayYes(CODE, { ...requestOf(page), state: 's'.repeat(43) })
+    expect(window.showWarningMessage).toHaveBeenCalledTimes(2)
+    await sayYes(CODE, requestOf(page))
+    await done
+    await sayYes(CODE, requestOf(page))
+    expect(window.showWarningMessage).toHaveBeenCalledTimes(3)
+    await shows('Connected')
+  })
+
+  it('stores nothing when the code is refused, and offers a token instead', async () => {
+    start()
+    const { done, page } = await begin()
+    await sayYes(CODE, { ...requestOf(page), challenge: 'c'.repeat(43) })
+    await done
+    const choices = ['Try again', 'Paste a token']
+    expect(window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('used already'), ...choices)
+    expect(context.secrets.values.size).toBe(0)
+  })
+
+  it('can be cancelled', async () => {
+    start()
+    const { done } = await begin()
+    vscode.cancelProgress()
+    await done
+    expect(window.showErrorMessage).not.toHaveBeenCalled()
+    await shows('Sign in')
+  })
+
+  it('leaves the list of the person clean when the computer signs in again', async () => {
+    start()
+    for (const code of ['a'.repeat(43), 'b'.repeat(43)]) {
+      env.openExternal.mockClear()
+      const { done, page } = await begin()
+      await sayYes(code, requestOf(page))
+      await done
+    }
+    await vi.waitFor(() => expect([...platform.tokens]).toEqual([TOKEN, `sdlc_pat_${'b'.repeat(43)}`]))
+    await shows('Connected')
+  })
+
+  it('offers to sign in when somebody removed the computer', async () => {
+    await signedIn()
+    platform.tokens.clear()
+    window.showWarningMessage.mockResolvedValueOnce('Sign in')
+    window.showInputBox.mockClear()
+    await commands.executeCommand('adlc.chooseMcpServers')
+    await vscode.openLink('vscode://adlc.adlc-extension/run?project=DEMO&run=x')
+    await vi.waitFor(() => expect(window.showWarningMessage).toHaveBeenCalledWith(expect.any(String), 'Sign in'))
+    await shows('Sign in again')
+    await vi.waitFor(() => expect(window.showInputBox).toHaveBeenCalledOnce())
   })
 })
 

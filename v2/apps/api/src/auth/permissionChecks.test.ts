@@ -13,6 +13,7 @@ const SRC = fileURLToPath(new URL('..', import.meta.url))
  */
 const EXEMPT = [
   'audit/record.ts',
+  'auth/computers.ts',
   'auth/sessions.ts',
   'auth/signIn.ts',
   'auth/tokens.ts',

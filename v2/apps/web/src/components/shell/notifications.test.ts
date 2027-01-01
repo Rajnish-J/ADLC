@@ -19,6 +19,15 @@ describe('describeNotification', () => {
     expect(notificationHref(token('web'))).toBe('/settings/tokens')
   })
 
+  it('says on which computer VS Code was signed in', () => {
+    const data = { tokenKind: 'computer', name: 'LAPTOP', hint: 'x', expiresAt: null, client: 'extension' } as const
+    const signedIn: Notification = { ...base, kind: 'token.created', data }
+    expect(describeNotification(signedIn)).toBe(
+      'VS Code was signed in as you on the computer “LAPTOP” on 2026-12-28 10:05 UTC.',
+    )
+    expect(notificationHref(signedIn)).toBe('/settings/tokens')
+  })
+
   it('says which account was linked and when', () => {
     const linked: Notification = { ...base, kind: 'identity.linked', data: { provider: 'github' } }
     expect(describeNotification(linked)).toBe('Your GitHub account was linked to your account on 2026-12-28 10:05 UTC.')

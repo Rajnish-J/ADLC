@@ -52,6 +52,8 @@ export interface Runs {
   benchmarks: BenchmarkRunner
   environment: Pick<Environment, 'desk' | 'reporter'>
   startRun: (story?: StoryRef, instructions?: string) => Promise<boolean>
+  /** Does what a link to this extension asks for. One that is not known does nothing. */
+  openLink: (path: string, parameters: URLSearchParams) => Promise<void>
   disposables: vscode.Disposable[]
 }
 
@@ -143,6 +145,16 @@ export function registerRuns({ connection, ready, memento, globalState, storage,
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
   }
+  const openLink: Runs['openLink'] = async (path, parameters) => {
+    if (path === '/tests') return tests.openLink(parameters)
+    const [project, run] = [parameters.get('project'), parameters.get('run')]
+    if (!['/run', '/restore', '/benchmark', '/environment'].includes(path)) return
+    await connected()
+    if (path === '/benchmark') return benchmarks.openLink(parameters)
+    if (path === '/environment') return environment.openLink(parameters)
+    if (path === '/run') await manager.openLink(project, run)
+    else await manager.openRestoreLink(project, run, parameters.get('step'))
+  }
   const beat = () => void window.beat().catch(() => {})
   const lookHere = () => {
     beat()
@@ -154,6 +166,7 @@ export function registerRuns({ connection, ready, memento, globalState, storage,
     benchmarks: benchmarks.runner,
     environment,
     startRun: start,
+    openLink,
     disposables: [
       ...tests.disposables,
       ...benchmarks.disposables,
@@ -165,19 +178,6 @@ export function registerRuns({ connection, ready, memento, globalState, storage,
       vscode.commands.registerCommand(COMMANDS.openRun, openRun),
       vscode.commands.registerCommand(COMMANDS.toggleRecording, () => manager.toggleRecording()),
       vscode.commands.registerCommand(COMMANDS.continueAgent, () => manager.goOn()),
-      vscode.window.registerUriHandler({
-        handleUri: async ({ path, query }) => {
-          const parameters = new URLSearchParams(query)
-          if (path === '/tests') return tests.openLink(parameters)
-          const [project, run] = [parameters.get('project'), parameters.get('run')]
-          if (!['/run', '/restore', '/benchmark', '/environment'].includes(path)) return
-          await connected()
-          if (path === '/benchmark') return benchmarks.openLink(parameters)
-          if (path === '/environment') return environment.openLink(parameters)
-          if (path === '/run') await manager.openLink(project, run)
-          else await manager.openRestoreLink(project, run, parameters.get('step'))
-        },
-      }),
       vscode.extensions.onDidChange(beat),
       vscode.workspace.onDidGrantWorkspaceTrust(lookHere),
       vscode.workspace.onDidChangeWorkspaceFolders(lookHere),

@@ -9,6 +9,7 @@ import { auditRoutes } from './audit/routes.js'
 import { approvalKey } from './chat/approvals.js'
 import { chatRoutes } from './chat/routes.js'
 import { requireUser } from './auth/bearer.js'
+import { computerRoutes } from './auth/computers.js'
 import { devAuthRoutes } from './auth/devRoutes.js'
 import { internalAuthRoutes, type InternalAuthOptions } from './auth/routes.js'
 import { tokenRoutes } from './auth/tokenRoutes.js'
@@ -135,6 +136,8 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
     app.addHook('preClose', () => connections.stop())
     const mcp = { db: auth.db, cipher: providers.cipher, connections, allowPrivate: allowPrivateMcp }
     const cardKey = approvalKey(options.orchestrator?.token ?? null)
+    // VS Code calls these before anybody is signed in there.
+    app.register(computerRoutes, { prefix: API_BASE_PATH, db: auth.db, issuer: auth.issuer, failures })
     const signedIn = async (v1: FastifyInstance) => {
       // Every route below needs a signed-in caller.
       v1.addHook('onRequest', requireUser(auth, failures))

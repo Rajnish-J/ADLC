@@ -61,7 +61,7 @@ could never refuse anyone.
   [#26](https://github.com/Rajnish-J/ADLC/issues/26)) must call the guard, and test a refused role. `updateProject()`
   in `v2/apps/api/src/projects/service.ts` is the example to follow.
 - `permissionChecks.test.ts` fails when a file in the API writes to the database without calling `assertCan()`, unless it
-  is on the test's list of exceptions: sign-in, sessions, access tokens, one's own profile (`users/service.ts`), one's
+  is on the test's list of exceptions: sign-in, sessions, access tokens, the yes to one's own computer (`auth/computers.ts`), one's own profile (`users/service.ts`), one's
   own chats (`chat/store.ts`), what is remembered for oneself (`memory/personal.ts`,
   [#223](https://github.com/Rajnish-J/ADLC/issues/223)), one's own notifications (`notifications/service.ts`), one's own GitHub authorization (`repos/userTokens.ts`), the seed, the memory reindex
   (`memory/reindex.ts`), the repository syncs (`repos/jobs.ts` and `repos/sync.ts`) and the audit writer. Chats and personal

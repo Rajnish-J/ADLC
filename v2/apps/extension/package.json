@@ -30,6 +30,11 @@
         "category": "ADLC"
       },
       {
+        "command": "adlc.signInWithToken",
+        "title": "Sign In with an Access Token",
+        "category": "ADLC"
+      },
+      {
         "command": "adlc.signOut",
         "title": "Sign Out",
         "category": "ADLC"

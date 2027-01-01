@@ -28,7 +28,7 @@ export const TEST_PROJECTS = [
   'Workbench',
 ]
 const PROJECT_NAME = new RegExp(`^(?:${TEST_PROJECTS.join('|')}) ([A-Z]?)([0-9A-Z]{8})$`)
-const TOKEN_NAME = /^(?:Smoke|Notified) [A-Z]?([0-9A-Za-z]{8})$/
+const TOKEN_NAME = /^(?:Smoke|Notified|Computer) [A-Z]?([0-9A-Za-z]{8})$/
 const HOUR_MS = 60 * 60_000
 
 /** Whether the id is the time the row was made. An hour covers clocks that differ and slow tests. */

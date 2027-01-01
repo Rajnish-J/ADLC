@@ -1,4 +1,4 @@
-// The platform URL and the personal access token. They are kept together in VS Code's secret storage and never in a
+// The platform URL and the access token, from the browser or pasted. They are kept together in VS Code's secret storage and never in a
 // setting: a repository can carry settings, and could send the token to another server.
 import { ACCESS_TOKEN_PREFIX } from '@adlc/contracts'
 
@@ -8,6 +8,8 @@ export interface Credentials {
   /** The address of the web app, as the API gave it at sign-in. */
   webUrl: string
   token: string
+  /** It was made for this computer in the browser, and nothing else uses it. */
+  isOwn?: boolean
 }
 
 /** The part of VS Code's SecretStorage that is used. */
@@ -53,8 +55,8 @@ export class CredentialStore {
     }
   }
 
-  async write({ url, webUrl, token }: Credentials): Promise<void> {
-    await this.secrets.store(CREDENTIALS_KEY, JSON.stringify({ url, webUrl, token }))
+  async write({ url, webUrl, token, isOwn }: Credentials): Promise<void> {
+    await this.secrets.store(CREDENTIALS_KEY, JSON.stringify({ url, webUrl, token, ...(isOwn ? { isOwn } : {}) }))
   }
 
   async clear(): Promise<void> {
@@ -63,7 +65,8 @@ export class CredentialStore {
 }
 
 function usable(value: Partial<Record<keyof Credentials, unknown>> | null): Credentials | null {
-  const { url, webUrl, token } = value ?? {}
+  const { url, webUrl, token, isOwn } = value ?? {}
   if (typeof url !== 'string' || typeof webUrl !== 'string' || typeof token !== 'string') return null
-  return 'url' in parsePlatformUrl(url) && !tokenProblem(token) ? { url, webUrl, token } : null
+  if ('problem' in parsePlatformUrl(url) || tokenProblem(token)) return null
+  return { url, webUrl, token, ...(isOwn === true ? { isOwn } : {}) }
 }

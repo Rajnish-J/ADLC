@@ -54,8 +54,10 @@ export const Uri = {
   joinPath: (base: FakeUri, ...parts: string[]) => fileUri([base.path, ...parts].join('/')),
 }
 export const env = {
-  openExternal: vi.fn(async () => true),
+  openExternal: vi.fn<(uri: { toString(): string }) => Promise<boolean>>(async () => true),
   uriScheme: 'vscode',
+  /** As VS Code does for a link to an extension: it adds the number of the window. */
+  asExternalUri: async (uri: { toString(): string }) => Uri.parse(`${uri.toString()}?windowId=3`),
   clipboard: { writeText: vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined) },
 }
 

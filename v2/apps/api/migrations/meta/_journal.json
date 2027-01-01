@@ -281,6 +281,13 @@
       "when": 1798797320019,
       "tag": "0039_stored_variables",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798799257455,
+      "tag": "0040_computer_sign_ins",
+      "breakpoints": true
     }
   ]
 }

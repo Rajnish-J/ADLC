@@ -42,6 +42,7 @@ import {
   RunHistorySchema,
   RunSchema,
   ScorecardSchema,
+  SignedInComputerSchema,
   StartedBenchmarkTrySchema,
   SkillListSchema,
   SkillSchema,
@@ -105,6 +106,7 @@ import {
   type Scorecard,
   type Skill,
   type ReportChangesInput,
+  type SignInComputerInput,
   type ReportCheckInput,
   type ReportEnvironmentInput,
   type SkillList,
@@ -163,9 +165,20 @@ export class PlatformError extends Error {
 export class PlatformClient {
   constructor(
     private readonly url: string,
-    private readonly token: string,
+    /** Null before anybody is signed in. */
+    private readonly token: string | null,
     private readonly timeoutMs = TIMEOUT_MS,
   ) {}
+
+  /** Where a person signs in. It can be asked before anybody is signed in. */
+  async signInPlace(): Promise<Platform> {
+    return this.read('/sign-in', PlatformSchema)
+  }
+
+  /** The access token of this computer, for the code that the browser brought. */
+  async signInComputer(proof: SignInComputerInput): Promise<string> {
+    return (await this.send('POST', '/sign-in/computer', proof, SignedInComputerSchema)).token
+  }
 
   /** Who the token belongs to. */
   async me(): Promise<Me> {
@@ -558,7 +571,7 @@ export class PlatformClient {
     return fetch(`${this.url}${API_BASE_PATH}${path}`, {
       method,
       headers: {
-        authorization: `Bearer ${this.token}`,
+        ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
         [AUDIT_CLIENT_HEADER]: 'extension',
         ...(body ? { 'content-type': 'application/json' } : {}),
       },

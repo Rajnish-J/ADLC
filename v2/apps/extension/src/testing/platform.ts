@@ -1,4 +1,5 @@
 // A platform on this computer that knows some tokens.
+import { createHash } from 'node:crypto'
 import { createServer, type IncomingHttpHeaders, type RequestListener, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import {
@@ -43,6 +44,7 @@ import {
   type StillRunningInput,
   type ThisComputer,
   type Scorecard,
+  type SignInComputerInput,
   type StartRunInput,
   type Story,
   type SubmitAssignmentInput,
@@ -138,6 +140,8 @@ export async function startPlatform() {
   const requests: { method: string; path: string; headers: IncomingHttpHeaders }[] = []
   const platform = {
     tokens,
+    /** The codes for the browser sign-in, with the challenge that each belongs to. */
+    codes: new Map<string, string>(),
     requests,
     projects: [projectWith('DEMO', 'Demo', 'lead')],
     /** Every sync the platform took. */
@@ -224,7 +228,18 @@ export async function startPlatform() {
     }
     const token = headers.authorization?.replace('Bearer ', '') ?? ''
     if (platform.isDown) send(503, { error: 'unavailable', message: 'The database is away.' })
-    else if (!tokens.has(token)) send(401, { error: 'unauthorized', message: 'Sign in again.' })
+    else if (method === 'GET' && path === '/api/v1/sign-in') send(200, { webUrl: WEB_URL })
+    else if (method === 'POST' && path === '/api/v1/sign-in/computer') {
+      const { code, verifier } = JSON.parse(text) as SignInComputerInput
+      if (platform.codes.get(code) !== createHash('sha256').update(verifier).digest('base64url')) {
+        return send(400, { error: 'invalid_code', message: 'This sign-in was used already.' })
+      }
+      platform.codes.delete(code)
+      const made = `sdlc_pat_${code}`
+      tokens.add(made)
+      const accessToken = { id: idOf(950), kind: 'computer', name: 'PC', hint: made.slice(0, 13), createdAt: TIME }
+      send(201, { token: made, accessToken: { ...accessToken, lastUsedAt: null, expiresAt: null } })
+    } else if (!tokens.has(token)) send(401, { error: 'unauthorized', message: 'Sign in again.' })
     else if (method === 'GET' && path === '/api/v1/me') send(200, { ...ME, capabilities: ['new:one'], preferences: {} })
     else if (method === 'GET' && path === '/api/v1/platform') send(200, { webUrl: WEB_URL })
     else if (method === 'GET' && path === '/api/v1/projects') send(200, { projects: platform.projects })

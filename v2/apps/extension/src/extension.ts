@@ -10,14 +10,17 @@ import { registerChat } from './chat/participant.js'
 import { registerCommands } from './commands.js'
 import { gitPath } from './discovery/branch.js'
 import { registerDiscovery } from './discovery/index.js'
+import { registerLinks } from './linkHandler.js'
 import { registerLocalMcp } from './mcp/localCommand.js'
 import type { LocalMcpServers } from './mcp/localServers.js'
 import { registerNewProject } from './newProject/index.js'
+import { BrowserSignIn } from './platform/browserSignIn.js'
 import { PlatformClient } from './platform/client.js'
 import { Connection, type ConnectionState } from './platform/connection.js'
 import { CREDENTIALS_KEY, CredentialStore } from './platform/credentials.js'
 import { LiveEvents } from './platform/liveEvents.js'
 import { registerRuns, type Runs } from './runs/index.js'
+import { RefusedNotice } from './signIn.js'
 import { showState } from './statusBar.js'
 import { registerStories } from './views/stories.js'
 
@@ -34,7 +37,8 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
   useGrammars(join(context.extensionPath, 'dist', 'grammars'))
   const item = vscode.window.createStatusBarItem('adlc.connection', vscode.StatusBarAlignment.Left)
   item.name = `${PLATFORM_NAME} connection`
-  const followers: { update(state: ConnectionState): void }[] = []
+  const refused = new RefusedNotice()
+  const followers: { update(state: ConnectionState): void }[] = [refused]
   const connection = new Connection(
     new CredentialStore(context.secrets),
     ({ url, token }) => new PlatformClient(url, token),
@@ -67,6 +71,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
   })
   runs = started
   const coding = new CodingChat({ ...access, ...ownAgent, memento: context.workspaceState, runs: started.manager })
+  const browser = new BrowserSignIn()
   const live = new LiveEvents(connection, (event) => {
     stories.tree.onEvent(event)
     started.manager.onEvent(event)
@@ -84,14 +89,18 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     coding,
     registerChat({ ...access, startRun: started.startRun, memento: context.workspaceState, coding }),
     registerNewProject({ ...access, extensionPath: context.extensionPath }),
-    ...registerCommands({ connection, ready, memento: context.globalState }),
+    ...registerCommands({ connection, ready, memento: context.globalState, browser }),
     ...registerDiscovery({ connection, ready, memento: context.workspaceState }),
+    registerLinks({ browser, runs: started }),
+    { dispose: () => browser.cancel() },
     // Every window hears about a change, the one that made it too.
     context.secrets.onDidChange(({ key }) => {
       if (key === CREDENTIALS_KEY) void connection.reload()
     }),
     vscode.window.onDidChangeWindowState(({ focused }) => {
-      if (focused) void connection.recheck()
+      if (!focused) return
+      refused.update(connection.state)
+      void connection.recheck()
     }),
   )
   return { platform: PLATFORM_NAME }

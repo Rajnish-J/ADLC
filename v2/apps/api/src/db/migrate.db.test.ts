@@ -43,6 +43,7 @@ describe('migrations', () => {
         'code_edges',
         'code_index_jobs',
         'code_symbols',
+        'computer_sign_in_codes',
         'computers',
         'context_choices',
         'context_packages',
@@ -93,6 +94,7 @@ describe('migrations', () => {
       await column(sql`select t.typname || ': ' || string_agg(e.enumlabel, ', ' order by e.enumsortorder) as value
         from pg_type t join pg_enum e on e.enumtypid = t.oid group by t.typname order by t.typname`),
     ).toEqual([
+      'access_token_kind: token, computer',
       'ai_provider_kind: anthropic, openai, groq, compatible',
       'catalog_source: builtin, platform, repository',
       'chat_role: user, assistant, tool',

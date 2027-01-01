@@ -25,7 +25,8 @@ What works today:
 - **Code:** browse, edit and commit to a linked GitHub repository.
 - **Chat** with assistants that look things up and prepare changes, with any OpenAI-compatible model.
 - **VS Code extension:** hands the steps of a run to your coding agent, and shows your stories.
-- **Sign-in** with Google or GitHub, and personal access tokens for the extension.
+- **Sign-in** with Google or GitHub, sign-in to VS Code with a yes in the browser, and personal access tokens
+  for scripts.
 
 The [release notes](docs/RELEASE_NOTES.md) say what changed since v0.1.0, and since v1. There is no production deployment yet: see
 [DEPLOYMENT](docs/DEPLOYMENT.md#open-before-production) for what that still needs.

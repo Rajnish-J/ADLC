@@ -206,11 +206,28 @@ decision settled first.
 
 ### Other clients and modes
 
-- **VS Code extension:** signs in with a personal access token (`sdlc_pat_` prefix, hashed at rest, shown once; see
-  #14), never with a Google or GitHub token.
+- **VS Code extension:** signs in through the browser ([#237](https://github.com/Rajnish-J/ADLC/issues/237)), or with a
+  personal access token that the person copies. Never with a Google or GitHub token.
+- **Sign-in through the browser:** the person says yes in the web app, and nobody copies a token.
+  - The window makes two random values of 32 bytes: a secret that never leaves it, and a `state`. It opens `/connect` in
+    the web app with the SHA-256 of the secret (the S256 method of PKCE), the `state` and the name of the computer.
+  - The yes needs a session signed in within the last 10 minutes. The API answers with a code, and the web app opens
+    `vscode://adlc.adlc-extension/signed-in` with the code and the `state`. Only a fixed list of editors can be opened.
+  - The window sends the code with its secret to `POST /api/v1/sign-in/computer` and gets its access token. **No link ever
+    holds a token.** A code works once, for 5 minutes, and only with that secret: whoever steals the link can do nothing
+    with it, and cannot use it up either. Codes are stored hashed and deleted when used.
+  - **This access token never expires**, also when nobody uses it. The repo owner decided that, because having to sign in
+    again and again was the problem. It ends when the person signs out in VS Code, removes the computer under
+    **Settings → Access tokens**, signs out everywhere with the option for tokens, or loses the account.
+  - **The risk:** on a lost, stolen or sold computer the sign-in works until the person removes it. So each computer is in
+    the list with its name and last use, and one that was not used for 90 days is marked.
+  - It is a row in `personal_access_tokens` with the kind `computer`, so every rule for a PAT below holds for it too. A
+    check in the database keeps an end date on every other token.
+- **Personal access tokens** (`sdlc_pat_` prefix, hashed at rest, shown once; see #14) are for scripts, and for VS Code on
+  a computer without a browser. They end after 30, 90 or 365 days.
   - The API accepts a PAT in place of a bearer. A PAT is not a session, so the cookie and CSRF rules don't apply.
   - Creating a PAT needs a session signed in within the last 10 minutes; otherwise the user signs in again.
-  - PAT creation is audited, and the user is notified in the web app with the token's name, hint, client and time,
+  - PAT creation, also for a computer, is audited, and the user is notified in the web app with the token's name, hint, client and time,
     never the token ([#135](https://github.com/Rajnish-J/ADLC/issues/135)).
   - A PAT cannot create PATs, link or unlink identities, change the email or delete the account. Those actions
     require a session.

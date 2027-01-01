@@ -20,6 +20,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [chat](#chat)
 - [codeContext](#codecontext)
 - [codingAgent](#codingagent)
+- [computerSignIns](#computersignins)
 - [debug](#debug)
 - [delivery](#delivery)
 - [environmentReports](#environmentreports)
@@ -74,7 +75,7 @@ Every token starts with this, so the API can tell it from a bearer the web app s
 
 ### ACCESS_TOKEN_EXPIRY_DAYS
 
-How long a new token can last, in days. Every token expires.
+How long a new token can last, in days. Every token that a person copies expires.
 
 Values: `30`, `90`, `365`
 
@@ -92,6 +93,32 @@ Creating a token needs a sign-in no older than this.
 600
 ```
 
+### ACCESS_TOKEN_KINDS
+
+`token`: made in the web app and copied, for scripts and computers without a browser. `computer`: VS Code on a computer, signed in through the browser. That one never ends by itself (#237).
+
+Values: `token`, `computer`
+
+### AccessTokenKindSchema
+
+Type: `"token" | "computer"`
+
+<details>
+<summary>JSON Schema of AccessTokenKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "token",
+    "computer"
+  ]
+}
+```
+
+</details>
+
 ### AccessTokenSchema
 
 A token as its owner sees it. The token itself is never sent again.
@@ -99,11 +126,12 @@ A token as its owner sees it. The token itself is never sent again.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string (uuid)` | yes |  |
-| `name` | `string` | yes |  |
+| `kind` | `"token" \| "computer"` | yes |  |
+| `name` | `string` | yes | For a computer, what it calls itself. |
 | `hint` | `string` | yes | The token's first characters, to tell tokens apart. |
 | `createdAt` | `string (date-time)` | yes |  |
 | `lastUsedAt` | `string (date-time) \| null` | yes | Null until the token is first used. Written at most once a minute. |
-| `expiresAt` | `string (date-time)` | yes |  |
+| `expiresAt` | `string (date-time) \| null` | yes | Null for a computer. |
 
 <details>
 <summary>JSON Schema of AccessTokenSchema</summary>
@@ -117,6 +145,13 @@ A token as its owner sees it. The token itself is never sent again.
       "type": "string",
       "format": "uuid",
       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "token",
+        "computer"
+      ]
     },
     "name": {
       "type": "string"
@@ -142,13 +177,21 @@ A token as its owner sees it. The token itself is never sent again.
       ]
     },
     "expiresAt": {
-      "type": "string",
-      "format": "date-time",
-      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
     "id",
+    "kind",
     "name",
     "hint",
     "createdAt",
@@ -187,6 +230,13 @@ The answer of GET /tokens: the tokens that are not revoked, expired ones include
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "token",
+              "computer"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -211,13 +261,21 @@ The answer of GET /tokens: the tokens that are not revoked, expired ones include
             ]
           },
           "expiresAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "id",
+          "kind",
           "name",
           "hint",
           "createdAt",
@@ -307,6 +365,13 @@ Its answer, the only time the token is sent.
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "token",
+            "computer"
+          ]
+        },
         "name": {
           "type": "string"
         },
@@ -331,13 +396,21 @@ Its answer, the only time the token is sent.
           ]
         },
         "expiresAt": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "id",
+        "kind",
         "name",
         "hint",
         "createdAt",
@@ -364,7 +437,7 @@ The body of POST /internal/auth/sign-out-everywhere.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `sid` | `string` | yes | The session that asks. Every session of its user ends, this one too. |
-| `revokeTokens` | `boolean` | yes | Whether the user's personal access tokens are revoked as well. |
+| `revokeTokens` | `boolean` | yes | Whether the user's personal access tokens are revoked as well, and VS Code is signed out on every computer. |
 
 <details>
 <summary>JSON Schema of SignOutEverywhereRequestSchema</summary>
@@ -23543,6 +23616,326 @@ The body of POST /projects/:key/coding-agent/tools/call. VS Code asks the person
 
 </details>
 
+## computerSignIns
+
+Source: [`computerSignIns.ts`](../../v2/packages/contracts/src/computerSignIns.ts)
+
+### SIGN_IN_CODE_SECONDS
+
+How long a code works, from the yes of the person.
+
+```json
+300
+```
+
+### UNUSED_COMPUTER_DAYS
+
+A computer that was not used for this long is pointed out in the web app.
+
+```json
+90
+```
+
+### ComputerNameSchema
+
+What the computer calls itself. Without signs that nobody sees, because a person decides by this name.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of ComputerNameSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 80,
+  "pattern": "^\\P{C}+$"
+}
+```
+
+</details>
+
+### EDITOR_SCHEMES
+
+The editors that links can go back to. Any other address could lead somewhere else.
+
+Values: `vscode`, `vscode-insiders`, `vscodium`, `code-oss`, `cursor`, `windsurf`
+
+### ComputerRequestSchema
+
+What the window asks for, in the address of the page that asks the person.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `challenge` | `string` | yes |  |
+| `state` | `string` | yes | Comes back with the code, so that the window knows its own request. |
+| `editor` | `"vscode" \| "vscode-insiders" \| "vscodium" \| "code-oss" \| "cursor" \| "windsurf"` | yes |  |
+| `window` | `string` | no | The window that VS Code opens the link in. |
+
+<details>
+<summary>JSON Schema of ComputerRequestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^\\P{C}+$"
+    },
+    "challenge": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    },
+    "state": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    },
+    "editor": {
+      "type": "string",
+      "enum": [
+        "vscode",
+        "vscode-insiders",
+        "vscodium",
+        "code-oss",
+        "cursor",
+        "windsurf"
+      ]
+    },
+    "window": {
+      "type": "string",
+      "pattern": "^\\d{1,10}$"
+    }
+  },
+  "required": [
+    "name",
+    "challenge",
+    "state",
+    "editor"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SIGN_IN_PAGE
+
+```json
+"/connect"
+```
+
+### signInPageFor()
+
+A helper function. See the source for its signature.
+
+### signedInLinkFor()
+
+Opens VS Code again, with the code.
+
+A helper function. See the source for its signature.
+
+### AllowComputerInputSchema
+
+The body of POST /tokens/computers, which only a person in the web app can send.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `challenge` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of AllowComputerInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^\\P{C}+$"
+    },
+    "challenge": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    }
+  },
+  "required": [
+    "name",
+    "challenge"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AllowedComputerSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `code` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of AllowedComputerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    }
+  },
+  "required": [
+    "code"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SignInComputerInputSchema
+
+The body of POST /sign-in/computer. Nobody is signed in yet, so the code and the secret together prove who asks.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `code` | `string` | yes |  |
+| `verifier` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of SignInComputerInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    },
+    "verifier": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    }
+  },
+  "required": [
+    "code",
+    "verifier"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SignedInComputerSchema
+
+Its answer, the only time the token is sent.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `token` | `string` | yes |  |
+| `accessToken` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of SignedInComputerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "token": {
+      "type": "string"
+    },
+    "accessToken": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "token",
+            "computer"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "lastUsedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expiresAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "hint",
+        "createdAt",
+        "lastUsedAt",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "token",
+    "accessToken"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## debug
 
 Source: [`debug.ts`](../../v2/packages/contracts/src/debug.ts)
@@ -37959,13 +38352,14 @@ How many the list gives, newest first.
 
 ### TokenCreatedNotificationDataSchema
 
-A personal access token was created for the person.
+A personal access token was created for the person, or VS Code was signed in on a computer.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `tokenKind` | `"token" \| "computer"` | no | Notifications from before computers could sign in have none. They are about a token that was copied. |
 | `name` | `string` | yes |  |
 | `hint` | `string` | yes | The token's first characters, as the token list shows them. |
-| `expiresAt` | `string (date-time)` | yes |  |
+| `expiresAt` | `string (date-time) \| null` | yes |  |
 | `client` | `string` | yes | The client the request came from, as the audit log records it. |
 
 <details>
@@ -37976,6 +38370,13 @@ A personal access token was created for the person.
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
+    "tokenKind": {
+      "type": "string",
+      "enum": [
+        "token",
+        "computer"
+      ]
+    },
     "name": {
       "type": "string"
     },
@@ -37983,9 +38384,16 @@ A personal access token was created for the person.
       "type": "string"
     },
     "expiresAt": {
-      "type": "string",
-      "format": "date-time",
-      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "client": {
       "type": "string"
@@ -38125,6 +38533,13 @@ Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "run.wa
         "data": {
           "type": "object",
           "properties": {
+            "tokenKind": {
+              "type": "string",
+              "enum": [
+                "token",
+                "computer"
+              ]
+            },
             "name": {
               "type": "string"
             },
@@ -38132,9 +38547,16 @@ Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "run.wa
               "type": "string"
             },
             "expiresAt": {
-              "type": "string",
-              "format": "date-time",
-              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "client": {
               "type": "string"
@@ -38341,6 +38763,13 @@ The answer of GET /notifications: the latest, and how many the person has not se
               "data": {
                 "type": "object",
                 "properties": {
+                  "tokenKind": {
+                    "type": "string",
+                    "enum": [
+                      "token",
+                      "computer"
+                    ]
+                  },
                   "name": {
                     "type": "string"
                   },
@@ -38348,9 +38777,16 @@ The answer of GET /notifications: the latest, and how many the person has not se
                     "type": "string"
                   },
                   "expiresAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "client": {
                     "type": "string"

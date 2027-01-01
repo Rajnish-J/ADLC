@@ -1,8 +1,10 @@
-// Personal access tokens: create, list and revoke. A token cannot list or create tokens, and can revoke only itself.
-import { CreateAccessTokenSchema, UserSchema } from '@adlc/contracts'
+// Personal access tokens: create, list and revoke, and let VS Code sign in on a computer. A token cannot list or create
+// tokens, and can revoke only itself.
+import { AllowComputerInputSchema, CreateAccessTokenSchema, UserSchema } from '@adlc/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { RouteOptions } from '../app.js'
 import { parse } from '../errors.js'
+import { allowComputer } from './computers.js'
 import { createAccessToken, listAccessTokens, revokeAccessToken, type Actor } from './tokens.js'
 
 const TokenIdSchema = UserSchema.shape.id
@@ -35,6 +37,22 @@ export async function tokenRoutes(app: FastifyInstance, { db }: RouteOptions): P
     }
     const input = parse(CreateAccessTokenSchema, request.body, 'Give the token a name and a lifetime.')
     return reply.code(201).send(await createAccessToken(db, actorOf(request), input))
+  })
+
+  /** The yes to a computer. What it answers works only together with the secret of the window that asked. */
+  app.post('/tokens/computers', async (request, reply) => {
+    if (request.authMethod !== 'session') return sessionRequired(reply)
+    if (!request.recentSignIn) {
+      return reply
+        .code(403)
+        .send({ error: 'recent_sign_in_required', message: 'Sign in again, then allow the computer.' })
+    }
+    const input = parse(
+      AllowComputerInputSchema,
+      request.body,
+      'The request of VS Code is not complete. Start again there.',
+    )
+    return reply.code(201).send({ code: await allowComputer(db, request.me!.user.id, input) })
   })
 
   /** How a client signs itself out: it does not need to know the token's id. */

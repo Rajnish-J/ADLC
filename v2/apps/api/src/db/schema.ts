@@ -2,6 +2,7 @@
 // The enum values come from @adlc/contracts, so the database and the API contract always agree.
 import type { CodeFacts } from '@adlc/code'
 import {
+  ACCESS_TOKEN_KINDS,
   AI_PROVIDER_KINDS,
   CATALOG_SOURCES,
   CHAT_ROLES,
@@ -297,6 +298,8 @@ export const sessions = pgTable(
   (table) => [index('sessions_user_id_idx').on(table.userId)],
 )
 
+export const accessTokenKind = pgEnum('access_token_kind', ACCESS_TOKEN_KINDS)
+
 /** Personal access tokens (ADR 0006, Other clients and modes). Revoked ones stay, expired ones too. */
 export const personalAccessTokens = pgTable(
   'personal_access_tokens',
@@ -305,17 +308,39 @@ export const personalAccessTokens = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    kind: accessTokenKind('kind').notNull().default('token'),
     name: text('name').notNull(),
     /** The SHA-256 of the token, so a leak of this table yields no usable token. */
     tokenHash: text('token_hash').notNull().unique(),
     /** The token's first characters, to tell tokens apart. */
     hint: text('hint').notNull(),
     createdAt,
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** Null for VS Code on a computer, which stays signed in until somebody ends it. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
-  (table) => [index('personal_access_tokens_user_id_idx').on(table.userId)],
+  (table) => [
+    index('personal_access_tokens_user_id_idx').on(table.userId),
+    check('personal_access_tokens_expires', sql`${table.expiresAt} is not null or ${table.kind} = 'computer'`),
+  ],
+)
+
+/** Codes that sign VS Code in once, a few minutes after the yes of the person in the web app (#237). Used ones are deleted. */
+export const computerSignInCodes = pgTable(
+  'computer_sign_in_codes',
+  {
+    /** The SHA-256 of the code. */
+    codeHash: text('code_hash').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** The SHA-256 of a secret that only the window knows that asked. */
+    challenge: text('challenge').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('computer_sign_in_codes_user_id_idx').on(table.userId)],
 )
 
 /**

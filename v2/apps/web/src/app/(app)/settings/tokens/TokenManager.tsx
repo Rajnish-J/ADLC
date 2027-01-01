@@ -5,14 +5,16 @@ import {
   ACCESS_TOKEN_EXPIRY_DAYS,
   CreatedAccessTokenSchema,
   DEFAULT_ACCESS_TOKEN_EXPIRY_DAYS,
+  UNUSED_COMPUTER_DAYS,
   type AccessToken,
   type CreatedAccessToken,
 } from '@adlc/contracts'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
-import { KeyRound } from 'lucide-react'
+import { KeyRound, Laptop } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState } from '../../../../components/EmptyState.tsx'
+import { Badge } from '../../../../components/ui/badge.tsx'
 import { Button } from '../../../../components/ui/button.tsx'
 import { Card, CardContent } from '../../../../components/ui/card.tsx'
 import {
@@ -27,13 +29,13 @@ import {
 import { Input } from '../../../../components/ui/input.tsx'
 import { Label } from '../../../../components/ui/label.tsx'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select.tsx'
+import { isForgotten, sorted, usedText } from './tokens.ts'
 
 const SIGN_IN_AGAIN = '/login?returnTo=%2Fsettings%2Ftokens'
 const FAILED = 'That did not work. Try again.'
-/** A fixed format, so the server and the browser render the same text. */
-const day = (time: string) => time.slice(0, 10)
 
-export function TokenManager({ tokens }: { tokens: AccessToken[] }) {
+/** @param now The time of the server, so that the browser renders the same text. */
+export function TokenManager({ tokens, now }: { tokens: AccessToken[]; now: number }) {
   const router = useRouter()
   const [created, setCreated] = useState<CreatedAccessToken | null>(null)
   const [problem, setProblem] = useState<{ message: string; signIn: boolean } | null>(null)
@@ -77,17 +79,72 @@ export function TokenManager({ tokens }: { tokens: AccessToken[] }) {
     router.refresh()
   }
 
-  async function revoke({ id }: AccessToken) {
+  async function revoke({ id, kind }: AccessToken) {
     setRevoking(null)
     if (!(await call(`/tokens/${id}`, { method: 'DELETE' }))) return
     if (created?.accessToken.id === id) setCreated(null)
-    toast.success('Token revoked')
+    toast.success(kind === 'computer' ? 'Computer removed' : 'Token revoked')
     router.refresh()
   }
 
+  const { computers, copied } = sorted(tokens, now)
+  const list = (shown: AccessToken[]) => (
+    <ul className="max-w-2xl divide-y divide-border/60 rounded-md border bg-card/80">
+      {shown.map((token) => (
+        <li key={token.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-2 text-sm font-medium break-words">
+              {token.name}
+              {token.kind === 'token' && <code>{token.hint}…</code>}
+              {isForgotten(token, now) && (
+                <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300">
+                  Not used for {UNUSED_COMPUTER_DAYS} days
+                </Badge>
+              )}
+            </p>
+            <p className="text-xs text-muted-foreground tabular-nums">{usedText(token)}</p>
+          </div>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={busy}
+            aria-label={`${token.kind === 'computer' ? 'Remove' : 'Revoke'} ${token.name}`}
+            onClick={() => setRevoking(token)}
+          >
+            {token.kind === 'computer' ? 'Remove' : 'Revoke'}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  )
+  const isComputer = revoking?.kind === 'computer'
   const expiry = ACCESS_TOKEN_EXPIRY_DAYS.map((days) => ({ value: days, label: `${days} days` }))
   return (
     <>
+      <section aria-labelledby="computers" className="space-y-3">
+        <h2 id="computers" className="text-lg font-semibold">
+          Computers with VS Code
+        </h2>
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          A computer stays signed in until you remove it, also when nobody uses it. Remove one that you lost, sold or
+          gave away.
+        </p>
+        {computers.length === 0 ? (
+          <div className="max-w-2xl">
+            <EmptyState icon={Laptop} title="No computer is signed in">
+              Run <strong>ADLC: Sign In</strong> in VS Code. It opens this web app, where you say yes.
+            </EmptyState>
+          </div>
+        ) : (
+          list(computers)
+        )}
+      </section>
+      <div>
+        <h2 className="text-lg font-semibold">Personal access tokens</h2>
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          For scripts, and for VS Code on a computer without a browser. They always end.
+        </p>
+      </div>
       <Card className="max-w-2xl">
         <CardContent>
           <form onSubmit={create} className="flex flex-wrap items-end gap-4">
@@ -133,42 +190,31 @@ export function TokenManager({ tokens }: { tokens: AccessToken[] }) {
           Copy the token for {created.accessToken.name} now. It is not shown again: <code>{created.token}</code>
         </p>
       )}
-      {tokens.length === 0 ? (
+      {copied.length === 0 ? (
         <div className="max-w-2xl">
           <EmptyState icon={KeyRound} title="No tokens yet">
-            You have no tokens. Create one above to sign the extension or a script in as you.
+            You have no tokens. Create one above to let a script work as you.
           </EmptyState>
         </div>
       ) : (
-        <ul className="max-w-2xl divide-y divide-border/60 rounded-md border bg-card/80">
-          {tokens.map((token) => (
-            <li key={token.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
-              <div className="min-w-0">
-                <p className="text-sm font-medium break-words">
-                  {token.name} (<code>{token.hint}…</code>)
-                </p>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  Created {day(token.createdAt)}, expires {day(token.expiresAt)},{' '}
-                  {token.lastUsedAt ? `last used ${day(token.lastUsedAt)}` : 'never used'}
-                </p>
-              </div>
-              <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => setRevoking(token)}>
-                Revoke
-              </Button>
-            </li>
-          ))}
-        </ul>
+        list(copied)
       )}
       <Dialog open={revoking !== null} onOpenChange={(open) => !open && setRevoking(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Revoke "{revoking?.name}"?</DialogTitle>
-            <DialogDescription>Whatever uses it stops working. This cannot be undone.</DialogDescription>
+            <DialogTitle>
+              {isComputer ? 'Remove' : 'Revoke'} "{revoking?.name}"?
+            </DialogTitle>
+            <DialogDescription>
+              {isComputer
+                ? 'VS Code is signed out there at once. Somebody has to sign in again to use ADLC on it.'
+                : 'Whatever uses it stops working. This cannot be undone.'}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose render={<Button variant="outline">Cancel</Button>} />
             <Button variant="destructive" onClick={() => revoking && revoke(revoking)}>
-              Revoke token
+              {isComputer ? 'Remove computer' : 'Revoke token'}
             </Button>
           </DialogFooter>
         </DialogContent>

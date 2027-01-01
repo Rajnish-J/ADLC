@@ -21,7 +21,7 @@ beforeEach(async () => {
   context = vscode.fakeContext()
   activate(context as unknown as ExtensionContext)
   window.showInputBox.mockResolvedValueOnce(platform.url).mockResolvedValueOnce(TOKEN)
-  await commands.executeCommand('adlc.signIn')
+  await commands.executeCommand('adlc.signInWithToken')
   await vi.waitFor(() => expect(statusBarItem.text).toContain('Connected'))
   window.showQuickPick.mockImplementation(async (items) => items[0])
   window.showInformationMessage.mockClear()
