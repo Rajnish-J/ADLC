@@ -10,12 +10,14 @@ import { attachTools } from '../chat/tools/attach.js'
 import { ownTools } from '../chat/tools/own.js'
 import { PLATFORM_TOOLS } from '../chat/tools/platform.js'
 import type { ChatTool } from '../chat/tools/tool.js'
+import { webTools } from '../chat/tools/web.js'
 import { toolsOf } from '../chat/toolset.js'
 import type { Db } from '../db/client.js'
 import { disabledTools } from '../db/schema.js'
 import { notFound } from '../errors.js'
 import { foundToolsOf, mcpServersOf, updateMcpServer, type McpDeps } from '../mcp/servers.js'
 import type { Caller } from '../projects/service.js'
+import { updateWebAccess } from '../web/access.js'
 import { BUILTIN, switchesOf, type Switches } from './switches.js'
 
 /** The platform's own tools, each name once: every specialist has its own tool for drafts, with the same name. */
@@ -47,12 +49,28 @@ function builtinGroup(switches: Switches): ToolSet {
   }
 }
 
+function webGroup(switches: Switches): ToolSet {
+  const { enabled, canSearch } = switches.web
+  return {
+    id: 'web',
+    kind: 'web',
+    name: 'Web',
+    enabled,
+    problem: canSearch ? null : 'Searching the web needs a key. Reading a page does not.',
+    tools: webTools.map(({ name, label, description, access }) => ({
+      ...{ name, label, description, access, enabled: switches.isOn({ name }), isNew: false },
+      assistants: ASSISTANTS.map((assistant) => assistant.label),
+    })),
+  }
+}
+
 export async function listTools(db: Db, me: Me): Promise<ToolList> {
   const orgId = me.organization.id
   const [switches, servers] = await Promise.all([switchesOf(db, orgId), mcpServersOf(db, orgId)])
   return {
     groups: [
       builtinGroup(switches),
+      webGroup(switches),
       ...servers.map((row): ToolSet => {
         const { id, name, enabled, transport, testedAt, testProblem } = row
         const untested =
@@ -82,13 +100,18 @@ export async function switchTool(
   const { me, ...origin } = caller
   assertCan(actorFor(me.user), 'org.manage')
   const orgId = me.organization.id
-  const server = group === 'builtin' ? null : (await mcpServersOf(db, orgId)).find(({ id }) => id === group)
+  if (group === 'web' && tool === null) {
+    await updateWebAccess(deps, caller, { enabled })
+    return listTools(db, me)
+  }
+  const isOurs = group === 'builtin' || group === 'web'
+  const server = isOurs ? null : (await mcpServersOf(db, orgId)).find(({ id }) => id === group)
   if (server === undefined) throw notFound('There is no such group of tools.')
   if (server && tool === null) {
     await updateMcpServer(deps, caller, server.id, { enabled })
     return listTools(db, me)
   }
-  const key = server ? foundToolsOf(server).find(({ name }) => name === tool)?.tool : builtinKey(tool)
+  const key = server ? foundToolsOf(server).find(({ name }) => name === tool)?.tool : ownKey(group, tool)
   if (!key) throw notFound('There is no such tool.')
   const serverId = server?.id ?? null
   await db.transaction(async (tx) => {
@@ -112,11 +135,14 @@ export async function switchTool(
       action: enabled ? 'tool.switched_on' : 'tool.switched_off',
       targetType: 'tool',
       targetId: tool ?? group,
-      after: { group: server?.name ?? 'Built in', authMethod: origin.authMethod },
+      after: { group: server?.name ?? (group === 'web' ? 'Web' : 'Built in'), authMethod: origin.authMethod },
     })
   })
   return listTools(db, me)
 }
 
-const builtinKey = (tool: string | null) =>
-  tool === null ? BUILTIN : builtinTools().find((one) => one.tool.name === tool)?.tool.name
+function ownKey(group: string, tool: string | null): string | undefined {
+  if (tool === null) return BUILTIN
+  const tools = group === 'web' ? webTools : builtinTools().map((one) => one.tool)
+  return tools.find(({ name }) => name === tool)?.name
+}

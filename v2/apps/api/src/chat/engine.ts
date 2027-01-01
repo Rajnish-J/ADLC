@@ -25,7 +25,7 @@ import type { Db } from '../db/client.js'
 import { describeFailure, HttpError, notFound } from '../errors.js'
 import { McpProblem } from '../mcp/connections.js'
 import type { Caller } from '../projects/service.js'
-import { SWITCHED_OFF, switchesOf } from '../tools/switches.js'
+import { switchesOf } from '../tools/switches.js'
 import { CARD_LIFETIME_MS, cardsOf, isSignedBy, refusedServers, signCard, type StoredCard } from './approvals.js'
 import { assistantOf, type Assistant } from './assistants.js'
 import { loadSetup, otherTools, type Setup } from './attached.js'
@@ -46,6 +46,7 @@ import { PROPOSE_ATTACHMENT } from './tools/attach.js'
 import { fromCard } from './tools/mcp.js'
 import { offer, type OfferedTool } from './tools/platform.js'
 import { REQUEST_TOOLS, requestedIn, requestTools } from './tools/request.js'
+import { WebProblem } from '../web/page.js'
 import { definitionOf, type ChatDeps, type ChatTool, type ToolContext } from './tools/tool.js'
 import { chatToolsFor, findTool, isInEveryChat } from './toolset.js'
 
@@ -106,14 +107,16 @@ async function run(tool: ChatTool, context: ToolContext, args: string, log: Fast
   if (typeof checked === 'string') return failed(checked)
   // An admin may have switched it off since the model or the person got it.
   const { deps, caller } = context
-  if (!(await switchesOf(deps.db, caller.me.organization.id)).allows(tool)) return failed(SWITCHED_OFF)
+  const problem = (await switchesOf(deps.db, caller.me.organization.id)).problem(tool)
+  if (problem) return failed(problem)
   try {
     return {
       ok: true,
       content: storable(resultText({ ok: true, result: (await tool.run(context, checked.input)) ?? null })),
     }
   } catch (error) {
-    if (error instanceof HttpError || error instanceof McpProblem) return failed(storable(error.message))
+    if (error instanceof HttpError || error instanceof McpProblem || error instanceof WebProblem)
+      return failed(storable(error.message))
     log.error({ failure: describeFailure(error), tool: tool.name }, 'A chat tool failed')
     return failed('Something went wrong.')
   }

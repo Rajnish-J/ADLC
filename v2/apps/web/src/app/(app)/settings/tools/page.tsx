@@ -1,4 +1,4 @@
-import { actorFor, can, ToolListSchema } from '@adlc/contracts'
+import { actorFor, can, ToolListSchema, WebAccessSchema } from '@adlc/contracts'
 import type { Metadata } from 'next'
 import { Page } from '../../../../components/Page.tsx'
 import { SettingsTabs } from '../../../../components/SettingsTabs.tsx'
@@ -13,7 +13,11 @@ const PATH = '/settings/tools'
 export default async function ToolsPage() {
   const { user } = await getMe(PATH)
   const mayChange = can(actorFor(user), 'org.manage')
-  const { groups } = ToolListSchema.parse(await getFromApi('/tools', PATH))
+  const [list, web] = await Promise.all([
+    getFromApi('/tools', PATH),
+    mayChange ? getFromApi('/web-access', PATH).then((answer) => WebAccessSchema.parse(answer)) : null,
+  ])
+  const { groups } = ToolListSchema.parse(list)
   return (
     <Page
       crumbs={{ section: 'Settings', page: 'Tools' }}
@@ -24,7 +28,7 @@ export default async function ToolsPage() {
       {!mayChange && (
         <p className="text-sm text-muted-foreground">Only an admin of your organization can switch a tool on or off.</p>
       )}
-      <ToolGroups groups={groups} mayChange={mayChange} />
+      <ToolGroups groups={groups} mayChange={mayChange} web={web} />
     </Page>
   )
 }

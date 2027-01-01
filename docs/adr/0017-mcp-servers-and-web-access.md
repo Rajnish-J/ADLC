@@ -3,7 +3,7 @@
 **Status:** accepted, 2026-12-31 ([#213](https://github.com/Rajnish-J/ADLC/issues/213), spec
 [#212](https://github.com/Rajnish-J/ADLC/issues/212)). The repo owner decided on 2026-12-31 who may add servers. Built by
 [#219](https://github.com/Rajnish-J/ADLC/issues/219) (servers), [#220](https://github.com/Rajnish-J/ADLC/issues/220) (the
-pages and switches) and [#221](https://github.com/Rajnish-J/ADLC/issues/221) (choosing tools), and to be built by
+pages and switches), [#221](https://github.com/Rajnish-J/ADLC/issues/221) (choosing tools) and
 [#222](https://github.com/Rajnish-J/ADLC/issues/222) (the web).
 
 ## Context
@@ -75,7 +75,14 @@ time. The other 20 go to the model. How often that one is right was not measured
 
 - `fetch_url` and `web_search` are **off** until an organization admin switches them on. A list of allowed domains is
   optional. Search needs a key of its own.
-- Limits: 15 s, 2,000,000 bytes and 3 redirects for a page. Only text is read.
+- Limits: 15 s, 2,000,000 bytes and 3 redirects for a page. Only text is read. Making Markdown of a page stops after one
+  second, because a page can be made to take minutes.
+- While it is off, neither the model nor the person hears of the tools. While it is on, every assistant has both, and
+  they are never left out of an answer.
+- The settings are one row for each organization, `web_access`. The key is encrypted and bound to that row.
+- Reading needs no approval, as for the other tools that only read. An address can still carry content of the project out,
+  when a page or a story talks the model into it. The prompt forbids it, a list of domains prevents it, and the chat mode
+  **Ask first** shows every address before it is opened.
 
 ### Addresses
 

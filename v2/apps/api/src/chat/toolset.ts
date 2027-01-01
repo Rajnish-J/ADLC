@@ -8,6 +8,7 @@ import { draftTool } from './tools/draft.js'
 import { ownTools } from './tools/own.js'
 import { offer, PLATFORM_TOOLS, type OfferedTool } from './tools/platform.js'
 import type { ChatTool } from './tools/tool.js'
+import { webTools } from './tools/web.js'
 
 export type { OfferedTool } from './tools/platform.js'
 
@@ -29,7 +30,7 @@ export const toolsFor = (
   switches: Switches,
 ): OfferedTool[] => toolsOf(assistant).map((tool) => offer(tool, me, access, switches))
 
-/** All tools of a chat: also those that every assistant has, for what belongs to the person or the chat alone. */
+/** All tools of a chat: also those that every assistant has, for the person or the chat alone and for the web. */
 export const chatToolsFor = (
   assistant: Assistant,
   me: Me,
@@ -37,15 +38,18 @@ export const chatToolsFor = (
   switches: Switches,
 ): OfferedTool[] => [
   ...toolsFor(assistant, me, access, switches),
-  ...[...ownTools, ...attachTools].map((tool) => offer(tool, me, access, switches)),
+  // Without web access nobody hears of these, so that nothing changes for who does not want them.
+  ...[...ownTools, ...attachTools, ...(switches.web.enabled ? webTools : [])].map((tool) =>
+    offer(tool, me, access, switches),
+  ),
 ]
 
 /** Whether every chat has it, or it is the one for the draft. Such a tool is never left out of an answer. */
 export const isInEveryChat = (tool: ChatTool): boolean =>
-  tool.access === 'draft' || [...ownTools, ...attachTools].some(({ name }) => name === tool.name)
+  tool.access === 'draft' || [...ownTools, ...attachTools, ...webTools].some(({ name }) => name === tool.name)
 
 /** A tool that a chat with this assistant can have had, also one that the person attached. */
 export function findTool(assistant: Assistant, name: string): ChatTool | null {
-  const own = [...toolsOf(assistant), ...ownTools, ...attachTools]
+  const own = [...toolsOf(assistant), ...ownTools, ...attachTools, ...webTools]
   return own.find((tool) => tool.name === name) ?? PLATFORM_TOOLS.get(name) ?? null
 }

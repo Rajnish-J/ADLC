@@ -24,6 +24,7 @@ import { streamChat } from '../../../../lib/chatStream.ts'
 import {
   answerIdsOf,
   mergeDetails,
+  pageReadBy,
   rememberedBy,
   summariesOf,
   summaryText,
@@ -42,6 +43,7 @@ import { ExportMenu } from './ExportMenu.tsx'
 import { MessageBox } from './MessageBox.tsx'
 import { Messages } from './Messages.tsx'
 import { RatingButtons } from './RatingButtons.tsx'
+import { PageLine } from './PageLine.tsx'
 import { RememberedLine } from './RememberedLine.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { ToolList } from './ToolList.tsx'
@@ -214,7 +216,9 @@ export function ChatView({ initial, assistants, options, projects, ai }: ChatVie
     }
   }
 
-  const rememberedFor = (callId: string) => {
+  const belowCall = (callId: string) => {
+    const page = pageReadBy(details.get(callId))
+    if (page) return <PageLine {...page} />
     const made = rememberedBy(details.get(callId))
     if (!made) return null
     const kept = detail.remembered.find(({ id }) => id === made.id)
@@ -274,7 +278,7 @@ export function ChatView({ initial, assistants, options, projects, ai }: ChatVie
             details={details}
             summaries={summaries}
             actions={ratingFor}
-            below={rememberedFor}
+            below={belowCall}
           />
         </>
       )}

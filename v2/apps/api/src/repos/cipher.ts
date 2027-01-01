@@ -1,4 +1,4 @@
-// Credentials at rest (GitHub tokens, the keys of AI providers and the credentials of MCP servers): AES-256-GCM with
+// Credentials at rest (GitHub tokens, the keys of AI providers and of web search, and the credentials of MCP servers): AES-256-GCM with
 // REPO_CREDENTIAL_KEY and a random IV per value, in an envelope that starts with its format version. A value is decrypted
 // only to hand it to the service it is for.
 //
@@ -16,9 +16,9 @@ const TAG_BYTES = 16
 const KEY = /^[A-Za-z0-9+/]{43}=$/
 
 /** The tables that hold credentials. Each value is bound to one row of one of them. */
-export type CredentialTable = 'git_connections' | 'github_user_tokens' | 'ai_providers' | 'mcp_servers'
+export type CredentialTable = 'git_connections' | 'github_user_tokens' | 'ai_providers' | 'mcp_servers' | 'web_access'
 
-/** The row a value belongs to: its table, and its key (`user_id` of github_user_tokens, `id` of the others). */
+/** The row a value belongs to: its table, and its key (`user_id` of github_user_tokens, `org_id` of web_access, `id` of the others). */
 export interface CredentialBinding {
   table: CredentialTable
   rowId: string

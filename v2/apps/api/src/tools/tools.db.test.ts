@@ -82,6 +82,7 @@ describe('the list', () => {
     const groups = await list()
     expect(groups.map(({ id, kind, name, enabled }) => [id, kind, name, enabled])).toEqual([
       ['builtin', 'builtin', 'Built in', true],
+      ['web', 'web', 'Web', false],
       [server, 'mcp', 'Notes', true],
     ])
     const names = groups[0]!.tools.map(({ name }) => name)
@@ -104,13 +105,13 @@ describe('the list', () => {
 
     await admin('POST', `/mcp/servers/${id}/test`)
     const groups = await list()
-    expect(groups[1]!.tools.filter(({ isNew }) => isNew).map(({ name }) => name)).toEqual(['mcp__notes__extra'])
+    expect(groups[2]!.tools.filter(({ isNew }) => isNew).map(({ name }) => name)).toEqual(['mcp__notes__extra'])
   })
 
   it('says why a server has no tools', async () => {
     await admin('POST', '/mcp/servers', { transport: 'http', name: 'Notes', url: mcp.url })
     await admin('POST', '/mcp/servers', { transport: 'stdio', name: 'Local', command: 'npx' })
-    const [, remote, local] = await list()
+    const [, , remote, local] = await list()
     expect(remote!.problem).toContain('tested')
     expect(local!.problem).toContain('computer')
   })
@@ -163,7 +164,7 @@ describe('a switch', () => {
     meanwhile = async () => {}
     wanted = [['mcp__notes__write', {}]]
     const { card } = (await chat.say()).find(({ type }) => type === 'approval_required')
-    const { id: group } = (await list())[1]!
+    const { id: group } = (await list())[2]!
     await flip({ group, tool: 'mcp__notes__write', enabled: false })
     expect(results(await chat.answer(card))).toMatchObject([{ ok: false }])
     expect(mcp.count('tools/call')).toBe(0)
@@ -187,7 +188,7 @@ describe('a switch', () => {
     await flip({ group: id, enabled: true })
     await chat.say()
     expect(sentTools()).toEqual(['mcp__diary__echo'])
-    expect((await list()).map(({ enabled }) => enabled)).toEqual([false, true])
+    expect((await list()).map(({ enabled }) => enabled)).toEqual([false, false, true])
   })
 })
 

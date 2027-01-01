@@ -98,6 +98,7 @@ import {
   type SkillUse,
   type TestResult,
   type TestRunner,
+  type WebSearchProvider,
   type WorkflowSpec,
 } from '@adlc/contracts'
 import { sql } from 'drizzle-orm'
@@ -1347,6 +1348,28 @@ export const disabledTools = pgTable(
     createdAt,
   },
   (t) => [unique('disabled_tools_org_id_server_id_tool_unique').on(t.orgId, t.serverId, t.tool).nullsNotDistinct()],
+)
+
+/** Whether the assistants of an organization may read the web. Without a row they may not. */
+export const webAccess = pgTable(
+  'web_access',
+  {
+    orgId: uuid('org_id')
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    enabled: boolean('enabled').notNull().default(false),
+    /** Empty: all of the public internet. */
+    allowedDomains: jsonb('allowed_domains').$type<string[]>().notNull().default([]),
+    searchProvider: text('search_provider').$type<WebSearchProvider>(),
+    searchKeyEnc: text('search_key_enc'),
+    updatedById: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    check('web_access_search_key_encrypted', sql`${t.searchKeyEnc} like 'v2:%'`),
+    check('web_access_search_complete', sql`(${t.searchProvider} is null) = (${t.searchKeyEnc} is null)`),
+  ],
 )
 
 /** A conversation with the assistants, private to the person who started it (`sessions` is the sign-in table). */

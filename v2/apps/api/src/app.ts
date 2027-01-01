@@ -44,6 +44,8 @@ import { runRoutes } from './runs/routes.js'
 import { storyRoutes } from './stories/routes.js'
 import { toolRoutes } from './tools/routes.js'
 import { userRoutes } from './users/routes.js'
+import type { WebOptions } from './web/page.js'
+import { webRoutes } from './web/routes.js'
 
 export interface AppOptions {
   /** Off when left out. */
@@ -55,12 +57,14 @@ export interface AppOptions {
   orchestrator?: OrchestratorOptions
   /** The AI provider of the AI_* settings. Organization admins can add others, which are in the database. */
   ai?: AiSettings | null
-  /** Encrypts the keys of AI providers and the credentials of MCP servers. Without it, none can be added. */
+  /** Encrypts the keys of AI providers and of web search, and the credentials of MCP servers. Without it, none can be added. */
   cipher?: CredentialCipher | null
   /** Whether an AI provider may be on a private network (AI_ALLOW_PRIVATE_ADDRESSES). */
   allowPrivateAi?: boolean
   /** For tests, which have their MCP server on this computer. Never in the running API (ADR 0017). */
   allowPrivateMcp?: boolean
+  /** For tests, which have their web pages and their search on this computer. Never in the running API (ADR 0017). */
+  web?: WebOptions
   /** Runs the repository syncs while the API is up. Without it, linking and syncing answer 503. */
   repoSync?: RepoSyncRunner
   /** Keeps the code index up to date with the syncs while the API is up. */
@@ -136,6 +140,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(aiRoutes, { models, providers })
       v1.register(mcpRoutes, mcp)
       v1.register(toolRoutes, mcp)
+      v1.register(webRoutes, { db: auth.db, cipher: providers.cipher })
       v1.register(userRoutes, routeOptions)
       v1.register(orgRoutes, routeOptions)
       v1.register(tokenRoutes, routeOptions)
@@ -161,6 +166,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
         orchestrator,
         ai,
         connections,
+        web: { ...options.web, cipher: providers.cipher },
         models,
         approvalKey: cardKey,
         heartbeatMs,

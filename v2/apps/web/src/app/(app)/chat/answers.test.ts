@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest'
 import { Markdown, safeAddress } from './[id]/Markdown.tsx'
 import { Messages } from './[id]/Messages.tsx'
 import { RatingButtons } from './[id]/RatingButtons.tsx'
+import { PageLine } from './[id]/PageLine.tsx'
 import { RememberedLine } from './[id]/RememberedLine.tsx'
 import {
   answerIdsOf,
   fileName,
   mergeDetails,
+  pageReadBy,
   rememberedBy,
   SHOWN_CHARS,
   summariesOf,
@@ -192,6 +194,18 @@ describe('what the tools did', () => {
     expect(line(true)).toContain('for all your chats')
     expect(line(true)).toContain('Undo')
     expect(line(false)).not.toContain('Undo')
+  })
+
+  it('links the web page that a call read', () => {
+    const detail = (result: object) => ({ input: null, output: JSON.stringify(result, null, 2), ms: null })
+    const page = { url: 'https://docs.example.com/a', title: 'Docs', textFromPage: 'x' }
+    expect(pageReadBy(detail(page))).toEqual({ url: page.url, title: 'Docs' })
+    expect(pageReadBy(detail({ ...page, url: 'javascript:alert(1)' }))).toBeNull()
+    expect(pageReadBy(detail({ url: page.url }))).toBeNull()
+    const line = renderToStaticMarkup(createElement(PageLine, { url: page.url, title: '<b>Docs</b>' }))
+    expect(line).toContain('href="https://docs.example.com/a"')
+    expect(line).toContain('(docs.example.com)')
+    expect(line).not.toContain('<b>')
   })
 
   it('cuts a long result on the page, and offers the rest', () => {

@@ -267,6 +267,13 @@
       "when": 1798781738760,
       "tag": "0037_chat_select_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798782805214,
+      "tag": "0038_web_access",
+      "breakpoints": true
     }
   ]
 }

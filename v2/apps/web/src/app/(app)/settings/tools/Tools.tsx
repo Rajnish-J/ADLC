@@ -1,5 +1,5 @@
 'use client'
-import { CHAT_ASSISTANTS, type ToolSet, type ToolSetting } from '@adlc/contracts'
+import { CHAT_ASSISTANTS, type ToolSet, type ToolSetting, type WebAccess } from '@adlc/contracts'
 import { Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { EmptyState } from '../../../../components/EmptyState.tsx'
@@ -9,9 +9,17 @@ import { Input } from '../../../../components/ui/input.tsx'
 import { Switch } from '../../../../components/ui/switch.tsx'
 import { useApiAction } from '../../../../hooks/use-api-action.ts'
 import { ACCESS, countText, found, whoText } from './tools.ts'
+import { WebSetup } from './WebForm.tsx'
 
-/** Without `mayChange` the switches only show how they are. */
-export function ToolGroups({ groups, mayChange }: { groups: ToolSet[]; mayChange: boolean }) {
+interface ToolGroupsProps {
+  groups: ToolSet[]
+  /** Without it the switches only show how they are. */
+  mayChange: boolean
+  /** Only for organization admins, who can change it. */
+  web: WebAccess | null
+}
+
+export function ToolGroups({ groups, mayChange, web }: ToolGroupsProps) {
   const [search, setSearch] = useState('')
   const { busy, run } = useApiAction()
   const shown = found(groups, search)
@@ -48,12 +56,15 @@ export function ToolGroups({ groups, mayChange }: { groups: ToolSet[]; mayChange
               </p>
               {group.problem && <p className="text-xs break-words text-muted-foreground">{group.problem}</p>}
             </div>
-            <Switch
-              aria-label={`All tools of ${group.name}`}
-              checked={group.enabled}
-              disabled={!mayChange || busy}
-              onCheckedChange={(next) => flip(group.name, group.id, null, next)}
-            />
+            <div className="flex items-center gap-3">
+              {group.kind === 'web' && web && <WebSetup access={web} />}
+              <Switch
+                aria-label={`All tools of ${group.name}`}
+                checked={group.enabled}
+                disabled={!mayChange || busy}
+                onCheckedChange={(next) => flip(group.name, group.id, null, next)}
+              />
+            </div>
           </div>
           {group.tools.length > 0 && (
             <RowList>

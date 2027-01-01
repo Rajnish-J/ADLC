@@ -182,6 +182,18 @@ export function rememberedBy(detail: ToolDetail | undefined): Remembered | null 
   }
 }
 
+/** The web page that a call read. Null for any other call. */
+export function pageReadBy(detail: ToolDetail | undefined): { url: string; title: string } | null {
+  if (!detail?.output?.includes('"textFromPage"')) return null
+  try {
+    const { url, title, textFromPage } = JSON.parse(detail.output) as Record<string, unknown>
+    if (typeof url !== 'string' || typeof textFromPage !== 'string' || !/^https?:\/\//.test(url)) return null
+    return { url, title: typeof title === 'string' ? title : '' }
+  } catch {
+    return null
+  }
+}
+
 /** How much of a result is shown at first. */
 export const SHOWN_CHARS = 1_500
 

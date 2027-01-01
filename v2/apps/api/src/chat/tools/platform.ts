@@ -1,7 +1,7 @@
 // The tools of the platform for what belongs to the team, and who can use them. The services check every permission again.
 import { actorFor, can, type ChatToolInfo, type Me } from '@adlc/contracts'
 import type { ProjectAccess } from '../../auth/access.js'
-import { SWITCHED_OFF, type Switches } from '../../tools/switches.js'
+import type { Switches } from '../../tools/switches.js'
 import { activityTools } from './activity.js'
 import { catalogTools } from './catalog.js'
 import { projectTools } from './projects.js'
@@ -18,7 +18,8 @@ export const PLATFORM_TOOLS: ReadonlyMap<string, ChatTool> = new Map(
 
 /** Why the person cannot use a tool, or null when they can. */
 export function refusal(tool: ChatTool, me: Me, access: ProjectAccess | null, switches: Switches): string | null {
-  if (!switches.allows(tool)) return SWITCHED_OFF
+  const problem = switches.problem(tool)
+  if (problem) return problem
   if (tool.needsProject && !access) return 'Pick a project first.'
   if (!tool.permission) return null
   const actor = access?.actor ?? actorFor(me.user)

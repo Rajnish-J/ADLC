@@ -10,6 +10,7 @@ import type { EventBus } from '../../events/bus.js'
 import type { OrchestratorClient } from '../../orchestrator/client.js'
 import type { McpConnections } from '../../mcp/connections.js'
 import type { Caller } from '../../projects/service.js'
+import type { WebDeps } from '../../web/access.js'
 
 /** What the tools work with. */
 export interface ChatDeps {
@@ -18,6 +19,7 @@ export interface ChatDeps {
   orchestrator: OrchestratorClient | null
   ai: AiClient | null
   connections: McpConnections
+  web: WebDeps
 }
 
 export interface ToolContext {

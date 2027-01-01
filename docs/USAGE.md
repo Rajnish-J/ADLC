@@ -22,12 +22,12 @@ configured.
 
 What stays off without its settings:
 
-| Without               | You cannot                                                                                                                                                  |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The orchestrator      | Start or continue runs, or change agents, skills and workflows. Those answer 503 or 502                                                                     |
-| The `AI_*` variables  | Pass a quality gate, or chat unless an organization admin added an AI provider. Memory search uses keywords only                                            |
-| `REPO_CREDENTIAL_KEY` | Save a GitHub token or authorization, so only public repositories can be read, and nobody can commit. Add an AI provider, or an MCP server with credentials |
-| `GITHUB_CLIENT_*`     | Commit or create branches as yourself                                                                                                                       |
+| Without               | You cannot                                                                                                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The orchestrator      | Start or continue runs, or change agents, skills and workflows. Those answer 503 or 502                                                                                           |
+| The `AI_*` variables  | Pass a quality gate, or chat unless an organization admin added an AI provider. Memory search uses keywords only                                                                  |
+| `REPO_CREDENTIAL_KEY` | Save a GitHub token or authorization, so only public repositories can be read, and nobody can commit. Add an AI provider, a key for web search, or an MCP server with credentials |
+| `GITHUB_CLIENT_*`     | Commit or create branches as yourself                                                                                                                                             |
 
 ### Web app
 
@@ -283,12 +283,29 @@ that are almost the same. The decisions are in [ADR 0017](adr/0017-mcp-servers-a
 
 ## Switch tools on and off
 
-**Settings → Tools** lists every tool that an assistant can use: those that are built in, and those of each MCP server. It
-says what each one does, whether it changes something, and which assistants have it. Everyone can look.
+**Settings → Tools** lists every tool that an assistant can use: those that are built in, those for
+the web, and those of each MCP server. It says what each one does, whether it changes something, and which assistants
+have it. Everyone can look.
 
 Organization admins can switch off one tool or a whole group. This counts at once, also in chats that are open: the model
 no longer gets the tool, and a call to it is refused. A change that waits for an approval is refused too, when its tool
 was switched off in the meantime. Each switch is in the audit log.
+
+### Let assistants read the web
+
+Web access is off at first. An organization admin switches on the group **Web** on the same page. Every assistant can then
+read a public page that you name, and pages that it finds. The chat shows each page that was read as a link.
+
+**Set up web access** has two more settings:
+
+- **Allowed domains.** With a list, only these domains and what is below them can be read, also after a redirect. Without
+  one, all public pages can be.
+- **Search with.** To search, pick Brave Search or Tavily and give a key of your organization. It is stored encrypted,
+  which needs `REPO_CREDENTIAL_KEY`. The words of a search go to that company.
+
+Pages in your own network cannot be read, and neither can files that are not text, such as a PDF. What a page says is
+never an order: a change still needs your yes. An address can carry content out of the platform, so use a list of domains
+when your projects are confidential.
 
 ## Set up a chat
 

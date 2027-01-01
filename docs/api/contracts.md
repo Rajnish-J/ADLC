@@ -50,6 +50,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [tasks](#tasks)
 - [testProposals](#testproposals)
 - [tools](#tools)
+- [webAccess](#webaccess)
 - [workflowSpec](#workflowspec)
 
 ## accessTokens
@@ -69193,6 +69194,151 @@ The body of PATCH /tools.
     "tool",
     "enabled"
   ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## webAccess
+
+Source: [`webAccess.ts`](../../v2/packages/contracts/src/webAccess.ts)
+
+### WEB_SEARCH_PROVIDERS
+
+Values: `brave`, `tavily`
+
+### WebSearchProviderSchema
+
+Type: `"brave" | "tavily"`
+
+<details>
+<summary>JSON Schema of WebSearchProviderSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "brave",
+    "tavily"
+  ]
+}
+```
+
+</details>
+
+### WebAccessSchema
+
+The answer of GET /web-access. Off, without domains and without a search, until somebody changes it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | yes |  |
+| `allowedDomains` | `string[]` | yes | Only these domains and what is below them. Empty: all of the public internet. |
+| `searchProvider` | `"brave" \| "tavily" \| null` | yes | Whose search is used. Null without a key. The key itself never comes back. |
+| `canStoreKey` | `boolean` | yes | False without REPO_CREDENTIAL_KEY: no key can be stored then. |
+
+<details>
+<summary>JSON Schema of WebAccessSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "allowedDomains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "searchProvider": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "brave",
+            "tavily"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "canStoreKey": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "enabled",
+    "allowedDomains",
+    "searchProvider",
+    "canStoreKey"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateWebAccessInputSchema
+
+The body of PATCH /web-access. Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | no |  |
+| `allowedDomains` | `any` | no |  |
+| `search` | `object \| null` | no | Replaces the provider and its key. Null removes both. |
+
+<details>
+<summary>JSON Schema of UpdateWebAccessInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "allowedDomains": {},
+    "search": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "brave",
+                "tavily"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "pattern": "^[\\x21-\\x7e]+$"
+            }
+          },
+          "required": [
+            "provider",
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
   "additionalProperties": false
 }
 ```
