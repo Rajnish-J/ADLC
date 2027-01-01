@@ -3,6 +3,7 @@ import {
   type Actor,
   type DebugSessionSummary,
   type Member,
+  type ProjectRepository,
   type RunChanges,
   type RunDetail,
   type RunStep,
@@ -18,6 +19,8 @@ import { statusByNode, type NodeStatus } from '../../../../../../../components/w
 import { KINDS } from '../../../../../../../components/workflow/kinds.ts'
 import { WorkflowCanvas } from '../../../../../../../components/workflow/WorkflowCanvas.tsx'
 import { duration, minute, words } from '../../../../../../../lib/format.ts'
+import { PullRequestDialog } from '../../../code/PullRequestDialog.tsx'
+import { pullOfRun } from '../../../code/pullRequests.ts'
 import { contextHref } from '../../../context/context.ts'
 import { INSIGHTS } from '../../../insights.ts'
 import { stoppedBy, waitingFor } from '../../../quality/governance/governance.ts'
@@ -44,7 +47,9 @@ interface RunViewProps {
   actor: Actor
   detail: RunDetail
   /** The story the run works on. Null for a run without one. */
-  story: Pick<Story, 'key' | 'number' | 'title'> | null
+  story: (Pick<Story, 'key' | 'number' | 'title'> & Partial<Pick<Story, 'description'>>) | null
+  /** The linked repository, when the person may open a pull request for the work of the run. */
+  repository?: Pick<ProjectRepository, 'defaultBranch'> | null
   members: Member[]
   /** The debug sessions of the run, the newest first. */
   debugSessions: DebugSessionSummary[]
@@ -54,7 +59,7 @@ const LINK = 'underline underline-offset-4 hover:no-underline'
 
 const nameOf = (step: RunStep) => step.label || step.nodeId
 
-export function RunView({ projectKey, actor, detail, story, members, debugSessions }: RunViewProps) {
+export function RunView({ projectKey, actor, detail, story, repository, members, debugSessions }: RunViewProps) {
   const {
     run,
     steps,
@@ -75,6 +80,7 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
   const isOver = run.status === 'completed' || run.status === 'failed'
   /** Then the rules come first, because they say why. */
   const isStopped = run.status === 'failed' && stoppedBy(policyResults).length > 0
+  const pull = repository ? pullOfRun(detail, story, repository.defaultBranch) : null
   const rules = <RulesOfRun projectKey={projectKey} actor={actor} run={run} results={policyResults} members={members} />
   return (
     <>
@@ -203,6 +209,19 @@ export function RunView({ projectKey, actor, detail, story, members, debugSessio
           )}
           {!isStopped && rules}
           {changes && <Changes changes={changes} />}
+          {pull && (
+            <Part title="Pull request">
+              <p className="text-sm text-muted-foreground">
+                The branch has to be on GitHub first. Push it when the run did not.
+              </p>
+              <PullRequestDialog
+                projectKey={projectKey}
+                start={pull}
+                branches={[]}
+                returnTo={`/projects/${projectKey}/workflow/runs/${run.id}`}
+              />
+            </Part>
+          )}
         </div>
         <div className="min-w-0 space-y-4">
           <Part title="Details">

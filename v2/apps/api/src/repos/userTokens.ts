@@ -44,7 +44,11 @@ const present = (row: TokenRow): GitHubAuthorization =>
   })
 
 export const authorizationRequired = () =>
-  new HttpError(409, 'github_authorization_required', 'Connect your GitHub account to commit and create branches.')
+  new HttpError(
+    409,
+    'github_authorization_required',
+    'Connect your GitHub account to change something in the repository.',
+  )
 
 function configured({ cipher, userAuth }: UserTokenDeps) {
   if (!userAuth) {

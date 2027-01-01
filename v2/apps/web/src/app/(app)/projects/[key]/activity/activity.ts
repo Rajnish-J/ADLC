@@ -59,6 +59,7 @@ type Sentence = (context: Context) => string
 const story = ({ entry, names }: Context) => names.stories[entry.targetId] ?? 'a story'
 const task = ({ values }: Context) => (text(values.number) ? `task ${text(values.number)}` : 'a task')
 const user = ({ entry, names }: Context) => personOf(names, entry.targetId)
+const pullRequest = (number: unknown) => `the pull request${text(number) ? ` #${text(number)}` : ''}`
 const branch = ({ values }: Context) => (text(values.branch) ? ` on ${text(values.branch)}` : '')
 
 /** What was changed about the rules: those that are new or different now, and those that are gone. */
@@ -221,6 +222,8 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
       'repository.synced': () => 'synced the repository',
       'repository.catalog_imported': (context) => `imported agents and skills${branch(context)}`,
       'code.committed': (context) => `committed${branch(context)}`,
+      'pull_request.opened': ({ values }) => `opened ${pullRequest(values.number)}`,
+      'pull_request.merged': ({ values }) => `merged ${pullRequest(values.number)}`,
       'code.branch_created': ({ values }) => `created the branch${quoted(values.name)}`,
     },
   },

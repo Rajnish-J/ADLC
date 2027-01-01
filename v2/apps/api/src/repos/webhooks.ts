@@ -1,5 +1,6 @@
 // What GitHub tells the platform's GitHub App: a push, so the repository is synced, an uninstall, so the connection is
-// marked revoked, and that CI or a deployment changed, so that open pages ask for it again. Nobody is signed in; the signature made with GITHUB_WEBHOOK_SECRET proves the sender is GitHub.
+// marked revoked, and that CI, a deployment or a pull request changed, so that open pages ask for it again. Nobody is signed in; the
+// signature made with GITHUB_WEBHOOK_SECRET proves the sender is GitHub.
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
@@ -14,12 +15,15 @@ import type { RepoSyncRunner } from './jobs.js'
 /** A push with many commits is large, but anyone can send a body before its signature is checked. */
 const BODY_LIMIT = 5 * 1024 * 1024
 
+/** The events about one repository. */
+const OF_REPOSITORY = ['push', 'workflow_run', 'deployment_status', 'pull_request']
+
 const PushSchema = z.object({ repository: z.object({ name: z.string(), owner: z.object({ login: z.string() }) }) })
 const InstallationSchema = z.object({ action: z.string(), installation: z.object({ id: z.int().positive() }) })
 
 export interface WebhookOptions {
   sync: RepoSyncRunner
-  /** What it knows about CI and deployments is asked for again when they change. */
+  /** What it knows about CI, deployments and pull requests is asked for again when they change. */
   delivery: DeliveryReader
   secret: string
   /** Counts the calls that are not signed. GitHub's own are not, because it does not send a refused one again. */
@@ -73,7 +77,7 @@ export async function githubWebhookRoutes(
     }
     request.countFailure = undefined
     const event = request.headers['x-github-event']
-    if (event === 'push' || event === 'workflow_run' || event === 'deployment_status') {
+    if (typeof event === 'string' && OF_REPOSITORY.includes(event)) {
       const { repository } = parse(PushSchema, readJson(body))
       // Every project that links it, each read with its own organization's connection.
       const linked = await db

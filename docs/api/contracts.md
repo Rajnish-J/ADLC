@@ -41,6 +41,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [policyText](#policytext)
 - [profile](#profile)
 - [projects](#projects)
+- [pullRequests](#pullrequests)
 - [quality](#quality)
 - [rbac](#rbac)
 - [recordings](#recordings)
@@ -31661,7 +31662,7 @@ The repository of a project was linked or unlinked, or a sync of it or a job of 
 | --- | --- | --- | --- |
 | `type` | `"repo.changed"` | yes |  |
 | `projectKey` | `string` | yes |  |
-| `action` | `string` | yes | What happened: linked, unlinked, synced, sync_failed, code_indexed, code_index_failed, or for CI and deployments, delivery_changed. |
+| `action` | `string` | yes | What happened: linked, unlinked, synced, sync_failed, code_indexed, code_index_failed, or for CI, deployments and pull requests, delivery_changed. |
 | `actorId` | `string (uuid) \| null` | yes | Null when the platform did it. |
 
 <details>
@@ -44506,7 +44507,7 @@ The answer of GET /me and PATCH /me.
 | --- | --- | --- | --- |
 | `user` | `object` | yes |  |
 | `organization` | `object` | yes |  |
-| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "environment.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
+| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "environment.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "pull_request.open" \| "pull_request.merge" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
 | `preferences` | `record<string, any>` | yes | Whatever the clients saved for this person. |
 
 <details>
@@ -44619,6 +44620,8 @@ The answer of GET /me and PATCH /me.
           "memory.write",
           "memory.curate",
           "code.edit",
+          "pull_request.open",
+          "pull_request.merge",
           "evidence.read",
           "evidence.delete",
           "quality.view",
@@ -45388,6 +45391,639 @@ The body of PATCH /projects/:key/members/:userId.
 A key to start from for a project with this name, for example "Payment Service" gives PS. It may be taken.
 
 A helper function. See the source for its signature.
+
+## pullRequests
+
+Source: [`pullRequests.ts`](../../v2/packages/contracts/src/pullRequests.ts)
+
+### PULL_REQUEST_TITLE_MAX
+
+```json
+256
+```
+
+### PULL_REQUEST_BODY_MAX
+
+```json
+60000
+```
+
+### PULL_REQUESTS_LISTED
+
+How many the list has. GitHub has the rest.
+
+```json
+30
+```
+
+### PullRequestNumberSchema
+
+Type: `integer`
+
+<details>
+<summary>JSON Schema of PullRequestNumberSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "integer",
+  "exclusiveMinimum": 0,
+  "maximum": 9007199254740991
+}
+```
+
+</details>
+
+### PullRequestSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `number` | `integer` | yes |  |
+| `title` | `string` | yes |  |
+| `url` | `string (uri)` | yes |  |
+| `draft` | `boolean` | yes |  |
+| `head` | `string` | yes | The branch with the changes, as the repository or the fork calls it. |
+| `sha` | `string` | yes | The commit at the tip of that branch. |
+| `base` | `string` | yes | The branch that it goes into. |
+| `isFork` | `boolean` | yes | From another repository. Anybody can open one of these in a public repository. |
+| `by` | `string \| null` | yes | The GitHub account that opened it. |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of PullRequestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "title": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "draft": {
+      "type": "boolean"
+    },
+    "head": {
+      "type": "string"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "base": {
+      "type": "string"
+    },
+    "isFork": {
+      "type": "boolean"
+    },
+    "by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "number",
+    "title",
+    "url",
+    "draft",
+    "head",
+    "sha",
+    "base",
+    "isFork",
+    "by",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PullRequestListSchema
+
+The answer of GET /projects/:key/repository/pull-requests.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `problem` | `"missing_rights" \| "not_found" \| "token_rejected" \| "rate_limited" \| "unreachable" \| "not_configured" \| null` | yes | Why there is no list. |
+| `connection` | `"app_installation" \| "pat" \| null` | yes | How the platform reads the repository. Null: like everybody, without an account. |
+| `pullRequests` | `object[]` | yes | The open ones, the newest change first. |
+| `more` | `boolean` | yes | True when GitHub has more open ones than are listed. |
+| `checksProblem` | `"missing_rights" \| "not_found" \| "token_rejected" \| "rate_limited" \| "unreachable" \| "not_configured" \| null` | yes | Why the checks are missing. |
+| `checkedAt` | `string (date-time)` | yes | When GitHub was asked. |
+
+<details>
+<summary>JSON Schema of PullRequestListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "problem": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "missing_rights",
+            "not_found",
+            "token_rejected",
+            "rate_limited",
+            "unreachable",
+            "not_configured"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "connection": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "app_installation",
+            "pat"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pullRequests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "head": {
+            "type": "string"
+          },
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+          },
+          "base": {
+            "type": "string"
+          },
+          "isFork": {
+            "type": "boolean"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "checks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "passed",
+                  "failed",
+                  "cancelled",
+                  "skipped"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "title",
+          "url",
+          "draft",
+          "head",
+          "sha",
+          "base",
+          "isFork",
+          "by",
+          "updatedAt",
+          "checks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "more": {
+      "type": "boolean"
+    },
+    "checksProblem": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "missing_rights",
+            "not_found",
+            "token_rejected",
+            "rate_limited",
+            "unreachable",
+            "not_configured"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "problem",
+    "connection",
+    "pullRequests",
+    "more",
+    "checksProblem",
+    "checkedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### OpenPullRequestInputSchema
+
+The body of POST /projects/:key/repository/pull-requests.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | yes |  |
+| `body` | `string` | yes |  |
+| `head` | `string` | yes | The branch with the changes. |
+| `base` | `string` | yes | The branch that it goes into. |
+| `draft` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of OpenPullRequestInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "body": {
+      "default": "",
+      "type": "string",
+      "maxLength": 60000
+    },
+    "head": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "draft": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "title",
+    "body",
+    "head",
+    "base",
+    "draft"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MERGE_STATES
+
+Whether GitHub would merge it now. `blocked`: a review or a check that the branch needs is missing. `unstable`: a check that it does not need has not passed. `behind`: it first needs the newest commits of its target. `unknown`: GitHub has not looked yet.
+
+Values: `ready`, `conflicts`, `blocked`, `unstable`, `behind`, `draft`, `unknown`
+
+### MergeStateSchema
+
+Type: `"ready" | "conflicts" | "blocked" | "unstable" | "behind" | "draft" | "unknown"`
+
+<details>
+<summary>JSON Schema of MergeStateSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "ready",
+    "conflicts",
+    "blocked",
+    "unstable",
+    "behind",
+    "draft",
+    "unknown"
+  ]
+}
+```
+
+</details>
+
+### PullRequestDetailSchema
+
+The answer of GET /projects/:key/repository/pull-requests/:number, as GitHub has it at this moment.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `number` | `integer` | yes |  |
+| `title` | `string` | yes |  |
+| `url` | `string (uri)` | yes |  |
+| `draft` | `boolean` | yes |  |
+| `head` | `string` | yes |  |
+| `sha` | `string` | yes |  |
+| `base` | `string` | yes |  |
+| `isFork` | `boolean` | yes |  |
+| `by` | `string \| null` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+| `state` | `"open" \| "closed" \| "merged"` | yes |  |
+| `merge` | `"ready" \| "conflicts" \| "blocked" \| "unstable" \| "behind" \| "draft" \| "unknown"` | yes |  |
+| `commits` | `integer` | yes |  |
+| `files` | `integer` | yes |  |
+| `additions` | `integer` | yes |  |
+| `deletions` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of PullRequestDetailSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "title": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "draft": {
+      "type": "boolean"
+    },
+    "head": {
+      "type": "string"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "base": {
+      "type": "string"
+    },
+    "isFork": {
+      "type": "boolean"
+    },
+    "by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed",
+        "merged"
+      ]
+    },
+    "merge": {
+      "type": "string",
+      "enum": [
+        "ready",
+        "conflicts",
+        "blocked",
+        "unstable",
+        "behind",
+        "draft",
+        "unknown"
+      ]
+    },
+    "commits": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "files": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "additions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "deletions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "number",
+    "title",
+    "url",
+    "draft",
+    "head",
+    "sha",
+    "base",
+    "isFork",
+    "by",
+    "updatedAt",
+    "state",
+    "merge",
+    "commits",
+    "files",
+    "additions",
+    "deletions"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MERGE_METHODS
+
+Values: `merge`, `squash`, `rebase`
+
+### MergeMethodSchema
+
+Type: `"merge" | "squash" | "rebase"`
+
+<details>
+<summary>JSON Schema of MergeMethodSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "merge",
+    "squash",
+    "rebase"
+  ]
+}
+```
+
+</details>
+
+### MergePullRequestInputSchema
+
+The body of POST /projects/:key/repository/pull-requests/:number/merge.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `method` | `"merge" \| "squash" \| "rebase"` | yes |  |
+| `sha` | `string` | yes | The commit that the person saw. When the branch has another one now, nothing is merged. |
+
+<details>
+<summary>JSON Schema of MergePullRequestInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "method": {
+      "type": "string",
+      "enum": [
+        "merge",
+        "squash",
+        "rebase"
+      ]
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    }
+  },
+  "required": [
+    "method",
+    "sha"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MergedPullRequestSchema
+
+The answer of the merge.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `number` | `integer` | yes |  |
+| `sha` | `string` | yes | The commit on the target branch. |
+| `base` | `string` | yes |  |
+| `url` | `string (uri)` | yes |  |
+
+<details>
+<summary>JSON Schema of MergedPullRequestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "base": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    }
+  },
+  "required": [
+    "number",
+    "sha",
+    "base",
+    "url"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
 
 ## quality
 
@@ -50982,6 +51618,20 @@ Every permission, and what each role may do. The only place that says so.
     "developer": "yes",
     "viewer": "no"
   },
+  "pull_request.open": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "yes",
+    "viewer": "no"
+  },
+  "pull_request.merge": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
+    "viewer": "no"
+  },
   "evidence.read": {
     "org_admin": "yes",
     "owner": "yes",
@@ -51050,7 +51700,7 @@ Every permission, and what each role may do. The only place that says so.
 
 ### PERMISSIONS
 
-Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `environment.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
+Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `environment.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `pull_request.open`, `pull_request.merge`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
 
 ### actorFor()
 

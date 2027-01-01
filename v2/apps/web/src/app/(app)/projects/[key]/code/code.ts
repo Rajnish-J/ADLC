@@ -130,10 +130,14 @@ export interface CodeControls {
   edit: boolean
   /** Linking and unlinking. */
   manage: boolean
+  openPull: boolean
+  mergePull: boolean
 }
 export const controlsOf = (actor: Actor): CodeControls => ({
   edit: can(actor, 'code.edit'),
   manage: can(actor, 'repo.manage'),
+  openPull: can(actor, 'pull_request.open'),
+  mergePull: can(actor, 'pull_request.merge'),
 })
 
 // Files and edits

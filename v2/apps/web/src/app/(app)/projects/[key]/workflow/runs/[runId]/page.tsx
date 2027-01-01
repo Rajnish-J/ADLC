@@ -1,6 +1,8 @@
 import {
+  can,
   DebugSessionListSchema,
   MemberListSchema,
+  ProjectRepositorySchema,
   RunDetailSchema,
   StoryListSchema,
   type Actor,
@@ -22,11 +24,15 @@ export const generateMetadata = projectMetadata('run')
 async function Run({ projectKey, actor, detail }: { projectKey: string; actor: Actor; detail: RunDetail }) {
   const returnTo = `/projects/${projectKey}/workflow/runs/${detail.run.id}`
   const { storyId } = detail.run
-  const [members, debug, stories] = await Promise.all([
+  const [members, debug, stories, repository] = await Promise.all([
     getFromApi(`/projects/${projectKey}/members`, returnTo),
     getFromApi(`/projects/${projectKey}/debug/sessions?runId=${detail.run.id}&limit=5`, returnTo),
     // A run knows only the id of its story, and a story is found by its number.
     storyId ? getFromApi(`/projects/${projectKey}/stories`, returnTo) : null,
+    // Only for the button that opens a pull request.
+    can(actor, 'pull_request.open') && detail.run.status === 'completed' && detail.changes?.branch
+      ? getFromApi(`/projects/${projectKey}/repository`, returnTo)
+      : null,
   ])
   return (
     <RunView
@@ -34,6 +40,7 @@ async function Run({ projectKey, actor, detail }: { projectKey: string; actor: A
       actor={actor}
       detail={detail}
       story={stories ? (StoryListSchema.parse(stories).stories.find(({ id }) => id === storyId) ?? null) : null}
+      repository={ProjectRepositorySchema.nullable().parse(repository)}
       debugSessions={DebugSessionListSchema.parse(debug).sessions}
       {...MemberListSchema.parse(members)}
     />

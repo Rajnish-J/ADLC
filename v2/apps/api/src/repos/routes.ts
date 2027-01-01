@@ -1,5 +1,6 @@
 // Git connections and repository routes. The services check permissions, not the routes.
 import {
+  PullRequestNumberSchema,
   RepoBranchQuerySchema,
   RepoDraftListQuerySchema,
   RepoFileQuerySchema,
@@ -26,6 +27,7 @@ import {
   requestSync,
   unlinkRepository,
 } from './link.js'
+import { getPullRequest, listPullRequests, mergePullRequest, openPullRequest } from './pullRequests.js'
 import { listRepositoryBranches, listRepositorySyncs } from './service.js'
 import { authorizeGitHub, getGitHubAuthorization, removeGitHubAuthorization } from './userTokens.js'
 
@@ -150,6 +152,28 @@ export async function repoRoutes(
     const commit = await commitDrafts(syncs(), callerOf(request), request.params.key, request.body)
     return reply.code(201).send(commit)
   })
+
+  const PULL = `${PROJECT}/pull-requests/:number`
+  type PullRoute = { Params: { key: string; number: string } }
+  const numberOf = (request: FastifyRequest<PullRoute>) =>
+    parse(PullRequestNumberSchema, request.params.number, 'That is not the number of a pull request.')
+
+  app.get<ProjectRoute>(`${PROJECT}/pull-requests`, (request) =>
+    listPullRequests(db, delivery, request.me!, request.params.key),
+  )
+
+  app.post<ProjectRoute>(`${PROJECT}/pull-requests`, { config: { limit: 'git' } }, async (request, reply) => {
+    const opened = await openPullRequest(syncs(), reader(), callerOf(request), request.params.key, request.body)
+    return reply.code(201).send(opened)
+  })
+
+  app.get<PullRoute>(PULL, (request) =>
+    getPullRequest(syncs(), callerOf(request), request.params.key, numberOf(request)),
+  )
+
+  app.post<PullRoute>(`${PULL}/merge`, { config: { limit: 'git' } }, (request) =>
+    mergePullRequest(syncs(), reader(), callerOf(request), request.params.key, numberOf(request), request.body),
+  )
 
   app.get<ProjectRoute>(`${PROJECT}/files`, (request) => {
     const query = parse(RepoFolderQuerySchema, request.query)

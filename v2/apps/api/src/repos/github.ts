@@ -11,7 +11,7 @@ const API = 'https://api.github.com'
 const TIMEOUT_MS = 15_000
 const DOWNLOAD_TIMEOUT_MS = 60_000
 /** What a token for an installation may do, beside the files. Each is asked for alone: GitHub refuses all when one is missing. */
-export type ReadRight = 'actions' | 'deployments'
+export type ReadRight = 'actions' | 'deployments' | 'pull_requests'
 
 /** A cached installation token is replaced this long before it expires. */
 const TOKEN_MARGIN_MS = 5 * 60_000
@@ -72,6 +72,24 @@ export interface UserGrant {
   refreshToken: string
   refreshExpiresAt: Date
 }
+
+/** GitHub understood a change and said no. `reasons` are its own words: text to look at or show, never to log. */
+export class GitHubRefusal extends Error {
+  constructor(
+    readonly status: number,
+    readonly reasons: string[],
+    /** Which part of what was sent is wrong, when GitHub says so. */
+    readonly fields: string[],
+  ) {
+    super(`GitHub refused it with ${status}`)
+  }
+}
+const RefusalBody = z.object({
+  message: z.string().catch(''),
+  errors: z
+    .array(z.union([z.string(), z.object({ message: z.string().optional(), field: z.string().optional() })]))
+    .catch([]),
+})
 
 const TOKEN_URL = 'https://github.com/login/oauth/access_token'
 /** What GitHub says about a code or a refresh token that is used up, expired or revoked. */
@@ -237,6 +255,39 @@ export class GitHubClient {
     if (response.status === 404) throw new HttpError(404, 'github_not_found', 'GitHub does not show this.')
     if (response.status === 403 && !isLimited(response)) throw missingRights()
     return this.read(response, schema)
+  }
+
+  /**
+   * Changes something of a repository, as the person whose token it is.
+   * @throws GitHubRefusal when GitHub says no to it, and `github_outcome_unknown` when it may have been done all the same.
+   */
+  async change<T>(
+    method: 'POST' | 'PUT',
+    path: string,
+    token: string,
+    body: Record<string, unknown>,
+    schema: z.ZodType<T>,
+  ): Promise<T> {
+    const unknown = () =>
+      new HttpError(
+        502,
+        'github_outcome_unknown',
+        'GitHub did not answer, so it may be done all the same. Look at GitHub before you try again.',
+      )
+    const response = await this.call(path, token, { method, body: JSON.stringify(body) }).catch(() => {
+      throw unknown()
+    })
+    if (response.status >= 500) throw unknown()
+    if (response.ok || response.status === 401 || isLimited(response)) return this.read(response, schema)
+    const { message, errors } = RefusalBody.catch({ message: '', errors: [] }).parse(
+      await response.json().catch(() => null),
+    )
+    const own = errors.map((error) => (typeof error === 'string' ? { message: error } : error))
+    throw new GitHubRefusal(
+      response.status,
+      [message, ...own.flatMap((error) => error.message ?? [])].filter(Boolean),
+      own.flatMap((error) => ('field' in error && error.field) || []),
+    )
   }
 
   /** The zip of an artifact. Null when it is larger than allowed or is not there any more. */

@@ -58,7 +58,7 @@ export const GitHubRunSchema = z.object({
   actor: Account,
 })
 export type GitHubRun = z.infer<typeof GitHubRunSchema>
-const RunsBody = z.object({ workflow_runs: z.array(GitHubRunSchema) })
+export const RunsBody = z.object({ workflow_runs: z.array(GitHubRunSchema) })
 const DeploymentsBody = z.array(
   z.object({ id: z.int(), sha: Sha, ref: z.string(), environment: z.string(), created_at: When, creator: Account }),
 )
@@ -128,26 +128,31 @@ export const pathOf = ({ owner, name }: Pick<RepositoryRow, 'owner' | 'name'>) =
 
 /** Asks GitHub, once a minute at most for each repository, however many people look. */
 export class DeliveryReader {
-  private readonly kept = new Map<string, { until: number; snapshot: Promise<Snapshot> }>()
+  private readonly kept = new Map<string, { until: number; answer: Promise<unknown> }>()
 
   constructor(
     readonly deps: ProviderDeps,
-    private readonly now: () => number = Date.now,
+    readonly now: () => number = Date.now,
   ) {}
 
   read(repository: RepositoryRow): Promise<Snapshot> {
+    return this.keep('delivery', repository, () => this.ask(repository))
+  }
+
+  /** What `ask` says, asked once a minute at most. `what` names it. */
+  keep<T>(what: string, repository: RepositoryRow, ask: () => Promise<T>): Promise<T> {
     // Another connection, branch or repository is another answer.
     const { id, owner, name, connectionId, defaultBranch } = repository
-    const key = JSON.stringify([id, owner, name, connectionId, defaultBranch])
+    const key = JSON.stringify([id, what, owner, name, connectionId, defaultBranch])
     const known = this.kept.get(key)
-    if (known && known.until > this.now()) return known.snapshot
-    const snapshot = this.ask(repository)
-    this.kept.set(key, { until: this.now() + KEPT_MS, snapshot })
+    if (known && known.until > this.now()) return known.answer as Promise<T>
+    const answer = ask()
+    this.kept.set(key, { until: this.now() + KEPT_MS, answer })
     // A failure of our own is not kept. What GitHub refuses is part of the answer.
-    snapshot.catch(() => this.forget(id))
+    answer.catch(() => this.forget(id))
     // The oldest goes.
     if (this.kept.size > REPOSITORIES_KEPT) this.kept.delete([...this.kept.keys()][0]!)
-    return snapshot
+    return answer
   }
 
   forget(repositoryId: string): void {
@@ -240,7 +245,8 @@ const DEPLOYED: Record<string, Deployment['state']> = {
   inactive: 'inactive',
 }
 
-async function attempt<T extends object>(work: () => Promise<T>, nothing: T) {
+/** The answer, or why GitHub gave none, with `nothing` in its place. */
+export async function attempt<T extends object>(work: () => Promise<T>, nothing: T) {
   try {
     return { problem: null, ...(await work()) }
   } catch (error) {
@@ -342,7 +348,7 @@ export async function getDelivery(db: Db, reader: () => DeliveryReader, me: Me, 
   }
 }
 
-/** Something about CI or a deployment changed at GitHub: open pages ask again. */
+/** Something about CI, a deployment or a pull request changed at GitHub: open pages ask again. */
 export async function deliveryChanged(
   { db, bus, reader }: { db: Db; bus: EventBus | undefined; reader: DeliveryReader | null },
   repositoryId: string,

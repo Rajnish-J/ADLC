@@ -37,6 +37,8 @@ export const PERMISSION_MATRIX = {
   'memory.write': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'own', viewer: 'no' },
   'memory.curate': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'code.edit': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'yes', viewer: 'no' },
+  'pull_request.open': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'yes', viewer: 'no' },
+  'pull_request.merge': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'evidence.read': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'yes', viewer: 'no' },
   'evidence.delete': { org_admin: 'yes', owner: 'yes', lead: 'no', developer: 'no', viewer: 'no' },
   'quality.view': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },

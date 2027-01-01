@@ -175,6 +175,20 @@
       "developer": "yes",
       "viewer": "no"
     },
+    "pull_request.open": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "yes",
+      "viewer": "no"
+    },
+    "pull_request.merge": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "no",
+      "viewer": "no"
+    },
     "evidence.read": {
       "org_admin": "yes",
       "owner": "yes",

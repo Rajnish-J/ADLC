@@ -215,7 +215,7 @@ export async function connectionKind(
 
 /**
  * The token git reads a repository with, or null for an anonymous read. It is never stored or logged.
- * @param right For what is not a file: CI or deployments.
+ * @param right For what is not a file: CI, deployments or pull requests.
  */
 export async function repositoryToken(
   { db, github, cipher }: ProviderDeps,
