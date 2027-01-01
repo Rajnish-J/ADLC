@@ -44,6 +44,7 @@ const ANSWERS: [RegExp, (match: RegExpMatchArray) => Answer][] = [
       ],
     }),
   ],
+  [/^Remember that (.+)$/, ([, text]) => ({ call: ['remember', { level: 'personal', text }] })],
   // Everything an answer could do to a page that trusts it.
   [
     /^Show me Markdown$/,

@@ -1,4 +1,4 @@
-import type { Actor, MemoryItem } from '@adlc/contracts'
+import type { Actor, MemoryItem, PersonalMemory } from '@adlc/contracts'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
@@ -12,12 +12,14 @@ import {
   toCreateInput,
   toUpdateInput,
   valuesOf,
+  viewOf,
   writableScopes,
   writableStories,
   type StoryRef,
 } from './memory.ts'
 import { NewMemoryDialog } from './MemoryFormDialog.tsx'
 import { MemoryRows } from './MemoryRows.tsx'
+import { MyMemory } from './MyMemory.tsx'
 
 vi.mock('next/navigation.js', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }))
 
@@ -212,4 +214,33 @@ describe('form', () => {
     const orphan = { ...storyItem, storyId: null }
     expect(toUpdateInput({ ...valuesOf(orphan), kind: 'note' }, orphan).input).toEqual({ kind: 'note' })
   })
+})
+
+it('has a view for what is remembered about the person, with everything they can do', () => {
+  expect([{}, { view: 'mine' }, { view: 'other' }, { view: ['mine'] }].map(viewOf)).toEqual([null, 'mine', null, null])
+  const memory: PersonalMemory = {
+    id: 'm',
+    level: 'personal',
+    text: 'Likes <b>short</b> answers',
+    pinned: true,
+    source: 'chat',
+    chat: { id: 'c', title: 'Payments' },
+    createdAt: '2026-12-31T10:20:30.000Z',
+    updatedAt: '2026-12-31T10:20:30.000Z',
+  }
+  const html = (items: PersonalMemory[]) => renderToStaticMarkup(createElement(MyMemory, { items }))
+  const shown = html([memory, { ...memory, id: 'n', level: 'conversation', pinned: false, chat: null }])
+  for (const text of [
+    '&lt;b&gt;short',
+    '/chat/c',
+    'Payments',
+    'a deleted chat',
+    'one chat',
+    'Unpin',
+    'Edit',
+    'Delete',
+  ]) {
+    expect(shown).toContain(text)
+  }
+  expect(html([])).toContain('Nothing is remembered about you')
 })

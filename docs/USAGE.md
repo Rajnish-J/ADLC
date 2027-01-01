@@ -254,6 +254,19 @@ variables. So does a chat without a picked model.
 An address on a private network is refused, unless the server has `AI_ALLOW_PRIVATE_ADDRESSES=true`. What works with each
 provider is in [ADR 0016](adr/0016-several-ai-providers.md#what-the-providers-say).
 
+## What assistants remember
+
+Tell an assistant in the chat to remember something, or state a lasting wish, such as "I prefer short answers".
+
+- **For all your chats:** used in every project. **For this chat:** used only there, and deleted with the chat.
+- The chat shows what was remembered, with **Undo**.
+- **Memory → Yours**, in any project, lists everything. Add, change, pin or delete it there.
+- Only you can see it, also not leads and admins. It is sent to the AI provider with your questions. Passwords and keys
+  are refused.
+- Assistants also get what the team pinned in the memory of the project. When there is more than fits, pinned and newer
+  items win.
+- An assistant cannot write to the memory of a project. It can look into your own other chats about the same project.
+
 ## Demo data
 
 `npm run db:seed` adds:

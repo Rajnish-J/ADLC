@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest'
 import { Markdown, safeAddress } from './[id]/Markdown.tsx'
 import { Messages } from './[id]/Messages.tsx'
 import { RatingButtons } from './[id]/RatingButtons.tsx'
+import { RememberedLine } from './[id]/RememberedLine.tsx'
 import {
   answerIdsOf,
   fileName,
   mergeDetails,
+  rememberedBy,
   SHOWN_CHARS,
   summariesOf,
   summaryText,
@@ -175,6 +177,21 @@ describe('what the tools did', () => {
     const merged = mergeDetails(toolDetails(saved), live)
     expect(merged.get('d')).toEqual({ input: '{\n  "number": 2\n}', output: 'x', ms: 5 })
     expect(merged.get('a')).toEqual({ input: '{\n  "number": 1\n}', output: 'null', ms: 6 })
+  })
+
+  it('knows what a call remembered, and offers to take it back', () => {
+    const made = { id: '0e9d4c1b-6a52-4f39-8b1d-7c3e5a9f2d33', level: 'personal', text: 'Likes tea' } as const
+    const detail = (output: string | null) => ({ input: null, output, ms: null })
+    expect(rememberedBy(detail(JSON.stringify({ remembered: made }, null, 2)))).toEqual(made)
+    for (const output of [null, '{}', '{"remembered":', '{"remembered":{"id":1}}', 'remembered']) {
+      expect(rememberedBy(detail(output))).toBeNull()
+    }
+    expect(rememberedBy(undefined)).toBeNull()
+    const line = (isKept: boolean) =>
+      renderToStaticMarkup(createElement(RememberedLine, { item: made, isKept, onForgotten: () => {} }))
+    expect(line(true)).toContain('for all your chats')
+    expect(line(true)).toContain('Undo')
+    expect(line(false)).not.toContain('Undo')
   })
 
   it('cuts a long result on the page, and offers the rest', () => {

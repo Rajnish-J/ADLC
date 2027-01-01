@@ -3,6 +3,7 @@ import type { ChatAssistantInfo, ChatToolAccess } from '@adlc/contracts'
 const ACCESS: Record<ChatToolAccess, string> = {
   read: 'looks up',
   draft: 'writes the draft',
+  remember: 'only for you',
   write: 'asks you first',
 }
 

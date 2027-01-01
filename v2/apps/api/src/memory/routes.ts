@@ -1,14 +1,19 @@
 // Memory routes. The service checks permissions, not the routes.
 import {
   CreateMemoryInputSchema,
+  CreatePersonalMemoryInputSchema,
   DecideMemoryInputSchema,
   MemoryListQuerySchema,
   MemorySearchQuerySchema,
+  PersonalMemorySchema,
   UpdateMemoryInputSchema,
+  UpdatePersonalMemoryInputSchema,
+  type PersonalMemoryList,
 } from '@adlc/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { describeFailure, parse } from '../errors.js'
+import { describeFailure, notFound, parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
+import { addPersonalMemory, deletePersonalMemory, listPersonalMemory, updatePersonalMemory } from './personal.js'
 import {
   archiveMemory,
   createMemory,
@@ -34,6 +39,14 @@ const embedOptions = ({ log }: FastifyRequest): EmbedOptions => ({
 })
 
 const MEMORY = '/projects/:key/memory'
+const MINE = '/me/memory'
+
+/** Anything but a uuid would make the database fail. */
+function idOf({ params }: FastifyRequest<{ Params: { id: string } }>): string {
+  const id = PersonalMemorySchema.shape.id.safeParse(params.id)
+  if (!id.success) throw notFound('There is no such memory item.')
+  return id.data
+}
 
 export async function memoryRoutes(app: FastifyInstance, deps: MemoryDeps): Promise<void> {
   app.get<ProjectRoute>(MEMORY, (request) => {
@@ -69,4 +82,25 @@ export async function memoryRoutes(app: FastifyInstance, deps: MemoryDeps): Prom
   app.post<ItemRoute>(`${MEMORY}/:id/archive`, (request) =>
     archiveMemory(deps, callerOf(request), request.params.key, request.params.id),
   )
+
+  // What assistants remember for the caller. There is no route to that of anyone else, for no role.
+  app.get(MINE, async (request): Promise<PersonalMemoryList> => ({
+    items: await listPersonalMemory(deps.db, request.me!),
+  }))
+
+  app.post(MINE, { config: { limit: 'memory' } }, async (request, reply) => {
+    const input = parse(CreatePersonalMemoryInputSchema, request.body, 'Write what to remember.')
+    const { item, isNew } = await addPersonalMemory(deps.db, request.me!, { level: 'personal', ...input })
+    return reply.code(isNew ? 201 : 200).send(item)
+  })
+
+  app.patch<{ Params: { id: string } }>(`${MINE}/:id`, { config: { limit: 'memory' } }, (request) => {
+    const input = parse(UpdatePersonalMemoryInputSchema, request.body, 'Say what to change on the item.')
+    return updatePersonalMemory(deps.db, request.me!, idOf(request), input)
+  })
+
+  app.delete<{ Params: { id: string } }>(`${MINE}/:id`, async (request, reply) => {
+    await deletePersonalMemory(deps.db, request.me!, idOf(request))
+    return reply.code(204).send()
+  })
 }

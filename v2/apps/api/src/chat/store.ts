@@ -17,7 +17,7 @@ import {
   type Me,
   type UpdateChatSessionInput,
 } from '@adlc/contracts'
-import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, max, ne, sql } from 'drizzle-orm'
 import { canViewProject } from '../auth/access.js'
 import type { Db } from '../db/client.js'
 import { chatDrafts, chatMessages, chatRatings, chatSessions } from '../db/schema.js'
@@ -105,6 +105,11 @@ export async function updateSession(db: Db, me: Me, id: string, input: UpdateCha
     .update(chatSessions)
     .set({
       ...changes,
+      ...(changes.projectId === undefined
+        ? {}
+        : {
+            projectSince: sql`case when ${chatSessions.projectId} is distinct from ${changes.projectId}::uuid then clock_timestamp() else ${chatSessions.projectSince} end`,
+          }),
       ...(archived === undefined ? {} : { archivedAt: archived ? sql`now()` : null }),
       ...(pinned === undefined ? {} : { pinnedAt: pinned ? sql`now()` : null }),
       // Pinning is no use of the chat: without the pin it is back where it was.
@@ -243,6 +248,49 @@ export async function answerCard(
     }
     throw new HttpError(409, 'already_answered', 'This card was already answered.')
   })
+}
+
+// Other chats of the same person in the same project, for the tools of an assistant.
+
+const otherChats = (me: Me, projectId: string, sessionId: string) =>
+  and(
+    eq(chatSessions.userId, me.user.id),
+    eq(chatSessions.orgId, me.organization.id),
+    eq(chatSessions.projectId, projectId),
+    ne(chatSessions.id, sessionId),
+  )
+
+/** The last used first. */
+export function listOtherChats(
+  db: Db,
+  me: Me,
+  projectId: string,
+  sessionId: string,
+  limit: number,
+): Promise<{ id: string; title: string; updatedAt: Date }[]> {
+  return db
+    .select({ id: chatSessions.id, title: chatSessions.title, updatedAt: chatSessions.updatedAt })
+    .from(chatSessions)
+    .where(and(otherChats(me, projectId, sessionId), isNull(chatSessions.archivedAt)))
+    .orderBy(desc(chatSessions.updatedAt), desc(chatSessions.id))
+    .limit(limit)
+}
+
+/** What was said in another chat while it was about this project, without what its tools gave. */
+export async function readOtherChat(db: Db, me: Me, projectId: string, sessionId: string, id: string) {
+  const [session] = await db
+    .select({ title: chatSessions.title, since: chatSessions.projectSince })
+    .from(chatSessions)
+    .where(and(otherChats(me, projectId, sessionId), eq(chatSessions.id, id)))
+  if (!session) throw notFound('There is no other chat with this id in this project.')
+  const { title, since } = session
+  // The chat can have been about another project before. An answer belongs to its question.
+  let isAbout = since === null
+  const messages = (await listMessages(db, me, id)).flatMap(({ role, content, createdAt }) => {
+    if (role === 'user' && since) isAbout = Date.parse(createdAt) > since.getTime()
+    return role !== 'tool' && isAbout && content.trim() ? [{ role, text: content }] : []
+  })
+  return { title, messages }
 }
 
 // Ratings. The notes are the memory of a chat: taking a rating back also takes its note away.

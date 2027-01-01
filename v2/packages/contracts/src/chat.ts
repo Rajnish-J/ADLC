@@ -2,6 +2,7 @@
 // messages have the shape the AI client sends to the model.
 import { z } from 'zod'
 import { CreateAgentInputSchema, CreateSkillInputSchema, CreateWorkflowInputSchema } from './catalog.js'
+import { PersonalMemorySchema } from './personalMemory.js'
 import { CreateProjectInputSchema, ProjectSchema } from './projects.js'
 import { CreateStoryInputSchema } from './stories.js'
 import { CreateTaskInputSchema } from './tasks.js'
@@ -208,8 +209,11 @@ export type SubmitChatDraftInput = z.infer<typeof SubmitChatDraftInputSchema>
 
 // Assistants and their tools.
 
-/** `read` looks something up, `draft` changes only the draft of the chat, and `write` waits for a person's approval. */
-export const CHAT_TOOL_ACCESS = ['read', 'draft', 'write'] as const
+/**
+ * `read` looks something up, `draft` changes only the draft of the chat, `remember` only what is remembered for the
+ * person, and `write` waits for a person's approval.
+ */
+export const CHAT_TOOL_ACCESS = ['read', 'draft', 'remember', 'write'] as const
 export const ChatToolAccessSchema = z.enum(CHAT_TOOL_ACCESS)
 export type ChatToolAccess = z.infer<typeof ChatToolAccessSchema>
 
@@ -313,6 +317,8 @@ export const ChatSessionDetailSchema = z.object({
   /** The cards that wait for an answer. */
   approvals: z.array(ApprovalCardSchema),
   ratings: z.array(ChatRatingSchema),
+  /** What was remembered in this chat and is still there. */
+  remembered: z.array(PersonalMemorySchema),
 })
 export type ChatSessionDetail = z.infer<typeof ChatSessionDetailSchema>
 

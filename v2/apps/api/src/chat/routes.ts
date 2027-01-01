@@ -18,6 +18,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { clientOf, recordAudit } from '../audit/record.js'
 import { loadProjectAccess } from '../auth/access.js'
 import { describeFailure, HttpError, notFound, parse } from '../errors.js'
+import { listPersonalMemory } from '../memory/personal.js'
 import type { Caller } from '../projects/service.js'
 import { ASSISTANTS } from './assistants.js'
 import { failureEvent, openCards, startAnswer, startTurn, type EngineDeps, type TurnContext } from './engine.js'
@@ -35,7 +36,7 @@ import {
   updateSession,
 } from './store.js'
 import { submitDraft } from './submit.js'
-import { toolsFor } from './toolset.js'
+import { chatToolsFor } from './toolset.js'
 
 type IdRoute = { Params: { id: string } }
 type MessageRoute = { Params: { id: string; messageId: string } }
@@ -84,7 +85,7 @@ export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions
     return {
       assistants: ASSISTANTS.map((assistant) => {
         const { name, label, description, draft } = assistant
-        return { name, label, description, draft, tools: toolsFor(assistant, me, access).map(({ info }) => info) }
+        return { name, label, description, draft, tools: chatToolsFor(assistant, me, access).map(({ info }) => info) }
       }),
     }
   })
@@ -100,12 +101,14 @@ export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions
     const sessionId = idOf(request, 'chat')
     const caller = callerOf(request)
     const session = await getSession(db, caller.me, sessionId)
-    const [messages, drafts, ratings] = await Promise.all([
+    const [messages, drafts, ratings, remembered] = await Promise.all([
       listMessages(db, caller.me, sessionId),
       listDrafts(db, caller.me, sessionId),
       listRatings(db, caller.me, sessionId),
+      listPersonalMemory(db, caller.me, { learnedIn: sessionId }),
     ])
-    return { session, messages, drafts, ratings, approvals: openCards({ deps, caller, sessionId }, messages) }
+    const approvals = openCards({ deps, caller, sessionId }, messages)
+    return { session, messages, drafts, ratings, remembered, approvals }
   })
 
   app.patch<IdRoute>(`${SESSIONS}/:id`, (request) => {

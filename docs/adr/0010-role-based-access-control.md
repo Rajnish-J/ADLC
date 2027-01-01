@@ -62,9 +62,10 @@ could never refuse anyone.
   in `v2/apps/api/src/projects/service.ts` is the example to follow.
 - `permissionChecks.test.ts` fails when a file in the API writes to the database without calling `assertCan()`, unless it
   is on the test's list of exceptions: sign-in, sessions, access tokens, one's own profile (`users/service.ts`), one's
-  own chats (`chat/store.ts`), one's own notifications (`notifications/service.ts`), one's own GitHub authorization (`repos/userTokens.ts`), the seed, the memory reindex
-  (`memory/reindex.ts`), the repository syncs (`repos/jobs.ts` and `repos/sync.ts`) and the audit writer. Chats are private
-  to their owner, and every query in the store is limited to that person. The reindex runs from the command line with no
+  own chats (`chat/store.ts`), what is remembered for oneself (`memory/personal.ts`,
+  [#223](https://github.com/Rajnish-J/ADLC/issues/223)), one's own notifications (`notifications/service.ts`), one's own GitHub authorization (`repos/userTokens.ts`), the seed, the memory reindex
+  (`memory/reindex.ts`), the repository syncs (`repos/jobs.ts` and `repos/sync.ts`) and the audit writer. Chats and personal
+  memory are private to their owner, and every query in both is limited to that person. The reindex runs from the command line with no
   signed-in person and only writes vectors. Syncs run in the background, also when the API starts, with no signed-in
   person, and only mirror what GitHub holds. Whatever calls `RepoSyncRunner.enqueue()` has to check the caller first
   ([#26](https://github.com/Rajnish-J/ADLC/issues/26)). GitHub's webhooks (`repos/webhooks.ts`) have no signed-in
@@ -80,7 +81,8 @@ could never refuse anyone.
 - Every service that changes something also calls `recordAudit()` in the same transaction
   ([#16](https://github.com/Rajnish-J/ADLC/issues/16)). `auditCoverage.test.ts` fails when a file writes to the database
   without it. It looks at whole files too. Its exceptions are the seed, the memory reindex, which changes no data a
-  person wrote, and chats: keeping a conversation is not a change to platform data. What an assistant changes is audited
+  person wrote, and chats with what is remembered for one person (`memory/personal.ts`): keeping a conversation is not a
+  change to platform data. What an assistant changes is audited
   by the service that makes the change. Notifications (`notifications/service.ts`) are an exception too: one is written
   in the transaction of the audited change that causes it, such as a new access token, and marking them seen changes
   only the person's own. The code index (`context/indexer.ts`) and the context packages (`context/packages.ts`)

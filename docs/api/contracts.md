@@ -31,6 +31,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [memory](#memory)
 - [notifications](#notifications)
 - [org](#org)
+- [personalMemory](#personalmemory)
 - [platform](#platform)
 - [policies](#policies)
 - [policyMatch](#policymatch)
@@ -16203,13 +16204,13 @@ The body of POST /chat/drafts/:id/submit.
 
 ### CHAT_TOOL_ACCESS
 
-`read` looks something up, `draft` changes only the draft of the chat, and `write` waits for a person's approval.
+`read` looks something up, `draft` changes only the draft of the chat, `remember` only what is remembered for the person, and `write` waits for a person's approval.
 
-Values: `read`, `draft`, `write`
+Values: `read`, `draft`, `remember`, `write`
 
 ### ChatToolAccessSchema
 
-Type: `"read" | "draft" | "write"`
+Type: `"read" | "draft" | "remember" | "write"`
 
 <details>
 <summary>JSON Schema of ChatToolAccessSchema</summary>
@@ -16221,6 +16222,7 @@ Type: `"read" | "draft" | "write"`
   "enum": [
     "read",
     "draft",
+    "remember",
     "write"
   ]
 }
@@ -16234,7 +16236,7 @@ Type: `"read" | "draft" | "write"`
 | --- | --- | --- | --- |
 | `name` | `string` | yes |  |
 | `label` | `string` | yes |  |
-| `access` | `"read" \| "draft" \| "write"` | yes |  |
+| `access` | `"read" \| "draft" \| "remember" \| "write"` | yes |  |
 | `available` | `boolean` | yes | Whether the caller can use it in this project. |
 | `reason` | `string \| null` | yes | Why not. Null when it is available. |
 
@@ -16257,6 +16259,7 @@ Type: `"read" | "draft" | "write"`
       "enum": [
         "read",
         "draft",
+        "remember",
         "write"
       ]
     },
@@ -16355,6 +16358,7 @@ Type: `"read" | "draft" | "write"`
             "enum": [
               "read",
               "draft",
+              "remember",
               "write"
             ]
           },
@@ -16495,6 +16499,7 @@ The answer of GET /chat/assistants.
                   "enum": [
                     "read",
                     "draft",
+                    "remember",
                     "write"
                   ]
                 },
@@ -16914,6 +16919,7 @@ The answer of GET /chat/sessions/:id.
 | `drafts` | `object[]` | yes | Newest first. |
 | `approvals` | `object[]` | yes | The cards that wait for an answer. |
 | `ratings` | `object[]` | yes |  |
+| `remembered` | `object[]` | yes | What was remembered in this chat and is still there. |
 
 <details>
 <summary>JSON Schema of ChatSessionDetailSchema</summary>
@@ -17329,6 +17335,85 @@ The answer of GET /chat/sessions/:id.
         ],
         "additionalProperties": false
       }
+    },
+    "remembered": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "conversation"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "chat"
+            ]
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "text",
+          "pinned",
+          "source",
+          "chat",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
@@ -17336,7 +17421,8 @@ The answer of GET /chat/sessions/:id.
     "messages",
     "drafts",
     "approvals",
-    "ratings"
+    "ratings",
+    "remembered"
   ],
   "additionalProperties": false
 }
@@ -34465,6 +34551,426 @@ The body of PATCH /org/members/:userId.
   },
   "required": [
     "orgRole"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## personalMemory
+
+Source: [`personalMemory.ts`](../../v2/packages/contracts/src/personalMemory.ts)
+
+### PERSONAL_MEMORY_LEVELS
+
+`personal` is used in all chats of the person, in every project. `conversation` is used in one chat only.
+
+Values: `personal`, `conversation`
+
+### PersonalMemoryLevelSchema
+
+Type: `"personal" | "conversation"`
+
+<details>
+<summary>JSON Schema of PersonalMemoryLevelSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "personal",
+    "conversation"
+  ]
+}
+```
+
+</details>
+
+### MAX_PERSONAL_MEMORY_CHARS
+
+```json
+1000
+```
+
+### MAX_PERSONAL_MEMORIES
+
+How many items a person can have for all their chats, and how many for each chat.
+
+```json
+200
+```
+
+### ChatRefSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `title` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatRefSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "title"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PersonalMemorySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `level` | `"personal" \| "conversation"` | yes |  |
+| `text` | `string` | yes |  |
+| `pinned` | `boolean` | yes | Pinned items go first when there is more than fits. |
+| `source` | `"manual" \| "chat"` | yes | Written by the person, or remembered by an assistant. |
+| `chat` | `object \| null` | yes | The chat it was remembered in. For a conversation item, that is also where it is used. Null when it is gone. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of PersonalMemorySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "level": {
+      "type": "string",
+      "enum": [
+        "personal",
+        "conversation"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "pinned": {
+      "type": "boolean"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "chat"
+      ]
+    },
+    "chat": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "level",
+    "text",
+    "pinned",
+    "source",
+    "chat",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PersonalMemoryListSchema
+
+The answer of GET /me/memory: the pinned items, then the newest first.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of PersonalMemoryListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "conversation"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "chat"
+            ]
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "text",
+          "pinned",
+          "source",
+          "chat",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PersonalMemoryTextSchema
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of PersonalMemoryTextSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 1000
+}
+```
+
+</details>
+
+### CreatePersonalMemoryInputSchema
+
+The body of POST /me/memory. What a person writes here is for all their chats.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | yes |  |
+| `pinned` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of CreatePersonalMemoryInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "pinned": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "text",
+    "pinned"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdatePersonalMemoryInputSchema
+
+The body of PATCH /me/memory/:id. Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | no |  |
+| `pinned` | `boolean` | no |  |
+
+<details>
+<summary>JSON Schema of UpdatePersonalMemoryInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "pinned": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RememberedSchema
+
+What the tool `remember` gives back, in the `result` of its tool message.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `remembered` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of RememberedSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "remembered": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "conversation"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "level",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "remembered"
   ],
   "additionalProperties": false
 }

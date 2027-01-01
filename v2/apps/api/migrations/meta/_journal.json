@@ -225,6 +225,20 @@
       "when": 1798776577963,
       "tag": "0031_chat_pin_and_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798777376842,
+      "tag": "0032_personal_memories",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798777904061,
+      "tag": "0033_chat_project_since",
+      "breakpoints": true
     }
   ]
 }

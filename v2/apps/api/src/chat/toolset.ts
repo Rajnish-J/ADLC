@@ -5,6 +5,7 @@ import type { Assistant } from './assistants.js'
 import { activityTools } from './tools/activity.js'
 import { catalogTools } from './tools/catalog.js'
 import { draftTool } from './tools/draft.js'
+import { ownTools } from './tools/own.js'
 import { projectTools } from './tools/projects.js'
 import { storyTools } from './tools/stories.js'
 import type { ChatTool } from './tools/tool.js'
@@ -41,10 +42,18 @@ export interface OfferedTool {
   info: ChatToolInfo
 }
 
-export function toolsFor(assistant: Assistant, me: Me, access: ProjectAccess | null): OfferedTool[] {
-  return toolsOf(assistant).map((tool) => {
-    const reason = refusal(tool, me, access)
-    const { name, label } = tool
-    return { tool, info: { name, label, access: tool.access, available: reason === null, reason } }
-  })
+function offer(tool: ChatTool, me: Me, access: ProjectAccess | null): OfferedTool {
+  const reason = refusal(tool, me, access)
+  const { name, label } = tool
+  return { tool, info: { name, label, access: tool.access, available: reason === null, reason } }
 }
+
+/** The tools of the assistant itself, for what belongs to the team. */
+export const toolsFor = (assistant: Assistant, me: Me, access: ProjectAccess | null): OfferedTool[] =>
+  toolsOf(assistant).map((tool) => offer(tool, me, access))
+
+/** All tools of a chat: also those that every assistant has, for what belongs to the person alone. */
+export const chatToolsFor = (assistant: Assistant, me: Me, access: ProjectAccess | null): OfferedTool[] => [
+  ...toolsFor(assistant, me, access),
+  ...ownTools.map((tool) => offer(tool, me, access)),
+]

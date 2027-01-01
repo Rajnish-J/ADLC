@@ -1,7 +1,7 @@
 'use client'
 // What was said and done. An answer is read as Markdown. What the person wrote is shown as it is.
 import { Check, CircleSlash, Clock, Copy, LoaderCircle, X, type LucideIcon } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Button } from '../../../../components/ui/button.tsx'
 import { answerText, SHOWN_CHARS, timeText, turnsIn, type ToolDetail } from '../answers.ts'
 import type { ChatItem, ToolState } from '../chat.ts'
@@ -26,9 +26,12 @@ interface MessagesProps {
   summaries?: readonly (string | null)[]
   /** What goes next to the copy button of each answer, by the place of its turn. */
   actions?: (turn: number) => ReactNode
+  /** What goes below a tool, by the id of its call. */
+  below?: (callId: string) => ReactNode
 }
 
-export function Messages({ items, answering, details = NOTHING, summaries = [], actions }: MessagesProps) {
+export function Messages(props: MessagesProps) {
+  const { items, answering, details = NOTHING, summaries = [], actions, below } = props
   const turns = turnsIn(items)
   return (
     <div role="log" aria-label="Conversation" aria-busy={answering} className="space-y-3">
@@ -39,7 +42,10 @@ export function Messages({ items, answering, details = NOTHING, summaries = [], 
           // Turns and items are only ever added at the end.
           <div key={i} className="space-y-3">
             {turn.map(({ item, index }) => (
-              <Item key={index} item={item} details={details} />
+              <Fragment key={index}>
+                <Item item={item} details={details} />
+                {item.kind === 'tool' && below?.(item.callId)}
+              </Fragment>
             ))}
             {finished && answer && (
               <AnswerEnd answer={answer} summary={summaries[i] ?? null}>

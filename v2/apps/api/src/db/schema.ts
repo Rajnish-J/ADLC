@@ -79,6 +79,7 @@ import {
   type NoAiReason,
   type NodeKind,
   type PendingApproval,
+  type PersonalMemory,
   type PolicyException,
   type PolicyFinding,
   type PolicyHow,
@@ -1286,6 +1287,8 @@ export const chatSessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    /** When the chat moved to this project. What was said before is not about it. Null when it never moved. */
+    projectSince: timestamp('project_since', { withTimezone: true }),
     title: text('title').notNull(),
     /** Text, not an enum, so that a new assistant needs no migration. */
     assistant: text('assistant').$type<ChatAssistant>().notNull().default('default'),
@@ -1337,6 +1340,37 @@ export const chatRatings = pgTable(
   (t) => [
     index('chat_ratings_session_id_updated_at_idx').on(t.sessionId, t.updatedAt),
     check('chat_ratings_up_or_down', sql`${t.rating} = 'down' or (${t.rating} = 'up' and ${t.note} is null)`),
+  ],
+)
+
+/**
+ * What assistants remember for one person. Apart from memory_items, so that nothing that reads the memory of a project
+ * can reach it.
+ */
+export const personalMemories = pgTable(
+  'personal_memories',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The one chat it is used in, and goes with. Null when it is for all chats of the person. */
+    sessionId: uuid('session_id').references(() => chatSessions.id, { onDelete: 'cascade' }),
+    /** The chat it was remembered in. Null when the person wrote it, or when that chat is gone. */
+    learnedInId: uuid('learned_in_id').references(() => chatSessions.id, { onDelete: 'set null' }),
+    source: text('source').$type<PersonalMemory['source']>().notNull(),
+    text: text('text').notNull(),
+    pinned: boolean('pinned').notNull().default(false),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('personal_memories_user_id_updated_at_idx').on(t.userId, t.updatedAt),
+    index('personal_memories_session_id_idx').on(t.sessionId),
+    index('personal_memories_learned_in_id_idx').on(t.learnedInId),
   ],
 )
 

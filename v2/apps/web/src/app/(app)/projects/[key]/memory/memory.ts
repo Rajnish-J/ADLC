@@ -18,6 +18,17 @@ import {
 import type { Choice } from '../../../../../components/ChoiceSelect.tsx'
 import { changedOnly, errorsOf, listOf, queryOf, type FormResult } from '../../../../../lib/forms.ts'
 
+// Views
+
+export type MemoryView = 'mine' | null
+/** The memory of the team, and what assistants remember for the person who looks. */
+export const MEMORY_VIEWS: readonly { value: MemoryView; label: string }[] = [
+  { value: null, label: 'Project' },
+  { value: 'mine', label: 'Yours' },
+]
+export const viewOf = ({ view }: Record<string, string | string[] | undefined>): MemoryView =>
+  MEMORY_VIEWS.find(({ value }) => value === view)?.value ?? null
+
 // Filters
 
 /** Named as in the query of the API. */

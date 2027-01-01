@@ -1,5 +1,12 @@
 // What stands below and behind an answer, without React: what it took, what its tools did, and the chat as a file.
-import { ChatUsageSchema, type ChatSession, type ChatSessionMessage, type ChatStreamEvent } from '@adlc/contracts'
+import {
+  ChatUsageSchema,
+  RememberedSchema,
+  type ChatSession,
+  type ChatSessionMessage,
+  type ChatStreamEvent,
+  type Remembered,
+} from '@adlc/contracts'
 import { z } from 'zod'
 import { minute } from '../../../lib/format.ts'
 import type { ChatItem } from './chat.ts'
@@ -158,6 +165,16 @@ export function mergeDetails(
   const merged = new Map(saved)
   for (const [id, detail] of live) merged.set(id, { ...detail, input: detail.input ?? saved.get(id)?.input ?? null })
   return merged
+}
+
+/** What a call remembered for the person. Null for any other call. */
+export function rememberedBy(detail: ToolDetail | undefined): Remembered | null {
+  if (!detail?.output?.includes('"remembered"')) return null
+  try {
+    return RememberedSchema.safeParse(JSON.parse(detail.output)).data?.remembered ?? null
+  } catch {
+    return null
+  }
 }
 
 /** How much of a result is shown at first. */

@@ -93,7 +93,7 @@ export function SessionList({ sessions, current }: SessionListProps) {
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Delete "${deleting?.title ?? ''}"?`}
-        description="Its messages, drafts and ratings are deleted for good. What was made from it, such as stories, stays. To only hide it, archive it instead."
+        description="Its messages, drafts, ratings and what was remembered only for this chat are deleted for good. What was made from it, such as stories, stays. To only hide it, archive it instead."
         confirm="Delete chat"
         onConfirm={() => {
           if (!deleting) return

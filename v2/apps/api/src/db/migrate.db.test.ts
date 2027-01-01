@@ -58,6 +58,7 @@ describe('migrations', () => {
         'notifications',
       ],
       ...['oauth_identities', 'organization_email_domains', 'organizations', 'personal_access_tokens'],
+      'personal_memories',
       ...['policies', 'policy_exceptions', 'policy_results'],
       ...['project_agents', 'project_boards', 'project_members', 'project_repositories', 'projects'],
       ...['repo_blobs', 'repo_branches', 'repo_file_drafts', 'repo_files', 'repo_syncs'],

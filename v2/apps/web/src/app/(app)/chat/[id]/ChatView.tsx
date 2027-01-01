@@ -24,6 +24,7 @@ import { streamChat } from '../../../../lib/chatStream.ts'
 import {
   answerIdsOf,
   mergeDetails,
+  rememberedBy,
   summariesOf,
   summaryText,
   toolDetails,
@@ -38,6 +39,7 @@ import { modelLabels, problemWith } from '../models.ts'
 import { ExportMenu } from './ExportMenu.tsx'
 import { Messages } from './Messages.tsx'
 import { RatingButtons } from './RatingButtons.tsx'
+import { RememberedLine } from './RememberedLine.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { ToolList } from './ToolList.tsx'
 
@@ -64,6 +66,8 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
   const [text, setText] = useState('')
   const [streaming, setStreaming] = useState(false)
   const [saving, setSaving] = useState(false)
+  /** What the person took back here. */
+  const [forgotten, setForgotten] = useState<ReadonlySet<string>>(new Set())
   /** Someone deleted it, for example in another tab. */
   const [gone, setGone] = useState(false)
   const stop = useRef<AbortController>(null)
@@ -207,6 +211,20 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
     void send()
   }
 
+  const rememberedFor = (callId: string) => {
+    const made = rememberedBy(details.get(callId))
+    if (!made) return null
+    const kept = detail.remembered.find(({ id }) => id === made.id)
+    return (
+      <RememberedLine
+        item={kept ?? made}
+        // A call of the answer under way is not in what was read before.
+        isKept={!forgotten.has(made.id) && (kept !== undefined || liveTools.has(callId))}
+        onForgotten={() => setForgotten((current) => new Set(current).add(made.id))}
+      />
+    )
+  }
+
   const ratingFor = (turn: number) => {
     const messageId = answerIds[turn]
     // Without one, the answer under way is not saved yet.
@@ -247,7 +265,14 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
             disabled={streaming || detail.messages.length === 0}
             transcript={() => transcriptOf(session, detail.messages, labels, names)}
           />
-          <Messages items={items} answering={streaming} details={details} summaries={summaries} actions={ratingFor} />
+          <Messages
+            items={items}
+            answering={streaming}
+            details={details}
+            summaries={summaries}
+            actions={ratingFor}
+            below={rememberedFor}
+          />
         </>
       )}
       {cards.map((card) => (

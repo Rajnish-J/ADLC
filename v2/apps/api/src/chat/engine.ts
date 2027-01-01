@@ -8,12 +8,16 @@ import {
   type ChatSessionMessage,
   type ChatStreamEvent,
   type ChatUsage,
+  type Me,
 } from '@adlc/contracts'
 import type { FastifyBaseLogger } from 'fastify'
 import { AiError, type ToolCall, type Usage } from '../ai/client.js'
 import type { ModelSource } from '../ai/models.js'
 import { chatClientOf } from '../audit/record.js'
 import { findProjectById } from '../auth/access.js'
+import { chooseMemory, pinnedMemoryOf, type GivenMemory } from '../memory/given.js'
+import { listPersonalMemory } from '../memory/personal.js'
+import type { Db } from '../db/client.js'
 import { describeFailure, HttpError, notFound } from '../errors.js'
 import type { Caller } from '../projects/service.js'
 import { CARD_LIFETIME_MS, cardsOf, isSignedBy, signCard, type StoredCard } from './approvals.js'
@@ -30,7 +34,7 @@ import {
   updateSession,
 } from './store.js'
 import { definitionOf, type ChatDeps, type ChatTool, type ToolContext } from './tools/tool.js'
-import { toolsFor } from './toolset.js'
+import { chatToolsFor, toolsFor } from './toolset.js'
 
 export interface EngineDeps extends ChatDeps {
   /** Finds the provider of the model that a chat uses. */
@@ -219,6 +223,16 @@ const usageOf = (model: string, usage: Usage | null, ms: number): ChatUsage => (
   ms,
 })
 
+/** What an assistant is given in this chat without a search. The caller may see the project. */
+export async function memoryOf(db: Db, me: Me, sessionId: string, projectId: string | null): Promise<GivenMemory> {
+  const [project, own, ratings] = await Promise.all([
+    projectId ? pinnedMemoryOf(db, projectId) : [],
+    listPersonalMemory(db, me, { usedIn: sessionId }),
+    listRatings(db, me, sessionId),
+  ])
+  return chooseMemory({ project, own, ratings })
+}
+
 /** Asks the model until it is done, waits for the person, or has used all its steps. */
 async function answer(context: TurnContext): Promise<void> {
   const { deps, caller, sessionId, signal, emit } = context
@@ -242,11 +256,12 @@ async function takeStep(
   const { ai, model, id: modelId } = await deps.models.choose(me.organization.id, session.model)
   const assistant = assistantOf(session.assistant)
   const access = session.projectId ? await findProjectById(db, me, session.projectId) : null
-  const offered = toolsFor(assistant, me, access)
+  const offered = chatToolsFor(assistant, me, access)
   const usable = new Map(offered.filter(({ info }) => info.available).map(({ tool }) => [tool.name, tool]))
   const history = await listMessages(db, me, sessionId)
   const drafts = await listDrafts(db, me, sessionId)
-  const system = systemPrompt(assistant, me, access, offered, drafts, await listRatings(db, me, sessionId))
+  const memory = await memoryOf(db, me, sessionId, access?.project.id ?? null)
+  const system = systemPrompt(assistant, me, access, offered, drafts, memory)
   const tools = [...usable.values()].map(definitionOf)
   const messages = modelMessages(history, ai.contextWindow, system.length + JSON.stringify(tools).length)
 
