@@ -108,7 +108,7 @@ export function PlacePicker({ projectKey, paths, onChange }: PlacePickerProps) {
         </ul>
       )}
       <details className="text-sm">
-        <summary className="cursor-pointer rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <summary className="rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           Write a path instead
         </summary>
         <div className="space-y-2 pt-2">

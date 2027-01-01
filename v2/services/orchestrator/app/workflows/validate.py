@@ -4,12 +4,13 @@ A workflow can be saved with problems, because its author may not be done. It ca
 """
 
 from collections import Counter
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
 from app.workflows.conditions import ExpressionError, is_variable_name, parse_expression, parse_value
 from app.workflows.graph import Graph
+from app.workflows.prompts import reference_problems
 from app.workflows.spec import (
     AgentNode,
     ApprovalNode,
@@ -39,6 +40,8 @@ ProblemCode = Literal[
     "bad_value",
     "missing_agent",
     "unknown_agent",
+    "unknown_tool",
+    "bad_prompt",
 ]
 
 # The id of a step is the id of its node and a number, and an approval may name a step of at most 200 characters.
@@ -59,14 +62,27 @@ class InvalidWorkflowError(ValueError):
         self.problems = problems
 
 
-def validate_workflow(spec: WorkflowSpec, agents: Collection[str]) -> list[Problem]:
-    """Everything that stops the workflow from running. `agents` holds the slugs that the project can use."""
+def validate_workflow(
+    spec: WorkflowSpec, agents: Collection[str], tools: Mapping[str, Collection[str]] | None = None
+) -> list[Problem]:
+    """Everything that stops the workflow from running. `agents` holds the slugs that the project can use, and `tools`
+    what each of them lists: a step can leave out tools of its agent, and cannot add any."""
     unknown = [
         Problem("unknown_agent", f'{_name(node)} uses the agent "{slug}", which this project does not have.', node.id)
         for node in spec.nodes
         if isinstance(node, AgentNode) and (slug := node.data.agent_slug) is not None and slug not in agents
     ]
-    return [*graph_problems(spec), *unknown]
+    return [*graph_problems(spec), *unknown, *_tools(spec, tools or {})]
+
+
+def _tools(spec: WorkflowSpec, listed: Mapping[str, Collection[str]]) -> Iterator[Problem]:
+    for node in spec.nodes:
+        if not isinstance(node, AgentNode) or (slug := node.data.agent_slug) is None or slug not in listed:
+            continue
+        added = [tool for tool in node.data.tools or [] if tool not in listed[slug]]
+        if added:
+            message = f"{_name(node)} names tools that its agent does not have: {', '.join(added)}."
+            yield Problem("unknown_tool", message, node.id)
 
 
 def graph_problems(spec: WorkflowSpec) -> list[Problem]:
@@ -171,6 +187,14 @@ def _paths(spec: WorkflowSpec) -> Iterator[Problem]:
             yield Problem("bad_condition", message, node.id)
         if branches["ELSE"] > 1:
             yield Problem("bad_condition", f"There is more than one ELSE after {_name(node)}.", node.id)
+
+    kinds = {node.id: node.kind for node in spec.nodes}
+    for node in spec.nodes:
+        if isinstance(node, AgentNode) and node.data.prompt is not None:
+            # In a loop, a step also comes before itself.
+            before = {id for id in graph.nodes if any(node.id in graph.reachable(next) for next in graph.targets(id))}
+            for problem in reference_problems(node.data.prompt, kinds, before):
+                yield Problem("bad_prompt", f"In the prompt of {_name(node)}, {problem}.", node.id)
 
     looping = _condition_loop(graph)
     if looping:

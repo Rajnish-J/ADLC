@@ -116,8 +116,15 @@ export type Delivery = z.infer<typeof DeliverySchema>
 export const CiDebugReceiptSchema = z.object({ sessionId: z.uuid() })
 export type CiDebugReceipt = z.infer<typeof CiDebugReceiptSchema>
 
-export type DeliveryPart = 'ci' | 'deployments'
+export type DeliveryPart = 'ci' | 'deployments' | 'pull_requests'
 type Connection = NonNullable<Delivery['repository']>['connection']
+
+/** What it is called, and the permission at GitHub. The app also opens and merges pull requests. */
+const PARTS: Record<DeliveryPart, [string, string, string]> = {
+  ci: ['CI runs', 'Actions', 'read-only'],
+  deployments: ['deployments', 'Deployments', 'read-only'],
+  pull_requests: ['pull requests', 'Pull requests', 'read and write'],
+}
 
 /** What is wrong, and what to do about it. */
 export function explainDeliveryProblem(
@@ -125,11 +132,11 @@ export function explainDeliveryProblem(
   part: DeliveryPart,
   connection: Connection,
 ): { what: string; todo: string } {
-  const [about, right] = part === 'ci' ? ['CI runs', 'Actions'] : ['deployments', 'Deployments']
+  const [about, right, level] = PARTS[part]
   switch (problem) {
     case 'missing_rights':
       if (connection === 'app_installation') {
-        const todo = `Give the GitHub App the repository permission "${right}: read-only". The owner of the installation then accepts it at GitHub.`
+        const todo = `Give the GitHub App the repository permission "${right}: ${level}". The owner of the installation then accepts it at GitHub.`
         return { what: `The GitHub App may not read ${about}.`, todo }
       }
       if (connection === 'pat') {

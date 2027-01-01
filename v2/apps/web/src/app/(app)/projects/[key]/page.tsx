@@ -2,6 +2,7 @@ import { BoardDetailsSchema, type Actor } from '@adlc/contracts'
 import { Can } from '../../../../components/Can.tsx'
 import { getFromApi } from '../../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../../server/auth/getMe.ts'
+import { OpenInVsCode } from './open/OpenInVsCode.tsx'
 import { openProject, projectMetadata, projectPath, type ProjectPageProps } from './openProject.ts'
 import { ProjectFrame } from './ProjectFrame.tsx'
 import { StoryBoard } from './StoryBoard.tsx'
@@ -23,9 +24,12 @@ export default async function StoriesPage({ params }: ProjectPageProps) {
       actor={actor}
       tab="Stories"
       actions={
-        <Can actor={actor} permission="story.create">
-          <NewStoryDialog projectKey={project.key} actor={actor} />
-        </Can>
+        <>
+          <OpenInVsCode target={{ project: project.key }} />
+          <Can actor={actor} permission="story.create">
+            <NewStoryDialog projectKey={project.key} actor={actor} />
+          </Can>
+        </>
       }
     >
       <Board projectKey={project.key} actor={actor} />

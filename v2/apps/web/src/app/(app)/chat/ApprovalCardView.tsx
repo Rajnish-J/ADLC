@@ -1,5 +1,5 @@
 'use client'
-// A change the assistant wants to make. Nothing happens until the person approves it.
+// Something the assistant wants to do, mostly a change. Nothing happens until the person approves it.
 import type { AnswerApprovalInput, ApprovalCard } from '@adlc/contracts'
 import { useEffect, useId, useState } from 'react'
 import { Button } from '../../../components/ui/button.tsx'
@@ -37,8 +37,11 @@ export function ApprovalCardView({ card, busy, onAnswer }: ApprovalCardViewProps
           <div>
             <h3 className="text-base font-medium">{card.label}</h3>
             <p className="text-xs text-muted-foreground tabular-nums">
-              In project {card.projectKey}. {expired ? 'Too old to approve' : 'Approve it before'}{' '}
-              {!expired && minute(card.expiresAt)}
+              {card.server
+                ? `Sends this to the MCP server ${card.server}. `
+                : card.projectKey && `In project ${card.projectKey}. `}
+              {card.access === 'read' && 'It only looks something up. '}
+              {expired ? 'Too old to approve' : 'Approve it before'} {!expired && minute(card.expiresAt)}
             </p>
           </div>
           <Values data={card.input} />

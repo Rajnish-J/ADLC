@@ -1,4 +1,12 @@
-import { can, GitConnectionSchema, ProjectRepositorySchema, RepoDraftSummarySchema, type Actor } from '@adlc/contracts'
+import {
+  can,
+  GitConnectionSchema,
+  ProjectRepositorySchema,
+  PullRequestListSchema,
+  RepoDraftSummarySchema,
+  type Actor,
+} from '@adlc/contracts'
+import { Suspense } from 'react'
 import { LiveRefresh } from '../../../../../components/LiveRefresh.tsx'
 import { getFromApi } from '../../../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../../../server/auth/getMe.ts'
@@ -6,18 +14,48 @@ import { openProject, projectMetadata, projectPath, type ProjectPageProps } from
 import { ProjectFrame } from '../ProjectFrame.tsx'
 import {
   BranchSchema,
+  branchToShow,
   codeHref,
   controlsOf,
   locationOf,
   SyncSchema,
   usableConnections,
+  type Branch,
+  type CodeControls,
   type CodeLocation,
 } from './code.ts'
 import { CodeWorkbench } from './CodeWorkbench.tsx'
 import { LinkRepositoryDialog } from './LinkRepositoryDialog.tsx'
+import { PullRequests } from './PullRequests.tsx'
 import { NoRepository, RepositoryBar } from './RepositoryBar.tsx'
 
 export const generateMetadata = projectMetadata('code')
+
+interface OpenPullsProps {
+  projectKey: string
+  controls: CodeControls
+  branches: Branch[]
+  defaultBranch: string | null
+  /** The branch that is open. */
+  branch: string | null
+  returnTo: string
+}
+
+/** Of its own, because GitHub answers later than the rest of the page is there. */
+async function OpenPulls({ projectKey, controls, branches, defaultBranch, branch, returnTo }: OpenPullsProps) {
+  const list = await getFromApi(`/projects/${projectKey}/repository/pull-requests`, returnTo)
+  const head = branch === defaultBranch ? '' : (branch ?? '')
+  return (
+    <PullRequests
+      projectKey={projectKey}
+      list={PullRequestListSchema.parse(list)}
+      controls={controls}
+      start={{ title: '', body: '', head, base: defaultBranch ?? '', draft: false }}
+      branches={branches.map(({ name }) => name)}
+      returnTo={returnTo}
+    />
+  )
+}
 
 interface CodeProps {
   projectKey: string
@@ -44,6 +82,7 @@ async function Code({ projectKey, actor, location }: CodeProps) {
             <LinkRepositoryDialog
               projectKey={projectKey}
               connections={connections && usableConnections(connections, Date.now())}
+              returnTo={returnTo}
             />
           </div>
         )}
@@ -55,6 +94,7 @@ async function Code({ projectKey, actor, location }: CodeProps) {
     getFromApi(`${api}/syncs`, returnTo),
     getFromApi(`${api}/drafts`, returnTo),
   ])
+  const known = BranchSchema.array().parse(branches)
   return (
     <>
       <RepositoryBar projectKey={projectKey} repository={repository} controls={controls} />
@@ -63,11 +103,27 @@ async function Code({ projectKey, actor, location }: CodeProps) {
         projectKey={projectKey}
         repository={repository}
         controls={controls}
-        branches={BranchSchema.array().parse(branches)}
+        branches={known}
         syncs={SyncSchema.array().parse(syncs)}
         drafts={RepoDraftSummarySchema.array().parse(drafts)}
         location={location}
       />
+      <Suspense
+        fallback={
+          <p role="status" className="text-sm text-muted-foreground">
+            Asking GitHub for the pull requests...
+          </p>
+        }
+      >
+        <OpenPulls
+          projectKey={projectKey}
+          controls={controls}
+          branches={known}
+          defaultBranch={repository.defaultBranch}
+          branch={branchToShow(known, location.branch, repository.defaultBranch)?.name ?? null}
+          returnTo={returnTo}
+        />
+      </Suspense>
     </>
   )
 }

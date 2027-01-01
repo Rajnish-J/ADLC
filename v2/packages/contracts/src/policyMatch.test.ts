@@ -24,6 +24,7 @@ describe('A command', () => {
     ['git push --force', 'GIT_TRACE=1 sudo -E git push --force'],
     ['git push --force', 'bash -lc "git add . && git push --force"'],
     ['git push --force', 'echo "$(git push --force)"'],
+    ['git push --force', 'echo "`git push --force`"'],
     ['git push --force', 'git push \\\n  --force'],
     ['git push --force', 'C:\\tools\\git.exe push --force'],
     ['git push', 'git push'],

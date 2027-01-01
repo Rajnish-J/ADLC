@@ -1,13 +1,14 @@
 // The recording of a run: its events in order, how complete they are, what can be told from them, and how two runs
 // compare. A recording is the evidence of a run and not a copy of it. See docs/adr/0012-replay-of-a-run.md.
 import { z } from 'zod'
+import { ADLC_HARNESS } from './codingAgent.js'
 import { ArtifactKindSchema, EvidenceCaptureSchema } from './evidence.js'
 import { RunEventSchema, type RunEvent } from './runEvents.js'
 import { EXTENSION_ID, RunChangesSchema, RunClientIdSchema, RunSchema, RunStatusSchema, RunStepSchema } from './runs.js'
 import { HarnessIdSchema } from './workflowSpec.js'
 
 /** The coding agents that tell which tools and commands they use. For the others only git and the platform speak. */
-export const REPORTING_HARNESSES: readonly string[] = ['claude-code']
+export const REPORTING_HARNESSES: readonly string[] = ['claude-code', ADLC_HARNESS]
 
 const count = z.int().nonnegative()
 
@@ -229,7 +230,11 @@ export const isQuiet = (event: Pick<RunEvent, 'type' | 'tool' | 'path'>): boolea
   QUIET.has(event.type) && !isAgentEdit(event)
 
 /** The tools with which coding agents change a file. */
-export const EDIT_TOOLS: readonly string[] = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit']
+export const EDIT_TOOLS: readonly string[] = [
+  ...['Edit', 'MultiEdit', 'Write', 'NotebookEdit'],
+  // Of the coding agent of ADLC.
+  ...['edit_file', 'multi_edit', 'write_file', 'apply_patch', 'delete_file', 'move_file', 'copy_file'],
+]
 
 /** Whether the agent changed this file itself, as it says. Git says it once more at the end of the step. */
 export const isAgentEdit = ({ type, tool, path }: Pick<RunEvent, 'type' | 'tool' | 'path'>): boolean =>

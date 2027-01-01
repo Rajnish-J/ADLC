@@ -36,6 +36,7 @@ from langgraph.types import interrupt
 
 from app.workflows.conditions import Expression, is_true, parse_expression, parse_value
 from app.workflows.graph import Graph
+from app.workflows.prompts import render
 from app.workflows.spec import (
     AgentNode,
     ApprovalNode,
@@ -51,7 +52,19 @@ from app.workflows.spec import (
     WorkflowNode,
     WorkflowSpec,
 )
-from app.workflows.state import FINDINGS, LAST_OUTPUT, RunState, Step, is_taken_over, iso, over_budget
+from app.workflows.state import (
+    FAILED,
+    FINDINGS,
+    LAST_OUTPUT,
+    TASK,
+    RunState,
+    Step,
+    is_taken_over,
+    iso,
+    over_budget,
+    readable,
+    results,
+)
 from app.workflows.validate import InvalidWorkflowError, graph_problems
 
 logger = logging.getLogger(__name__)
@@ -86,12 +99,18 @@ class StepRequest:
     skills: tuple[str, ...]
     harness: str
     task: str
-    """The output of the agent step before this one, or the task of the run."""
+    """The prompt of the step. Without one, the output of the agent step before this one, or the task of the run."""
     approved_plan: str | None
     findings: dict[str, Any] | None = None
     """What the gate before this step found about the tests, as in FINDINGS. The step is there to fix it."""
     stage: SdlcStep | None = None
     context: StepContext = "auto"
+    tools: tuple[str, ...] | None = None
+    """The only tools of the agent that it may use. None means all of them."""
+    model: str | None = None
+    max_turns: int | None = None
+    goes_on: bool = False
+    """The run goes on when the harness could not do the step. So the rules check what it changed all the same."""
 
 
 @dataclass(frozen=True)
@@ -241,9 +260,14 @@ def _done_before(step: Step, state: RunState) -> Step | None:
     return {**step, **done, "startedAt": step["startedAt"], "finishedAt": step["startedAt"]}
 
 
-def _task(state: RunState, step: Step) -> str:
+def _task(state: RunState, step: Step, prompt: str | None) -> str:
     """What the step works on, with what the person wants to be different this time."""
-    task = str(state["variables"].get(LAST_OUTPUT) or "")
+    variables = state["variables"]
+    task = str(variables.get(LAST_OUTPUT) or "")
+    if prompt is not None:
+        task = render(prompt, str(variables.get(TASK) or ""), results(state))
+    if failed := variables.get(FAILED):
+        task += f'\n\nThe step "{failed["label"]}" before this one failed, and the workflow goes on: {failed["error"]}'
     retry = state.get("retry")
     if not retry or not retry["instruction"] or step["stepId"] != retry["from_step_id"]:
         return task
@@ -261,14 +285,38 @@ def _current_step(state: RunState, node: WorkflowNode) -> Step:
 
 
 def _latest_agent_step(state: RunState) -> Step | None:
-    done = (step for step in reversed(state["steps"]) if step["kind"] == "agent" and step["status"] == "succeeded")
+    """The one whose work is judged. One that failed is among them only when the run went on after it."""
+    done = (
+        step
+        for step in reversed(state["steps"])
+        if step["kind"] == "agent" and step["status"] in ("succeeded", "failed")
+    )
     return next(done, None)
 
 
+def _outcome(step: Step | None) -> str:
+    """What an agent step did, for the gate or the person who judges it."""
+    if step is None:
+        return ""
+    if step["status"] == "failed":
+        return f'The step "{step["label"] or step["nodeId"]}" failed: {step["error"]}'
+    return step["output"] or ""
+
+
 def _tokens(step: Step, result: dict[str, Any]) -> tuple[Step, int]:
-    """The token counts of the step with those of the result added, and how many were added."""
-    used = {name: int(result.get(name) or 0) for name in ("tokensIn", "tokensOut")}
-    return {name: (step[name] or 0) + count for name, count in used.items()}, sum(used.values())
+    """The token counts of the step with those of the result added, and how many were added.
+
+    Most harnesses do not tell them. Then the count of the step is missing and not zero, also when only its plan or only
+    its execution was counted. A harness that failed may not have had the time to tell, so what was known stays."""
+    counts: dict[str, Any] = {}
+    for name in ("tokensIn", "tokensOut"):
+        known, more = step[name], result.get(name)
+        plan_not_counted = step["plan"] is not None and known is None
+        if more is None:
+            counts[name] = known if result.get("error") else None
+        else:
+            counts[name] = None if plan_not_counted else (known or 0) + int(more)
+    return counts, sum(int(result.get(name) or 0) for name in ("tokensIn", "tokensOut"))
 
 
 class _Compiler:
@@ -376,7 +424,7 @@ class _Compiler:
             self._go(unmatched, self._always(END), [])
 
         def route(state: RunState) -> list[str]:
-            return list(dict.fromkeys(self._chosen(id, state["variables"]))) or [unmatched]
+            return list(dict.fromkeys(self._chosen(id, readable(state)))) or [unmatched]
 
         self._go(name, route, possible)
 
@@ -511,6 +559,7 @@ class _Compiler:
         data = node.data
         harness = data.harness or self.default_harness
         label = node.label or node.id
+        goes_on = data.on_error == "continue"
 
         async def request(state: RunState, step: Step, phase: Literal["plan", "execute"]) -> Update:
             order = StepRequest(
@@ -520,11 +569,15 @@ class _Compiler:
                 agent_slug=data.agent_slug or "",
                 skills=tuple(data.skills),
                 harness=harness,
-                task=_task(state, step),
+                task=_task(state, step, data.prompt),
                 approved_plan=step["plan"],
                 findings=state["variables"].get(FINDINGS),
                 stage=data.sdlc_step,
                 context=data.context,
+                tools=None if data.tools is None else tuple(data.tools),
+                model=data.model,
+                max_turns=data.max_turns,
+                goes_on=goes_on,
             )
             try:
                 await self.hooks.request_step(order)
@@ -536,22 +589,29 @@ class _Compiler:
         async def begin(state: RunState, phase: Literal["plan", "execute"]) -> Update:
             step, refused = self._start(state, node)
             if done := _done_before(step, state):
-                return {"steps": [done], "variables": handed_on(state, str(done["output"] or ""))}
+                return {"steps": [done], "variables": after(state, done)}
             step |= {"agentSlug": data.agent_slug, "skills": list(data.skills), "harness": harness}
             return refused or await request(state, step, phase)
 
-        def handed_on(state: RunState, output: str) -> dict[str, Any]:
-            """The variables after the step."""
-            variables: dict[str, Any] = {LAST_OUTPUT: output, **({data.output_var: output} if data.output_var else {})}
-            if state["variables"].get(FINDINGS):
-                variables[FINDINGS] = None
+        def after(state: RunState, step: Step) -> dict[str, Any]:
+            """The variables after the step. The next one works on what the last one that succeeded gave."""
+            variables: dict[str, Any] = {}
+            if step["error"]:
+                variables[FAILED] = {"label": label, "error": step["error"]}
+                # Not what it gave an earlier time.
+                return {**variables, data.output_var: None} if data.output_var else variables
+            output = str(step["output"] or "")
+            variables = {LAST_OUTPUT: output, **({data.output_var: output} if data.output_var else {})}
+            for name in (FINDINGS, FAILED):
+                if state["variables"].get(name):
+                    variables[name] = None
             return variables
 
         def unless_done(action: Action) -> Action:
-            """The rest of a step that an earlier run did does nothing."""
+            """The rest of a step that is over does nothing: an earlier run did it, or its plan failed."""
 
             async def run(state: RunState) -> Update:
-                return {} if is_taken_over(_current_step(state, node)) else await action(state)
+                return {} if _current_step(state, node)["status"] != "running" else await action(state)
 
             return run
 
@@ -570,7 +630,7 @@ class _Compiler:
             counts, used = _tokens(step, result)
             step = {**step, **counts}
             failed = None
-            if result.get("error"):
+            if result.get("error") and not goes_on:
                 failed = {**self._fail(step, f'"{label}" failed: {result["error"]}'), "tokens": used}
             return step, {**result, "tokens": used}, failed
 
@@ -579,6 +639,8 @@ class _Compiler:
 
         async def plan_wait(state: RunState) -> Update:
             step, result, failed = wait(state, "plan")
+            if not failed and result.get("error"):  # It changed nothing yet, so there is nothing to check.
+                return {**accepted(state, {**step, "error": str(result["error"])}), "tokens": result["tokens"]}
             return failed or {
                 "steps": [{**step, "plan": str(result.get("plan") or "")}],
                 "tokens": result["tokens"],
@@ -613,11 +675,14 @@ class _Compiler:
                 "changedFiles": list(result.get("changedFiles") or []),
                 "toolCalls": result.get("toolCalls"),
             }
+            if result.get("error"):
+                work |= {"output": None, "error": str(result["error"])}
             return {"steps": [work], "tokens": result["tokens"]}
 
         def accepted(state: RunState, step: Step) -> Update:
             """The end of the step. Only now the steps after it get to see what it did."""
-            return {"steps": [self._finish(step)], "variables": handed_on(state, step["output"] or "")}
+            status = "failed" if step["error"] else "succeeded"
+            return {"steps": [self._finish(step, status)], "variables": after(state, step)}
 
         async def policy(state: RunState) -> Update:
             step = _current_step(state, node)
@@ -691,7 +756,7 @@ class _Compiler:
             if is_taken_over(step):
                 return {}
             work = _latest_agent_step(state)
-            context = work["output"] if work else None
+            context = _outcome(work) if work else None
             decision, pause = self._ask(state, node.id, step["stepId"], "approval", node.data.question, context)
             if not decision["approved"] and not self._handles_no(node):
                 message = _refusal(f'"{node.label or node.id}" was rejected', decision)
@@ -717,7 +782,7 @@ class _Compiler:
                 step_id=step["stepId"],
                 node_id=node.id,
                 stage=node.data.sdlc_step or self._stage(work) or DEFAULT_STAGE,
-                output=(work["output"] or "") if work else "",
+                output=_outcome(work),
                 tests=node.data.tests,
             )
             label = node.label or node.id
@@ -767,7 +832,7 @@ class _Compiler:
 
         async def run(state: RunState) -> Update:
             step, refused = self._start(state, node)
-            variables = {node.data.variable: value(state["variables"])}
+            variables = {node.data.variable: value(readable(state))}
             return refused or {"steps": [self._finish(step)], "variables": variables}
 
         return run

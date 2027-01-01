@@ -1,6 +1,6 @@
 'use client'
 // The controls of the settings panel: each with its label, and the error under it.
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { Input } from '../../../../../../components/ui/input.tsx'
 import { Label } from '../../../../../../components/ui/label.tsx'
 import {
@@ -16,12 +16,16 @@ interface FieldProps {
   label: string
   error?: string | undefined
   hint?: string
+  /** The label is only for screen readers, where the place says what it is. */
+  quiet?: boolean
 }
 
-function Field({ id, label, error, hint, children }: FieldProps & { id: string; children: ReactNode }) {
+function Field({ id, label, error, hint, quiet = false, children }: FieldProps & { id: string; children: ReactNode }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={quiet ? 'sr-only' : undefined}>
+        {label}
+      </Label>
       {children}
       {error ? (
         <p id={`${id}-note`} role="alert" className="text-xs text-destructive">
@@ -38,7 +42,7 @@ function Field({ id, label, error, hint, children }: FieldProps & { id: string; 
   )
 }
 
-const describe = (id: string, { error, hint }: Omit<FieldProps, 'label'>) => ({
+const describe = (id: string, { error, hint }: Pick<FieldProps, 'error' | 'hint'>) => ({
   id,
   'aria-invalid': error !== undefined,
   'aria-describedby': error || hint ? `${id}-note` : undefined,
@@ -49,10 +53,13 @@ interface TextFieldProps extends FieldProps {
   onChange: (value: string) => void
   placeholder?: string
   long?: boolean
+  /** What to offer while somebody types. */
+  suggestions?: readonly string[]
 }
 
-export function TextField({ value, onChange, placeholder, long = false, ...field }: TextFieldProps) {
+export function TextField({ value, onChange, placeholder, long = false, suggestions, ...field }: TextFieldProps) {
   const id = useId()
+  const list = suggestions && suggestions.length > 0 ? `${id}-list` : undefined
   const Control = long ? Textarea : Input
   return (
     <Field id={id} {...field}>
@@ -60,8 +67,16 @@ export function TextField({ value, onChange, placeholder, long = false, ...field
         {...describe(id, field)}
         value={value}
         placeholder={placeholder}
+        {...(list && { list })}
         onChange={(event: { target: { value: string } }) => onChange(event.target.value)}
       />
+      {list && (
+        <datalist id={list}>
+          {suggestions!.map((one) => (
+            <option key={one} value={one} />
+          ))}
+        </datalist>
+      )}
     </Field>
   )
 }
@@ -128,5 +143,50 @@ export function ChoiceField({ value, choices, onChange, placeholder, ...field }:
         </SelectContent>
       </Select>
     </Field>
+  )
+}
+
+interface PromptFieldProps extends FieldProps {
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  /** Text that can be put in where the cursor is. */
+  inserts: readonly Choice[]
+}
+
+/** Long text, with values to insert. */
+export function PromptField({ value, onChange, placeholder, inserts, ...field }: PromptFieldProps) {
+  const id = useId()
+  const cursor = useRef<number | null>(null)
+  const insert = (text: string) => {
+    const at = Math.min(cursor.current ?? value.length, value.length)
+    cursor.current = at + text.length
+    onChange(value.slice(0, at) + text + value.slice(at))
+  }
+  return (
+    <div className="space-y-2">
+      <Field id={id} {...field}>
+        <Textarea
+          {...describe(id, field)}
+          value={value}
+          placeholder={placeholder}
+          onSelect={(event) => {
+            cursor.current = event.currentTarget.selectionEnd
+          }}
+          onChange={(event) => {
+            cursor.current = event.target.selectionEnd
+            onChange(event.target.value)
+          }}
+        />
+      </Field>
+      <ChoiceField
+        label="Insert a value into the prompt"
+        quiet
+        value={null}
+        placeholder="Insert a value"
+        choices={inserts}
+        onChange={insert}
+      />
+    </div>
   )
 }

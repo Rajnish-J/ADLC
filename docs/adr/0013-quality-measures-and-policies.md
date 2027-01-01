@@ -128,7 +128,7 @@ program can check them, and the page says so. What has to hold is a rule.
 
 ### What a rule promises
 
-| | Claude Code | Other coding agents |
+| | Claude Code, ADLC | Other coding agents |
 | --- | --- | --- |
 | Protected paths | Refused before a tool changes the file. A command that changes it is found when the step is handed in | Found when the step is handed in |
 | Commands | Refused before it runs. One that ran all the same is found when the step is handed in | **Cannot be seen.** The page says so |
@@ -139,6 +139,8 @@ program can check them, and the page says so. What has to hold is a rule.
 - **The refusal in Claude Code is a help, not the wall.** When its hook gets no answer, the tool goes ahead. Claude Code
   could refuse then, but the entry stays in its settings when VS Code crashes, and would stop every later session in that
   folder.
+- **The coding agent of ADLC** asks the rules inside the extension before each tool, so it always gets an answer. What its
+  commands change is still found only when the step is handed in.
 - **A rule that cannot be checked fails closed:** its effect counts as if it had found something, and the result says why.
   So a run needs git, and an extension that can check. Both are asked for before a run starts. The exception is *Commands*
   with an agent that tells nothing: it could never pass, so the result is "not checked" and the run goes on.

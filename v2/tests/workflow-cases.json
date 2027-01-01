@@ -1207,6 +1207,114 @@
         },
         "checkEnvironment": true
       }
+    },
+    {
+      "name": "an agent step with settings of its own",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "prompt": "Build {{ input }}",
+              "tools": ["read_files", "mcp__github"],
+              "model": "a/b",
+              "maxTurns": 50,
+              "onError": "continue"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an agent step without any tool",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "tools": []
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
     }
   ],
   "rejected": [
@@ -3307,6 +3415,680 @@
           "maxTokens": null
         },
         "checkEnvironment": "yes"
+      }
+    },
+    {
+      "name": "an empty prompt",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "prompt": ""
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a prompt that is too long",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "prompt": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "a prompt that is null",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "prompt": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an empty name of a tool",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "tools": [""]
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "too many tools",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "tools": [
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t",
+                "t"
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "tools that are null",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "tools": null
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an empty model",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "model": ""
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "no turn at all",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "maxTurns": 0
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "too many turns",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "maxTurns": 51
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "half a turn",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "maxTurns": 1.5
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
+      }
+    },
+    {
+      "name": "an unknown way to go on after an error",
+      "spec": {
+        "specVersion": 1,
+        "name": "Example",
+        "description": "",
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "trigger",
+            "label": "Start",
+            "data": {}
+          },
+          {
+            "id": "build",
+            "kind": "agent",
+            "label": "Build",
+            "data": {
+              "agentSlug": "implementer",
+              "skills": [],
+              "harness": null,
+              "requirePlanApproval": true,
+              "sdlcStep": null,
+              "context": "auto",
+              "outputVar": null,
+              "onError": "retry"
+            }
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "label": "Done",
+            "data": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "target": "build"
+          },
+          {
+            "source": "build",
+            "target": "done"
+          }
+        ],
+        "budget": {
+          "maxSteps": 50,
+          "timeoutMs": 300000,
+          "maxTokens": null
+        }
       }
     }
   ]

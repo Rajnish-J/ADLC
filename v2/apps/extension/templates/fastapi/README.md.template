@@ -1,0 +1,22 @@
+# {{name}}
+
+An HTTP service with FastAPI. It needs [uv](https://docs.astral.sh/uv/), which also gets a Python when there is none.
+
+## Run it
+
+```bash
+uv sync
+uv run uvicorn app.main:app --reload
+```
+
+Then open http://127.0.0.1:8000/health. The API describes itself at `/docs`.
+
+The first `uv sync` writes `uv.lock`. Commit it, so that everybody gets the same packages.
+
+## Test it
+
+```bash
+uv run python -m pytest
+```
+
+`.adlc/environment.yaml` says what the project needs to run. ADLC reads it.

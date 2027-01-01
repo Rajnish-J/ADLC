@@ -10,7 +10,8 @@ export function describeNotification(notification: Notification): string {
   const when = minute(notification.createdAt)
   switch (notification.kind) {
     case 'token.created': {
-      const { name, hint, client } = notification.data
+      const { name, hint, client, tokenKind } = notification.data
+      if (tokenKind === 'computer') return `VS Code was signed in as you on the computer “${name}” on ${when}.`
       const from = CLIENTS[client.replace(/:chat$/, '')] ?? client
       return `An access token “${name}” (${hint}…) was created for you from ${from} on ${when}.`
     }

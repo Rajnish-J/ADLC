@@ -78,7 +78,7 @@ export function Exceptions({ projectKey, exceptions, rules, mayExcept, now }: Ex
       )}
       {over.length > 0 && (
         <details>
-          <summary className="cursor-pointer rounded-md text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <summary className="rounded-md text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
             Ended ({over.length})
           </summary>
           <ul className="mt-2 divide-y divide-border/60 rounded-md border">{over.map((one) => row(one, false))}</ul>

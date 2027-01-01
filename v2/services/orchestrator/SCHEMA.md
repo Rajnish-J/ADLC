@@ -18,6 +18,7 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `oauth_identities` | None | API | |
 | `sessions` | None | API | |
 | `personal_access_tokens` | None | API | |
+| `computer_sign_in_codes` | None | API | |
 | `notifications` | None | API | |
 | `projects` | `projects` | API | #27 |
 | `project_members` | `project_members` | API | #27 |
@@ -55,8 +56,15 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `memory_items` | None | API | |
 | `chat_sessions` | None | API | |
 | `chat_messages` | None | API | |
+| `chat_ratings` | None | API | |
+| `personal_memories` | None | API | |
 | `chat_drafts` | None | API | |
 | `git_connections` | None | API | |
+| `ai_providers` | None | API | |
+| `mcp_servers` | None | API | |
+| `disabled_tools` | None | API | |
+| `web_access` | None | API | |
+| `stored_variables` | None | API | |
 | `github_user_tokens` | None | API | |
 | `project_repositories` | None | API | |
 | `repo_branches` | None | API | |

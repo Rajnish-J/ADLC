@@ -128,6 +128,12 @@ export function isUnknownOnWindows(command: string, folder: string, env: NodeJS.
   )
 }
 
+/** The command with these arguments behind it, as a person would type it. */
+export function withArguments(command: string, more: readonly string[], isWindows = process.platform === 'win32') {
+  const added = more.length > 0 && needsDashes(command) ? ['--', ...more] : more
+  return [command, ...added.map((text) => quoted(text, isWindows))].join(' ')
+}
+
 /** How to start a command with these arguments behind it. */
 export function launchOf(
   command: string,
@@ -145,7 +151,7 @@ export function launchOf(
     const found = isWindows ? windowsProgram(program, folder, env) : program
     if (found) return { program: found, args: [...args, ...added] }
   }
-  return { line: [command, ...added.map((text) => quoted(text, isWindows))].join(' ') }
+  return { line: withArguments(command, more, isWindows) }
 }
 
 /**

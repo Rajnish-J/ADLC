@@ -19,7 +19,7 @@ import {
   type WorkflowDetail,
   type WorkflowList,
 } from '@adlc/contracts'
-import { and, asc, eq, isNull, or } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
 import { recordAudit } from '../audit/record.js'
 import { assertCan, loadProjectAccess, type ProjectAccess } from '../auth/access.js'
 import type { Db } from '../db/client.js'
@@ -130,6 +130,51 @@ export async function listWorkflows(db: Db, me: Me, key: string): Promise<Workfl
 
 export async function getWorkflow(db: Db, me: Me, key: string, id: string): Promise<WorkflowDetail> {
   return findWorkflow(db, await loadProjectAccess(db, me, key), id)
+}
+
+/** The agents and skills with these ids that the project sees. */
+export async function findEntries(
+  db: Db,
+  access: ProjectAccess,
+  ids: { agents: readonly string[]; skills: readonly string[] },
+): Promise<{ agents: AgentDetail[]; skills: Skill[] }> {
+  const agentIds = ids.agents.filter(isId)
+  const skillIds = ids.skills.filter(isId)
+  const [foundAgents, foundSkills] = await Promise.all([
+    agentIds.length === 0
+      ? []
+      : selectAgents(db, access).where(and(inArray(agents.id, agentIds), visible(agents, access))),
+    skillIds.length === 0
+      ? []
+      : db
+          .select()
+          .from(skills)
+          .where(and(inArray(skills.id, skillIds), visible(skills, access))),
+  ])
+  return {
+    agents: foundAgents.map(({ agent, enabled }) => toAgent(agent, enabled ?? false)),
+    skills: foundSkills.map(toSkill),
+  }
+}
+
+/**
+ * The skills of an agent: those that the workflows of the project give it in any step. An agent names none itself. A
+ * skill can be on several branches, and then the first one counts.
+ */
+export async function skillsOfAgent(db: Db, access: ProjectAccess, slug: string): Promise<Skill[]> {
+  const rows = await db.select({ spec: workflows.spec }).from(workflows).where(visible(workflows, access))
+  const wanted = new Set(
+    rows.flatMap(({ spec }) =>
+      spec.nodes.flatMap((node) => (node.kind === 'agent' && node.data.agentSlug === slug ? node.data.skills : [])),
+    ),
+  )
+  if (wanted.size === 0) return []
+  const found = await db
+    .select()
+    .from(skills)
+    .where(and(inArray(skills.slug, [...wanted]), visible(skills, access)))
+    .orderBy(asc(skills.slug), asc(skills.source), asc(skills.branch))
+  return [...new Map(found.reverse().map((row) => [row.slug, toSkill(row)])).values()].reverse()
 }
 
 // Changing. The audit entry holds ids, slugs and field names only: it can never be edited, and people type anything

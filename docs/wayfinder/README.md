@@ -24,7 +24,7 @@ specs/
     spec.md                  the spec: the source of truth for scope and acceptance criteria
     tasks/02-....md          its sub-issues, each sized to one agent session
   ...
-  17-environment-.../
+  18-move-the-features-of-harness-.../
 ```
 
 Every file starts with front-matter giving the issue number, URL, state, parent, and the tickets it
@@ -48,9 +48,11 @@ is **blocked by** and **blocking**.
 | 14 | Context engineering for coding agents | #162 | #163 to #169 |
 | 15 | Agent execution recorder and replay | #170 | #171 to #177 |
 | 16 | Agent quality, benchmarking and governance | #178 | #179 to #187 |
-| 17 | Environment and infrastructure manager (last) | #188 | #189 to #195 |
+| 17 | Environment and infrastructure manager | #188 | #189 to #195 |
+| 18 | Move the features of Harness into ADLC | #212 | #213 to #238 |
 
-Specs 01 to 11 are the v2 rebuild (#75). Specs 12 to 17 are the second effort (#147).
+Specs 01 to 11 are the v2 rebuild (#75). Specs 12 to 17 are the second effort (#147). Spec 18 brings the features of the
+old application Harness into ADLC.
 
 ### Adding work
 
@@ -84,6 +86,9 @@ second effort.
 - `v2/` never imports old code. v1 was deleted from the working tree. Read it with
   `git show legacy-v1:<path>` (for example `git show legacy-v1:apps/api/src/db/schema.ts`) or
   `git checkout legacy-v1 -- <path>` into a scratch folder.
+- The same goes for Harness, the application that spec 18 replaces. Its code is at the tag `legacy-harness`: run
+  `git fetch --tags`, then `git show legacy-harness:<path>` (for example `git show legacy-harness:backend/app/agent/loop.py`).
+  Paths in the tasks that start with `backend/` or `frontend/` are paths in Harness.
 - Cloud direction: the product is moving from "Azure-free" to **cloud-agnostic** (Azure, AWS and GCP
   pluggable). Which layers become pluggable is still an open question on the map. Until it is settled,
   specs that say "Google/GitHub only" or "GitHub only" describe the first provider, not a ban on

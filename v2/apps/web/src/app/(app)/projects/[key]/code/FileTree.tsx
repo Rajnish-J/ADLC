@@ -13,7 +13,7 @@ import { codeHref, editKey, foldersOf, isDirty, type Edits } from './code.ts'
 
 const EntriesSchema = RepoTreeEntrySchema.array()
 const ITEM =
-  'flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
+  'flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
 
 interface TreeProps {
   projectKey: string

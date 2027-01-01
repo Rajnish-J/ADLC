@@ -90,6 +90,15 @@ describe('a sentence for an entry', () => {
     ['guidelines.updated', { after: { version: 1, length: 9 } }, 'changed the guidelines for agents'],
     ['policy.exception.added', { after: { path: 'db/1.sql' } }, 'made an exception from a rule for db/1.sql'],
     ['benchmark.created', {}, 'made a benchmark'],
+    ['environment.variable_added', { after: { name: 'SHOP_KEY', isSecret: true } }, 'stored a value for SHOP_KEY'],
+    [
+      'environment.variable_changed',
+      { before: { name: 'A', isSecret: false }, after: { name: 'A', isSecret: true } },
+      'made the stored value of A a secret',
+    ],
+    ['environment.variable_deleted', { before: { name: 'A' } }, 'deleted the stored value of A'],
+    ['environment.variables_imported', { after: { added: ['A'], replaced: ['B'] } }, 'imported stored values: A, B'],
+    ['environment.values_fetched', { after: { names: ['A', 'B'] } }, 'got stored values: A, B'],
     ['robot.self_repaired', {}, 'did this: robot self repaired'],
   ])('%s with %o', (action, change, sentence) => {
     expect(describeEntry(entry(action, change), NAMES)).toBe(sentence)

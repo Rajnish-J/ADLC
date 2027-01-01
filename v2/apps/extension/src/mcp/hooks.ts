@@ -46,6 +46,15 @@ export interface Activity {
   toolCalls: number
   changedFiles: string[]
   skills: string[]
+  /** What the models took for what is handed in next. Only for a coding agent that tells it. */
+  usage?: Usage
+}
+
+export interface Usage {
+  model: string
+  /** Left out when a provider did not count every request: a part of a number is a wrong number. */
+  tokensIn?: number
+  tokensOut?: number
 }
 
 const textIn = (input: Record<string, unknown> | undefined, ...names: string[]) =>

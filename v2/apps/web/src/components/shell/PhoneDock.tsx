@@ -127,7 +127,7 @@ export function PhoneDock() {
             </Link>
           )
         })}
-        <button type="button" className={cn(item, 'cursor-pointer')} onClick={toggleSidebar}>
+        <button type="button" className={item} onClick={toggleSidebar}>
           <Tile label="Menu">
             <Menu aria-hidden />
           </Tile>

@@ -1,0 +1,28 @@
+# What this project needs to run. ADLC checks it, and starts the services in VS Code.
+# It holds names of variables and never their values.
+version: 1
+
+tools:
+  node: '>={{runtime.node}}'
+
+# Folders whose packages have to be installed as their lock file says.
+packages:
+  - manager: npm
+    folder: '.'
+
+services:
+  web:
+    command: 'npm run dev -- --port ${port.web}'
+    port: 3000
+    health: /
+
+# Run only when a person asks for them.
+commands:
+  setup:
+    - command: npm install
+  test:
+    - command: npm test
+  typecheck:
+    - command: npm run typecheck
+  build:
+    - command: npm run build

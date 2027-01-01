@@ -9,11 +9,11 @@ command runs from `v2/` unless the text says otherwise.
 The database is the hosted Postgres in `DATABASE_URL` ([INSTALL](INSTALL.md)), so there is nothing to start for it. Start
 each service in its own terminal:
 
-| Command | Service | Address | What it does |
-| --- | --- | --- | --- |
-| `npm run dev:api` | API gateway (Fastify) | `http://127.0.0.1:4000` | Everything the web app and the extension use, under `/api/v1`, with live events at `/api/v1/events`. `GET /healthz` reports the database and the orchestrator |
-| `npm run dev:orchestrator` | Orchestrator (FastAPI) | `http://127.0.0.1:4100` | Drives workflow runs and writes the catalog. Only the API calls it. `GET /health` says that it is up |
-| `npm run dev:web` | Web app (Next.js) | `http://localhost:3000` | The user interface. Needs the API and, to sign in, the [sign-in settings](INSTALL.md#sign-in) |
+| Command                    | Service                | Address                 | What it does                                                                                                                                                  |
+| -------------------------- | ---------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev:api`          | API gateway (Fastify)  | `http://127.0.0.1:4000` | Everything the web app and the extension use, under `/api/v1`, with live events at `/api/v1/events`. `GET /healthz` reports the database and the orchestrator |
+| `npm run dev:orchestrator` | Orchestrator (FastAPI) | `http://127.0.0.1:4100` | Drives workflow runs and writes the catalog. Only the API calls it. `GET /health` says that it is up                                                          |
+| `npm run dev:web`          | Web app (Next.js)      | `http://localhost:3000` | The user interface. Needs the API and, to sign in, the [sign-in settings](INSTALL.md#sign-in)                                                                 |
 
 `dev:api` and `dev:web` build the shared packages first and reload when the code changes. `dev:orchestrator` runs
 uvicorn with `--reload`. Each service checks its environment before it starts and lists anything missing
@@ -22,25 +22,35 @@ configured.
 
 What stays off without its settings:
 
-| Without | You cannot |
-| --- | --- |
-| The orchestrator | Start or continue runs, or change agents, skills and workflows. Those answer 503 or 502 |
-| The `AI_*` variables | Chat, or pass a quality gate. Memory search uses keywords only |
-| `REPO_CREDENTIAL_KEY` | Save a GitHub token or authorization, so only public repositories can be read, and nobody can commit |
-| `GITHUB_CLIENT_*` | Commit or create branches as yourself |
+| Without               | You cannot                                                                                                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The orchestrator      | Start or continue runs, or change agents, skills and workflows. Those answer 503 or 502                                                                                           |
+| The `AI_*` variables  | Pass a quality gate, or chat unless an organization admin added an AI provider. Memory search uses keywords only                                                                  |
+| `REPO_CREDENTIAL_KEY` | Save a GitHub token or authorization, so only public repositories can be read, and nobody can commit. Add an AI provider, a key for web search, or an MCP server with credentials |
+| `GITHUB_CLIENT_*`     | Commit or create branches as yourself                                                                                                                                             |
+
+### See what is set up
+
+Organization admins find **Settings → Status** in the web app. For the database, the orchestrator, sign-in, the vault, the AI
+provider, embeddings, the GitHub App and its webhooks it says whether each works, is set up, does not answer or is
+missing, what does not work without it, and which settings it needs. **Set up** means that the settings are there but
+nothing was tried. The page also lists the [request limits](DEPLOYMENT.md#request-limits) in use. It never shows a value of
+a setting, and not why a part fails, because the reason can hold an address or a key.
+
+The page needs the database. When that is down, ask `GET /healthz` at the API instead.
 
 ### Web app
 
-| Page | What it is for |
-| --- | --- |
-| Dashboard, Work items | Your stories, tasks and recent runs, across projects |
-| Projects | A home for each project, with its board, workflows, agents, skills, memory, code, members, activity and settings |
-| Workflows, in a project | Edit a workflow on a canvas, follow its runs, and approve or reject what a run asks |
-| Insights, in a project | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky (see [find out why a test failed](#find-out-why-a-test-failed)). **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). **Quality** shows leads and owners how good each coding agent is on your own runs (*Scorecards*), and compares two setups on the same tasks (*Benchmarks*, see [compare coding agents](#compare-coding-agents)). It shows everyone the rules that runs have to keep, what was found and which exceptions hold (*Governance*, see [set rules](#set-rules-for-runs)), and which coding agents may work in the project. **Environments** shows what the project needs, your computers, and the state of CI and deployments (see [check the computer](#check-the-computer-before-a-run)) |
-| Code | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches |
-| Chat | Assistants that answer questions and prepare changes. A change happens only after you approve it |
-| Account and settings | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens |
-| Notifications | The bell in the header tells you when an access token is created for you, or when a sign-in account is linked to yours. Revoke a token you did not make under **Settings → Access tokens** |
+| Page                    | What it is for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard, Work items   | Your stories, tasks and recent runs, across projects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Projects                | A home for each project, with its board, workflows, agents, skills, memory, code, members, activity and settings. The list can be shown as cards or as a table, which can be sorted and lets you pick the columns. The browser remembers the choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Workflows, in a project | Edit a workflow on a canvas, follow its runs, and approve or reject what a run asks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Insights, in a project  | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky (see [find out why a test failed](#find-out-why-a-test-failed)). **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). **Quality** shows leads and owners how good each coding agent is on your own runs (_Scorecards_), and compares two setups on the same tasks (_Benchmarks_, see [compare coding agents](#compare-coding-agents)). It shows everyone the rules that runs have to keep, what was found and which exceptions hold (_Governance_, see [set rules](#set-rules-for-runs)), and which coding agents may work in the project. **Environments** shows what the project needs, your computers, and the state of CI and deployments (see [check the computer](#check-the-computer-before-a-run)) |
+| Code                    | Browse and edit the files of a linked GitHub repository, save drafts, commit, create branches, and open and merge pull requests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Chat                    | Assistants that answer questions and prepare changes. A change happens only after you approve it. The model can be picked for each chat, with its size and price. Each tool call can be opened to see what went in and came out, and a chat can be copied or downloaded as Markdown. A chat can be pinned to the top, archived, or deleted for good. Rate an answer with a thumb up or down: the note of a thumb down goes along with the following questions in that chat, until you take the rating back. Agents, skills, MCP servers and tools can be attached to a chat (see [set up a chat](#set-up-a-chat))                                                                                                                                                                                                                                                                                                                                                                             |
+| Account and settings    | Your profile, appearance, the computers where VS Code is signed in, access tokens and, for organization admins, the GitHub tokens, the [AI providers](#add-an-ai-provider) and the [status of the platform](#see-what-is-set-up). Everyone sees the [MCP servers](#connect-an-mcp-server) and [tools](#switch-tools-on-and-off)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Notifications           | The bell in the header tells you when an access token is created for you, when VS Code is signed in on a computer, or when a sign-in account is linked to yours. Revoke or remove what is not yours under **Settings → Access tokens**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### VS Code extension
 
@@ -48,11 +58,18 @@ What stays off without its settings:
 tool. Install the file with `code --install-extension <file>`, or with **Extensions: Install from VSIX** in VS Code 1.101
 or later.
 
-1. Create a token in the web app under **Settings → Access tokens**.
-2. Run **ADLC: Sign In** in VS Code. Enter the address of the API (`http://127.0.0.1:4000` in development), then the
-   token. An address that is not on your own computer needs `https`.
-3. The status bar shows the connection. **ADLC: Open Web App** opens the web app, and **ADLC: Sign Out** revokes the
-   token.
+1. Run **ADLC: Sign In** in VS Code. Enter the address of the API (`http://127.0.0.1:4000` in development). An address that
+   is not on your own computer needs `https`.
+2. Your browser opens the web app. Check the name of the computer there and say yes. The browser opens VS Code again.
+3. The status bar shows the connection. **ADLC: Open Web App** opens the web app.
+
+You sign in once: it holds after a restart and has no end date. It ends with **ADLC: Sign Out**, or when you remove the
+computer in the web app under **Settings → Access tokens**. Do that for a computer that you lost or sold. That page also
+makes personal access tokens, for scripts and for **ADLC: Sign In with an Access Token** on a computer without a browser.
+
+**Open in VS Code** on the page of a project, a story or a run opens the folder of the project in VS Code and shows the same
+thing there. The first time, VS Code asks where the folder is, or clones the linked repository. **Copy link** gives a link to
+send to somebody. Its page also says how to install VS Code and the extension.
 
 The ADLC view in the activity bar then shows your **Stories**, and the **Agents and Skills** that the open folder defines.
 `@adlc` in the chat of VS Code talks to the platform's assistants. The [guide of the
@@ -76,6 +93,40 @@ agent does the work in that folder. The platform decides what comes next.
 The web app has no button that starts a run, but the **Runs** assistant in its chat can start one. VS Code then asks
 whether to take it, and has two minutes to do so. The [smoke test](SMOKE_TEST.md) has this path in detail, with what to
 expect at each step.
+
+### Open and merge a pull request
+
+The **Code** tab lists the open pull requests of the repository, with their checks. You need a connected GitHub account to
+open or merge one, because it is done in your name.
+
+- **Open one:** select **Open a pull request**. Developers and up can. On the page of a run that is complete, the form has
+  the story and the summary of the run already. The branch has to be on GitHub, so push it first.
+- **Merge one:** select **Merge**, look at the commit and the changes, and choose a merge commit, a squash or a rebase.
+  Leads and up can. When somebody pushed in the meantime, nothing is merged and you see the new commit.
+
+The GitHub App needs the permission _Pull requests: read and write_ for this. Until it has that, the page says so and the
+rest of the tab works.
+
+### Make a workflow of your own
+
+Leads and owners make one on the **Workflow** tab of a project, with **New workflow**. Choose the agents to start with, or
+add the steps yourself. Select a step to change its settings. Below the canvas you see what still stops the workflow.
+
+An agent step has these settings next to its agent, skills and approval. Leave them as they are when you do not need them.
+
+| Setting                        | What it does                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Prompt**                     | What the step works on. **Insert a value** puts in the task of the run, or the result, the error or the end of an earlier step. It can do nothing else |
+| **Tools**                      | Switch off tools that the agent has but this step does not need. A step cannot add a tool                                                              |
+| **Model**                      | Another model than that of the agent. Only the coding agent of ADLC follows it                                                                         |
+| **Most requests to the model** | The step ends with an error when it needs more. Only the coding agent of ADLC follows it                                                               |
+| **After an error**             | Stop the run, or go on with the next step. The next agent is told what went wrong                                                                      |
+
+When the coding agent of a run cannot follow a setting, VS Code says so and asks before the run starts.
+
+A condition says when its way is taken. In the form, choose a variable, how to compare it and with what. Add a group when
+some rows belong together. **Text** shows the same condition as it is saved, and takes what the form cannot show. To ask how
+a step ended, compare `System.Steps.<id of the step>.status` with the text `succeeded` or `failed`.
 
 ### The same story with every feature
 
@@ -106,14 +157,14 @@ The page **Insights → Debug** of a project lists each failure of a run, the ne
 too. It needs the test commands of the project, under **Tests** in its settings, and results that came through **ADLC: Run
 Tests** or the test tools of the coding agent.
 
-| To | Do this |
-| --- | --- |
-| See the most likely cause | Open the failure. Each cause says how sure it is. Select the number of a piece of evidence to read it |
-| See what happened around it | Look at **Timeline**, from the first request to the failed test. **Open the recording** shows what the agent did just before |
-| Try the tests again | Select **Run the tests again in VS Code**. VS Code asks you first |
-| Say whether it was right | Select **This was the cause** next to the right one, or **None of these was the cause** |
-| Keep the answer | Select **Solved** and say what solved it. When the same failure comes back, people and coding agents see it under **Seen before** |
-| Find tests that fail only sometimes | Open the view **Flaky tests** |
+| To                                  | Do this                                                                                                                           |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| See the most likely cause           | Open the failure. Each cause says how sure it is. Select the number of a piece of evidence to read it                             |
+| See what happened around it         | Look at **Timeline**, from the first request to the failed test. **Open the recording** shows what the agent did just before      |
+| Try the tests again                 | Select **Run the tests again in VS Code**. VS Code asks you first                                                                 |
+| Say whether it was right            | Select **This was the cause** next to the right one, or **None of these was the cause**                                           |
+| Keep the answer                     | Select **Solved** and say what solved it. When the same failure comes back, people and coding agents see it under **Seen before** |
+| Find tests that fail only sometimes | Open the view **Flaky tests**                                                                                                     |
 
 - **Without an AI provider** fixed rules look for the cause, and the page says "No AI analysis".
 - **With one,** it orders and explains the causes. It only gets evidence after an owner switched on **The AI provider may
@@ -127,12 +178,12 @@ Before a step, a coding agent gets the few pieces of code, tests and decisions t
 page **Insights → Context** of a project shows them before a run, not after it. It needs a repository linked on the
 **Code** tab, and no AI provider.
 
-| Part | What you can do |
-| --- | --- |
+| Part   | What you can do                                                                                                                                                                                                                                                        |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Try it | Pick a story, or write a task, and see what an agent would get, in groups and with a reason for each piece. **Pin** a piece to have it in every package of the story, or **Leave out** one that misleads. The page of a story has a button **Context** that leads here |
-| Search | Look for functions, classes, tables, words and memory. Results open the code at the right line |
-| Map | See what uses a file or a function, what it uses, and which tests cover it |
-| Health | See when the code was last read, what is left out and why, and how good the packages of your runs were. Owners and leads change the settings here, and can have all code read again |
+| Search | Look for functions, classes, tables, words and memory. Results open the code at the right line                                                                                                                                                                         |
+| Map    | See what uses a file or a function, what it uses, and which tests cover it                                                                                                                                                                                             |
+| Health | See when the code was last read, what is left out and why, and how good the packages of your runs were. Owners and leads change the settings here, and can have all code read again                                                                                    |
 
 On the page of a run, each step links to exactly what it got, and to what it did with it.
 
@@ -144,14 +195,14 @@ says there how many files and pieces that is.
 The page **Insights → Recordings** of a project lists what coding agents did. The pages of a run and of a story lead
 there too.
 
-| To | Do this |
-| --- | --- |
-| See what happened | Open a run. A failed one opens at the failure. Use the arrow keys, or **Back**, **Next** and **Next failure**. Search for a file, a command or a test |
-| Show it to someone | Pick a line, then **Copy a link to this moment** |
-| Find out why one run worked and another did not | Select **Compare** and pick the second run. The first difference is on top |
-| Get the files of a step back | Pick the step, then **Only restore the files**. VS Code asks, then opens them in a new folder. Your open folder stays as it is |
-| Start again from a step | Pick the step, then **Try again from here**, and say what to do differently. The agent may do something else this time. Plans are approved again, and gates check again |
-| Keep agents from the same mistake | See **Mistakes that come back**. Add what to do instead to the memory, or improve the instructions of the agent |
+| To                                              | Do this                                                                                                                                                                 |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| See what happened                               | Open a run. A failed one opens at the failure. Use the arrow keys, or **Back**, **Next** and **Next failure**. Search for a file, a command or a test                   |
+| Show it to someone                              | Pick a line, then **Copy a link to this moment**                                                                                                                        |
+| Find out why one run worked and another did not | Select **Compare** and pick the second run. The first difference is on top                                                                                              |
+| Get the files of a step back                    | Pick the step, then **Only restore the files**. VS Code asks, then opens them in a new folder. Your open folder stays as it is                                          |
+| Start again from a step                         | Pick the step, then **Try again from here**, and say what to do differently. The agent may do something else this time. Plans are approved again, and gates check again |
+| Keep agents from the same mistake               | See **Mistakes that come back**. Add what to do instead to the memory, or improve the instructions of the agent                                                         |
 
 - Files can be restored for 30 days, and only on the computer where the run worked. Databases, services, installed
   packages and files that git ignores, such as `.env`, do not go back.
@@ -196,21 +247,21 @@ extension](../v2/apps/extension/README.md#benchmarks) has the details.
 The page **Insights → Quality → Governance** has the rules that no run gets past. Everyone in the project can read them.
 Owners, leads and organization admins change them.
 
-| To | Do this |
-| --- | --- |
-| Start quickly | **Start from a template**: *Careful*, *Balanced* or *Notes only*. With the last one nothing stops, so you first see what the rules would find |
-| Keep agents out of a folder | **Protect a folder**, and pick it from the repository |
-| Set another rule | **Add another rule**: commands, new packages, risky changes, the number of files, or what has to be true at the end |
-| See what a rule would do | **Try it on earlier runs**, before you save |
-| Be stricter with your own runs | Add rules under **My rules**. They hold on top of those of the project and cannot loosen them |
-| Tell agents how you like to work | Write it under **Guidelines**. Agents get the text with every step, but no program can check it |
-| Let one place through | Under **Problems**, select **Make an exception**, with a reason and an end. **End now** takes it back |
+| To                               | Do this                                                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start quickly                    | **Start from a template**: _Careful_, _Balanced_ or _Notes only_. With the last one nothing stops, so you first see what the rules would find |
+| Keep agents out of a folder      | **Protect a folder**, and pick it from the repository                                                                                         |
+| Set another rule                 | **Add another rule**: commands, new packages, risky changes, the number of files, or what has to be true at the end                           |
+| See what a rule would do         | **Try it on earlier runs**, before you save                                                                                                   |
+| Be stricter with your own runs   | Add rules under **My rules**. They hold on top of those of the project and cannot loosen them                                                 |
+| Tell agents how you like to work | Write it under **Guidelines**. Agents get the text with every step, but no program can check it                                               |
+| Let one place through            | Under **Problems**, select **Make an exception**, with a reason and an end. **End now** takes it back                                         |
 
 Each rule either **stops the run**, **asks a person** or only **notes** it. When a run stops, its page says which rule, why,
 and whom to ask. After an exception, you can try again from that step.
 
 - **Secrets always stop a run,** in every project. Nobody can switch that off. For a false alarm, make an exception.
-- **What was refused and what was found later:** Claude Code is refused before it changes a protected file. With other
+- **What was refused and what was found later:** Claude Code and the coding agent of ADLC are refused before they change a protected file. With other
   coding agents, the change is found when the step is handed in. The files on your computer have changed by then, but the
   run does not go on. The page says for each rule which of the two holds.
 - **Rules need git.** A run in a folder without it does not start.
@@ -222,21 +273,191 @@ and whom to ask. After an exception, you can try again from that step.
 The page **Insights → Environments** says what a project needs to run, and what is missing on your computers. It is there in
 every project.
 
-| To | Do this |
-| --- | --- |
-| Describe what the project needs | In VS Code, run **ADLC: Propose Environment**, correct the file `.adlc/environment.yaml`, save it and commit it |
-| See what is missing | Run **ADLC: Check Environment**. Each problem says what to do |
-| Start and stop the services | **ADLC: Start Services** and **ADLC: Stop Services**. You agree to the exact commands first |
-| Make runs wait until everything is there | Owners and leads tick **Check the computer before each run** on the page. A workflow can decide it for itself |
-| Work on two runs at once | **ADLC: Make Environment of Its Own** makes a folder with its own ports. The database stays the same one |
-| See CI and what is deployed | The page has the newest runs of the default branch, and for each environment the commit, the time and the stories |
+| To                                       | Do this                                                                                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Describe what the project needs          | In VS Code, run **ADLC: Propose Environment**, correct the file `.adlc/environment.yaml`, save it and commit it                       |
+| Say how a change is checked              | In that file, add `test`, `lint`, `build`, `typecheck` or `format` under `commands`, like `setup`. The coding agent of ADLC runs them |
+| See what is missing                      | Run **ADLC: Check Environment**. Each problem says what to do                                                                         |
+| Start and stop the services              | **ADLC: Start Services** and **ADLC: Stop Services**. You agree to the exact commands first                                           |
+| Make runs wait until everything is there | Owners and leads tick **Check the computer before each run** on the page. A workflow can decide it for itself                         |
+| Work on two runs at once                 | **ADLC: Make Environment of Its Own** makes a folder with its own ports. The database stays the same one                              |
+| See CI and what is deployed              | The page has the newest runs of the default branch, and for each environment the commit, the time and the stories                     |
 
-- **The values of variables stay on your computer.** The platform gets only names.
+- **The values of variables stay on your computer.** The check sends only names. A lead can also store values, see below.
 - **Only you see your computers,** not your leads or administrators.
-- **CI and deployments need two more rights** of the GitHub App: *Actions: read* and *Deployments: read*. Without them, the page
+- **CI and deployments need two more rights** of the GitHub App: _Actions: read_ and _Deployments: read_. Without them, the page
   says so.
 
 The [extension README](../v2/apps/extension/README.md#environment) has the details.
+
+### Store the values that a new developer needs
+
+Under **Stored values** on the same page, leads and owners can store the values of variables for development. Nobody has to:
+a project that uses only names works as before. The server needs `REPO_CREDENTIAL_KEY` for it.
+
+| To                        | Do this                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Store one value           | **Add value**. Leave **It is a secret** ticked when you are not sure                                                                        |
+| Store a whole `.env` file | **Import .env text**, paste it, and read what it does before you store it. Names that are there twice and lines that are left out are named |
+| Get the values            | Developers run **ADLC: Check Environment** and choose **Use the stored values**. VS Code asks before it writes them to the `.env` file      |
+| Get a value that changed  | Delete its line in the `.env` file, and check again. ADLC never replaces a value that is there                                              |
+
+- **A secret is never shown again,** not even to leads. It can only be replaced. Developers see plain values on the page, and
+  viewers see only names.
+- **When someone leaves the project,** they can get no values any more, but keep the ones they have. The page names them and
+  the values. Make new ones where they come from, and store those.
+- **Every time someone gets, changes or deletes a value,** the page **Activity** says so, with the name and never the value.
+- **Keep the values of production somewhere else,** in the secret store of your hosting.
+
+## Add an AI provider
+
+The `AI_*` variables set one provider for the server. Organization admins can add more in the web app, without a restart:
+
+1. Go to **Settings → AI providers** and press **Add provider**.
+2. Pick Anthropic, OpenAI or Groq, or give the address of any server that speaks the format of OpenAI Chat Completions.
+3. Paste the key. It is stored encrypted and cannot be shown again, only replaced.
+4. Press **Test**. It asks the provider for its models, and says what is wrong when that fails.
+
+Everyone can then pick the models of all providers in a chat. A model whose key does not work stays in the list and says
+why, but cannot be picked. Quality gates, memory search and the search by meaning in the code keep using the `AI_*`
+variables. So does a chat without a picked model.
+
+An address on a private network is refused, unless the server has `AI_ALLOW_PRIVATE_ADDRESSES=true`. What works with each
+provider is in [ADR 0016](adr/0016-several-ai-providers.md#what-the-providers-say).
+
+## Use the coding agent of ADLC
+
+ADLC has a coding agent of its own, which works in VS Code ([ADR 0015](adr/0015-coding-agent-in-vs-code.md)). It needs an
+AI provider (see above), and the yes of each project, because it sends parts of the code to that provider.
+
+1. Open the project as its **owner**, then **Settings**.
+2. Under **Coding agent of ADLC**, switch on **Code may be sent to the AI provider**.
+
+It is off in every project until then. It has nothing to do with the setting for recordings: neither switches on the other.
+Switching it off counts from the next request on. **Activity** shows who changed it and when.
+
+Then there are two ways to use it in VS Code:
+
+- **For a story:** start a run as usual and pick **ADLC** as the coding agent. A workflow can name it too. No other coding
+  agent has to be installed. It works by itself, and asks you before it changes a file or runs a command.
+- **For a quick change without a story:** write `@adlc /code` and what you want in the chat of VS Code. Nothing of it
+  is recorded on the platform.
+
+In a run it can only use the tools that the agent of the step lists, under **Agents** in the project. An agent without
+tools can only answer. To let an agent use an MCP server, add `mcp__` and the name of the server to its tools, such as
+`mcp__github`. For the chat, run **ADLC: Choose MCP Servers for the Coding Agent**. The
+[guide of the extension](../v2/apps/extension/README.md#the-coding-agent-of-adlc) has the details.
+
+## Connect an MCP server
+
+Organization admins can connect MCP servers, so that assistants and agents can use the tools of other systems. Every
+member can see which servers there are and what their tools do, under **Settings → MCP servers**.
+
+For GitHub there is a guided setup under **Known servers**. Pick **Connect**, make a token with the link, paste it and
+pick **Test**. You see the tools that it found, and only then is the server saved.
+
+**Add server** takes any other one. There are two kinds:
+
+- **A remote server** has an address that starts with `https://`. The API connects to it. Its token or headers are stored
+  encrypted and cannot be shown again. When you change the address, you have to give them again. An address on a private
+  network is refused.
+- **A local command,** such as `npx some-server`, runs on the computer of each person. The platform never starts it. Name
+  the environment variables that it needs, and not their values: everyone can read the command.
+
+Testing a remote server connects to it and keeps the list of its tools. Chats can use only tools that a test found. Test
+it again when the server has new tools: they are marked as new. When the test fails, the server says why in a few words.
+It is then left alone for 30 seconds, so that a broken server does not slow down every answer.
+
+To test a local command, open a folder in VS Code and run **ADLC: Test Local MCP Server**. It shows the exact command and
+starts it only after a yes, and only in a folder that you trust. When an admin changes the command, you are asked again.
+It asks you for the value of each variable once, and keeps them in the secret storage of VS Code.
+
+The name of a tool starts with the name of its server, such as `mcp__github__get_me`. So two servers cannot have names
+that are almost the same. The decisions are in [ADR 0017](adr/0017-mcp-servers-and-web-access.md).
+
+## Switch tools on and off
+
+**Settings → Tools** lists every tool that an assistant can use: those that are built in, those for
+the web, and those of each MCP server. It says what each one does, whether it changes something, and which assistants
+have it. Everyone can look.
+
+Organization admins can switch off one tool or a whole group. This counts at once, also in chats that are open: the model
+no longer gets the tool, and a call to it is refused. A change that waits for an approval is refused too, when its tool
+was switched off in the meantime. Each switch is in the audit log.
+
+### Let assistants read the web
+
+Web access is off at first. An organization admin switches on the group **Web** on the same page. Every assistant can then
+read a public page that you name, and pages that it finds. The chat shows each page that was read as a link.
+
+**Set up web access** has two more settings:
+
+- **Allowed domains.** With a list, only these domains and what is below them can be read, also after a redirect. Without
+  one, all public pages can be.
+- **Search with.** To search, pick Brave Search or Tavily and give a key of your organization. It is stored encrypted,
+  which needs `REPO_CREDENTIAL_KEY`. The words of a search go to that company.
+
+Pages in your own network cannot be read, and neither can files that are not text, such as a PDF. What a page says is
+never an order: a change still needs your yes. An address can carry content out of the platform, so use a list of domains
+when your projects are confidential.
+
+## Set up a chat
+
+Type `/` in the message box, or press **+**, and pick what the chat should have. Each choice is shown above the box, where
+you can remove it. It is kept with the chat.
+
+- **An agent** gives its instructions and its model, and the skills that the workflows of the project give it. A model that
+  you picked for the chat wins. A chat has one agent at a time.
+- **A skill** gives its text.
+- **An MCP server** gives its tools, and **a tool** gives only itself. A tool that changes something, or does not say what
+  it does, asks you first. A server that runs as a command on your computer cannot be used in a chat on the platform.
+
+With an MCP server, a chat can have a lot of tools. From 25 on, only those that a message needs are given to the model,
+12 at most, which keeps answers fast and cheap. A line in the answer says which ones and why: open it to read them. The
+assistant can ask for the others, and a tool that you attached by itself is always there. To offer all of them, open the
+list of tools below the message box and switch the picking off for this chat.
+
+When a message needs an MCP server that is connected but not attached, you are asked first. Yes attaches it to this chat
+only. After a no, or when you write something else instead, you are not asked about it again in this chat.
+
+**Use in chat** on the page of an agent or skill opens a new chat with it. An assistant can also propose to attach
+something, and you decide on a card.
+
+A chat can be about a project, which you pick below the message box. An assistant can propose to move the chat to one, on
+a card. In a chat without a project, organization admins can also pick **Make a project**, or ask the assistant for one. It
+prepares a draft. Once you review and submit it, the chat moves to the new project.
+
+The **mode** says what may happen without you:
+
+| Mode      | Looks something up            | Changes something |
+| --------- | ----------------------------- | ----------------- |
+| Normal    | On its own                    | Asks you first    |
+| Ask first | Asks you first                | Asks you first    |
+| Chat only | Never. The model has no tools | Never             |
+
+You can attach what you can see and use in the project of the chat. That is checked again for every message. Something that
+was deleted or switched off is left out, and the answer says so.
+
+## What assistants remember
+
+Tell an assistant in the chat to remember something, or state a lasting wish, such as "I prefer short answers".
+
+- **For all your chats:** used in every project. **For this chat:** used only there, and deleted with the chat.
+- The chat shows what was remembered, with **Undo**.
+- **Memory → Yours**, in any project, lists everything. Add, change, pin or delete it there.
+- Only you can see it, also not leads and admins. It is sent to the AI provider with your questions. Passwords and keys
+  are refused.
+- Assistants also get what the team pinned in the memory of the project. When there is more than fits, pinned and newer
+  items win.
+- An assistant cannot write to the memory of a project. It can look into your own other chats about the same project.
+
+When an answer is wrong, open **Memory → Insights** in the project. It shows:
+
+- how many items there are, by level, kind, status and source. Of the personal ones, it counts only yours;
+- where each item came from: a person, a chat of yours, a story, a run or a solved failure, with a link when it still
+  exists;
+- which items no run ever got, and which nobody changed for 180 days;
+- exactly what an assistant is told in a new chat or in one of yours, and what was left out because there is no room.
 
 ## Demo data
 
@@ -247,12 +468,14 @@ The [extension README](../v2/apps/extension/README.md#environment) has the detai
 - the project **Demo Project** (key `DEMO`), with the owner and the developer as members and a default board;
 - a little made-up work in that project: 6 stories with 6 tasks, 5 memories and 5 runs, one of them failed;
 - the built-in agents (Planner, Implementer, Tester, Reviewer and PR Author) and the built-in workflows, such as
-  **Story delivery**.
+  **Story delivery**;
+- two AI providers with made-up keys, when `REPO_CREDENTIAL_KEY` is set. Their models are shown and cannot be picked.
 
 Running the seed again changes nothing, except that it updates the built-in agents and workflows to match the code. No
 one can edit those in the platform. With `AUTH_MODE=dev` in `.env`, the sign-in page lets you pick one of the three users.
 
 The stories, memories and runs are added only while the project has never had a story, so nothing you delete comes back.
+The same holds for the AI providers: they are added only while the organization has never had one.
 
 ### Mock or real data
 
@@ -263,6 +486,13 @@ To see code from GitHub, switch to **Real**, create a project and link a reposit
 repository needs nothing else. For a private one, set `REPO_CREDENTIAL_KEY` in `.env`, restart the API, and let an
 organization admin add a fine-grained token with **Contents: read-only** at `/settings/connections`. The code is read when
 you link it and when you press **Sync**; a webhook from GitHub does the same, but cannot reach a local machine.
+
+The dialog that links a repository lists those that both your GitHub account and a connection of the organization reach. For
+that, the GitHub App has to be set up in `.env`, and you connect your account from the dialog. An address works without all
+of this.
+
+**Download as ZIP** on the **Code** tab gives every member the files of the chosen branch as they are at GitHub now, without
+`.git` and without drafts. Files that the repository marks with `export-ignore` are not in it.
 
 ## Change the database schema
 
@@ -295,6 +525,17 @@ CI `Docs` job fail when the committed reference is out of date.
 orchestrator reads a copy generated from it. After a change, run `npm run rbac:generate` and commit
 `services/orchestrator/app/rbac.json`. `npm test` fails when it is out of date.
 
+## Change the templates for new projects
+
+They are in `apps/extension/templates/`, one file for each file of a project, with `.template` after the name. Placeholders
+such as `{{json}}` are explained in `apps/extension/src/newProject/templates.ts`. Every version is in `versions.json`:
+
+```bash
+node scripts/template-versions.mjs           # says which versions are old
+node scripts/template-versions.mjs --write   # takes the newest ones
+npm run test:templates                       # then checks that they fit together
+```
+
 ## Checks
 
 Run these before you push. CI runs the same ones.
@@ -305,6 +546,7 @@ npm run lint             # ESLint and Prettier; `npm run format` fixes formattin
 npm run typecheck
 npm test                 # unit tests, no database needed
 npm run test:db          # database tests; needs `DATABASE_URL`, with the right to create databases
+npm run test:templates   # makes a project from each template of the extension and runs its checks; needs uv and the network
 npm run test:e2e         # browser tests; needs uv, a migrated and seeded database, and `npx playwright install chromium` once
 npm run test:smoke       # only the two browser tests that take a story from sign-in through a run to done
 npm run build

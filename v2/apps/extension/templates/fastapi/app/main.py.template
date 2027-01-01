@@ -1,0 +1,19 @@
+"""The HTTP service."""
+
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+NAME = {{json}}
+
+app = FastAPI(title=NAME)
+
+
+class Health(BaseModel):
+    status: str
+    service: str
+
+
+@app.get("/health")
+async def health() -> Health:
+    """Says that the service runs. It asks no database and no other service."""
+    return Health(status="ok", service=NAME)

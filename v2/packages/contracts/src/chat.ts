@@ -2,6 +2,7 @@
 // messages have the shape the AI client sends to the model.
 import { z } from 'zod'
 import { CreateAgentInputSchema, CreateSkillInputSchema, CreateWorkflowInputSchema } from './catalog.js'
+import { PersonalMemorySchema } from './personalMemory.js'
 import { CreateProjectInputSchema, ProjectSchema } from './projects.js'
 import { CreateStoryInputSchema } from './stories.js'
 import { CreateTaskInputSchema } from './tasks.js'
@@ -35,6 +36,30 @@ export const ChatToolCallSchema = z.strictObject({
 })
 export type ChatToolCall = z.infer<typeof ChatToolCallSchema>
 
+/**
+ * `normal`: the assistant looks things up on its own, and asks before it changes something. `ask`: it also asks before it
+ * looks something up. `chat`: it has no tools. A change waits for an approval in every mode.
+ */
+export const CHAT_MODES = ['normal', 'ask', 'chat'] as const
+export const ChatModeSchema = z.enum(CHAT_MODES)
+export type ChatMode = z.infer<typeof ChatModeSchema>
+
+export const CHAT_ATTACHMENT_KINDS = ['agent', 'skill', 'mcp', 'tool'] as const
+export const ChatAttachmentKindSchema = z.enum(CHAT_ATTACHMENT_KINDS)
+export type ChatAttachmentKind = z.infer<typeof ChatAttachmentKindSchema>
+
+/** What a person attaches to a chat. */
+export const ChatAttachmentInputSchema = z.strictObject({
+  kind: ChatAttachmentKindSchema,
+  /** The id of the agent, skill or MCP server, or the name of the tool. */
+  id: z.string().min(1).max(200),
+})
+export type ChatAttachmentInput = z.infer<typeof ChatAttachmentInputSchema>
+
+/** What is attached to a chat. Its name is kept, so that a person knows what is missing when it is gone. */
+export const ChatAttachmentSchema = z.object({ ...ChatAttachmentInputSchema.shape, name: z.string() })
+export type ChatAttachment = z.infer<typeof ChatAttachmentSchema>
+
 export const ChatSessionSchema = z.object({
   id: z.uuid(),
   title: z.string(),
@@ -44,11 +69,43 @@ export const ChatSessionSchema = z.object({
   projectId: z.uuid().nullable(),
   /** The model the person picked. Null for the default one. */
   model: z.string().nullable(),
+  mode: ChatModeSchema,
+  /** In the order they were attached. */
+  attachments: z.array(ChatAttachmentSchema),
+  /** Whether only the tools that a message needs are offered when there are many. Otherwise all of them are. */
+  selectTools: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   archivedAt: z.iso.datetime().nullable(),
+  /** Since when it stays at the top of the list. Null when it does not. */
+  pinnedAt: z.iso.datetime().nullable(),
 })
 export type ChatSession = z.infer<typeof ChatSessionSchema>
+
+/** What one request to a model took. It is `usage` in the metadata of the assistant message that came out of it. */
+export const ChatUsageSchema = z.object({
+  /** The model, as GET /ai/models names it. */
+  model: z.string(),
+  /** Left out when the provider does not say. */
+  promptTokens: z.int().nonnegative().optional(),
+  completionTokens: z.int().nonnegative().optional(),
+  ms: z.int().nonnegative(),
+})
+export type ChatUsage = z.infer<typeof ChatUsageSchema>
+
+/** Which tools were picked for an answer. It is `selection` in the metadata of its first assistant message. */
+export const ChatSelectionSchema = z.object({
+  /** `words`: the words of the message were clear. `model`: a model picked. `none`: it did not work, so all are offered. */
+  by: z.enum(['words', 'model', 'none']),
+  picked: z.array(z.object({ name: z.string(), label: z.string() })),
+  /** How many there were to pick from. Attached tools and those of every chat are always offered, and not counted. */
+  total: z.int().nonnegative(),
+  reason: z.string(),
+  ms: z.int().nonnegative(),
+  /** What the model took. It counts for the answer. */
+  usage: ChatUsageSchema.optional(),
+})
+export type ChatSelection = z.infer<typeof ChatSelectionSchema>
 
 /** What a client shows or a tool needs beyond the text, such as a card waiting for an answer. */
 const metadata = z.record(z.string(), z.unknown())
@@ -71,12 +128,23 @@ export type ChatSessionMessage = z.infer<typeof ChatSessionMessageSchema>
 
 const title = z.string().trim().min(1).max(200)
 const model = z.string().trim().min(1).max(200)
+const attachments = z
+  .array(ChatAttachmentInputSchema)
+  .max(20, 'Attach 20 things at most.')
+  .refine(
+    (list) => new Set(list.map(({ kind, id }) => `${kind} ${id}`)).size === list.length,
+    'Attach each thing once.',
+  )
+  .refine((list) => list.filter(({ kind }) => kind === 'agent').length <= 1, 'Attach one agent at most.')
 
 export const CreateChatSessionInputSchema = z.strictObject({
   title: title.default(DEFAULT_CHAT_TITLE),
   assistant: ChatAssistantSchema.default('default'),
   projectId: z.uuid().nullable().default(null),
   model: model.nullable().default(null),
+  mode: ChatModeSchema.default('normal'),
+  attachments: attachments.default([]),
+  selectTools: z.boolean().default(true),
 })
 export type CreateChatSessionInput = z.input<typeof CreateChatSessionInputSchema>
 
@@ -86,7 +154,12 @@ export const UpdateChatSessionInputSchema = z.strictObject({
   assistant: ChatAssistantSchema.optional(),
   projectId: z.uuid().nullable().optional(),
   model: model.nullable().optional(),
+  mode: ChatModeSchema.optional(),
+  /** Replaces the whole list. */
+  attachments: attachments.optional(),
+  selectTools: z.boolean().optional(),
   archived: z.boolean().optional(),
+  pinned: z.boolean().optional(),
 })
 export type UpdateChatSessionInput = z.input<typeof UpdateChatSessionInputSchema>
 
@@ -194,8 +267,11 @@ export type SubmitChatDraftInput = z.infer<typeof SubmitChatDraftInputSchema>
 
 // Assistants and their tools.
 
-/** `read` looks something up, `draft` changes only the draft of the chat, and `write` waits for a person's approval. */
-export const CHAT_TOOL_ACCESS = ['read', 'draft', 'write'] as const
+/**
+ * `read` looks something up, `draft` changes only the draft of the chat, `remember` only what is remembered for the
+ * person, and `write` waits for a person's approval.
+ */
+export const CHAT_TOOL_ACCESS = ['read', 'draft', 'remember', 'write'] as const
 export const ChatToolAccessSchema = z.enum(CHAT_TOOL_ACCESS)
 export type ChatToolAccess = z.infer<typeof ChatToolAccessSchema>
 
@@ -231,18 +307,43 @@ export type ChatAssistantsQuery = z.infer<typeof ChatAssistantsQuerySchema>
 export const ChatAssistantListSchema = z.object({ assistants: z.array(ChatAssistantInfoSchema) })
 export type ChatAssistantList = z.infer<typeof ChatAssistantListSchema>
 
+// Attaching.
+
+/** Something that can be attached to a chat. */
+export const ChatOptionSchema = z.object({
+  ...ChatAttachmentSchema.shape,
+  /** What tells it apart from others with the same name, such as its slug or server. */
+  hint: z.string(),
+  description: z.string(),
+})
+export type ChatOption = z.infer<typeof ChatOptionSchema>
+
+/** The answer of GET /chat/options: agents, skills, MCP servers and tools, in this order. */
+export const ChatOptionListSchema = z.object({ options: z.array(ChatOptionSchema) })
+export type ChatOptionList = z.infer<typeof ChatOptionListSchema>
+
+/** Something attached that is left out of the answers, and why. */
+export const ChatLeftOutSchema = z.object({ ...ChatAttachmentInputSchema.shape, problem: z.string() })
+export type ChatLeftOut = z.infer<typeof ChatLeftOutSchema>
+
 // Approval cards.
 
-/** A change an assistant wants to make. It happens only when the person approves it. */
+/**
+ * Something an assistant wants to do. It happens only when the person approves it. In the mode `ask`, that is also a tool
+ * that only looks something up.
+ */
 export const ApprovalCardSchema = z.object({
   callId: z.string().min(1),
   tool: z.string(),
   /** The name of the action, for the card. */
   label: z.string(),
+  access: ChatToolAccessSchema,
+  /** The MCP server that gets the input. Null for a tool of the platform. */
+  server: z.string().nullable(),
   /** Exactly what will be done. */
   input: z.record(z.string(), z.unknown()),
-  /** The project it happens in. */
-  projectKey: ProjectSchema.shape.key,
+  /** The project it happens in. Null when no project is picked for the chat. */
+  projectKey: ProjectSchema.shape.key.nullable(),
   /** After this it can only be rejected. */
   expiresAt: z.iso.datetime(),
   /** Proves that the API made this card for this person and this input. Send it back with the answer. */
@@ -264,9 +365,28 @@ export type AnswerApprovalInput = z.infer<typeof AnswerApprovalInputSchema>
 export const ChatTurnInputSchema = z.strictObject({ content: z.string().trim().min(1).max(20_000) })
 export type ChatTurnInput = z.infer<typeof ChatTurnInputSchema>
 
+/** What the person thinks of one answer. Only they see it. */
+export const ChatRatingSchema = z.object({
+  /** The assistant message. */
+  messageId: z.uuid(),
+  rating: z.enum(['up', 'down']),
+  /** What to do better. The following answers in this chat get it. Only with a thumbs-down. */
+  note: z.string().nullable(),
+})
+export type ChatRating = z.infer<typeof ChatRatingSchema>
+
+/** The body of PUT /chat/sessions/:id/messages/:messageId/rating. It replaces what was said before. */
+export const RateChatMessageInputSchema = z
+  .strictObject({
+    rating: z.enum(['up', 'down']),
+    note: z.string().trim().max(500).nullable().default(null),
+  })
+  .refine(({ rating, note }) => rating === 'down' || !note, { path: ['note'], message: 'A note needs a thumbs-down.' })
+export type RateChatMessageInput = z.input<typeof RateChatMessageInputSchema>
+
 /** The answer of GET /chat/sessions. */
 export const ChatSessionListSchema = z.object({
-  /** The last used first. Without archived ones. */
+  /** The pinned ones, then the last used first. Without archived ones. */
   sessions: z.array(ChatSessionSchema),
 })
 export type ChatSessionList = z.infer<typeof ChatSessionListSchema>
@@ -279,6 +399,11 @@ export const ChatSessionDetailSchema = z.object({
   drafts: z.array(ChatDraftSchema),
   /** The cards that wait for an answer. */
   approvals: z.array(ApprovalCardSchema),
+  ratings: z.array(ChatRatingSchema),
+  /** What was remembered in this chat and is still there. */
+  remembered: z.array(PersonalMemorySchema),
+  /** What is attached and cannot be used now. */
+  leftOut: z.array(ChatLeftOutSchema),
 })
 export type ChatSessionDetail = z.infer<typeof ChatSessionDetailSchema>
 
@@ -291,8 +416,27 @@ export const CHAT_END_REASONS = ['complete', 'awaiting_approval', 'step_limit'] 
 /** One event of the stream that answers a turn or an approval, sent as the `data` of a server-sent event. */
 export const ChatStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
-  z.object({ type: z.literal('tool_call'), callId: z.string(), tool: z.string(), label: z.string() }),
-  z.object({ type: z.literal('tool_result'), callId: z.string(), tool: z.string(), ok: z.boolean() }),
+  /** Something the person should know about the answer, such as an attached agent that is gone. */
+  z.object({ type: z.literal('note'), text: z.string() }),
+  /** Before the first text, when there are many tools. */
+  z.object({ type: z.literal('selection'), selection: ChatSelectionSchema }),
+  z.object({
+    type: z.literal('tool_call'),
+    callId: z.string(),
+    tool: z.string(),
+    label: z.string(),
+    /** The JSON text the model wrote. */
+    arguments: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('tool_result'),
+    callId: z.string(),
+    tool: z.string(),
+    ok: z.boolean(),
+    /** What the model gets to read, and how long the tool took. */
+    content: z.string().optional(),
+    ms: z.int().nonnegative().optional(),
+  }),
   z.object({ type: z.literal('approval_required'), card: ApprovalCardSchema }),
   z.object({ type: z.literal('draft'), draft: ChatDraftSchema }),
   z.object({ type: z.literal('done'), reason: z.enum(CHAT_END_REASONS) }),

@@ -211,6 +211,83 @@
       "when": 1798631215164,
       "tag": "0029_environments",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798736582040,
+      "tag": "0030_ai_providers",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798776577963,
+      "tag": "0031_chat_pin_and_ratings",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798777376842,
+      "tag": "0032_personal_memories",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798777904061,
+      "tag": "0033_chat_project_since",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798778565367,
+      "tag": "0034_mcp_servers",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798779787667,
+      "tag": "0035_chat_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798780697950,
+      "tag": "0036_disabled_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798781738760,
+      "tag": "0037_chat_select_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798782805214,
+      "tag": "0038_web_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798797320019,
+      "tag": "0039_stored_variables",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798799257455,
+      "tag": "0040_computer_sign_ins",
+      "breakpoints": true
     }
   ]
 }

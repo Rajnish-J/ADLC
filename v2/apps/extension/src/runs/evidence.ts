@@ -12,6 +12,13 @@ const LEFT_OUT = new Set(['node_modules', 'dist', 'build', 'vendor'])
 
 const isEnvFile = (name: string) => /^\.env(\.|$)/i.test(name) && looksSecret(name)
 
+/** Whether `secretValuesIn` reads this file of the folder, so that its values are taken out of everything that leaves. */
+export function isKnownEnvFile(path: string): boolean {
+  const folders = path.split('/')
+  const name = folders.pop()!
+  return isEnvFile(name) && folders.length <= DEPTH && !folders.some((at) => at.startsWith('.') || LEFT_OUT.has(at))
+}
+
 /**
  * The values that the text of a .env file sets.
  * @param isWanted Only those of names that it says yes to.

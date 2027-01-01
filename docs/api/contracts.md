@@ -19,6 +19,8 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [catalogSync](#catalogsync)
 - [chat](#chat)
 - [codeContext](#codecontext)
+- [codingAgent](#codingagent)
+- [computerSignIns](#computersignins)
 - [debug](#debug)
 - [delivery](#delivery)
 - [environmentReports](#environmentreports)
@@ -28,25 +30,36 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [evidence](#evidence)
 - [health](#health)
 - [identity](#identity)
+- [mcpServers](#mcpservers)
 - [memory](#memory)
+- [memoryInsights](#memoryinsights)
 - [notifications](#notifications)
+- [openLinks](#openlinks)
 - [org](#org)
+- [personalMemory](#personalmemory)
 - [platform](#platform)
+- [platformStatus](#platformstatus)
 - [policies](#policies)
 - [policyMatch](#policymatch)
 - [policyText](#policytext)
 - [profile](#profile)
 - [projects](#projects)
+- [pullRequests](#pullrequests)
 - [quality](#quality)
 - [rbac](#rbac)
 - [recordings](#recordings)
 - [repositories](#repositories)
+- [repositoryChoices](#repositorychoices)
 - [roles](#roles)
 - [runEvents](#runevents)
 - [runs](#runs)
+- [stepPrompt](#stepprompt)
+- [storedVariables](#storedvariables)
 - [stories](#stories)
 - [tasks](#tasks)
 - [testProposals](#testproposals)
+- [tools](#tools)
+- [webAccess](#webaccess)
 - [workflowSpec](#workflowspec)
 
 ## accessTokens
@@ -63,7 +76,7 @@ Every token starts with this, so the API can tell it from a bearer the web app s
 
 ### ACCESS_TOKEN_EXPIRY_DAYS
 
-How long a new token can last, in days. Every token expires.
+How long a new token can last, in days. Every token that a person copies expires.
 
 Values: `30`, `90`, `365`
 
@@ -81,6 +94,32 @@ Creating a token needs a sign-in no older than this.
 600
 ```
 
+### ACCESS_TOKEN_KINDS
+
+`token`: made in the web app and copied, for scripts and computers without a browser. `computer`: VS Code on a computer, signed in through the browser. That one never ends by itself (#237).
+
+Values: `token`, `computer`
+
+### AccessTokenKindSchema
+
+Type: `"token" | "computer"`
+
+<details>
+<summary>JSON Schema of AccessTokenKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "token",
+    "computer"
+  ]
+}
+```
+
+</details>
+
 ### AccessTokenSchema
 
 A token as its owner sees it. The token itself is never sent again.
@@ -88,11 +127,12 @@ A token as its owner sees it. The token itself is never sent again.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string (uuid)` | yes |  |
-| `name` | `string` | yes |  |
+| `kind` | `"token" \| "computer"` | yes |  |
+| `name` | `string` | yes | For a computer, what it calls itself. |
 | `hint` | `string` | yes | The token's first characters, to tell tokens apart. |
 | `createdAt` | `string (date-time)` | yes |  |
 | `lastUsedAt` | `string (date-time) \| null` | yes | Null until the token is first used. Written at most once a minute. |
-| `expiresAt` | `string (date-time)` | yes |  |
+| `expiresAt` | `string (date-time) \| null` | yes | Null for a computer. |
 
 <details>
 <summary>JSON Schema of AccessTokenSchema</summary>
@@ -106,6 +146,13 @@ A token as its owner sees it. The token itself is never sent again.
       "type": "string",
       "format": "uuid",
       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "token",
+        "computer"
+      ]
     },
     "name": {
       "type": "string"
@@ -131,13 +178,21 @@ A token as its owner sees it. The token itself is never sent again.
       ]
     },
     "expiresAt": {
-      "type": "string",
-      "format": "date-time",
-      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
     "id",
+    "kind",
     "name",
     "hint",
     "createdAt",
@@ -176,6 +231,13 @@ The answer of GET /tokens: the tokens that are not revoked, expired ones include
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "token",
+              "computer"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -200,13 +262,21 @@ The answer of GET /tokens: the tokens that are not revoked, expired ones include
             ]
           },
           "expiresAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "id",
+          "kind",
           "name",
           "hint",
           "createdAt",
@@ -296,6 +366,13 @@ Its answer, the only time the token is sent.
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "token",
+            "computer"
+          ]
+        },
         "name": {
           "type": "string"
         },
@@ -320,13 +397,21 @@ Its answer, the only time the token is sent.
           ]
         },
         "expiresAt": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "id",
+        "kind",
         "name",
         "hint",
         "createdAt",
@@ -353,7 +438,7 @@ The body of POST /internal/auth/sign-out-everywhere.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `sid` | `string` | yes | The session that asks. Every session of its user ends, this one too. |
-| `revokeTokens` | `boolean` | yes | Whether the user's personal access tokens are revoked as well. |
+| `revokeTokens` | `boolean` | yes | Whether the user's personal access tokens are revoked as well, and VS Code is signed out on every computer. |
 
 <details>
 <summary>JSON Schema of SignOutEverywhereRequestSchema</summary>
@@ -1110,15 +1195,172 @@ The answer of GET /projects/:key/stories/:number/activity.
 
 Source: [`ai.ts`](../../v2/packages/contracts/src/ai.ts)
 
+### AI_PROVIDER_KINDS
+
+`compatible`: any address that speaks the OpenAI Chat Completions format.
+
+Values: `anthropic`, `openai`, `groq`, `compatible`
+
+### AiProviderKindSchema
+
+Type: `"anthropic" | "openai" | "groq" | "compatible"`
+
+<details>
+<summary>JSON Schema of AiProviderKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "anthropic",
+    "openai",
+    "groq",
+    "compatible"
+  ]
+}
+```
+
+</details>
+
+### AI_PROVIDER_LABELS
+
+```json
+{
+  "anthropic": "Anthropic",
+  "openai": "OpenAI",
+  "groq": "Groq",
+  "compatible": "OpenAI-compatible"
+}
+```
+
+### AI_PROVIDER_ADDRESSES
+
+Where the known kinds are. A compatible provider needs an address of its own.
+
+```json
+{
+  "anthropic": "https://api.anthropic.com/v1",
+  "openai": "https://api.openai.com/v1",
+  "groq": "https://api.groq.com/openai/v1"
+}
+```
+
+### AiModelSchema
+
+A model that a person can pick. A model that the catalog does not know has only its id.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | yes | What a chat keeps. A model of a stored provider is named `<id of the provider>/<name of the model>`. |
+| `label` | `string` | no |  |
+| `description` | `string` | no | What it is good at. |
+| `contextWindow` | `integer` | no | How many tokens a conversation may use. |
+| `price` | `object` | no | In US dollars for a million tokens. |
+| `provider` | `object` | no | The stored provider. Left out for the one in the settings of the server. |
+| `problem` | `string` | no | Why it cannot be picked, for example because the key was refused. Left out when it can. |
+
+<details>
+<summary>JSON Schema of AiModelSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contextWindow": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "price": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "number",
+          "minimum": 0
+        },
+        "output": {
+          "type": "number",
+          "minimum": 0
+        },
+        "checkedOn": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        }
+      },
+      "required": [
+        "input",
+        "output",
+        "checkedOn"
+      ],
+      "additionalProperties": false
+    },
+    "provider": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "anthropic",
+            "openai",
+            "groq",
+            "compatible"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "problem": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### AiModelsSchema
 
 The answer of GET /ai/models, for the model picker.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `configured` | `boolean` | yes | False when no AI provider is set up. The list is then empty and the other fields are null. |
-| `models` | `object[]` | yes | The models a person can pick, sorted by id. Only the default one when the provider gives no list. |
-| `defaultModel` | `string \| null` | yes | The model used when a person has not picked one (AI_CHAT_MODEL). |
+| `configured` | `boolean` | yes | False when no model can answer: no provider is set up, or none of their keys works. There is no default then. |
+| `models` | `object[]` | yes | The models a person can pick: first those of the server's settings, sorted by id, then those of each stored provider. Only the default one when the provider gives no list. |
+| `defaultModel` | `string \| null` | yes | The model used when a person has not picked one: AI_CHAT_MODEL, or the first that works. |
 | `contextWindow` | `integer \| null` | yes | How many tokens a conversation may use (AI_CONTEXT_WINDOW), or null when it is not set. |
 
 <details>
@@ -1138,6 +1380,76 @@ The answer of GET /ai/models, for the model picker.
         "type": "object",
         "properties": {
           "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contextWindow": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "price": {
+            "type": "object",
+            "properties": {
+              "input": {
+                "type": "number",
+                "minimum": 0
+              },
+              "output": {
+                "type": "number",
+                "minimum": 0
+              },
+              "checkedOn": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "input",
+              "output",
+              "checkedOn"
+            ],
+            "additionalProperties": false
+          },
+          "provider": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "anthropic",
+                  "openai",
+                  "groq",
+                  "compatible"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "problem": {
             "type": "string",
             "minLength": 1
           }
@@ -1178,6 +1490,439 @@ The answer of GET /ai/models, for the model picker.
     "defaultModel",
     "contextWindow"
   ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AiProviderTestSchema
+
+What came out when the key was last tried.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `at` | `string (date-time)` | yes |  |
+| `ok` | `boolean` | yes |  |
+| `problem` | `string \| null` | yes | What went wrong. Null when it worked. Never holds the key or what the provider wrote. |
+| `models` | `integer` | yes | How many models the provider listed. |
+
+<details>
+<summary>JSON Schema of AiProviderTestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "problem": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "models": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "at",
+    "ok",
+    "problem",
+    "models"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AiProviderSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `name` | `string` | yes |  |
+| `kind` | `"anthropic" \| "openai" \| "groq" \| "compatible"` | yes |  |
+| `baseUrl` | `string` | yes |  |
+| `enabled` | `boolean` | yes |  |
+| `extraModels` | `string[]` | yes | Models that the provider does not list itself. |
+| `lastTest` | `object \| null` | yes | Null until somebody tests it. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of AiProviderSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "anthropic",
+        "openai",
+        "groq",
+        "compatible"
+      ]
+    },
+    "baseUrl": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "extraModels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "lastTest": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "problem": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "models": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "at",
+            "ok",
+            "problem",
+            "models"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "baseUrl",
+    "enabled",
+    "extraModels",
+    "lastTest",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AiProviderListSchema
+
+The answer of GET /ai/providers.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `providers` | `object[]` | yes |  |
+| `canStoreKeys` | `boolean` | yes | False without REPO_CREDENTIAL_KEY: no key can be stored then. |
+| `serverModel` | `string \| null` | yes | The model of the server's own settings, or null without them. |
+
+<details>
+<summary>JSON Schema of AiProviderListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "anthropic",
+              "openai",
+              "groq",
+              "compatible"
+            ]
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "extraModels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastTest": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "problem": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "models": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "at",
+                  "ok",
+                  "problem",
+                  "models"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "baseUrl",
+          "enabled",
+          "extraModels",
+          "lastTest",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "canStoreKeys": {
+      "type": "boolean"
+    },
+    "serverModel": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "providers",
+    "canStoreKeys",
+    "serverModel"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CreateAiProviderInputSchema
+
+The body of POST /ai/providers. Only a compatible provider takes an address.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `kind` | `"anthropic" \| "openai" \| "groq" \| "compatible"` | yes |  |
+| `baseUrl` | `string (uri)` | no |  |
+| `apiKey` | `string` | yes |  |
+| `enabled` | `boolean` | yes |  |
+| `extraModels` | `string[]` | yes |  |
+
+<details>
+<summary>JSON Schema of CreateAiProviderInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "anthropic",
+        "openai",
+        "groq",
+        "compatible"
+      ]
+    },
+    "baseUrl": {
+      "type": "string",
+      "maxLength": 500,
+      "format": "uri"
+    },
+    "apiKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "^[\\x21-\\x7e]+$"
+    },
+    "enabled": {
+      "default": true,
+      "type": "boolean"
+    },
+    "extraModels": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 150
+      }
+    }
+  },
+  "required": [
+    "name",
+    "kind",
+    "apiKey",
+    "enabled",
+    "extraModels"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateAiProviderInputSchema
+
+The body of PATCH /ai/providers/:id. Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | no |  |
+| `baseUrl` | `string (uri)` | no | Only of a compatible provider. Needs the key as well, so that the old one is not sent to a new address. |
+| `apiKey` | `string` | no | Replaces the key. The old one cannot be read back. |
+| `enabled` | `boolean` | no |  |
+| `extraModels` | `string[]` | no |  |
+
+<details>
+<summary>JSON Schema of UpdateAiProviderInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "baseUrl": {
+      "type": "string",
+      "maxLength": 500,
+      "format": "uri"
+    },
+    "apiKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "^[\\x21-\\x7e]+$"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "extraModels": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 150
+      }
+    }
+  },
   "additionalProperties": false
 }
 ```
@@ -3249,6 +3994,34 @@ Whether a project uses an agent.
                             "type": "null"
                           }
                         ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "tools": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "onError": {
+                        "type": "string",
+                        "const": "continue"
                       }
                     },
                     "required": [
@@ -4331,6 +5104,34 @@ The body of POST /projects/:key/workflows. The name and description are those of
                             "type": "null"
                           }
                         ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "tools": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "onError": {
+                        "type": "string",
+                        "const": "continue"
                       }
                     },
                     "required": [
@@ -5039,6 +5840,34 @@ The body of PATCH /projects/:key/workflows/:id.
                             "type": "null"
                           }
                         ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "tools": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "onError": {
+                        "type": "string",
+                        "const": "continue"
                       }
                     },
                     "required": [
@@ -6215,6 +7044,34 @@ A workflow as a project sees it: the answer of GET /projects/:key/workflows/:id.
                             "type": "null"
                           }
                         ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "tools": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "onError": {
+                        "type": "string",
+                        "const": "continue"
                       }
                     },
                     "required": [
@@ -7099,6 +7956,148 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
 
 </details>
 
+### CHAT_MODES
+
+`normal`: the assistant looks things up on its own, and asks before it changes something. `ask`: it also asks before it looks something up. `chat`: it has no tools. A change waits for an approval in every mode.
+
+Values: `normal`, `ask`, `chat`
+
+### ChatModeSchema
+
+Type: `"normal" | "ask" | "chat"`
+
+<details>
+<summary>JSON Schema of ChatModeSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "normal",
+    "ask",
+    "chat"
+  ]
+}
+```
+
+</details>
+
+### CHAT_ATTACHMENT_KINDS
+
+Values: `agent`, `skill`, `mcp`, `tool`
+
+### ChatAttachmentKindSchema
+
+Type: `"agent" | "skill" | "mcp" | "tool"`
+
+<details>
+<summary>JSON Schema of ChatAttachmentKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "agent",
+    "skill",
+    "mcp",
+    "tool"
+  ]
+}
+```
+
+</details>
+
+### ChatAttachmentInputSchema
+
+What a person attaches to a chat.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"agent" \| "skill" \| "mcp" \| "tool"` | yes |  |
+| `id` | `string` | yes | The id of the agent, skill or MCP server, or the name of the tool. |
+
+<details>
+<summary>JSON Schema of ChatAttachmentInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "skill",
+        "mcp",
+        "tool"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    }
+  },
+  "required": [
+    "kind",
+    "id"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatAttachmentSchema
+
+What is attached to a chat. Its name is kept, so that a person knows what is missing when it is gone.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"agent" \| "skill" \| "mcp" \| "tool"` | yes |  |
+| `id` | `string` | yes |  |
+| `name` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatAttachmentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "skill",
+        "mcp",
+        "tool"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "id",
+    "name"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### ChatSessionSchema
 
 | Field | Type | Required | Description |
@@ -7108,9 +8107,13 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
 | `assistant` | `"default" \| "workflows" \| "projects" \| "agents" \| "skills" \| "stories" \| "memory" \| "runs" \| "portfolio" \| "repos"` | yes | The assistant picked last. |
 | `projectId` | `string (uuid) \| null` | yes | The project the conversation is about. Null for none, or once the project is deleted. |
 | `model` | `string \| null` | yes | The model the person picked. Null for the default one. |
+| `mode` | `"normal" \| "ask" \| "chat"` | yes |  |
+| `attachments` | `object[]` | yes | In the order they were attached. |
+| `selectTools` | `boolean` | yes | Whether only the tools that a message needs are offered when there are many. Otherwise all of them are. |
 | `createdAt` | `string (date-time)` | yes |  |
 | `updatedAt` | `string (date-time)` | yes |  |
 | `archivedAt` | `string (date-time) \| null` | yes |  |
+| `pinnedAt` | `string (date-time) \| null` | yes | Since when it stays at the top of the list. Null when it does not. |
 
 <details>
 <summary>JSON Schema of ChatSessionSchema</summary>
@@ -7161,6 +8164,48 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
         "null"
       ]
     },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "ask",
+        "chat"
+      ]
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "skill",
+              "mcp",
+              "tool"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "selectTools": {
+      "type": "boolean"
+    },
     "createdAt": {
       "type": "string",
       "format": "date-time",
@@ -7182,6 +8227,18 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
           "type": "null"
         }
       ]
+    },
+    "pinnedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -7190,9 +8247,164 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
     "assistant",
     "projectId",
     "model",
+    "mode",
+    "attachments",
+    "selectTools",
     "createdAt",
     "updatedAt",
-    "archivedAt"
+    "archivedAt",
+    "pinnedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatUsageSchema
+
+What one request to a model took. It is `usage` in the metadata of the assistant message that came out of it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `model` | `string` | yes | The model, as GET /ai/models names it. |
+| `promptTokens` | `integer` | no | Left out when the provider does not say. |
+| `completionTokens` | `integer` | no |  |
+| `ms` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatUsageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "model": {
+      "type": "string"
+    },
+    "promptTokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "completionTokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "model",
+    "ms"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatSelectionSchema
+
+Which tools were picked for an answer. It is `selection` in the metadata of its first assistant message.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `by` | `"words" \| "model" \| "none"` | yes | `words`: the words of the message were clear. `model`: a model picked. `none`: it did not work, so all are offered. |
+| `picked` | `object[]` | yes |  |
+| `total` | `integer` | yes | How many there were to pick from. Attached tools and those of every chat are always offered, and not counted. |
+| `reason` | `string` | yes |  |
+| `ms` | `integer` | yes |  |
+| `usage` | `object` | no | What the model took. It counts for the answer. |
+
+<details>
+<summary>JSON Schema of ChatSelectionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "by": {
+      "type": "string",
+      "enum": [
+        "words",
+        "model",
+        "none"
+      ]
+    },
+    "picked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "reason": {
+      "type": "string"
+    },
+    "ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "usage": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "promptTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "completionTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "model",
+        "ms"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "by",
+    "picked",
+    "total",
+    "reason",
+    "ms"
   ],
   "additionalProperties": false
 }
@@ -7324,6 +8536,9 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
 | `assistant` | `"default" \| "workflows" \| "projects" \| "agents" \| "skills" \| "stories" \| "memory" \| "runs" \| "portfolio" \| "repos"` | yes |  |
 | `projectId` | `string (uuid) \| null` | yes |  |
 | `model` | `string \| null` | yes |  |
+| `mode` | `"normal" \| "ask" \| "chat"` | yes |  |
+| `attachments` | `object[]` | yes |  |
+| `selectTools` | `boolean` | yes |  |
 
 <details>
 <summary>JSON Schema of CreateChatSessionInputSchema</summary>
@@ -7380,13 +8595,58 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
           "type": "null"
         }
       ]
+    },
+    "mode": {
+      "default": "normal",
+      "type": "string",
+      "enum": [
+        "normal",
+        "ask",
+        "chat"
+      ]
+    },
+    "attachments": {
+      "default": [],
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "skill",
+              "mcp",
+              "tool"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "selectTools": {
+      "default": true,
+      "type": "boolean"
     }
   },
   "required": [
     "title",
     "assistant",
     "projectId",
-    "model"
+    "model",
+    "mode",
+    "attachments",
+    "selectTools"
   ],
   "additionalProperties": false
 }
@@ -7404,7 +8664,11 @@ Fields that are left out do not change.
 | `assistant` | `"default" \| "workflows" \| "projects" \| "agents" \| "skills" \| "stories" \| "memory" \| "runs" \| "portfolio" \| "repos"` | no |  |
 | `projectId` | `string (uuid) \| null` | no |  |
 | `model` | `string \| null` | no |  |
+| `mode` | `"normal" \| "ask" \| "chat"` | no |  |
+| `attachments` | `object[]` | no | Replaces the whole list. |
+| `selectTools` | `boolean` | no |  |
 | `archived` | `boolean` | no |  |
+| `pinned` | `boolean` | no |  |
 
 <details>
 <summary>JSON Schema of UpdateChatSessionInputSchema</summary>
@@ -7458,7 +8722,49 @@ Fields that are left out do not change.
         }
       ]
     },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "ask",
+        "chat"
+      ]
+    },
+    "attachments": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "skill",
+              "mcp",
+              "tool"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "selectTools": {
+      "type": "boolean"
+    },
     "archived": {
+      "type": "boolean"
+    },
+    "pinned": {
       "type": "boolean"
     }
   },
@@ -8276,6 +9582,109 @@ What the data of a draft must look like before it can be submitted.
                                         "defaultValue": null
                                       },
                                       "type": "default"
+                                    },
+                                    "prompt": {
+                                      "def": {
+                                        "type": "optional",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "optional"
+                                    },
+                                    "tools": {
+                                      "def": {
+                                        "type": "optional",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "array",
+                                            "element": {
+                                              "def": {
+                                                "type": "string",
+                                                "checks": [
+                                                  {},
+                                                  {}
+                                                ]
+                                              },
+                                              "type": "string"
+                                            },
+                                            "checks": [
+                                              {}
+                                            ]
+                                          },
+                                          "type": "array",
+                                          "element": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "type": "optional"
+                                    },
+                                    "model": {
+                                      "def": {
+                                        "type": "optional",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "optional"
+                                    },
+                                    "maxTurns": {
+                                      "def": {
+                                        "type": "optional",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "number",
+                                            "check": "number_format",
+                                            "abort": false,
+                                            "format": "safeint",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        }
+                                      },
+                                      "type": "optional"
+                                    },
+                                    "onError": {
+                                      "def": {
+                                        "type": "optional",
+                                        "innerType": {
+                                          "def": {
+                                            "type": "literal",
+                                            "values": [
+                                              "continue"
+                                            ]
+                                          },
+                                          "type": "literal",
+                                          "values": {}
+                                        }
+                                      },
+                                      "type": "optional"
                                     }
                                   },
                                   "catchall": {
@@ -9439,6 +10848,109 @@ What the data of a draft must look like before it can be submitted.
                                       "defaultValue": null
                                     },
                                     "type": "default"
+                                  },
+                                  "prompt": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "tools": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "array",
+                                          "element": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          },
+                                          "checks": [
+                                            {}
+                                          ]
+                                        },
+                                        "type": "array",
+                                        "element": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "model": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "maxTurns": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "number",
+                                          "check": "number_format",
+                                          "abort": false,
+                                          "format": "safeint",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "onError": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "literal",
+                                          "values": [
+                                            "continue"
+                                          ]
+                                        },
+                                        "type": "literal",
+                                        "values": {}
+                                      }
+                                    },
+                                    "type": "optional"
                                   }
                                 },
                                 "catchall": {
@@ -10604,6 +12116,109 @@ What the data of a draft must look like before it can be submitted.
                                       "defaultValue": null
                                     },
                                     "type": "default"
+                                  },
+                                  "prompt": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "tools": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "array",
+                                          "element": {
+                                            "def": {
+                                              "type": "string",
+                                              "checks": [
+                                                {},
+                                                {}
+                                              ]
+                                            },
+                                            "type": "string"
+                                          },
+                                          "checks": [
+                                            {}
+                                          ]
+                                        },
+                                        "type": "array",
+                                        "element": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "model": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "maxTurns": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "number",
+                                          "check": "number_format",
+                                          "abort": false,
+                                          "format": "safeint",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      }
+                                    },
+                                    "type": "optional"
+                                  },
+                                  "onError": {
+                                    "def": {
+                                      "type": "optional",
+                                      "innerType": {
+                                        "def": {
+                                          "type": "literal",
+                                          "values": [
+                                            "continue"
+                                          ]
+                                        },
+                                        "type": "literal",
+                                        "values": {}
+                                      }
+                                    },
+                                    "type": "optional"
                                   }
                                 },
                                 "catchall": {
@@ -11767,6 +13382,109 @@ What the data of a draft must look like before it can be submitted.
                                     "defaultValue": null
                                   },
                                   "type": "default"
+                                },
+                                "prompt": {
+                                  "def": {
+                                    "type": "optional",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "optional"
+                                },
+                                "tools": {
+                                  "def": {
+                                    "type": "optional",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "array",
+                                        "element": {
+                                          "def": {
+                                            "type": "string",
+                                            "checks": [
+                                              {},
+                                              {}
+                                            ]
+                                          },
+                                          "type": "string"
+                                        },
+                                        "checks": [
+                                          {}
+                                        ]
+                                      },
+                                      "type": "array",
+                                      "element": {
+                                        "def": {
+                                          "type": "string",
+                                          "checks": [
+                                            {},
+                                            {}
+                                          ]
+                                        },
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "type": "optional"
+                                },
+                                "model": {
+                                  "def": {
+                                    "type": "optional",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "string",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "optional"
+                                },
+                                "maxTurns": {
+                                  "def": {
+                                    "type": "optional",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "number",
+                                        "check": "number_format",
+                                        "abort": false,
+                                        "format": "safeint",
+                                        "checks": [
+                                          {},
+                                          {}
+                                        ]
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    }
+                                  },
+                                  "type": "optional"
+                                },
+                                "onError": {
+                                  "def": {
+                                    "type": "optional",
+                                    "innerType": {
+                                      "def": {
+                                        "type": "literal",
+                                        "values": [
+                                          "continue"
+                                        ]
+                                      },
+                                      "type": "literal",
+                                      "values": {}
+                                    }
+                                  },
+                                  "type": "optional"
                                 }
                               },
                               "catchall": {
@@ -15477,13 +17195,13 @@ The body of POST /chat/drafts/:id/submit.
 
 ### CHAT_TOOL_ACCESS
 
-`read` looks something up, `draft` changes only the draft of the chat, and `write` waits for a person's approval.
+`read` looks something up, `draft` changes only the draft of the chat, `remember` only what is remembered for the person, and `write` waits for a person's approval.
 
-Values: `read`, `draft`, `write`
+Values: `read`, `draft`, `remember`, `write`
 
 ### ChatToolAccessSchema
 
-Type: `"read" | "draft" | "write"`
+Type: `"read" | "draft" | "remember" | "write"`
 
 <details>
 <summary>JSON Schema of ChatToolAccessSchema</summary>
@@ -15495,6 +17213,7 @@ Type: `"read" | "draft" | "write"`
   "enum": [
     "read",
     "draft",
+    "remember",
     "write"
   ]
 }
@@ -15508,7 +17227,7 @@ Type: `"read" | "draft" | "write"`
 | --- | --- | --- | --- |
 | `name` | `string` | yes |  |
 | `label` | `string` | yes |  |
-| `access` | `"read" \| "draft" \| "write"` | yes |  |
+| `access` | `"read" \| "draft" \| "remember" \| "write"` | yes |  |
 | `available` | `boolean` | yes | Whether the caller can use it in this project. |
 | `reason` | `string \| null` | yes | Why not. Null when it is available. |
 
@@ -15531,6 +17250,7 @@ Type: `"read" | "draft" | "write"`
       "enum": [
         "read",
         "draft",
+        "remember",
         "write"
       ]
     },
@@ -15629,6 +17349,7 @@ Type: `"read" | "draft" | "write"`
             "enum": [
               "read",
               "draft",
+              "remember",
               "write"
             ]
           },
@@ -15769,6 +17490,7 @@ The answer of GET /chat/assistants.
                   "enum": [
                     "read",
                     "draft",
+                    "remember",
                     "write"
                   ]
                 },
@@ -15813,17 +17535,188 @@ The answer of GET /chat/assistants.
 
 </details>
 
+### ChatOptionSchema
+
+Something that can be attached to a chat.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"agent" \| "skill" \| "mcp" \| "tool"` | yes |  |
+| `id` | `string` | yes |  |
+| `name` | `string` | yes |  |
+| `hint` | `string` | yes | What tells it apart from others with the same name, such as its slug or server. |
+| `description` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatOptionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "skill",
+        "mcp",
+        "tool"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "name": {
+      "type": "string"
+    },
+    "hint": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "id",
+    "name",
+    "hint",
+    "description"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatOptionListSchema
+
+The answer of GET /chat/options: agents, skills, MCP servers and tools, in this order.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `options` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatOptionListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "skill",
+              "mcp",
+              "tool"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "hint",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "options"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatLeftOutSchema
+
+Something attached that is left out of the answers, and why.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"agent" \| "skill" \| "mcp" \| "tool"` | yes |  |
+| `id` | `string` | yes |  |
+| `problem` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatLeftOutSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "skill",
+        "mcp",
+        "tool"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "problem": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "id",
+    "problem"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### ApprovalCardSchema
 
-A change an assistant wants to make. It happens only when the person approves it.
+Something an assistant wants to do. It happens only when the person approves it. In the mode `ask`, that is also a tool that only looks something up.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `callId` | `string` | yes |  |
 | `tool` | `string` | yes |  |
 | `label` | `string` | yes | The name of the action, for the card. |
+| `access` | `"read" \| "draft" \| "remember" \| "write"` | yes |  |
+| `server` | `string \| null` | yes | The MCP server that gets the input. Null for a tool of the platform. |
 | `input` | `record<string, any>` | yes | Exactly what will be done. |
-| `projectKey` | `string` | yes | The project it happens in. |
+| `projectKey` | `string \| null` | yes | The project it happens in. Null when no project is picked for the chat. |
 | `expiresAt` | `string (date-time)` | yes | After this it can only be rejected. |
 | `signature` | `string` | yes | Proves that the API made this card for this person and this input. Send it back with the answer. |
 
@@ -15845,6 +17738,21 @@ A change an assistant wants to make. It happens only when the person approves it
     "label": {
       "type": "string"
     },
+    "access": {
+      "type": "string",
+      "enum": [
+        "read",
+        "draft",
+        "remember",
+        "write"
+      ]
+    },
+    "server": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "input": {
       "type": "object",
       "propertyNames": {
@@ -15853,8 +17761,15 @@ A change an assistant wants to make. It happens only when the person approves it
       "additionalProperties": {}
     },
     "projectKey": {
-      "type": "string",
-      "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "expiresAt": {
       "type": "string",
@@ -15870,6 +17785,8 @@ A change an assistant wants to make. It happens only when the person approves it
     "callId",
     "tool",
     "label",
+    "access",
+    "server",
     "input",
     "projectKey",
     "expiresAt",
@@ -15961,13 +17878,108 @@ The body of POST /chat/sessions/:id/turns. A new message rejects the cards that 
 
 </details>
 
+### ChatRatingSchema
+
+What the person thinks of one answer. Only they see it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `messageId` | `string (uuid)` | yes | The assistant message. |
+| `rating` | `"up" \| "down"` | yes |  |
+| `note` | `string \| null` | yes | What to do better. The following answers in this chat get it. Only with a thumbs-down. |
+
+<details>
+<summary>JSON Schema of ChatRatingSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "rating": {
+      "type": "string",
+      "enum": [
+        "up",
+        "down"
+      ]
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "messageId",
+    "rating",
+    "note"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RateChatMessageInputSchema
+
+The body of PUT /chat/sessions/:id/messages/:messageId/rating. It replaces what was said before.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `rating` | `"up" \| "down"` | yes |  |
+| `note` | `string \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of RateChatMessageInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "rating": {
+      "type": "string",
+      "enum": [
+        "up",
+        "down"
+      ]
+    },
+    "note": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 500
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "rating",
+    "note"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### ChatSessionListSchema
 
 The answer of GET /chat/sessions.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `sessions` | `object[]` | yes | The last used first. Without archived ones. |
+| `sessions` | `object[]` | yes | The pinned ones, then the last used first. Without archived ones. |
 
 <details>
 <summary>JSON Schema of ChatSessionListSchema</summary>
@@ -16023,6 +18035,48 @@ The answer of GET /chat/sessions.
               "null"
             ]
           },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "ask",
+              "chat"
+            ]
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "agent",
+                    "skill",
+                    "mcp",
+                    "tool"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "selectTools": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -16044,6 +18098,18 @@ The answer of GET /chat/sessions.
                 "type": "null"
               }
             ]
+          },
+          "pinnedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -16052,9 +18118,13 @@ The answer of GET /chat/sessions.
           "assistant",
           "projectId",
           "model",
+          "mode",
+          "attachments",
+          "selectTools",
           "createdAt",
           "updatedAt",
-          "archivedAt"
+          "archivedAt",
+          "pinnedAt"
         ],
         "additionalProperties": false
       }
@@ -16079,6 +18149,9 @@ The answer of GET /chat/sessions/:id.
 | `messages` | `object[]` | yes |  |
 | `drafts` | `object[]` | yes | Newest first. |
 | `approvals` | `object[]` | yes | The cards that wait for an answer. |
+| `ratings` | `object[]` | yes |  |
+| `remembered` | `object[]` | yes | What was remembered in this chat and is still there. |
+| `leftOut` | `object[]` | yes | What is attached and cannot be used now. |
 
 <details>
 <summary>JSON Schema of ChatSessionDetailSchema</summary>
@@ -16132,6 +18205,48 @@ The answer of GET /chat/sessions/:id.
             "null"
           ]
         },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "ask",
+            "chat"
+          ]
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "agent",
+                  "skill",
+                  "mcp",
+                  "tool"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "selectTools": {
+          "type": "boolean"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -16153,6 +18268,18 @@ The answer of GET /chat/sessions/:id.
               "type": "null"
             }
           ]
+        },
+        "pinnedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -16161,9 +18288,13 @@ The answer of GET /chat/sessions/:id.
         "assistant",
         "projectId",
         "model",
+        "mode",
+        "attachments",
+        "selectTools",
         "createdAt",
         "updatedAt",
-        "archivedAt"
+        "archivedAt",
+        "pinnedAt"
       ],
       "additionalProperties": false
     },
@@ -16417,6 +18548,21 @@ The answer of GET /chat/sessions/:id.
           "label": {
             "type": "string"
           },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "draft",
+              "remember",
+              "write"
+            ]
+          },
+          "server": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "input": {
             "type": "object",
             "propertyNames": {
@@ -16425,8 +18571,15 @@ The answer of GET /chat/sessions/:id.
             "additionalProperties": {}
           },
           "projectKey": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "expiresAt": {
             "type": "string",
@@ -16442,10 +18595,154 @@ The answer of GET /chat/sessions/:id.
           "callId",
           "tool",
           "label",
+          "access",
+          "server",
           "input",
           "projectKey",
           "expiresAt",
           "signature"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ratings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "rating": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "messageId",
+          "rating",
+          "note"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "remembered": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "conversation"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "chat"
+            ]
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "text",
+          "pinned",
+          "source",
+          "chat",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "leftOut": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "skill",
+              "mcp",
+              "tool"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "problem": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "problem"
         ],
         "additionalProperties": false
       }
@@ -16455,7 +18752,10 @@ The answer of GET /chat/sessions/:id.
     "session",
     "messages",
     "drafts",
-    "approvals"
+    "approvals",
+    "ratings",
+    "remembered",
+    "leftOut"
   ],
   "additionalProperties": false
 }
@@ -16473,7 +18773,7 @@ Values: `complete`, `awaiting_approval`, `step_limit`
 
 One event of the stream that answers a turn or an approval, sent as the `data` of a server-sent event.
 
-Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { type: "approval_required" } | { type: "draft" } | { type: "done" } | { type: "error" }`
+Type: `{ type: "text" } | { type: "note" } | { type: "selection" } | { type: "tool_call" } | { type: "tool_result" } | { type: "approval_required" } | { type: "draft" } | { type: "done" } | { type: "error" }`
 
 <details>
 <summary>JSON Schema of ChatStreamEventSchema</summary>
@@ -16504,6 +18804,118 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
       "properties": {
         "type": {
           "type": "string",
+          "const": "note"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "selection"
+        },
+        "selection": {
+          "type": "object",
+          "properties": {
+            "by": {
+              "type": "string",
+              "enum": [
+                "words",
+                "model",
+                "none"
+              ]
+            },
+            "picked": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "reason": {
+              "type": "string"
+            },
+            "ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "usage": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "promptTokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "completionTokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "model",
+                "ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "by",
+            "picked",
+            "total",
+            "reason",
+            "ms"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "selection"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
           "const": "tool_call"
         },
         "callId": {
@@ -16513,6 +18925,9 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
           "type": "string"
         },
         "label": {
+          "type": "string"
+        },
+        "arguments": {
           "type": "string"
         }
       },
@@ -16539,6 +18954,14 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
         },
         "ok": {
           "type": "boolean"
+        },
+        "content": {
+          "type": "string"
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -16569,6 +18992,21 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
             "label": {
               "type": "string"
             },
+            "access": {
+              "type": "string",
+              "enum": [
+                "read",
+                "draft",
+                "remember",
+                "write"
+              ]
+            },
+            "server": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "input": {
               "type": "object",
               "propertyNames": {
@@ -16577,8 +19015,15 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
               "additionalProperties": {}
             },
             "projectKey": {
-              "type": "string",
-              "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "expiresAt": {
               "type": "string",
@@ -16594,6 +19039,8 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
             "callId",
             "tool",
             "label",
+            "access",
+            "server",
             "input",
             "projectKey",
             "expiresAt",
@@ -20328,6 +22775,1161 @@ The answer of GET /projects/:key/context: how the index is, and what is set.
     "embeddings",
     "branches",
     "jobs"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## codingAgent
+
+Source: [`codingAgent.ts`](../../v2/packages/contracts/src/codingAgent.ts)
+
+### ADLC_HARNESS
+
+Its name in the list of coding agents, as workflows and projects name it.
+
+```json
+"adlc"
+```
+
+### CodeToAiSchema
+
+Whether the coding agent may send code of the project to an AI provider. A setting of its own, `codeToAi`.
+
+Type: `boolean`
+
+<details>
+<summary>JSON Schema of CodeToAiSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "boolean"
+}
+```
+
+</details>
+
+### codeToAiOf()
+
+What the settings of a project say about it. Without a setting, or with one that cannot be read: no.
+
+A helper function. See the source for its signature.
+
+### AGENT_REQUEST_MAX_BYTES
+
+How large a request to the gateway may be: the whole conversation is sent each time.
+
+```json
+8388608
+```
+
+### AGENT_MESSAGES_MAX
+
+```json
+2000
+```
+
+### AGENT_TOOLS_MAX
+
+```json
+200
+```
+
+### AgentToolCallSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | yes | Joins a call with its result. |
+| `name` | `string` | yes |  |
+| `arguments` | `string` | yes | The JSON text that the model wrote. |
+
+<details>
+<summary>JSON Schema of AgentToolCallSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "arguments": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "arguments"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentMessageSchema
+
+Type: `{ role: "user" } | { role: "assistant" } | { role: "tool" }`
+
+<details>
+<summary>JSON Schema of AgentMessageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "const": "user"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "const": "assistant"
+        },
+        "content": {
+          "type": "string"
+        },
+        "toolCalls": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "arguments": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "const": "tool"
+        },
+        "content": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "role",
+        "content",
+        "toolCallId"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### AskAgentModelInputSchema
+
+One request of the coding agent to a model. The gateway runs no tools and keeps nothing of it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `model` | `string \| null` | yes | An id of GET /ai/models. Null for the default one. |
+| `system` | `string` | yes | The instructions for the model. |
+| `messages` | `({ role: "user" } \| { role: "assistant" } \| { role: "tool" })[]` | yes |  |
+| `tools` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of AskAgentModelInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "model": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "system": {
+      "type": "string",
+      "minLength": 1
+    },
+    "messages": {
+      "minItems": 1,
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "user"
+              },
+              "content": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "role",
+              "content"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "assistant"
+              },
+              "content": {
+                "type": "string"
+              },
+              "toolCalls": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "arguments": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "arguments"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "role",
+              "content"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "tool"
+              },
+              "content": {
+                "type": "string"
+              },
+              "toolCallId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "role",
+              "content",
+              "toolCallId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "tools": {
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,128}$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "parameters": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "parameters"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "model",
+    "system",
+    "messages",
+    "tools"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentUsageSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `promptTokens` | `integer` | yes |  |
+| `completionTokens` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of AgentUsageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "promptTokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "completionTokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "promptTokens",
+    "completionTokens"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentModelEventSchema
+
+The answer, as it is written. A stream without `done` or `error` at its end was cut off.
+
+Type: `{ type: "text" } | { type: "tool_call" } | { type: "done" } | { type: "error" }`
+
+<details>
+<summary>JSON Schema of AgentModelEventSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "text"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "tool_call"
+        },
+        "call": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "arguments": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "arguments"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "call"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "done"
+        },
+        "model": {
+          "type": "string"
+        },
+        "cut": {
+          "type": "boolean"
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "promptTokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "completionTokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "promptTokens",
+                "completionTokens"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "model",
+        "cut",
+        "usage"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "error"
+        },
+        "error": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "error",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### TOOL_CALL_REFUSED
+
+The provider refused the request because of a call that the model made. Another try can work.
+
+```json
+"tool_call_refused"
+```
+
+### CODE_NOT_ALLOWED
+
+The project does not allow that code goes to an AI provider.
+
+```json
+"code_not_allowed"
+```
+
+### AgentServersQuerySchema
+
+The query of GET /projects/:key/coding-agent/tools.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `servers` | `(string (uuid))[]` | no | The ids of the servers, with commas between them. Every server that is on when left out. |
+
+<details>
+<summary>JSON Schema of AgentServersQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "servers": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentServerToolSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | For the model: `mcp__<server>__<tool>`. |
+| `tool` | `string` | yes | As the server calls it. |
+| `label` | `string` | yes |  |
+| `description` | `string` | yes |  |
+| `parameters` | `record<string, any>` | yes | A JSON Schema of the arguments. |
+| `readOnly` | `boolean` | yes | Whether it only reads. Anything else waits for a yes of the person in VS Code. |
+
+<details>
+<summary>JSON Schema of AgentServerToolSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "tool": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "parameters": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "readOnly": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "tool",
+    "label",
+    "description",
+    "parameters",
+    "readOnly"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentServersSchema
+
+The answer of GET /projects/:key/coding-agent/tools.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `servers` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of AgentServersSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "tool": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "parameters": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "readOnly": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "tool",
+                "label",
+                "description",
+                "parameters",
+                "readOnly"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "problem",
+          "tools"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "servers"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CallAgentToolInputSchema
+
+The body of POST /projects/:key/coding-agent/tools/call. VS Code asks the person before it sends one that changes something.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `server` | `string (uuid)` | yes |  |
+| `tool` | `string` | yes | As the server calls it. |
+| `arguments` | `record<string, any>` | yes |  |
+
+<details>
+<summary>JSON Schema of CallAgentToolInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "arguments": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "server",
+    "tool",
+    "arguments"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentToolResultSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | yes |  |
+| `isError` | `boolean` | yes | The tool, or the connection to its server, failed. |
+
+<details>
+<summary>JSON Schema of AgentToolResultSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "isError": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "text",
+    "isError"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## computerSignIns
+
+Source: [`computerSignIns.ts`](../../v2/packages/contracts/src/computerSignIns.ts)
+
+### SIGN_IN_CODE_SECONDS
+
+How long a code works, from the yes of the person.
+
+```json
+300
+```
+
+### UNUSED_COMPUTER_DAYS
+
+A computer that was not used for this long is pointed out in the web app.
+
+```json
+90
+```
+
+### ComputerNameSchema
+
+What the computer calls itself. Without signs that nobody sees, because a person decides by this name.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of ComputerNameSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 80,
+  "pattern": "^\\P{C}+$"
+}
+```
+
+</details>
+
+### EDITOR_SCHEMES
+
+The editors that links can go back to. Any other address could lead somewhere else.
+
+Values: `vscode`, `vscode-insiders`, `vscodium`, `code-oss`, `cursor`, `windsurf`
+
+### ComputerRequestSchema
+
+What the window asks for, in the address of the page that asks the person.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `challenge` | `string` | yes |  |
+| `state` | `string` | yes | Comes back with the code, so that the window knows its own request. |
+| `editor` | `"vscode" \| "vscode-insiders" \| "vscodium" \| "code-oss" \| "cursor" \| "windsurf"` | yes |  |
+| `window` | `string` | no | The window that VS Code opens the link in. |
+
+<details>
+<summary>JSON Schema of ComputerRequestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^\\P{C}+$"
+    },
+    "challenge": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    },
+    "state": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    },
+    "editor": {
+      "type": "string",
+      "enum": [
+        "vscode",
+        "vscode-insiders",
+        "vscodium",
+        "code-oss",
+        "cursor",
+        "windsurf"
+      ]
+    },
+    "window": {
+      "type": "string",
+      "pattern": "^\\d{1,10}$"
+    }
+  },
+  "required": [
+    "name",
+    "challenge",
+    "state",
+    "editor"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SIGN_IN_PAGE
+
+```json
+"/connect"
+```
+
+### signInPageFor()
+
+A helper function. See the source for its signature.
+
+### signedInLinkFor()
+
+Opens VS Code again, with the code.
+
+A helper function. See the source for its signature.
+
+### AllowComputerInputSchema
+
+The body of POST /tokens/computers, which only a person in the web app can send.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `challenge` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of AllowComputerInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^\\P{C}+$"
+    },
+    "challenge": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    }
+  },
+  "required": [
+    "name",
+    "challenge"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AllowedComputerSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `code` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of AllowedComputerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    }
+  },
+  "required": [
+    "code"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SignInComputerInputSchema
+
+The body of POST /sign-in/computer. Nobody is signed in yet, so the code and the secret together prove who asks.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `code` | `string` | yes |  |
+| `verifier` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of SignInComputerInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    },
+    "verifier": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    }
+  },
+  "required": [
+    "code",
+    "verifier"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SignedInComputerSchema
+
+Its answer, the only time the token is sent.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `token` | `string` | yes |  |
+| `accessToken` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of SignedInComputerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "token": {
+      "type": "string"
+    },
+    "accessToken": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "token",
+            "computer"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "lastUsedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expiresAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "hint",
+        "createdAt",
+        "lastUsedAt",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "token",
+    "accessToken"
   ],
   "additionalProperties": false
 }
@@ -26742,6 +30344,101 @@ The answer of GET /projects/:key/environment/description, from the default branc
                     ],
                     "additionalProperties": false
                   }
+                },
+                "test": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "lint": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "build": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "typecheck": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "format": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
@@ -27130,6 +30827,101 @@ A helper function. See the source for its signature.
           }
         },
         "cleanup": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "test": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "lint": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "build": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "typecheck": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "format": {
           "type": "array",
           "items": {
             "type": "object",
@@ -28267,7 +32059,7 @@ The repository of a project was linked or unlinked, or a sync of it or a job of 
 | --- | --- | --- | --- |
 | `type` | `"repo.changed"` | yes |  |
 | `projectKey` | `string` | yes |  |
-| `action` | `string` | yes | What happened: linked, unlinked, synced, sync_failed, code_indexed, code_index_failed, or for CI and deployments, delivery_changed. |
+| `action` | `string` | yes | What happened: linked, unlinked, synced, sync_failed, code_indexed, code_index_failed, or for CI, deployments and pull requests, delivery_changed. |
 | `actorId` | `string (uuid) \| null` | yes | Null when the platform did it. |
 
 <details>
@@ -29046,7 +32838,7 @@ Type: `"passed" | "failed" | "skipped"`
 
 One fact about a run. There is no field for the input of a tool, a header, or the body of a request.
 
-Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed" } | { type: "command.finished" } | { type: "test.finished" } | { type: "log.captured" } | { type: "browser.console" } | { type: "browser.request" } | { type: "capture.paused" } | { type: "capture.resumed" } | { type: "context.given" } | { type: "context.missing" } | { type: "files.saved" }`
+Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed" } | { type: "command.finished" } | { type: "test.finished" } | { type: "log.captured" } | { type: "browser.console" } | { type: "browser.request" } | { type: "capture.paused" } | { type: "capture.resumed" } | { type: "context.given" } | { type: "context.missing" } | { type: "usage" } | { type: "files.saved" }`
 
 <details>
 <summary>JSON Schema of EvidenceItemSchema</summary>
@@ -29717,6 +33509,62 @@ Type: `{ type: "tool.called" } | { type: "tool.failed" } | { type: "file.changed
       "properties": {
         "type": {
           "type": "string",
+          "const": "usage"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "stepId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "tokensIn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "tokensOut": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "at",
+        "model"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
           "const": "files.saved"
         },
         "id": {
@@ -29774,7 +33622,7 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `clientId` | `string` | yes |  |
-| `items` | `({ type: "tool.called" } \| { type: "tool.failed" } \| { type: "file.changed" } \| { type: "command.finished" } \| { type: "test.finished" } \| { type: "log.captured" } \| { type: "browser.console" } \| { type: "browser.request" } \| { type: "capture.paused" } \| { type: "capture.resumed" } \| { type: "context.given" } \| { type: "context.missing" } \| { type: "files.saved" })[]` | yes | In the order in which they happened. |
+| `items` | `({ type: "tool.called" } \| { type: "tool.failed" } \| { type: "file.changed" } \| { type: "command.finished" } \| { type: "test.finished" } \| { type: "log.captured" } \| { type: "browser.console" } \| { type: "browser.request" } \| { type: "capture.paused" } \| { type: "capture.resumed" } \| { type: "context.given" } \| { type: "context.missing" } \| { type: "usage" } \| { type: "files.saved" })[]` | yes | In the order in which they happened. |
 
 <details>
 <summary>JSON Schema of EvidenceBatchSchema</summary>
@@ -30448,6 +34296,62 @@ The body of POST /projects/:key/runs/:id/evidence, from the window that claimed 
               "at",
               "purpose",
               "reason"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "usage"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "stepId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "agentName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "tokensIn": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "tokensOut": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "at",
+              "model"
             ],
             "additionalProperties": false
           },
@@ -31253,6 +35157,853 @@ The signed-in user and their organization.
     "user",
     "organization"
   ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## mcpServers
+
+Source: [`mcpServers.ts`](../../v2/packages/contracts/src/mcpServers.ts)
+
+### MCP_TRANSPORTS
+
+`http`: a remote server, which the API calls. `stdio`: a command, which only VS Code starts.
+
+Values: `http`, `stdio`
+
+### McpTransportSchema
+
+Type: `"http" | "stdio"`
+
+<details>
+<summary>JSON Schema of McpTransportSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "http",
+    "stdio"
+  ]
+}
+```
+
+</details>
+
+### MCP_TOOL_PREFIX
+
+The start of the name of every tool of an MCP server. No tool of ADLC itself starts with it.
+
+```json
+"mcp__"
+```
+
+### McpToolSchema
+
+A tool that a server listed.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | The name for a model: `mcp__<server>__<tool>`. It is unique in the organization. |
+| `tool` | `string` | yes | The name that the server gave it. |
+| `label` | `string` | yes |  |
+| `description` | `string` | yes |  |
+| `readOnly` | `boolean` | yes | Whether the server says that it changes nothing. Without that it counts as a tool that does. |
+| `isNew` | `boolean` | yes | The last test found it, and the one before did not. |
+
+<details>
+<summary>JSON Schema of McpToolSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "readOnly": {
+      "type": "boolean"
+    },
+    "isNew": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "tool",
+    "label",
+    "description",
+    "readOnly",
+    "isNew"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### McpTestSchema
+
+What came out when the server was last tested.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `at` | `string (date-time)` | yes |  |
+| `ok` | `boolean` | yes |  |
+| `problem` | `string \| null` | yes | What went wrong, without any credential. Null when it worked. |
+
+<details>
+<summary>JSON Schema of McpTestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "problem": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "at",
+    "ok",
+    "problem"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### McpServerSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `name` | `string` | yes |  |
+| `transport` | `"http" \| "stdio"` | yes |  |
+| `url` | `string \| null` | yes | Null for a command. |
+| `credentialHeaders` | `string[]` | yes | The headers that carry the credentials. Only their names. |
+| `command` | `string \| null` | yes | Null for a remote server. |
+| `args` | `string[]` | yes |  |
+| `envNames` | `string[]` | yes | The environment variables that the command needs. Each person gives their values in VS Code, where they stay. |
+| `enabled` | `boolean` | yes |  |
+| `tools` | `object[]` | yes | What the last test that worked found. Always empty for a command: the platform cannot test it. |
+| `lastTest` | `object \| null` | yes | Null until somebody tests it. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of McpServerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "transport": {
+      "type": "string",
+      "enum": [
+        "http",
+        "stdio"
+      ]
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "credentialHeaders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "command": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "args": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "envNames": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "isNew": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "tool",
+          "label",
+          "description",
+          "readOnly",
+          "isNew"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "lastTest": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "problem": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "at",
+            "ok",
+            "problem"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "transport",
+    "url",
+    "credentialHeaders",
+    "command",
+    "args",
+    "envNames",
+    "enabled",
+    "tools",
+    "lastTest",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### McpServerListSchema
+
+The answer of GET /mcp/servers.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `servers` | `object[]` | yes |  |
+| `canStoreCredentials` | `boolean` | yes | False without REPO_CREDENTIAL_KEY: no credential can be stored then. |
+
+<details>
+<summary>JSON Schema of McpServerListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "http",
+              "stdio"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credentialHeaders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "command": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "envNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tool": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string"
+                },
+                "readOnly": {
+                  "type": "boolean"
+                },
+                "isNew": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "tool",
+                "label",
+                "description",
+                "readOnly",
+                "isNew"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "lastTest": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "problem": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "at",
+                  "ok",
+                  "problem"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "transport",
+          "url",
+          "credentialHeaders",
+          "command",
+          "args",
+          "envNames",
+          "enabled",
+          "tools",
+          "lastTest",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "canStoreCredentials": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "servers",
+    "canStoreCredentials"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CreateMcpServerInputSchema
+
+The body of POST /mcp/servers.
+
+Type: `{ transport: "http" } | { transport: "stdio" }`
+
+<details>
+<summary>JSON Schema of CreateMcpServerInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "transport": {
+          "type": "string",
+          "const": "http"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "[a-z0-9]"
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 500,
+          "format": "uri"
+        },
+        "credentials": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "token": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000,
+                  "allOf": [
+                    {
+                      "pattern": "^[\\x20-\\x7e]+$"
+                    },
+                    {
+                      "pattern": "^\\S+$"
+                    }
+                  ]
+                },
+                "headers": {
+                  "default": [],
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4000,
+                        "pattern": "^[\\x20-\\x7e]+$"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "headers"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "transport",
+        "name",
+        "url",
+        "credentials",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "transport": {
+          "type": "string",
+          "const": "stdio"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "[a-z0-9]"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "args": {
+          "default": [],
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "envNames": {
+          "default": [],
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+          }
+        },
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "transport",
+        "name",
+        "command",
+        "args",
+        "envNames",
+        "enabled"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### McpTrialSchema
+
+The answer of POST /mcp/servers/try: what a test of a server would find, without saving anything.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `problem` | `string \| null` | yes | What went wrong, without any credential. Null when it worked. |
+| `tools` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of McpTrialSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "problem": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "isNew": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "tool",
+          "label",
+          "description",
+          "readOnly",
+          "isNew"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "problem",
+    "tools"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateMcpServerInputSchema
+
+The body of PATCH /mcp/servers/:id. Fields that are left out do not change. The transport never changes.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | no |  |
+| `enabled` | `boolean` | no |  |
+| `url` | `string (uri)` | no | Needs `credentials` as well, so that the old ones are not sent to a new address. |
+| `credentials` | `object \| null` | no | Replaces all of them. Null removes them. The old ones cannot be read back. |
+| `command` | `string` | no |  |
+| `args` | `string[]` | no |  |
+| `envNames` | `string[]` | no |  |
+
+<details>
+<summary>JSON Schema of UpdateMcpServerInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "[a-z0-9]"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "url": {
+      "type": "string",
+      "maxLength": 500,
+      "format": "uri"
+    },
+    "credentials": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "token": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "allOf": [
+                {
+                  "pattern": "^[\\x20-\\x7e]+$"
+                },
+                {
+                  "pattern": "^\\S+$"
+                }
+              ]
+            },
+            "headers": {
+              "default": [],
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                  },
+                  "value": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "pattern": "^[\\x20-\\x7e]+$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "headers"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "args": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 1000
+      }
+    },
+    "envNames": {
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+      }
+    }
+  },
   "additionalProperties": false
 }
 ```
@@ -32746,6 +37497,848 @@ The query of GET /projects/:key/memory/search. A query string holds text only, s
 
 </details>
 
+## memoryInsights
+
+Source: [`memoryInsights.ts`](../../v2/packages/contracts/src/memoryInsights.ts)
+
+### MEMORY_LEVELS
+
+Two of a project, and two of one person.
+
+Values: `project`, `story`, `personal`, `conversation`
+
+### MemoryLevelSchema
+
+Type: `"project" | "story" | "personal" | "conversation"`
+
+<details>
+<summary>JSON Schema of MemoryLevelSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "project",
+    "story",
+    "personal",
+    "conversation"
+  ]
+}
+```
+
+</details>
+
+### MEMORY_USES
+
+`always`: every chat that it applies to gets it. `no_room`: it would be given, but what goes first fills the room. `runs`: steps of runs got it. `never`: no run got it so far. `off`: it was rejected or archived.
+
+Values: `always`, `no_room`, `runs`, `never`, `off`
+
+### MemoryUseSchema
+
+Type: `"always" | "no_room" | "runs" | "never" | "off"`
+
+<details>
+<summary>JSON Schema of MemoryUseSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "always",
+    "no_room",
+    "runs",
+    "never",
+    "off"
+  ]
+}
+```
+
+</details>
+
+### OLD_MEMORY_DAYS
+
+After so many days without a change, an item counts as very old.
+
+```json
+180
+```
+
+### MEMORY_ORIGINS
+
+Values: `person`, `chat`, `story`, `run`, `debug`
+
+### MemoryOriginSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `"person" \| "chat" \| "story" \| "run" \| "debug"` | yes |  |
+| `name` | `string \| null` | yes | Null when it was deleted, or when the person may not see it. |
+| `ref` | `string \| null` | yes | For a link: the number of a story, or an id. Null when there is nothing to open. |
+
+<details>
+<summary>JSON Schema of MemoryOriginSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "person",
+        "chat",
+        "story",
+        "run",
+        "debug"
+      ]
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "name",
+    "ref"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MemoryInsightSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `level` | `"project" \| "story" \| "personal" \| "conversation"` | yes |  |
+| `text` | `string` | yes | The title, or the text of an item of the person. |
+| `kind` | `"note" \| "decision" \| "convention" \| "learning" \| "summary" \| null` | yes | Null for an item of the person, which has neither. |
+| `status` | `"proposed" \| "accepted" \| "rejected" \| "archived" \| null` | yes |  |
+| `source` | `string` | yes | A source of the project (`MEMORY_SOURCES`), or `chat`. |
+| `pinned` | `boolean` | yes |  |
+| `use` | `"always" \| "no_room" \| "runs" \| "never" \| "off"` | yes |  |
+| `runs` | `integer` | yes | How many runs got it. |
+| `isOld` | `boolean` | yes |  |
+| `origins` | `object[]` | yes | Where it came from. The person who wrote it is the last one. |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of MemoryInsightSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "level": {
+      "type": "string",
+      "enum": [
+        "project",
+        "story",
+        "personal",
+        "conversation"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "note",
+            "decision",
+            "convention",
+            "learning",
+            "summary"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "accepted",
+            "rejected",
+            "archived"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source": {
+      "type": "string"
+    },
+    "pinned": {
+      "type": "boolean"
+    },
+    "use": {
+      "type": "string",
+      "enum": [
+        "always",
+        "no_room",
+        "runs",
+        "never",
+        "off"
+      ]
+    },
+    "runs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "isOld": {
+      "type": "boolean"
+    },
+    "origins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "person",
+              "chat",
+              "story",
+              "run",
+              "debug"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "ref"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "level",
+    "text",
+    "kind",
+    "status",
+    "source",
+    "pinned",
+    "use",
+    "runs",
+    "isOld",
+    "origins",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MEMORY_SHOWN
+
+`unused`: nobody gets it, or it has no room. `old`: nobody changed it for a long time.
+
+Values: `all`, `unused`, `old`
+
+### MemoryShownSchema
+
+Type: `"all" | "unused" | "old"`
+
+<details>
+<summary>JSON Schema of MemoryShownSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "all",
+    "unused",
+    "old"
+  ]
+}
+```
+
+</details>
+
+### MemoryInsightsQuerySchema
+
+The query of GET /projects/:key/memory/insights.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `show` | `"all" \| "unused" \| "old"` | yes |  |
+| `page` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of MemoryInsightsQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "show": {
+      "default": "all",
+      "type": "string",
+      "enum": [
+        "all",
+        "unused",
+        "old"
+      ]
+    },
+    "page": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    }
+  },
+  "required": [
+    "show",
+    "page"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MEMORY_INSIGHTS_PAGE
+
+```json
+50
+```
+
+### MemoryInsightsSchema
+
+The items of the project, and those of the person who asks. Never those of anyone else.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `counts` | `object` | yes | Of everything. Values without an item are left out. Items of the person have no kind and no status. |
+| `shown` | `object` | yes | How many items each choice of `show` has. |
+| `items` | `object[]` | yes | One page of them. The newest first, and for `old` the oldest first. |
+| `chats` | `object[]` | yes | The chats of the person about this project, for the preview. |
+
+<details>
+<summary>JSON Schema of MemoryInsightsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "counts": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "value",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "kind": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "value",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "status": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "value",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "value",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "level",
+        "kind",
+        "status",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "shown": {
+      "type": "object",
+      "properties": {
+        "all": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "unused": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "old": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "all",
+        "unused",
+        "old"
+      ],
+      "additionalProperties": false
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "project",
+              "story",
+              "personal",
+              "conversation"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "decision",
+                  "convention",
+                  "learning",
+                  "summary"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "proposed",
+                  "accepted",
+                  "rejected",
+                  "archived"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "use": {
+            "type": "string",
+            "enum": [
+              "always",
+              "no_room",
+              "runs",
+              "never",
+              "off"
+            ]
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "isOld": {
+            "type": "boolean"
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "chat",
+                    "story",
+                    "run",
+                    "debug"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ref": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "ref"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "text",
+          "kind",
+          "status",
+          "source",
+          "pinned",
+          "use",
+          "runs",
+          "isOld",
+          "origins",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "chats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "assistant": {
+            "type": "string",
+            "enum": [
+              "default",
+              "workflows",
+              "projects",
+              "agents",
+              "skills",
+              "stories",
+              "memory",
+              "runs",
+              "portfolio",
+              "repos"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "assistant"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "counts",
+    "shown",
+    "items",
+    "chats"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MemoryPreviewQuerySchema
+
+The query of GET /projects/:key/memory/preview. Without a chat, it is for a new one.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `chat` | `string (uuid)` | no |  |
+
+<details>
+<summary>JSON Schema of MemoryPreviewQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "chat": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### GIVEN_LEVELS
+
+`note` is what the person wrote with a thumb down in the chat.
+
+Values: `project`, `personal`, `conversation`, `note`
+
+### GivenLevelSchema
+
+Type: `"project" | "personal" | "conversation" | "note"`
+
+<details>
+<summary>JSON Schema of GivenLevelSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "project",
+    "personal",
+    "conversation",
+    "note"
+  ]
+}
+```
+
+</details>
+
+### MemoryPreviewSchema
+
+What an assistant is told from memory, exactly as it reads it. Every assistant gets the same.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | yes | Empty when there is none. |
+| `levels` | `object[]` | yes |  |
+| `leftOut` | `object[]` | yes | What did not fit, in the order it would have been given. |
+
+<details>
+<summary>JSON Schema of MemoryPreviewSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "project",
+              "personal",
+              "conversation",
+              "note"
+            ]
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "level",
+          "used",
+          "max"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "leftOut": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "project",
+              "personal",
+              "conversation",
+              "note"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "id",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "text",
+    "levels",
+    "leftOut"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## notifications
 
 Source: [`notifications.ts`](../../v2/packages/contracts/src/notifications.ts)
@@ -32760,13 +38353,14 @@ How many the list gives, newest first.
 
 ### TokenCreatedNotificationDataSchema
 
-A personal access token was created for the person.
+A personal access token was created for the person, or VS Code was signed in on a computer.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `tokenKind` | `"token" \| "computer"` | no | Notifications from before computers could sign in have none. They are about a token that was copied. |
 | `name` | `string` | yes |  |
 | `hint` | `string` | yes | The token's first characters, as the token list shows them. |
-| `expiresAt` | `string (date-time)` | yes |  |
+| `expiresAt` | `string (date-time) \| null` | yes |  |
 | `client` | `string` | yes | The client the request came from, as the audit log records it. |
 
 <details>
@@ -32777,6 +38371,13 @@ A personal access token was created for the person.
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
+    "tokenKind": {
+      "type": "string",
+      "enum": [
+        "token",
+        "computer"
+      ]
+    },
     "name": {
       "type": "string"
     },
@@ -32784,9 +38385,16 @@ A personal access token was created for the person.
       "type": "string"
     },
     "expiresAt": {
-      "type": "string",
-      "format": "date-time",
-      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "client": {
       "type": "string"
@@ -32926,6 +38534,13 @@ Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "run.wa
         "data": {
           "type": "object",
           "properties": {
+            "tokenKind": {
+              "type": "string",
+              "enum": [
+                "token",
+                "computer"
+              ]
+            },
             "name": {
               "type": "string"
             },
@@ -32933,9 +38548,16 @@ Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "run.wa
               "type": "string"
             },
             "expiresAt": {
-              "type": "string",
-              "format": "date-time",
-              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "client": {
               "type": "string"
@@ -33142,6 +38764,13 @@ The answer of GET /notifications: the latest, and how many the person has not se
               "data": {
                 "type": "object",
                 "properties": {
+                  "tokenKind": {
+                    "type": "string",
+                    "enum": [
+                      "token",
+                      "computer"
+                    ]
+                  },
                   "name": {
                     "type": "string"
                   },
@@ -33149,9 +38778,16 @@ The answer of GET /notifications: the latest, and how many the person has not se
                     "type": "string"
                   },
                   "expiresAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "client": {
                     "type": "string"
@@ -33344,6 +38980,64 @@ The body of POST /notifications/read: every notification up to and including thi
 ```
 
 </details>
+
+## openLinks
+
+Source: [`openLinks.ts`](../../v2/packages/contracts/src/openLinks.ts)
+
+### OpenTargetSchema
+
+What a link is about: a project, or a story or a run in it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | `string` | yes |  |
+| `story` | `integer` | no | The number of the story. |
+| `run` | `string (uuid)` | no |  |
+
+<details>
+<summary>JSON Schema of OpenTargetSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+    },
+    "story": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "run": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "project"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### openLinkFor()
+
+@param platform The address of the web app that the link comes from.
+
+A helper function. See the source for its signature.
+
+### openPageFor()
+
+The page of the web app that opens VS Code. It is the link to send to somebody, who may not have VS Code yet.
+
+A helper function. See the source for its signature.
 
 ## org
 
@@ -33580,6 +39274,426 @@ The body of PATCH /org/members/:userId.
 
 </details>
 
+## personalMemory
+
+Source: [`personalMemory.ts`](../../v2/packages/contracts/src/personalMemory.ts)
+
+### PERSONAL_MEMORY_LEVELS
+
+`personal` is used in all chats of the person, in every project. `conversation` is used in one chat only.
+
+Values: `personal`, `conversation`
+
+### PersonalMemoryLevelSchema
+
+Type: `"personal" | "conversation"`
+
+<details>
+<summary>JSON Schema of PersonalMemoryLevelSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "personal",
+    "conversation"
+  ]
+}
+```
+
+</details>
+
+### MAX_PERSONAL_MEMORY_CHARS
+
+```json
+1000
+```
+
+### MAX_PERSONAL_MEMORIES
+
+How many items a person can have for all their chats, and how many for each chat.
+
+```json
+200
+```
+
+### ChatRefSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `title` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatRefSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "title"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PersonalMemorySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `level` | `"personal" \| "conversation"` | yes |  |
+| `text` | `string` | yes |  |
+| `pinned` | `boolean` | yes | Pinned items go first when there is more than fits. |
+| `source` | `"manual" \| "chat"` | yes | Written by the person, or remembered by an assistant. |
+| `chat` | `object \| null` | yes | The chat it was remembered in. For a conversation item, that is also where it is used. Null when it is gone. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of PersonalMemorySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "level": {
+      "type": "string",
+      "enum": [
+        "personal",
+        "conversation"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "pinned": {
+      "type": "boolean"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "chat"
+      ]
+    },
+    "chat": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "level",
+    "text",
+    "pinned",
+    "source",
+    "chat",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PersonalMemoryListSchema
+
+The answer of GET /me/memory: the pinned items, then the newest first.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of PersonalMemoryListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "conversation"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "chat"
+            ]
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "text",
+          "pinned",
+          "source",
+          "chat",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PersonalMemoryTextSchema
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of PersonalMemoryTextSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 1000
+}
+```
+
+</details>
+
+### CreatePersonalMemoryInputSchema
+
+The body of POST /me/memory. What a person writes here is for all their chats.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | yes |  |
+| `pinned` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of CreatePersonalMemoryInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "pinned": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "text",
+    "pinned"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdatePersonalMemoryInputSchema
+
+The body of PATCH /me/memory/:id. Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | no |  |
+| `pinned` | `boolean` | no |  |
+
+<details>
+<summary>JSON Schema of UpdatePersonalMemoryInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "pinned": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RememberedSchema
+
+What the tool `remember` gives back, in the `result` of its tool message.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `remembered` | `object` | yes |  |
+
+<details>
+<summary>JSON Schema of RememberedSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "remembered": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "conversation"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "level",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "remembered"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## platform
 
 Source: [`platform.ts`](../../v2/packages/contracts/src/platform.ts)
@@ -33607,6 +39721,231 @@ The answer of GET /platform.
   },
   "required": [
     "webUrl"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## platformStatus
+
+Source: [`platformStatus.ts`](../../v2/packages/contracts/src/platformStatus.ts)
+
+### PLATFORM_PARTS
+
+Values: `database`, `orchestrator`, `sign_in`, `vault`, `ai`, `embeddings`, `github_app`, `github_webhooks`
+
+### PlatformPartIdSchema
+
+Type: `"database" | "orchestrator" | "sign_in" | "vault" | "ai" | "embeddings" | "github_app" | "github_webhooks"`
+
+<details>
+<summary>JSON Schema of PlatformPartIdSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "database",
+    "orchestrator",
+    "sign_in",
+    "vault",
+    "ai",
+    "embeddings",
+    "github_app",
+    "github_webhooks"
+  ]
+}
+```
+
+</details>
+
+### PART_STATES
+
+`works`: it answered just now. `set_up`: its settings are there, and nothing was tried. `down`: it is set up, and did not answer or refused. `missing`: it has no settings.
+
+Values: `works`, `set_up`, `down`, `missing`
+
+### PartStateSchema
+
+Type: `"works" | "set_up" | "down" | "missing"`
+
+<details>
+<summary>JSON Schema of PartStateSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "works",
+    "set_up",
+    "down",
+    "missing"
+  ]
+}
+```
+
+</details>
+
+### SIGN_IN_METHODS
+
+Values: `google`, `github`, `dev`
+
+### SignInMethodSchema
+
+Type: `"google" | "github" | "dev"`
+
+<details>
+<summary>JSON Schema of SignInMethodSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "google",
+    "github",
+    "dev"
+  ]
+}
+```
+
+</details>
+
+### PlatformStatusSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `parts` | `object[]` | yes |  |
+| `signIn` | `("google" \| "github" \| "dev")[]` | yes | How people can sign in. `dev` means without a password, which is only for development. |
+| `aiProviders` | `object \| null` | yes | The providers that admins added, without the one of the settings. `failed`: of those, whose last test failed. |
+| `limits` | `object[]` | yes | How many requests are allowed in which time. `all` and the named kinds count per person, `failures` per address. |
+| `checkedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of PlatformStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "database",
+              "orchestrator",
+              "sign_in",
+              "vault",
+              "ai",
+              "embeddings",
+              "github_app",
+              "github_webhooks"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "works",
+              "set_up",
+              "down",
+              "missing"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "signIn": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "google",
+          "github",
+          "dev"
+        ]
+      }
+    },
+    "aiProviders": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "added": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "added",
+            "failed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z]+$"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "max",
+          "seconds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "parts",
+    "signIn",
+    "aiProviders",
+    "limits",
+    "checkedAt"
   ],
   "additionalProperties": false
 }
@@ -38825,6 +45164,26 @@ Whether a pattern of PathPatternSchema is about a path from the root of the repo
 
 A helper function. See the source for its signature.
 
+### SHELLS
+
+They run the text that they are given.
+
+```json
+{}
+```
+
+### commandsIn()
+
+The commands in a line of a shell, each as its words without quotes.
+
+A helper function. See the source for its signature.
+
+### programOf()
+
+The name of a program without its folder and ending.
+
+A helper function. See the source for its signature.
+
 ### matchesCommand()
 
 Whether a line of a shell runs a command that a rule names. `git push --force` is also in `cd web && git push origin main --force`: the program is the same, and the other words come in this order. A help and not a wall: a program can run anything without saying it.
@@ -38871,7 +45230,7 @@ The answer of GET /me and PATCH /me.
 | --- | --- | --- | --- |
 | `user` | `object` | yes |  |
 | `organization` | `object` | yes |  |
-| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "environment.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
+| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "environment.configure" \| "environment.use_values" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "pull_request.open" \| "pull_request.merge" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
 | `preferences` | `record<string, any>` | yes | Whatever the clients saved for this person. |
 
 <details>
@@ -38980,10 +45339,13 @@ The answer of GET /me and PATCH /me.
           "debug.run",
           "debug.configure",
           "environment.configure",
+          "environment.use_values",
           "context.manage",
           "memory.write",
           "memory.curate",
           "code.edit",
+          "pull_request.open",
+          "pull_request.merge",
           "evidence.read",
           "evidence.delete",
           "quality.view",
@@ -39753,6 +46115,639 @@ The body of PATCH /projects/:key/members/:userId.
 A key to start from for a project with this name, for example "Payment Service" gives PS. It may be taken.
 
 A helper function. See the source for its signature.
+
+## pullRequests
+
+Source: [`pullRequests.ts`](../../v2/packages/contracts/src/pullRequests.ts)
+
+### PULL_REQUEST_TITLE_MAX
+
+```json
+256
+```
+
+### PULL_REQUEST_BODY_MAX
+
+```json
+60000
+```
+
+### PULL_REQUESTS_LISTED
+
+How many the list has. GitHub has the rest.
+
+```json
+30
+```
+
+### PullRequestNumberSchema
+
+Type: `integer`
+
+<details>
+<summary>JSON Schema of PullRequestNumberSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "integer",
+  "exclusiveMinimum": 0,
+  "maximum": 9007199254740991
+}
+```
+
+</details>
+
+### PullRequestSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `number` | `integer` | yes |  |
+| `title` | `string` | yes |  |
+| `url` | `string (uri)` | yes |  |
+| `draft` | `boolean` | yes |  |
+| `head` | `string` | yes | The branch with the changes, as the repository or the fork calls it. |
+| `sha` | `string` | yes | The commit at the tip of that branch. |
+| `base` | `string` | yes | The branch that it goes into. |
+| `isFork` | `boolean` | yes | From another repository. Anybody can open one of these in a public repository. |
+| `by` | `string \| null` | yes | The GitHub account that opened it. |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of PullRequestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "title": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "draft": {
+      "type": "boolean"
+    },
+    "head": {
+      "type": "string"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "base": {
+      "type": "string"
+    },
+    "isFork": {
+      "type": "boolean"
+    },
+    "by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "number",
+    "title",
+    "url",
+    "draft",
+    "head",
+    "sha",
+    "base",
+    "isFork",
+    "by",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### PullRequestListSchema
+
+The answer of GET /projects/:key/repository/pull-requests.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `problem` | `"missing_rights" \| "not_found" \| "token_rejected" \| "rate_limited" \| "unreachable" \| "not_configured" \| null` | yes | Why there is no list. |
+| `connection` | `"app_installation" \| "pat" \| null` | yes | How the platform reads the repository. Null: like everybody, without an account. |
+| `pullRequests` | `object[]` | yes | The open ones, the newest change first. |
+| `more` | `boolean` | yes | True when GitHub has more open ones than are listed. |
+| `checksProblem` | `"missing_rights" \| "not_found" \| "token_rejected" \| "rate_limited" \| "unreachable" \| "not_configured" \| null` | yes | Why the checks are missing. |
+| `checkedAt` | `string (date-time)` | yes | When GitHub was asked. |
+
+<details>
+<summary>JSON Schema of PullRequestListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "problem": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "missing_rights",
+            "not_found",
+            "token_rejected",
+            "rate_limited",
+            "unreachable",
+            "not_configured"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "connection": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "app_installation",
+            "pat"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pullRequests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "head": {
+            "type": "string"
+          },
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+          },
+          "base": {
+            "type": "string"
+          },
+          "isFork": {
+            "type": "boolean"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "checks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "passed",
+                  "failed",
+                  "cancelled",
+                  "skipped"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "title",
+          "url",
+          "draft",
+          "head",
+          "sha",
+          "base",
+          "isFork",
+          "by",
+          "updatedAt",
+          "checks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "more": {
+      "type": "boolean"
+    },
+    "checksProblem": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "missing_rights",
+            "not_found",
+            "token_rejected",
+            "rate_limited",
+            "unreachable",
+            "not_configured"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "problem",
+    "connection",
+    "pullRequests",
+    "more",
+    "checksProblem",
+    "checkedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### OpenPullRequestInputSchema
+
+The body of POST /projects/:key/repository/pull-requests.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | yes |  |
+| `body` | `string` | yes |  |
+| `head` | `string` | yes | The branch with the changes. |
+| `base` | `string` | yes | The branch that it goes into. |
+| `draft` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of OpenPullRequestInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "body": {
+      "default": "",
+      "type": "string",
+      "maxLength": 60000
+    },
+    "head": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "draft": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "title",
+    "body",
+    "head",
+    "base",
+    "draft"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MERGE_STATES
+
+Whether GitHub would merge it now. `blocked`: a review or a check that the branch needs is missing. `unstable`: a check that it does not need has not passed. `behind`: it first needs the newest commits of its target. `unknown`: GitHub has not looked yet.
+
+Values: `ready`, `conflicts`, `blocked`, `unstable`, `behind`, `draft`, `unknown`
+
+### MergeStateSchema
+
+Type: `"ready" | "conflicts" | "blocked" | "unstable" | "behind" | "draft" | "unknown"`
+
+<details>
+<summary>JSON Schema of MergeStateSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "ready",
+    "conflicts",
+    "blocked",
+    "unstable",
+    "behind",
+    "draft",
+    "unknown"
+  ]
+}
+```
+
+</details>
+
+### PullRequestDetailSchema
+
+The answer of GET /projects/:key/repository/pull-requests/:number, as GitHub has it at this moment.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `number` | `integer` | yes |  |
+| `title` | `string` | yes |  |
+| `url` | `string (uri)` | yes |  |
+| `draft` | `boolean` | yes |  |
+| `head` | `string` | yes |  |
+| `sha` | `string` | yes |  |
+| `base` | `string` | yes |  |
+| `isFork` | `boolean` | yes |  |
+| `by` | `string \| null` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+| `state` | `"open" \| "closed" \| "merged"` | yes |  |
+| `merge` | `"ready" \| "conflicts" \| "blocked" \| "unstable" \| "behind" \| "draft" \| "unknown"` | yes |  |
+| `commits` | `integer` | yes |  |
+| `files` | `integer` | yes |  |
+| `additions` | `integer` | yes |  |
+| `deletions` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of PullRequestDetailSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "title": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "draft": {
+      "type": "boolean"
+    },
+    "head": {
+      "type": "string"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "base": {
+      "type": "string"
+    },
+    "isFork": {
+      "type": "boolean"
+    },
+    "by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed",
+        "merged"
+      ]
+    },
+    "merge": {
+      "type": "string",
+      "enum": [
+        "ready",
+        "conflicts",
+        "blocked",
+        "unstable",
+        "behind",
+        "draft",
+        "unknown"
+      ]
+    },
+    "commits": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "files": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "additions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "deletions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "number",
+    "title",
+    "url",
+    "draft",
+    "head",
+    "sha",
+    "base",
+    "isFork",
+    "by",
+    "updatedAt",
+    "state",
+    "merge",
+    "commits",
+    "files",
+    "additions",
+    "deletions"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MERGE_METHODS
+
+Values: `merge`, `squash`, `rebase`
+
+### MergeMethodSchema
+
+Type: `"merge" | "squash" | "rebase"`
+
+<details>
+<summary>JSON Schema of MergeMethodSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "merge",
+    "squash",
+    "rebase"
+  ]
+}
+```
+
+</details>
+
+### MergePullRequestInputSchema
+
+The body of POST /projects/:key/repository/pull-requests/:number/merge.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `method` | `"merge" \| "squash" \| "rebase"` | yes |  |
+| `sha` | `string` | yes | The commit that the person saw. When the branch has another one now, nothing is merged. |
+
+<details>
+<summary>JSON Schema of MergePullRequestInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "method": {
+      "type": "string",
+      "enum": [
+        "merge",
+        "squash",
+        "rebase"
+      ]
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    }
+  },
+  "required": [
+    "method",
+    "sha"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MergedPullRequestSchema
+
+The answer of the merge.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `number` | `integer` | yes |  |
+| `sha` | `string` | yes | The commit on the target branch. |
+| `base` | `string` | yes |  |
+| `url` | `string (uri)` | yes |  |
+
+<details>
+<summary>JSON Schema of MergedPullRequestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"
+    },
+    "base": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    }
+  },
+  "required": [
+    "number",
+    "sha",
+    "base",
+    "url"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
 
 ## quality
 
@@ -44327,6 +51322,34 @@ A try whose run waits for the window that asked for it.
                                 "type": "null"
                               }
                             ]
+                          },
+                          "prompt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20000
+                          },
+                          "tools": {
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "maxTurns": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50
+                          },
+                          "onError": {
+                            "type": "string",
+                            "const": "continue"
                           }
                         },
                         "required": [
@@ -45291,6 +52314,13 @@ Every permission, and what each role may do. The only place that says so.
     "developer": "no",
     "viewer": "no"
   },
+  "environment.use_values": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "yes",
+    "viewer": "no"
+  },
   "context.manage": {
     "org_admin": "yes",
     "owner": "yes",
@@ -45317,6 +52347,20 @@ Every permission, and what each role may do. The only place that says so.
     "owner": "yes",
     "lead": "yes",
     "developer": "yes",
+    "viewer": "no"
+  },
+  "pull_request.open": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "yes",
+    "viewer": "no"
+  },
+  "pull_request.merge": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "no",
     "viewer": "no"
   },
   "evidence.read": {
@@ -45387,7 +52431,7 @@ Every permission, and what each role may do. The only place that says so.
 
 ### PERMISSIONS
 
-Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `environment.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
+Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `environment.configure`, `environment.use_values`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `pull_request.open`, `pull_request.merge`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
 
 ### actorFor()
 
@@ -45433,7 +52477,7 @@ Source: [`recordings.ts`](../../v2/packages/contracts/src/recordings.ts)
 
 The coding agents that tell which tools and commands they use. For the others only git and the platform speak.
 
-Values: `claude-code`
+Values: `claude-code`, `adlc`
 
 ### RecordingCompletenessSchema
 
@@ -49213,7 +56257,7 @@ A helper function. See the source for its signature.
 
 The tools with which coding agents change a file.
 
-Values: `Edit`, `MultiEdit`, `Write`, `NotebookEdit`
+Values: `Edit`, `MultiEdit`, `Write`, `NotebookEdit`, `edit_file`, `multi_edit`, `write_file`, `apply_patch`, `delete_file`, `move_file`, `copy_file`
 
 ### isAgentEdit()
 
@@ -53461,6 +60505,475 @@ What a person reviews before committing: the texts to compare. The client shows 
 
 </details>
 
+## repositoryChoices
+
+Source: [`repositoryChoices.ts`](../../v2/packages/contracts/src/repositoryChoices.ts)
+
+### REPOSITORY_CHOICES_PAGE
+
+How many a page of the list has.
+
+```json
+30
+```
+
+### BRANCH_CHOICES
+
+How many branches are offered. Any other can be typed.
+
+```json
+100
+```
+
+### RepositoryChoicesQuerySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `search` | `string` | yes | A part of the name. |
+| `page` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of RepositoryChoicesQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "search": {
+      "default": "",
+      "type": "string",
+      "maxLength": 200
+    },
+    "page": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    }
+  },
+  "required": [
+    "search",
+    "page"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepositoryChoiceSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `owner` | `string` | yes |  |
+| `name` | `string` | yes |  |
+| `private` | `boolean` | yes |  |
+| `defaultBranch` | `string` | yes |  |
+| `changedAt` | `string (date-time) \| null` | yes | The last push. Null when there was none. |
+| `connectionId` | `string (uuid)` | yes | The connection that reaches it. |
+
+<details>
+<summary>JSON Schema of RepositoryChoiceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "owner": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "private": {
+      "type": "boolean"
+    },
+    "defaultBranch": {
+      "type": "string"
+    },
+    "changedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "connectionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "owner",
+    "name",
+    "private",
+    "defaultBranch",
+    "changedAt",
+    "connectionId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepositorySourceSchema
+
+One connection of the organization, and what stands in the way of its repositories.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `owner` | `string` | yes |  |
+| `kind` | `"app_installation" \| "pat"` | yes |  |
+| `problem` | `"person" \| "missing_rights" \| "not_found" \| "token_rejected" \| "rate_limited" \| "unreachable" \| "not_configured" \| null` | yes | `person`: their GitHub account reaches nothing of this owner that the connection reaches. |
+| `partial` | `boolean` | yes | True when the connection may not reach everything of the owner, or the person cannot see all that it reaches. |
+| `manageUrl` | `string (uri) \| null` | yes | Where the owner gives the GitHub App more repositories. Null for a token. |
+
+<details>
+<summary>JSON Schema of RepositorySourceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "owner": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "app_installation",
+        "pat"
+      ]
+    },
+    "problem": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "person"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "missing_rights",
+                "not_found",
+                "token_rejected",
+                "rate_limited",
+                "unreachable",
+                "not_configured"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "partial": {
+      "type": "boolean"
+    },
+    "manageUrl": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "owner",
+    "kind",
+    "problem",
+    "partial",
+    "manageUrl"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepositoryChoicesSchema
+
+The answer of GET /projects/:key/repository/choices.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repositories` | `object[]` | yes | The last change first. |
+| `total` | `integer` | yes | How many match the search, on all pages. |
+| `cut` | `boolean` | yes | True when GitHub has more than the platform asks for. |
+| `sources` | `object[]` | yes | Empty when the organization has no connection that works. |
+
+<details>
+<summary>JSON Schema of RepositoryChoicesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "repositories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "private": {
+            "type": "boolean"
+          },
+          "defaultBranch": {
+            "type": "string"
+          },
+          "changedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connectionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "owner",
+          "name",
+          "private",
+          "defaultBranch",
+          "changedAt",
+          "connectionId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "cut": {
+      "type": "boolean"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "app_installation",
+              "pat"
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "person"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "missing_rights",
+                      "not_found",
+                      "token_rejected",
+                      "rate_limited",
+                      "unreachable",
+                      "not_configured"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "manageUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "owner",
+          "kind",
+          "problem",
+          "partial",
+          "manageUrl"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "repositories",
+    "total",
+    "cut",
+    "sources"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### BranchChoicesQuerySchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `owner` | `string` | yes |  |
+| `name` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of BranchChoicesQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    }
+  },
+  "required": [
+    "owner",
+    "name"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### BranchChoicesSchema
+
+The answer of GET /projects/:key/repository/choices/branches.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `names` | `string[]` | yes |  |
+| `more` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of BranchChoicesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "more": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "names",
+    "more"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RepositoryArchiveQuerySchema
+
+What GET /projects/:key/repository/archive takes. With `check`, it only says whether the download would work.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branch` | `string` | yes |  |
+| `check` | `"true" \| "false"` | yes |  |
+
+<details>
+<summary>JSON Schema of RepositoryArchiveQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "check": {
+      "default": "false",
+      "type": "string",
+      "enum": [
+        "true",
+        "false"
+      ]
+    }
+  },
+  "required": [
+    "branch",
+    "check"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## roles
 
 Source: [`roles.ts`](../../v2/packages/contracts/src/roles.ts)
@@ -54313,6 +61826,34 @@ What a paused run waits for.
                             "type": "null"
                           }
                         ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "tools": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "onError": {
+                        "type": "string",
+                        "const": "continue"
                       }
                     },
                     "required": [
@@ -56759,7 +64300,11 @@ One phase of a step, as a harness gets it.
 | `harness` | `string` | yes |  |
 | `agentSlug` | `string` | yes |  |
 | `skills` | `string[]` | yes |  |
-| `task` | `string` | yes | The output of the agent step before this one, or the task of the run. |
+| `task` | `string` | yes | The prompt of the step. Without one, the output of the agent step before this one, or the task of the run. |
+| `tools` | `string[]` | no | The only tools of the agent that it may use in this step. Left out for all of them. |
+| `model` | `string` | no | The model that the workflow wants. It comes before that of the agent. |
+| `maxTurns` | `integer` | no | How often the agent may ask the model. |
+| `goesOn` | `true` | no | The run goes on after an error. The rules look at what changed, so an error needs `checks` too. |
 | `approvedPlan` | `string \| null` | yes | The plan that was approved. Null for a plan, and for a step that needs no approval. |
 | `findings` | `string` | no | Set when a gate sent the run back because of the tests: why, and the diagnosis. It quotes evidence, so it is written when the step is given out and not kept with it. |
 | `toolGroups` | `string[]` | no | The groups of tools the step needs, as in TOOL_GROUPS. Left out, it gets the default ones. A client ignores a name it does not know, so that an older extension can still do the step. |
@@ -56808,6 +64353,24 @@ One phase of a step, as a harness gets it.
     },
     "task": {
       "type": "string"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "model": {
+      "type": "string"
+    },
+    "maxTurns": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "goesOn": {
+      "type": "boolean",
+      "const": true
     },
     "approvedPlan": {
       "type": [
@@ -57195,6 +64758,24 @@ Type: `{ status: "assignment" } | { status: "handoff" } | { status: "wait" } | {
             },
             "task": {
               "type": "string"
+            },
+            "tools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "model": {
+              "type": "string"
+            },
+            "maxTurns": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "goesOn": {
+              "type": "boolean",
+              "const": true
             },
             "approvedPlan": {
               "type": [
@@ -58332,6 +65913,34 @@ The answer of GET /projects/:key/runs.
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "prompt": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 20000
+                            },
+                            "tools": {
+                              "maxItems": 100,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "model": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            "maxTurns": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 50
+                            },
+                            "onError": {
+                              "type": "string",
+                              "const": "continue"
                             }
                           },
                           "required": [
@@ -59405,6 +67014,34 @@ The answer of GET /me/runs.
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "prompt": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 20000
+                                },
+                                "tools": {
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "model": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 300
+                                },
+                                "maxTurns": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 50
+                                },
+                                "onError": {
+                                  "type": "string",
+                                  "const": "continue"
                                 }
                               },
                               "required": [
@@ -60473,6 +68110,34 @@ The answer of GET /projects/:key/runs/:id.
                                 "type": "null"
                               }
                             ]
+                          },
+                          "prompt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20000
+                          },
+                          "tools": {
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "maxTurns": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50
+                          },
+                          "onError": {
+                            "type": "string",
+                            "const": "continue"
                           }
                         },
                         "required": [
@@ -62711,6 +70376,455 @@ The body of POST /internal/runs/:id/changed, which the orchestrator calls after 
   },
   "required": [
     "action"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## stepPrompt
+
+Source: [`stepPrompt.ts`](../../v2/packages/contracts/src/stepPrompt.ts)
+
+### STEP_PROMPT_MAX
+
+Characters of a prompt.
+
+```json
+20000
+```
+
+### PROMPT_INPUT
+
+The task of the run.
+
+```json
+"input"
+```
+
+### PROMPT_FIELDS
+
+What can be inserted of an earlier step, as in `{{ build.output }}`.
+
+Values: `output`, `status`, `error`
+
+### KINDS_WITH_RESULT
+
+The kinds of steps that have a result.
+
+Values: `agent`, `gate`, `approval`
+
+### referencesOf()
+
+What a prompt inserts, each once and in order. Anything else between braces is text.
+
+A helper function. See the source for its signature.
+
+### stepReference()
+
+The id of the step and the field. An id can have dots, and a field cannot. Null when it is no value of a step.
+
+A helper function. See the source for its signature.
+
+### canBeReferenced()
+
+Whether a prompt can name the step.
+
+A helper function. See the source for its signature.
+
+## storedVariables
+
+Source: [`storedVariables.ts`](../../v2/packages/contracts/src/storedVariables.ts)
+
+### STORED_VARIABLES_MAX
+
+```json
+200
+```
+
+### VARIABLE_VALUE_MAX
+
+```json
+32768
+```
+
+### VariableNameSchema
+
+The same names as in `.adlc/environment.yaml`.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of VariableNameSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+}
+```
+
+</details>
+
+### VariableValueSchema
+
+Kept as it is, so a space at its end stays.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of VariableValueSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 32768
+}
+```
+
+</details>
+
+### StoredVariableSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `isSecret` | `boolean` | yes |  |
+| `value` | `string \| null` | yes | Of a plain one, for those who may use values. Null for a secret, and when it cannot be read any more. |
+| `valueChangedAt` | `string (date-time)` | yes | When the value was last set. |
+
+<details>
+<summary>JSON Schema of StoredVariableSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+    },
+    "isSecret": {
+      "type": "boolean"
+    },
+    "value": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "valueChangedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "name",
+    "isSecret",
+    "value",
+    "valueChangedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### StoredVariablesSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `variables` | `object[]` | yes |  |
+| `canStore` | `boolean` | yes | False when the server has no key to encrypt with. |
+| `lostAccess` | `object[]` | yes | People who got values that were not changed since, and who may not get values any more. Empty for those who may not change values. |
+
+<details>
+<summary>JSON Schema of StoredVariablesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "variables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+          },
+          "isSecret": {
+            "type": "boolean"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valueChangedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "name",
+          "isSecret",
+          "value",
+          "valueChangedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "canStore": {
+      "type": "boolean"
+    },
+    "lostAccess": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+            }
+          }
+        },
+        "required": [
+          "person",
+          "names"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "variables",
+    "canStore",
+    "lostAccess"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AddVariableInputSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `value` | `string` | yes |  |
+| `isSecret` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of AddVariableInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+    },
+    "value": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32768
+    },
+    "isSecret": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "value",
+    "isSecret"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChangeVariableInputSchema
+
+A secret becomes plain only together with a new value: otherwise this would show it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `value` | `string` | no |  |
+| `isSecret` | `boolean` | no |  |
+
+<details>
+<summary>JSON Schema of ChangeVariableInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "value": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32768
+    },
+    "isSecret": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ImportVariablesInputSchema
+
+Several at once. `replaces` is what the person saw before the yes, and it is refused when that is not true any more.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `variables` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ImportVariablesInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "variables": {
+      "minItems": 1,
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "isSecret": {
+            "type": "boolean"
+          },
+          "replaces": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "isSecret",
+          "replaces"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "variables"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### GetValuesInputSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `names` | `string[]` | yes |  |
+
+<details>
+<summary>JSON Schema of GetValuesInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "names": {
+      "minItems": 1,
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+      }
+    }
+  },
+  "required": [
+    "names"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### VariableValuesSchema
+
+Only for VS Code. One that was deleted in the meantime is not there.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `values` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of VariableValuesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "values": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "values"
   ],
   "additionalProperties": false
 }
@@ -65724,6 +73838,518 @@ The commands that fit to the files, at most one for each runner.
 
 A helper function. See the source for its signature.
 
+## tools
+
+Source: [`tools.ts`](../../v2/packages/contracts/src/tools.ts)
+
+### TOOL_SET_KINDS
+
+`builtin`: the tools of ADLC itself. `web`: reading the web. `mcp`: the tools of one MCP server.
+
+Values: `builtin`, `web`, `mcp`
+
+### ToolSetKindSchema
+
+Type: `"builtin" | "web" | "mcp"`
+
+<details>
+<summary>JSON Schema of ToolSetKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "builtin",
+    "web",
+    "mcp"
+  ]
+}
+```
+
+</details>
+
+### ToolSettingSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | The name for a model. It is unique in the organization. |
+| `label` | `string` | yes |  |
+| `description` | `string` | yes |  |
+| `access` | `"read" \| "draft" \| "remember" \| "write"` | yes |  |
+| `enabled` | `boolean` | yes |  |
+| `isNew` | `boolean` | yes | The last test of its server found it, and the one before did not. |
+| `assistants` | `string[]` | yes | The names of the assistants that have it. Every chat can have the others, when a person attaches them. |
+
+<details>
+<summary>JSON Schema of ToolSettingSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "access": {
+      "type": "string",
+      "enum": [
+        "read",
+        "draft",
+        "remember",
+        "write"
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "isNew": {
+      "type": "boolean"
+    },
+    "assistants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "name",
+    "label",
+    "description",
+    "access",
+    "enabled",
+    "isNew",
+    "assistants"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ToolSetSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | yes | `builtin`, `web`, or the id of an MCP server. |
+| `kind` | `"builtin" \| "web" \| "mcp"` | yes |  |
+| `name` | `string` | yes |  |
+| `enabled` | `boolean` | yes | When it is off, all of its tools are. |
+| `problem` | `string \| null` | yes | Why its tools do not work now, such as a failed test. Null when they do. |
+| `tools` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ToolSetSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "builtin",
+        "web",
+        "mcp"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "problem": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "draft",
+              "remember",
+              "write"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "isNew": {
+            "type": "boolean"
+          },
+          "assistants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "description",
+          "access",
+          "enabled",
+          "isNew",
+          "assistants"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "name",
+    "enabled",
+    "problem",
+    "tools"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ToolListSchema
+
+The answer of GET /tools.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `groups` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ToolListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "web",
+              "mcp"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "access": {
+                  "type": "string",
+                  "enum": [
+                    "read",
+                    "draft",
+                    "remember",
+                    "write"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "isNew": {
+                  "type": "boolean"
+                },
+                "assistants": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "label",
+                "description",
+                "access",
+                "enabled",
+                "isNew",
+                "assistants"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "enabled",
+          "problem",
+          "tools"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "groups"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SwitchToolInputSchema
+
+The body of PATCH /tools.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `group` | `string` | yes | The id of the group. |
+| `tool` | `string \| null` | yes | The name of one tool. Null switches the whole group, and keeps the switches of its tools. |
+| `enabled` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of SwitchToolInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "group": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "tool": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "group",
+    "tool",
+    "enabled"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## webAccess
+
+Source: [`webAccess.ts`](../../v2/packages/contracts/src/webAccess.ts)
+
+### WEB_SEARCH_PROVIDERS
+
+Values: `brave`, `tavily`
+
+### WebSearchProviderSchema
+
+Type: `"brave" | "tavily"`
+
+<details>
+<summary>JSON Schema of WebSearchProviderSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "brave",
+    "tavily"
+  ]
+}
+```
+
+</details>
+
+### WebAccessSchema
+
+The answer of GET /web-access. Off, without domains and without a search, until somebody changes it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | yes |  |
+| `allowedDomains` | `string[]` | yes | Only these domains and what is below them. Empty: all of the public internet. |
+| `searchProvider` | `"brave" \| "tavily" \| null` | yes | Whose search is used. Null without a key. The key itself never comes back. |
+| `canStoreKey` | `boolean` | yes | False without REPO_CREDENTIAL_KEY: no key can be stored then. |
+
+<details>
+<summary>JSON Schema of WebAccessSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "allowedDomains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "searchProvider": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "brave",
+            "tavily"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "canStoreKey": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "enabled",
+    "allowedDomains",
+    "searchProvider",
+    "canStoreKey"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UpdateWebAccessInputSchema
+
+The body of PATCH /web-access. Fields that are left out do not change.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | no |  |
+| `allowedDomains` | `any` | no |  |
+| `search` | `object \| null` | no | Replaces the provider and its key. Null removes both. |
+
+<details>
+<summary>JSON Schema of UpdateWebAccessInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "allowedDomains": {},
+    "search": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "brave",
+                "tavily"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "pattern": "^[\\x21-\\x7e]+$"
+            }
+          },
+          "required": [
+            "provider",
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ## workflowSpec
 
 Source: [`workflowSpec.ts`](../../v2/packages/contracts/src/workflowSpec.ts)
@@ -65766,6 +74392,14 @@ Type: `string`
 ```
 
 </details>
+
+### STEP_TURNS_MAX
+
+How often the agent of a step may ask the model, at most.
+
+```json
+50
+```
 
 ### SDLC_STEPS
 
@@ -66032,6 +74666,34 @@ Type: `{ kind: "trigger" } | { kind: "agent" } | { kind: "gate" } | { kind: "app
                   "type": "null"
                 }
               ]
+            },
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            },
+            "tools": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "maxTurns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "onError": {
+              "type": "string",
+              "const": "continue"
             }
           },
           "required": [
@@ -66785,6 +75447,34 @@ Limits that stop a run that loops or hangs.
                         "type": "null"
                       }
                     ]
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "tools": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "maxTurns": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "onError": {
+                    "type": "string",
+                    "const": "continue"
                   }
                 },
                 "required": [

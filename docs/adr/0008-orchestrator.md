@@ -49,6 +49,26 @@ Paths are below `v2/services/orchestrator/app/`.
   only the last two remain. LangGraph runs a waiting node again from its first line on resume, so a node that waits does
   nothing else. Work for the outside world is in the nodes before it, with a step id that stays the same.
 
+### Settings of an agent step
+
+Added with [#230](https://github.com/Rajnish-J/ADLC/issues/230).
+
+- **Every setting is optional, and the format has no new version.** `prompt`, `tools`, `model`, `maxTurns` and `onError` are
+  left out when nobody set them. Workflows from before are read, run and saved as they were.
+- **A prompt only inserts values** (`workflows/prompts.py`): `{{ input }}` for the task of the run, and `{{ build.output }}`,
+  `.status` and `.error` for the latest end of the step `build`. Everything else between braces is text. There are no
+  expressions, and what is inserted is not read again.
+- **What an agent said is data.** An inserted result is cut at 8,000 characters, stands in a fence that it cannot close, and
+  says that it is no instruction. All inserted text of a prompt is at most 60,000 characters.
+- **A step can only leave out tools of its agent.** A tool that the agent does not list stops the run before it starts.
+- **After an error, a run can go on** (`onError: continue`). The variable of the step becomes empty. Conditions read
+  `System.Steps.<id>.status`, `.output` and `.error`, and the next agent step is told what failed. The checks of the
+  project still look at what the failed step changed. A rejected plan, a used up budget and a broken rule end the run as
+  before.
+- **The form for conditions writes the same text** (`apps/web/src/components/workflow/conditionForm.ts`). The language did
+  not change. Text that the form cannot show stays text. One file of cases, `tests/condition-cases.json`, checks the form
+  and the orchestrator.
+
 ### Durable runs
 
 - **Checkpoints in the same Postgres.** `AsyncPostgresSaver` writes to the `orchestrator` schema through its own connection

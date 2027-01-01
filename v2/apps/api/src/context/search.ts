@@ -2,7 +2,7 @@
 import type { CodeNeighbour, CodeSearchHit, CodeSymbol } from '@adlc/contracts'
 import { placesOf, reasonsOf, signatureOf, type Place } from './pack.js'
 import { rankFiles } from './rank.js'
-import { nameOf, type Edge } from './relations.js'
+import { nameOf, type Edge } from '@adlc/code'
 import type { CodeStore, FileContent } from './store.js'
 import { understand, type TaskWords } from './task.js'
 

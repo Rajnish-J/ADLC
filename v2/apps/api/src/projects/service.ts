@@ -5,6 +5,7 @@ import {
   areStorableSettings,
   can,
   canChangeMember,
+  codeToAiOf,
   DEFAULT_BOARD_COLUMNS,
   suggestProjectKey,
   UserSchema,
@@ -228,8 +229,13 @@ export async function updateProject(
       targetType: 'project',
       targetId: current.id,
       before: valuesOf(current),
-      // Settings can hold anything, secrets included, and the log is kept for good. So only their names go in.
-      after: { ...valuesOf(project!), ...(settingsKeys.length > 0 ? { settingsKeys } : {}) },
+      // Settings can hold anything, secrets included, and the log is kept for good. So only their names go in. Consent
+      // to send code away is yes or no, and the log should say which.
+      after: {
+        ...valuesOf(project!),
+        ...(settingsKeys.length > 0 ? { settingsKeys } : {}),
+        ...(settingsKeys.includes('codeToAi') ? { codeToAi: codeToAiOf(settings) } : {}),
+      },
     })
     changed = project
     return toDetails({ ...access, project: project! })

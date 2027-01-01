@@ -34,7 +34,22 @@ describe('session input', () => {
       assistant: 'default',
       projectId: null,
       model: null,
+      mode: 'normal',
+      attachments: [],
+      selectTools: true,
     })
+  })
+
+  it('takes each attachment once, and one agent', () => {
+    const attach = (...attachments: object[]) => UpdateChatSessionInputSchema.safeParse({ attachments }).success
+    const [agent, skill] = [
+      { kind: 'agent', id: 'a' },
+      { kind: 'skill', id: 'a' },
+    ]
+    expect(attach(agent, skill)).toBe(true)
+    expect(attach(skill, skill)).toBe(false)
+    expect(attach(agent, { kind: 'agent', id: 'b' })).toBe(false)
+    expect(attach(...Array.from({ length: 21 }, (_, i) => ({ kind: 'skill', id: `${i}` })))).toBe(false)
   })
 
   it('refuses an unknown assistant, an empty title and unknown fields', () => {

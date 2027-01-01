@@ -56,9 +56,10 @@ const project: Project = {
 
 describe('rules', () => {
   it('promises only what each coding agent allows', () => {
-    expect(promiseOf('protected_paths', [])).toMatch(/Claude Code: prevented.*Other coding agents: found/)
+    expect(promiseOf('protected_paths', [])).toMatch(/Claude Code and ADLC: prevented.*Other coding agents: found/)
     expect(promiseOf('commands', ['codex'])).toBe('Other coding agents: cannot be seen.')
     expect(promiseOf('commands', ['claude-code'])).toBe('Claude Code: prevented before it runs.')
+    expect(promiseOf('commands', ['adlc'])).toBe('ADLC: prevented before it runs.')
     expect(promiseOf('size', [])).toBe('Found when a step is done.')
   })
 

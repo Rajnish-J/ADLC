@@ -2,7 +2,8 @@
 
 The smoke path proves that v2 works as a whole: sign in, create a project, create a story, start a run, approve a step,
 complete. It is the release gate of v2. Two automated tests take the path in CI and on your computer. Two more take
-a [story through every feature](#a-story-through-every-feature). Manual scripts cover what they cannot: a real coding agent in
+a [story through every feature](#a-story-through-every-feature), and two go through the
+[chat and VS Code](#from-a-new-provider-to-a-branch). Manual scripts cover what they cannot: a real coding agent in
 VS Code. Commands run from `v2/`.
 
 ## Automated
@@ -52,6 +53,22 @@ npm run test:e2e -- story --trace off
 They leave two projects named "Story ..." in the database. A server that runs already is used as it is, so stop your own
 orchestrator first: the first test needs one with the fake AI provider.
 
+### From a new provider to a branch
+
+Two tests go through the features that came from [Harness](HARNESS_PARITY.md). Neither needs a real AI provider.
+
+| Test | Path |
+| --- | --- |
+| [`e2e/new-features.spec.ts`](../v2/e2e/new-features.spec.ts) | In the browser: add an AI provider and an MCP server, attach an agent and the server to a chat, pick a model, approve a tool, rate the answer, and find what was remembered |
+| [`journey.test.ts`](../v2/apps/extension/src/journey.test.ts) of the extension | With a stand-in for VS Code: sign in through the browser, restart, make a project from a template, open a story from a link, change a file with `@adlc /code`, and run the story with the agent of ADLC up to a branch on the remote |
+
+```bash
+npm run test:e2e -- new-features
+npx vitest run apps/extension/src/journey.test.ts
+```
+
+The second one ends at the branch. Opening the pull request is tested in the API, against a stand-in for GitHub.
+
 ### When it fails
 
 | What | Where |
@@ -97,8 +114,8 @@ uses its own account.
 | 1 | Open `http://localhost:3000` and select **Continue as Asha Admin** | The dashboard |
 | 2 | Create a project, and in it a story "Add a greeting" with the criterion "README.md says hello" | The story is on the board, in Draft |
 | 3 | Open the story, select **Mark ready**, then **Pick up** | It is in progress and assigned to Asha Admin |
-| 4 | Under **Settings → Access tokens**, create a token and copy it | The token is shown once |
-| 5 | In VS Code, run **ADLC: Sign In** with `http://127.0.0.1:4000` and the token | The status bar says **ADLC: Connected** |
+| 4 | In VS Code, run **ADLC: Sign In** with `http://127.0.0.1:4000` | The browser asks whether this computer may sign in, with its name |
+| 5 | Say yes, and let the browser open VS Code | The status bar says **ADLC: Connected**, also after a restart of VS Code |
 | 6 | Open the ADLC view in the activity bar | The Stories view lists the story |
 | 7 | Select the play button of the story, then **Quick fix**, then **Claude Code** if you are asked | Claude Code opens with a first message that names the run |
 | 8 | Send the message, and allow the `adlc` tools if Claude Code asks | It calls `adlc_next_step`, writes a plan and hands it in. No file has changed |
@@ -108,7 +125,7 @@ uses its own account.
 | 12 | Wait for the end of the run | VS Code says that the run is complete. The page of the run says **completed**, with the changed file and the tool calls of the first step |
 | 13 | Look at the story in the browser | Its activity says "started a run" and "finished a run: completed" |
 | 14 | Run `git status` in the folder | Only `README.md` has changed. `.mcp.json` and `.claude/settings.local.json` have no ADLC entries, or are gone |
-| 15 | Run **ADLC: Sign Out** | The status bar asks to sign in, and the token is gone from **Access tokens** |
+| 15 | Run **ADLC: Sign Out** | The status bar asks to sign in, and the computer is gone from **Access tokens** |
 
 ### Script: every feature
 

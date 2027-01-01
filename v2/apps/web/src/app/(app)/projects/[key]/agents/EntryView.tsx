@@ -4,13 +4,21 @@ import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link.js'
 import { Badge } from '../../../../../components/ui/badge.tsx'
 import { day } from '../../../../../lib/format.ts'
+import { UseInChatButton } from '../../../chat/NewChat.tsx'
 import { LongText } from '../workflow/runs/[runId]/LongText.tsx'
 import { AgentSwitch } from './AgentSwitch.tsx'
 import { mayConfigure, readOnlyReason, roleName, TARGET_NAMES, type Entry } from './catalog.ts'
 import { SourceBadge } from './CatalogRows.tsx'
 import { EditEntryDialog } from './EntryFormDialog.tsx'
 
-export function EntryView({ projectKey, actor, entry }: { projectKey: string; actor: Actor; entry: Entry }) {
+interface EntryViewProps {
+  project: { id: string; key: string }
+  actor: Actor
+  entry: Entry
+}
+
+export function EntryView({ project, actor, entry }: EntryViewProps) {
+  const projectKey = project.key
   const agent = 'stage' in entry ? entry : null
   const kind = agent ? 'agent' : 'skill'
   const { name, description, instructions, source, issues } = entry
@@ -44,12 +52,11 @@ export function EntryView({ projectKey, actor, entry }: { projectKey: string; ac
           {description && <p className="max-w-3xl text-sm break-words text-muted-foreground">{description}</p>}
           {reason && <p className="max-w-3xl text-xs break-words text-muted-foreground">{reason}</p>}
         </div>
-        {mayConfigure(actor) && (
-          <div className="flex items-center gap-3">
-            {agent && <AgentSwitch projectKey={projectKey} agent={agent} />}
-            {!reason && <EditEntryDialog projectKey={projectKey} kind={kind} entry={entry} />}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {agent && mayConfigure(actor) && <AgentSwitch projectKey={projectKey} agent={agent} />}
+          {agent?.enabled !== false && <UseInChatButton attach={{ kind, id: entry.id }} projectId={project.id} />}
+          {!reason && mayConfigure(actor) && <EditEntryDialog projectKey={projectKey} kind={kind} entry={entry} />}
+        </div>
       </div>
       {issues.length > 0 && (
         <section aria-label="Import issues" className="space-y-1 rounded-lg bg-destructive/10 px-3 py-2 text-sm">

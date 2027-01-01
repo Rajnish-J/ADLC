@@ -147,7 +147,7 @@ export function PackageView({ projectKey, data, story, choices, mayChoose }: Pac
 
       {leftOut.count > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer">
+          <summary>
             {counted(leftOut.count, 'more piece')} did not fit. An agent can ask for{' '}
             {leftOut.count === 1 ? 'it' : 'them'}.
           </summary>
@@ -278,7 +278,7 @@ function Text({ text, label, mono = false }: { text: string | null; label: strin
   return (
     // Open, it takes the whole row.
     <details className="group open:w-full">
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+      <summary className="flex w-fit list-none items-center gap-1 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
         <ChevronRight aria-hidden className="size-3.5 transition-transform group-open:rotate-90" />
         {label}
       </summary>

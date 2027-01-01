@@ -29,6 +29,28 @@ Paths are below `v2/`.
 v1 kept its repository tokens under the same name, `REPO_CREDENTIAL_KEY`. v2 takes over no data from v1, so use a new
 key.
 
+## The features of Harness
+
+Reviewed on 2027-01-01 for [#236](https://github.com/Rajnish-J/ADLC/issues/236), on the branch of [#212](https://github.com/Rajnish-J/ADLC/issues/212). Again a review of the code and its tests against
+[ADR 0015](adr/0015-coding-agent-in-vs-code.md) to [ADR 0018](adr/0018-stored-values-of-variables.md), not a penetration test.
+AI providers, MCP servers, GitHub and VS Code were stand-ins. **Result:** no open finding. What stays is under
+[accepted risks](#accepted-risks).
+
+| Boundary | What holds | Code | Tests |
+| --- | --- | --- | --- |
+| Keys of AI providers | Only organization admins who are signed in to the web app. Encrypted, bound to the row, in no answer, error or audit entry | `apps/api/src/ai/providers.ts` | `providers.db.test.ts` |
+| Addresses that a person or a model chooses | One guard for providers, MCP servers and web pages. It connects to the address that it checked, checks each redirect, and takes no key along to another host | `apps/api/src/net/` | `net.test.ts`, `web.test.ts` |
+| MCP servers | Credentials as above. The platform never starts a local command. VS Code asks for the exact command, in a trusted folder | `apps/api/src/mcp/`, `apps/extension/src/mcp/` | `servers.db.test.ts`, `connections.test.ts` |
+| Web access | Off until an organization admin switches it on. Text is marked as data, and a change still needs a yes | `apps/api/src/web/` | `web.db.test.ts`, `web.test.ts` |
+| Attaching, modes and choosing tools | Access and switches are checked for each message, and again before each call. Choosing only leaves tools out | `apps/api/src/chat/` | `attached.db.test.ts`, `selection.db.test.ts` |
+| Personal memory | Only its person reads it, whatever the role of someone else. Text that looks like a secret is refused | `apps/api/src/memory/personal.ts` | `personal.db.test.ts` |
+| Code to an AI provider | Needs the role to edit code and the switch `codeToAi`, checked for each request | `apps/api/src/ai/codingAgent.ts` | `codingAgent.db.test.ts` |
+| Files and commands of the agent | One guard for every path. Each change and command needs a yes. No push, reset or force | `apps/extension/src/agent/` | `paths.test.ts`, `files.test.ts`, `commands.test.ts`, `git.test.ts` |
+| Pull requests | Done with the token of the person. Opening needs a developer, merging a lead. The merge names the commit that the person saw | `apps/api/src/repos/` | `pullRequests.db.test.ts` |
+| Stored values of variables | A secret one never goes to the web app. Only one file of the API can decrypt them | `apps/api/src/environments/variables.ts` | `variables.db.test.ts` |
+| Sign-in of VS Code | The link holds a code that works once, for 5 minutes, and only with a secret of the window that asked. Hashes are stored | `apps/api/src/auth/computers.ts` | `computers.db.test.ts` |
+| Links into VS Code | They only name things. One for another platform is refused. Nothing is cloned or started before a yes | `apps/extension/src/open/` | `open.test.ts`, `repository.test.ts` |
+
 ## Fixed findings
 
 | # | Severity | Finding | Fix |
@@ -66,6 +88,15 @@ proxy limits sign-in.
   esbuild, showing untrusted formulas) do not occur here. The CI gate starts at high.
 - **A program of the same user can read the secret of a run** in the settings of the coding agent. Such a program can
   already do everything that the person can.
+- **A command that a person allowed can do everything that the person can** ([#228](https://github.com/Rajnish-J/ADLC/issues/228)). The agent refuses words such as
+  `push`, but that is help against mistakes and no wall. Read a command before the yes.
+- **A computer stays signed in until somebody removes it** ([#237](https://github.com/Rajnish-J/ADLC/issues/237)). The owner decided that. A computer that was not used for
+  90 days is marked.
+- **A program with the access token of a developer can ask for stored values** ([#234](https://github.com/Rajnish-J/ADLC/issues/234)), because it can say that it is the
+  extension. Each fetch is in the audit log. Keep values of production somewhere else.
+- **The ZIP of a branch has every committed file** ([#232](https://github.com/Rajnish-J/ADLC/issues/232)), also one that the **Code** page hides because it may hold
+  secrets. Every member of the project can download it, also without access at GitHub.
+- **Text from outside can mislead a model.** It is marked as data and cannot skip a yes, but the answer can still be wrong.
 - **When the API cannot be reached at sign-out,** the browser forgets the session, but the row stays until it expires.
 
 ## Built later, so not reviewed

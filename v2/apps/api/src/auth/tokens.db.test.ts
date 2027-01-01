@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { openDb } from '../db/client.js'
 import { runMigrations } from '../db/migrate.js'
-import { auditLog, organizations, personalAccessTokens, sessions, users } from '../db/schema.js'
+import { auditLog, computerSignInCodes, organizations, personalAccessTokens, sessions, users } from '../db/schema.js'
 import { createTestDatabase } from '../db/testDatabase.js'
 import { requireUser } from './bearer.js'
 import { createSession, hashSessionId, rotateSession } from './sessions.js'
@@ -109,7 +109,7 @@ it.each([
   const ada = await person()
   const created = await newToken(ada.session, { name: 'Laptop', expiresInDays })
   const row = await stored(created.id)
-  expect(Math.round((row.expiresAt.getTime() - row.createdAt.getTime()) / 86_400_000)).toBe(days)
+  expect(Math.round((row.expiresAt!.getTime() - row.createdAt.getTime()) / 86_400_000)).toBe(days)
 })
 
 it('refuses a token without a name or with a lifetime that is not offered', async () => {
@@ -284,6 +284,16 @@ it.each([true, false])('signs out every session, revoking tokens: %s', async (re
     action: 'user.signed_out_everywhere',
     after: { tokensRevoked: revokeTokens ? 1 : 0 },
   })
+})
+
+it('forgets a yes to a computer that no window used yet, with the tokens', async () => {
+  const ada = await person()
+  const challenge = 'c'.repeat(43)
+  const allow = () => call('POST', '/api/v1/tokens/computers', ada.session, { name: 'PC', challenge })
+  expect((await allow()).statusCode).toBe(201)
+  expect((await signOutEverywhere(ada.sid, true)).statusCode).toBe(204)
+  const codes = await db.select().from(computerSignInCodes).where(eq(computerSignInCodes.userId, ada.userId))
+  expect(codes).toEqual([])
 })
 
 it('changes nothing for a session that is no longer live', async () => {

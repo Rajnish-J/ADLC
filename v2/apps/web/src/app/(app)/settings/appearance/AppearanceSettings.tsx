@@ -26,7 +26,7 @@ function Option({ pressed, onClick, children }: { pressed: boolean; onClick: () 
       aria-pressed={pressed}
       onClick={onClick}
       className={cn(
-        'flex h-8 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&>svg]:size-4',
+        'flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&>svg]:size-4',
         pressed ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
       )}
     >

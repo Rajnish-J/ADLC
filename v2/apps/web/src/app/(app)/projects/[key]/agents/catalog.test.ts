@@ -66,7 +66,7 @@ const found: AgentDetail = {
 const agentRows = (who: Actor, agents = [agent, found], filtered = false) =>
   renderToStaticMarkup(createElement(AgentRows, { projectKey: 'DEMO', actor: who, agents, filtered }))
 const view = (who: Actor, entry: Skill | AgentDetail) =>
-  renderToStaticMarkup(createElement(EntryView, { projectKey: 'DEMO', actor: who, entry }))
+  renderToStaticMarkup(createElement(EntryView, { project: { id: 'p', key: 'DEMO' }, actor: who, entry }))
 
 describe('lists', () => {
   it('shows agents with their stage, state, source and issues', () => {

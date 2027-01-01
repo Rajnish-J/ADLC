@@ -68,6 +68,7 @@ class HarnessHooks:
                     **({"findings": request.findings} if request.findings else {}),
                     **({} if run["purpose"] == "benchmark" else _context(request)),
                     **({"guidelines": guidelines} if guidelines else {}),
+                    **_settings(request),
                 },
             }
             once = ["run_id", "step_id", "phase"]
@@ -82,6 +83,17 @@ class HarnessHooks:
     async def check_policies(self, request: PolicyRequest) -> PolicyVerdict:
         """Checks what changed against the rules of the project and of the person (app/policies)."""
         return await self.policies.check(request)
+
+
+def _settings(request: StepRequest) -> dict[str, Any]:
+    """What the workflow says about the work of the agent. Left out is what it does not say."""
+    settings = {
+        "tools": None if request.tools is None else list(request.tools),
+        "model": request.model,
+        "maxTurns": request.max_turns,
+        "goesOn": request.goes_on or None,
+    }
+    return {name: value for name, value in settings.items() if value is not None}
 
 
 def _context(request: StepRequest) -> dict[str, Any]:
@@ -234,6 +246,7 @@ async def resend_results(runner: "Runner") -> None:
     taken = or_(
         and_(step_assignments.c.phase == "plan", run_steps.c.plan.is_not(None)),
         and_(step_assignments.c.phase == "execute", run_steps.c.output.is_not(None)),
+        run_steps.c.error.is_not(None),  # It failed, and the run goes on.
     )
     query = (
         select(step_assignments)

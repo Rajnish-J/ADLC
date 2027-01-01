@@ -1,50 +1,60 @@
-// Which tools an assistant gets for one person in one project. The services check every permission again.
-import { actorFor, can, type ChatToolInfo, type Me } from '@adlc/contracts'
+// Which tools an assistant gets for one person in one project.
+import type { Me } from '@adlc/contracts'
 import type { ProjectAccess } from '../auth/access.js'
 import type { Assistant } from './assistants.js'
-import { activityTools } from './tools/activity.js'
-import { catalogTools } from './tools/catalog.js'
+import type { Switches } from '../tools/switches.js'
+import { attachTools } from './tools/attach.js'
 import { draftTool } from './tools/draft.js'
-import { projectTools } from './tools/projects.js'
-import { storyTools } from './tools/stories.js'
+import { ownTools } from './tools/own.js'
+import { offer, PLATFORM_TOOLS, type OfferedTool } from './tools/platform.js'
+import { PROPOSE_PROJECT, projectChatTools } from './tools/project.js'
 import type { ChatTool } from './tools/tool.js'
+import { webTools } from './tools/web.js'
 
-const TOOLS = new Map(
-  [...projectTools, ...catalogTools, ...storyTools, ...activityTools].map((tool): [string, ChatTool] => [
-    tool.name,
-    tool,
-  ]),
-)
+export type { OfferedTool } from './tools/platform.js'
+
+/** What every assistant has: for the person or the chat alone. The tools for the web come on top. */
+export const sharedTools: readonly ChatTool[] = [...ownTools, ...attachTools, ...projectChatTools]
 
 /** The tools of an assistant, before anyone's permissions. A name that does not exist is a mistake in the code. */
 export function toolsOf({ name, tools, draft }: Assistant): ChatTool[] {
   const found = tools.map((tool) => {
-    const known = TOOLS.get(tool)
+    const known = PLATFORM_TOOLS.get(tool)
     if (!known) throw new Error(`The assistant ${name} has an unknown tool: ${tool}`)
     return known
   })
   return draft ? [...found, draftTool(draft)] : found
 }
 
-/** Why the person cannot use a tool, or null when they can. */
-function refusal(tool: ChatTool, me: Me, access: ProjectAccess | null): string | null {
-  if (tool.needsProject && !access) return 'Pick a project first.'
-  if (!tool.permission) return null
-  const actor = access?.actor ?? actorFor(me.user)
-  // Something that must be the person's own is checked by the service, which knows what the call is about.
-  if (can(actor, tool.permission, { ownerId: me.user.id })) return null
-  return tool.needsProject ? 'Your role in this project does not allow it.' : 'Only an organization admin can do this.'
-}
+/** The tools of the assistant itself, for what belongs to the team. */
+export const toolsFor = (
+  assistant: Assistant,
+  me: Me,
+  access: ProjectAccess | null,
+  switches: Switches,
+): OfferedTool[] => toolsOf(assistant).map((tool) => offer(tool, me, access, switches))
 
-export interface OfferedTool {
-  tool: ChatTool
-  info: ChatToolInfo
-}
+/** All tools of a chat: also those that every assistant has, for the person or the chat alone and for the web. */
+export const chatToolsFor = (
+  assistant: Assistant,
+  me: Me,
+  access: ProjectAccess | null,
+  switches: Switches,
+): OfferedTool[] => [
+  ...toolsFor(assistant, me, access, switches),
+  // Without web access nobody hears of these, so that nothing changes for who does not want them.
+  ...[...sharedTools, ...(switches.web.enabled ? webTools : [])]
+    // The assistant for projects has a tool of its own for the same draft.
+    .filter(({ name }) => name !== PROPOSE_PROJECT || assistant.draft !== 'project')
+    .map((tool) => offer(tool, me, access, switches)),
+]
 
-export function toolsFor(assistant: Assistant, me: Me, access: ProjectAccess | null): OfferedTool[] {
-  return toolsOf(assistant).map((tool) => {
-    const reason = refusal(tool, me, access)
-    const { name, label } = tool
-    return { tool, info: { name, label, access: tool.access, available: reason === null, reason } }
-  })
+/** Whether every chat has it, or it is the one for the draft. Such a tool is never left out of an answer. */
+export const isInEveryChat = (tool: ChatTool): boolean =>
+  tool.access === 'draft' || [...sharedTools, ...webTools].some(({ name }) => name === tool.name)
+
+/** A tool that a chat with this assistant can have had, also one that the person attached. */
+export function findTool(assistant: Assistant, name: string): ChatTool | null {
+  const own = [...toolsOf(assistant), ...sharedTools, ...webTools]
+  return own.find((tool) => tool.name === name) ?? PLATFORM_TOOLS.get(name) ?? null
 }

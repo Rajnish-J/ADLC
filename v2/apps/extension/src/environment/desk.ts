@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { CheckItem, EnvironmentDriver, EnvironmentStatus, RunningService } from '@adlc/contracts'
+import type { CheckItem, EnvironmentDriver, EnvironmentStatus, RunningService, VariableValues } from '@adlc/contracts'
 import { redactText } from '@adlc/core'
 import {
   ENVIRONMENT_FILE,
@@ -28,6 +28,7 @@ import { WorkFolder } from '../runs/folder.js'
 import type { GitFiles } from '../runs/git.js'
 import { deleteFolder, MadeFolderSchema, oldFolders, type MadeFolder } from '../runs/restore.js'
 import { checkEnvironment } from './check.js'
+import { fill, planFill, type FillPlan } from './fill.js'
 import { isOwnEnvironment, makeOwn, planOwn, type OwnPlan } from './own.js'
 import type { EnvironmentRecord, KnownProcess, Register } from './register.js'
 import { ServiceGroup, type ServiceTimes } from './services.js'
@@ -265,6 +266,23 @@ export class EnvironmentDesk {
     this.lastCheck = { items, checkedAt: new Date().toISOString(), folderName: basename(folder.root) }
     this.changed()
     return this.lastCheck
+  }
+
+  /** The variables that the last check did not find. */
+  get missingVariables(): string[] {
+    const items = this.lastCheck?.items ?? []
+    return items.filter(({ kind, status }) => kind === 'variable' && status === 'missing').map(({ name }) => name)
+  }
+
+  /** Where stored values of the missing variables would go. Null when none of them is stored. */
+  async planFill(stored: readonly string[]): Promise<FillPlan | null> {
+    const { description, ...place } = await this.found()
+    return planFill(place, description, this.missingVariables, stored)
+  }
+
+  /** Writes values that the person agreed to. Returns the names that were written. */
+  fill(plan: FillPlan, values: VariableValues): Promise<string[]> {
+    return this.alone(async () => (await fill(await this.found(), plan, values)).written)
   }
 
   private databaseKeys(folder: WorkFolder, description: EnvironmentDescription): Promise<string[]> {

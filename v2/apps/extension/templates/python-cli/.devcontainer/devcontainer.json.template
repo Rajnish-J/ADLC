@@ -1,0 +1,5 @@
+{
+  "name": {{json}},
+  "image": "{{image.python}}",
+  "postCreateCommand": "pip install --user uv && uv sync"
+}

@@ -12,6 +12,11 @@ const LOOKED: Record<string, string> = {
   NotebookRead: 'Read',
   Grep: 'Searched',
   Glob: 'Looked for files',
+  // Of the coding agent of ADLC.
+  read_file: 'Read',
+  read_symbol: 'Read',
+  search_files: 'Searched',
+  glob_files: 'Looked for files',
 }
 
 const counted = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
@@ -19,7 +24,7 @@ const counted = (count: number, one: string, many = `${one}s`) => `${count} ${co
 /** What an event says, in one line. Agents wrote parts of it, so it is only ever shown as text. */
 export function textOf(event: RunEvent): string {
   const { type, tool, path, summary, data } = event
-  if (isAgentEdit(event)) return `${tool === 'Write' ? 'Wrote' : 'Changed'} ${path}`
+  if (isAgentEdit(event)) return `${tool === 'Write' || tool === 'write_file' ? 'Wrote' : 'Changed'} ${path}`
   switch (type) {
     case 'tool.called': {
       const looked = tool === null ? undefined : LOOKED[tool]
@@ -45,6 +50,8 @@ export function textOf(event: RunEvent): string {
       return [EVENTS[type], event.skill].filter(Boolean).join(': ')
     case 'log.captured':
       return [EVENTS[type], path].filter(Boolean).join(': ')
+    case 'usage':
+      return [`Asked ${summary ?? 'a model'}`, ...outcomeOf(event)].join(', ')
     case 'browser.console':
     case 'browser.request':
       return [EVENTS[type], summary, ...outcomeOf(event).slice(0, 1)].filter(Boolean).join(', ')

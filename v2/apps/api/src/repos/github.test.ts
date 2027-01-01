@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { decodeJwt } from 'jose'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { GitHubClient } from './github.js'
 
@@ -185,5 +185,49 @@ describe('reading CI and deployments', () => {
     expect(await send('https://files.example.com/a.zip').artifact('/x', 'secret', 4)).toBeNull()
     expect(await send(null, 410).artifact('/x', 'secret', 5)).toBeNull()
     await expect(send('http://10.0.0.1/').artifact('/x', 'secret', 5)).rejects.toMatchObject({ code: 'github_error' })
+  })
+})
+
+describe('archive', () => {
+  const PART = new Uint8Array(1024 * 1024)
+  /** A zip that never ends. It counts the parts that were taken from it. */
+  function endless() {
+    const seen = { parts: 0, stopped: false }
+    const fetch = (async (url: string, { signal }: RequestInit) => {
+      if (!url.startsWith('https://codeload.github.com/')) {
+        return new Response(null, { status: 302, headers: { location: 'https://codeload.github.com/acme/shop/zip' } })
+      }
+      signal!.addEventListener('abort', () => (seen.stopped = true))
+      const pull = (controller: ReadableStreamDefaultController) => {
+        seen.parts += 1
+        controller.enqueue(PART)
+      }
+      return new Response(new ReadableStream({ pull }))
+    }) as typeof globalThis.fetch
+    return { seen, github: new GitHubClient({ fetch }) }
+  }
+
+  it('takes no more from GitHub than is read, and stops when the reader leaves', async () => {
+    const { seen, github } = endless()
+    const file = (await github.archive('/repos/acme/shop/zipball/main', null))!
+    let read = 0
+    for await (const part of file) {
+      read += (part as Uint8Array).length
+      if (read >= 20 * PART.length) break
+    }
+    // Only a few are on their way.
+    expect(seen.parts).toBeLessThan(25)
+    // The end reaches the download a moment after the reader left.
+    await vi.waitFor(() => expect(seen.stopped).toBe(true))
+    // Nothing more is taken from then on.
+    const { parts } = seen
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(seen.parts).toBe(parts)
+  })
+
+  it('downloads nothing when it only checks', async () => {
+    const { seen, github } = endless()
+    expect(await github.archive('/repos/acme/shop/zipball/main', null, { check: true })).toBeNull()
+    expect(seen.parts).toBe(0)
   })
 })

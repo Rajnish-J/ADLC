@@ -6,7 +6,7 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const TS_PACKAGES = ['packages/core', 'packages/contracts', 'apps/api', 'apps/web', 'apps/extension']
+const TS_PACKAGES = ['packages/core', 'packages/contracts', 'packages/code', 'apps/api', 'apps/web', 'apps/extension']
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', '.next', '.venv', 'coverage'])
 
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8')

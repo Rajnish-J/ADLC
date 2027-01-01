@@ -1,0 +1,42 @@
+[
+  {
+    "prompt": "Plan it.",
+    "references": []
+  },
+  {
+    "prompt": "{{input}} and {{ input }}",
+    "references": ["input"]
+  },
+  {
+    "prompt": "Review {{ build.output }}, which {{build.status}}.",
+    "references": ["build.output", "build.status"]
+  },
+  {
+    "prompt": "{{ agent-2.error }} {{ a.b_c.output }}",
+    "references": ["agent-2.error", "a.b_c.output"]
+  },
+  {
+    "prompt": "{{ build }}",
+    "references": ["build"]
+  },
+  {
+    "prompt": "{{ build.__class__.__init__ }}",
+    "references": ["build.__class__.__init__"]
+  },
+  {
+    "prompt": "{{ 1 + 1 }} {{ build['output'] }} {% if x %} ${input} {input} {{ }}",
+    "references": []
+  },
+  {
+    "prompt": "{{\ninput }}",
+    "references": []
+  },
+  {
+    "prompt": "{{ café.output }}",
+    "references": []
+  },
+  {
+    "prompt": "{{{ input }}}",
+    "references": ["input"]
+  }
+]

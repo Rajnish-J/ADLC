@@ -1,6 +1,9 @@
 // The Postgres schema. After a change, run `npm run db:generate -w @adlc/api` and commit the new migration.
 // The enum values come from @adlc/contracts, so the database and the API contract always agree.
+import type { CodeFacts } from '@adlc/code'
 import {
+  ACCESS_TOKEN_KINDS,
+  AI_PROVIDER_KINDS,
   CATALOG_SOURCES,
   CHAT_ROLES,
   CODE_CERTAINTIES,
@@ -21,6 +24,7 @@ import {
   GITHUB_ACCOUNT_TYPES,
   GITHUB_REPOSITORY_SELECTIONS,
   ISSUE_PROVIDERS,
+  MCP_TRANSPORTS,
   MEMORY_KINDS,
   MEMORY_SCOPES,
   MEMORY_SOURCES,
@@ -58,6 +62,9 @@ import {
   type Cause,
   type ChangedFile,
   type ChatAssistant,
+  type ChatAttachment,
+  type ChatMode,
+  type ChatRating,
   type ChatToolCall,
   type CheckItem,
   type CodeIndexStats,
@@ -77,6 +84,7 @@ import {
   type NoAiReason,
   type NodeKind,
   type PendingApproval,
+  type PersonalMemory,
   type PolicyException,
   type PolicyFinding,
   type PolicyHow,
@@ -92,6 +100,7 @@ import {
   type SkillUse,
   type TestResult,
   type TestRunner,
+  type WebSearchProvider,
   type WorkflowSpec,
 } from '@adlc/contracts'
 import { sql } from 'drizzle-orm'
@@ -124,6 +133,9 @@ import {
 export const orgRole = pgEnum('org_role', ORG_ROLES)
 export const projectRole = pgEnum('project_role', PROJECT_ROLES)
 export const oauthProvider = pgEnum('oauth_provider', OAUTH_PROVIDERS)
+export const aiProviderKind = pgEnum('ai_provider_kind', AI_PROVIDER_KINDS)
+/** `http`: the API calls it. `stdio`: a command that only VS Code starts. */
+export const mcpTransport = pgEnum('mcp_transport', MCP_TRANSPORTS)
 export const catalogSource = pgEnum('catalog_source', CATALOG_SOURCES)
 export const executionTarget = pgEnum('execution_target', EXECUTION_TARGETS)
 export const runStatus = pgEnum('run_status', RUN_STATUSES)
@@ -286,6 +298,8 @@ export const sessions = pgTable(
   (table) => [index('sessions_user_id_idx').on(table.userId)],
 )
 
+export const accessTokenKind = pgEnum('access_token_kind', ACCESS_TOKEN_KINDS)
+
 /** Personal access tokens (ADR 0006, Other clients and modes). Revoked ones stay, expired ones too. */
 export const personalAccessTokens = pgTable(
   'personal_access_tokens',
@@ -294,17 +308,39 @@ export const personalAccessTokens = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    kind: accessTokenKind('kind').notNull().default('token'),
     name: text('name').notNull(),
     /** The SHA-256 of the token, so a leak of this table yields no usable token. */
     tokenHash: text('token_hash').notNull().unique(),
     /** The token's first characters, to tell tokens apart. */
     hint: text('hint').notNull(),
     createdAt,
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** Null for VS Code on a computer, which stays signed in until somebody ends it. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
-  (table) => [index('personal_access_tokens_user_id_idx').on(table.userId)],
+  (table) => [
+    index('personal_access_tokens_user_id_idx').on(table.userId),
+    check('personal_access_tokens_expires', sql`${table.expiresAt} is not null or ${table.kind} = 'computer'`),
+  ],
+)
+
+/** Codes that sign VS Code in once, a few minutes after the yes of the person in the web app (#237). Used ones are deleted. */
+export const computerSignInCodes = pgTable(
+  'computer_sign_in_codes',
+  {
+    /** The SHA-256 of the code. */
+    codeHash: text('code_hash').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** The SHA-256 of a secret that only the window knows that asked. */
+    challenge: text('challenge').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('computer_sign_in_codes_user_id_idx').on(table.userId)],
 )
 
 /**
@@ -1242,6 +1278,126 @@ export const memoryItems = pgTable(
 
 // Chat.
 
+/** The AI providers that organization admins added (ADR 0016). The one of the AI_* settings has no row. */
+export const aiProviders = pgTable(
+  'ai_providers',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    kind: aiProviderKind('kind').notNull(),
+    baseUrl: text('base_url').notNull(),
+    keyEnc: text('key_enc').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    extraModels: jsonb('extra_models').$type<string[]>().notNull().default([]),
+    /** What the provider listed when it was last tested with success. */
+    foundModels: jsonb('found_models').$type<string[]>().notNull().default([]),
+    testedAt: timestamp('tested_at', { withTimezone: true }),
+    /** Why the last test failed. Null when it worked, or without a test. */
+    testProblem: text('test_problem'),
+    createdById: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    uniqueIndex('ai_providers_org_id_name_unique').on(t.orgId, sql`lower(${t.name})`),
+    check('ai_providers_key_encrypted', sql`${t.keyEnc} like 'v2:%'`),
+  ],
+)
+
+/** A tool under the names that its server gave it. */
+export interface FoundMcpTool {
+  name: string
+  title: string | null
+  description: string
+  readOnly: boolean
+  /** The test before did not find it. */
+  isNew?: boolean
+}
+
+/** The MCP servers that ADLC connects to (ADR 0017). */
+export const mcpServers = pgTable(
+  'mcp_servers',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** Made of the name, for the names of its tools. Two servers never share one. */
+    slug: text('slug').notNull(),
+    transport: mcpTransport('transport').notNull(),
+    url: text('url'),
+    /** The headers with the credentials, as JSON. Null without any. */
+    credentialsEnc: text('credentials_enc'),
+    /** The names of those headers, to show them without decrypting. */
+    credentialHeaders: jsonb('credential_headers').$type<string[]>().notNull().default([]),
+    command: text('command'),
+    args: jsonb('args').$type<string[]>().notNull().default([]),
+    /** Never their values: those stay on the computer of each person. */
+    envNames: jsonb('env_names').$type<string[]>().notNull().default([]),
+    enabled: boolean('enabled').notNull().default(true),
+    /** What it listed when it was last tested with success, under the names that the server gave. */
+    foundTools: jsonb('found_tools').$type<FoundMcpTool[]>().notNull().default([]),
+    testedAt: timestamp('tested_at', { withTimezone: true }),
+    /** Why the last test failed. Null when it worked, or without a test. */
+    testProblem: text('test_problem'),
+    createdById: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    uniqueIndex('mcp_servers_org_id_slug_unique').on(t.orgId, t.slug),
+    check('mcp_servers_credentials_encrypted', sql`${t.credentialsEnc} like 'v2:%'`),
+    check(
+      'mcp_servers_transport_fields',
+      sql`case ${t.transport} when 'http' then ${t.url} is not null and ${t.command} is null else ${t.command} is not null and ${t.url} is null and ${t.credentialsEnc} is null end`,
+    ),
+  ],
+)
+
+/** The tools that organization admins switched off. A tool without a row is on. */
+export const disabledTools = pgTable(
+  'disabled_tools',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    /** Null for a tool of the platform itself. */
+    serverId: uuid('server_id').references(() => mcpServers.id, { onDelete: 'cascade' }),
+    /** The name that the server gave it, which stays when an admin renames the server. */
+    tool: text('tool').notNull(),
+    disabledById: uuid('disabled_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+  },
+  (t) => [unique('disabled_tools_org_id_server_id_tool_unique').on(t.orgId, t.serverId, t.tool).nullsNotDistinct()],
+)
+
+/** Whether the assistants of an organization may read the web. Without a row they may not. */
+export const webAccess = pgTable(
+  'web_access',
+  {
+    orgId: uuid('org_id')
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    enabled: boolean('enabled').notNull().default(false),
+    /** Empty: all of the public internet. */
+    allowedDomains: jsonb('allowed_domains').$type<string[]>().notNull().default([]),
+    searchProvider: text('search_provider').$type<WebSearchProvider>(),
+    searchKeyEnc: text('search_key_enc'),
+    updatedById: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    check('web_access_search_key_encrypted', sql`${t.searchKeyEnc} like 'v2:%'`),
+    check('web_access_search_complete', sql`(${t.searchProvider} is null) = (${t.searchKeyEnc} is null)`),
+  ],
+)
+
 /** A conversation with the assistants, private to the person who started it (`sessions` is the sign-in table). */
 export const chatSessions = pgTable(
   'chat_sessions',
@@ -1254,13 +1410,21 @@ export const chatSessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    /** When the chat moved to this project. What was said before is not about it. Null when it never moved. */
+    projectSince: timestamp('project_since', { withTimezone: true }),
     title: text('title').notNull(),
     /** Text, not an enum, so that a new assistant needs no migration. */
     assistant: text('assistant').$type<ChatAssistant>().notNull().default('default'),
     model: text('model'),
+    mode: text('mode').$type<ChatMode>().notNull().default('normal'),
+    /** Checked again for every message: the person may no longer see them, and they may be gone. */
+    attachments: jsonb('attachments').$type<ChatAttachment[]>().notNull().default([]),
+    /** Whether only the tools that a message needs are offered when there are many. */
+    selectTools: boolean('select_tools').notNull().default(true),
     createdAt,
     updatedAt,
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    pinnedAt: timestamp('pinned_at', { withTimezone: true }),
   },
   (t) => [index('chat_sessions_user_id_updated_at_idx').on(t.userId, t.updatedAt)],
 )
@@ -1283,6 +1447,58 @@ export const chatMessages = pgTable(
   (t) => [
     uniqueIndex('chat_messages_session_id_seq_unique').on(t.sessionId, t.seq),
     check('chat_messages_tool_call_id', sql`(${t.role} = 'tool') = (${t.toolCallId} is not null)`),
+  ],
+)
+
+/** What a person thinks of an answer in their chat. The note is given to the following answers of that chat. */
+export const chatRatings = pgTable(
+  'chat_ratings',
+  {
+    messageId: uuid('message_id')
+      .primaryKey()
+      .references(() => chatMessages.id, { onDelete: 'cascade' }),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => chatSessions.id, { onDelete: 'cascade' }),
+    rating: text('rating').$type<ChatRating['rating']>().notNull(),
+    note: text('note'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('chat_ratings_session_id_updated_at_idx').on(t.sessionId, t.updatedAt),
+    check('chat_ratings_up_or_down', sql`${t.rating} = 'down' or (${t.rating} = 'up' and ${t.note} is null)`),
+  ],
+)
+
+/**
+ * What assistants remember for one person. Apart from memory_items, so that nothing that reads the memory of a project
+ * can reach it.
+ */
+export const personalMemories = pgTable(
+  'personal_memories',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The one chat it is used in, and goes with. Null when it is for all chats of the person. */
+    sessionId: uuid('session_id').references(() => chatSessions.id, { onDelete: 'cascade' }),
+    /** The chat it was remembered in. Null when the person wrote it, or when that chat is gone. */
+    learnedInId: uuid('learned_in_id').references(() => chatSessions.id, { onDelete: 'set null' }),
+    source: text('source').$type<PersonalMemory['source']>().notNull(),
+    text: text('text').notNull(),
+    pinned: boolean('pinned').notNull().default(false),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('personal_memories_user_id_updated_at_idx').on(t.userId, t.updatedAt),
+    index('personal_memories_session_id_idx').on(t.sessionId),
+    index('personal_memories_learned_in_id_idx').on(t.learnedInId),
   ],
 )
 
@@ -1551,20 +1767,6 @@ export const repoSyncs = pgTable(
 
 // The code index, and the context packages made from it.
 
-/** What a file says about others, as written there. Which files are meant depends on the branch, so it is resolved later. */
-export interface CodeFacts {
-  /** Names are those in the other file: `default`, or `*` for the whole of it. `from` is the text of the import. */
-  imports: { from: string; names: { name: string; as: string }[] }[]
-  /** What the file passes on from others. */
-  reexports: { from: string; name: string; as: string }[]
-  /** `on` is what a method is called on. `at` is the symbol the call is in, by its position. */
-  calls: { name: string; on: string | null; at: number | null }[]
-  /** Imported names, and tables of this file, that are used without a call. */
-  uses: { name: string; at: number | null }[]
-  /** Addresses that the file answers. `handlers` are functions that it names, or calls in a function written in place. */
-  routes: { method: string; path: string; handlers: string[]; at: number | null }[]
-}
-
 /** A file that was read as code. What it holds is the same on every branch that has the blob, so it is read once. */
 export const codeBlobs = pgTable(
   'code_blobs',
@@ -1786,6 +1988,29 @@ export const environmentChecks = pgTable(
     index('environment_checks_project_id_computer_id_checked_at_idx').on(t.projectId, t.computerId, t.checkedAt),
     index('environment_checks_computer_id_idx').on(t.computerId),
     index('environment_checks_run_id_checked_at_idx').on(t.runId, t.checkedAt),
+  ],
+)
+
+/** The values of variables that a project stores for its developers (ADR 0018). */
+export const storedVariables = pgTable(
+  'stored_variables',
+  {
+    id,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** A secret one is never shown again. A plain one is encrypted as well. */
+    isSecret: boolean('is_secret').notNull(),
+    valueEnc: text('value_enc').notNull(),
+    /** Who got the value before this does not have the one of now. */
+    valueChangedAt: timestamp('value_changed_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    uniqueIndex('stored_variables_project_id_name_unique').on(t.projectId, t.name),
+    check('stored_variables_value_encrypted', sql`${t.valueEnc} like 'v2:%'`),
   ],
 )
 

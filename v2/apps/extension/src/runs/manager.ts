@@ -22,6 +22,7 @@ import {
   type StepRef,
 } from './restore.js'
 import { ENDED } from './session.js'
+import { notFollowed } from './stepSettings.js'
 import type { HarnessWindow } from './window.js'
 
 const ACTIVE_KEY = 'adlc.activeRun'
@@ -50,6 +51,8 @@ export interface RunRequest extends ActiveRunInfo {
   workflow: string
   /** What works on it, for the person. */
   harnesses: string
+  /** What the workflow wants and its coding agents do not follow. */
+  notFollowed: string[]
 }
 
 /** What the person is asked before the files of a step go into a new folder. */
@@ -134,6 +137,11 @@ export class RunManager {
   /** Whether the person paused the recording of the run. */
   get isPaused(): boolean {
     return this.active?.isPaused ?? false
+  }
+
+  /** Lets the coding agent of ADLC go on after it stopped. */
+  async goOn(): Promise<void> {
+    if (!(await this.active?.goOn())) this.deps.ui.inform('The coding agent of ADLC has no step to go on with here.')
   }
 
   /** Pauses the recording of the run, or goes on with it. */
@@ -407,6 +415,7 @@ export class RunManager {
       title: story?.title ?? null,
       workflow: run.workflowName,
       harnesses: harnessesOf(run),
+      notFollowed: notFollowed(run.specSnapshot, run.harness),
     }
   }
 

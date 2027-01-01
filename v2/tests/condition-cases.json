@@ -1,0 +1,412 @@
+{
+  "form": [
+    {
+      "text": "Local.Gate.pass",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Gate.pass",
+            "operator": "true"
+          }
+        ]
+      },
+      "written": "=Local.Gate.pass"
+    },
+    {
+      "text": "=Not(Local.Gate.pass)",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Gate.pass",
+            "operator": "false"
+          }
+        ]
+      },
+      "written": "=Not(Local.Gate.pass)"
+    },
+    {
+      "text": "  = Local.Kind = 'bug'",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Kind",
+            "operator": "=",
+            "value": {
+              "type": "text",
+              "text": "bug"
+            }
+          }
+        ]
+      },
+      "written": "=Local.Kind = \"bug\""
+    },
+    {
+      "text": "Local.Kind <> \"say \"\"hi\"\"\"",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Kind",
+            "operator": "<>",
+            "value": {
+              "type": "text",
+              "text": "say \"hi\""
+            }
+          }
+        ]
+      },
+      "written": "=Local.Kind <> \"say \"\"hi\"\"\""
+    },
+    {
+      "text": "Local.Kind = 'it''s' ",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Kind",
+            "operator": "=",
+            "value": {
+              "type": "text",
+              "text": "it's"
+            }
+          }
+        ]
+      },
+      "written": "=Local.Kind = \"it's\""
+    },
+    {
+      "text": "Local.Kind = \"\"",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Kind",
+            "operator": "=",
+            "value": {
+              "type": "text",
+              "text": ""
+            }
+          }
+        ]
+      },
+      "written": "=Local.Kind = \"\""
+    },
+    {
+      "text": "Local.Count >= -2.50",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Count",
+            "operator": ">=",
+            "value": {
+              "type": "number",
+              "text": "-2.50"
+            }
+          }
+        ]
+      },
+      "written": "=Local.Count >= -2.50"
+    },
+    {
+      "text": "Local.Yes = TRUE",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Yes",
+            "operator": "=",
+            "value": {
+              "type": "boolean",
+              "text": "true"
+            }
+          }
+        ]
+      },
+      "written": "=Local.Yes = true"
+    },
+    {
+      "text": "Local.Count < Local.Other",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Count",
+            "operator": "<",
+            "value": {
+              "type": "variable",
+              "text": "Local.Other"
+            }
+          }
+        ]
+      },
+      "written": "=Local.Count < Local.Other"
+    },
+    {
+      "text": "Local.Yes and Local.Count > 1 AND Not(Local.Empty)",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Yes",
+            "operator": "true"
+          },
+          {
+            "kind": "test",
+            "variable": "Local.Count",
+            "operator": ">",
+            "value": {
+              "type": "number",
+              "text": "1"
+            }
+          },
+          {
+            "kind": "test",
+            "variable": "Local.Empty",
+            "operator": "false"
+          }
+        ]
+      },
+      "written": "=Local.Yes And Local.Count > 1 And Not(Local.Empty)"
+    },
+    {
+      "text": "Local.Yes Or Local.Empty And Local.Count = 1",
+      "form": {
+        "kind": "group",
+        "join": "or",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Yes",
+            "operator": "true"
+          },
+          {
+            "kind": "group",
+            "join": "and",
+            "not": false,
+            "items": [
+              {
+                "kind": "test",
+                "variable": "Local.Empty",
+                "operator": "true"
+              },
+              {
+                "kind": "test",
+                "variable": "Local.Count",
+                "operator": "=",
+                "value": {
+                  "type": "number",
+                  "text": "1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "written": "=Local.Yes Or (Local.Empty And Local.Count = 1)"
+    },
+    {
+      "text": "(Local.Yes Or Local.Empty) And Local.Count = 1",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "group",
+            "join": "or",
+            "not": false,
+            "items": [
+              {
+                "kind": "test",
+                "variable": "Local.Yes",
+                "operator": "true"
+              },
+              {
+                "kind": "test",
+                "variable": "Local.Empty",
+                "operator": "true"
+              }
+            ]
+          },
+          {
+            "kind": "test",
+            "variable": "Local.Count",
+            "operator": "=",
+            "value": {
+              "type": "number",
+              "text": "1"
+            }
+          }
+        ]
+      },
+      "written": "=(Local.Yes Or Local.Empty) And Local.Count = 1"
+    },
+    {
+      "text": "Not(Local.Kind = \"bug\")",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": true,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Kind",
+            "operator": "=",
+            "value": {
+              "type": "text",
+              "text": "bug"
+            }
+          }
+        ]
+      },
+      "written": "=Not(Local.Kind = \"bug\")"
+    },
+    {
+      "text": "Not(Local.Yes Or Local.Empty) Or Local.Count = 10",
+      "form": {
+        "kind": "group",
+        "join": "or",
+        "not": false,
+        "items": [
+          {
+            "kind": "group",
+            "join": "or",
+            "not": true,
+            "items": [
+              {
+                "kind": "test",
+                "variable": "Local.Yes",
+                "operator": "true"
+              },
+              {
+                "kind": "test",
+                "variable": "Local.Empty",
+                "operator": "true"
+              }
+            ]
+          },
+          {
+            "kind": "test",
+            "variable": "Local.Count",
+            "operator": "=",
+            "value": {
+              "type": "number",
+              "text": "10"
+            }
+          }
+        ]
+      },
+      "written": "=Not(Local.Yes Or Local.Empty) Or Local.Count = 10"
+    },
+    {
+      "text": "Not(Not(Local.Yes))",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": true,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Yes",
+            "operator": "false"
+          }
+        ]
+      },
+      "written": "=Not(Not(Local.Yes))"
+    },
+    {
+      "text": "((Local.Yes))",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "Local.Yes",
+            "operator": "true"
+          }
+        ]
+      },
+      "written": "=Local.Yes"
+    },
+    {
+      "text": "System.Steps.build.status = \"failed\"",
+      "form": {
+        "kind": "group",
+        "join": "and",
+        "not": false,
+        "items": [
+          {
+            "kind": "test",
+            "variable": "System.Steps.build.status",
+            "operator": "=",
+            "value": {
+              "type": "text",
+              "text": "failed"
+            }
+          }
+        ]
+      },
+      "written": "=System.Steps.build.status = \"failed\""
+    }
+  ],
+  "textOnly": [
+    "true",
+    "\"bug\" = Local.Kind",
+    "1 < Local.Count",
+    "Local.Yes And false",
+    "(Local.Yes Or Local.Empty) = true",
+    "Local.Yes = (Local.Count > 1)",
+    "Local.Yes = Not(Local.Empty)",
+    "Not(Local.Yes) = false"
+  ],
+  "broken": [
+    "Local.Yes And",
+    "Not Local.Yes",
+    "Local.Count = 3x",
+    "Local.Yes Local.Empty",
+    "(Local.Yes",
+    "Local.Count == 1",
+    "Local.Yes And Local.Count = 1",
+    "Local.Kind = \"bug",
+    "",
+    "Or",
+    "Local.Yes = and"
+  ]
+}

@@ -1,6 +1,6 @@
 // The instructions of the agent and the skills of a step. The platform has them, and a harness reads files, so they are
 // written to a folder of the run that git ignores.
-import { SlugSchema, type HarnessAssignment } from '@adlc/contracts'
+import { SlugSchema, type AgentDetail, type HarnessAssignment, type Skill } from '@adlc/contracts'
 import { RUNS_FOLDER } from '../mcp/hooks.js'
 import type { PlatformClient } from '../platform/client.js'
 import type { WorkFolder } from './folder.js'
@@ -66,27 +66,35 @@ export class Materials {
     return path
   }
 
-  private agentText(slug: string): Promise<string | null> {
+  /** The agent of a step. Null when the platform has no such agent any more. */
+  agentOf(slug: string): Promise<AgentDetail | null> {
     return this.call(async (client) => {
       const { agents } = await client.agents(this.projectKey)
       const listed = pick(
         agents.filter(({ enabled }) => enabled),
         slug,
       )
-      if (!listed) return null
-      const agent = await client.agent(this.projectKey, listed.id)
-      const tools = agent.tools.length > 0 ? `Tools it is meant to use: ${line(agent.tools.join(', '))}\n\n` : ''
-      return `# ${line(agent.name)}\n\n${tools}${agent.instructions}\n`
+      return listed ? client.agent(this.projectKey, listed.id) : null
     })
   }
 
-  private skillText(slug: string): Promise<string | null> {
+  skillOf(slug: string): Promise<Skill | null> {
     return this.call(async (client) => {
       const listed = pick((await client.skills(this.projectKey)).skills, slug)
-      if (!listed) return null
-      const skill = await client.skill(this.projectKey, listed.id)
-      return `# ${line(skill.name)}\n\n${skill.instructions}\n`
+      return listed ? client.skill(this.projectKey, listed.id) : null
     })
+  }
+
+  private async agentText(slug: string): Promise<string | null> {
+    const agent = await this.agentOf(slug)
+    if (!agent) return null
+    const tools = agent.tools.length > 0 ? `Tools it is meant to use: ${line(agent.tools.join(', '))}\n\n` : ''
+    return `# ${line(agent.name)}\n\n${tools}${agent.instructions}\n`
+  }
+
+  private async skillText(slug: string): Promise<string | null> {
+    const skill = await this.skillOf(slug)
+    return skill && `# ${line(skill.name)}\n\n${skill.instructions}\n`
   }
 }
 

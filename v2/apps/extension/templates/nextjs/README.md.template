@@ -1,0 +1,24 @@
+# {{name}}
+
+A Next.js app with the App Router, TypeScript and Tailwind CSS.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+Then open http://localhost:3000. A change in `app/page.tsx` shows up at once.
+
+The first `npm install` writes `package-lock.json`. Commit it, so that everybody gets the same packages.
+
+## Check it
+
+```bash
+npm test
+npm run typecheck
+npm run build
+```
+
+`.adlc/environment.yaml` says what the project needs to run. ADLC reads it.

@@ -20,18 +20,21 @@ const filesWhere = (test: (source: string) => boolean) =>
 const WRITES = /\.(insert|update|delete)\(\s*[a-z]\w*\s*\)/i
 
 /**
- * The seed and the reindex run without a caller. Chats are a person's own notes, not changes to platform data. A
+ * The seed and the reindex run without a caller. Chats, and what is remembered for one person, are a person's own notes, not changes to platform data. A
  * notification is written in the audited change that causes it, and marking it seen changes nothing but the person's own.
  * What VS Code says about a person's computer is a state that only they see, not a change that they make.
+ * The code for a computer becomes a token at once or is forgotten, and that token is recorded in auth/tokens.ts.
  * The code index and the context packages are made from the files of the repository, and can be made again.
  */
 const EXEMPT = [
+  'auth/computers.ts',
   'chat/store.ts',
   'context/indexer.ts',
   'context/packages.ts',
   'db/seed.ts',
   'environments/computers.ts',
   'environments/service.ts',
+  'memory/personal.ts',
   'memory/reindex.ts',
   'notifications/service.ts',
 ]

@@ -69,15 +69,15 @@ export function runUi(
   return {
     openHarness,
     setChatServer: (door) => chatServer.set(door),
-    askToStart: async ({ name, title, workflow, harnesses }, isUrgent) => {
+    askToStart: async ({ name, title, workflow, harnesses, notFollowed }, isUrgent) => {
       const question = `Start ${name} in ${harnesses}?`
       const detail =
         `${title ? `${title}\n\n` : ''}The workflow "${workflow}" will work in the folder ${folderName()} and can ` +
-        'change its files.'
+        `change its files.${notFollowed.length > 0 ? `\n\n${notFollowed.join('\n')}` : ''}`
       const choice = isUrgent
         ? await window.showInformationMessage(question, { modal: true, detail }, START)
         : await window.showInformationMessage(
-            `${question} It will work in the folder ${folderName()}.`,
+            `${[question, `It will work in the folder ${folderName()}.`, ...notFollowed].join(' ').replace(/[[\]]/g, '')}`,
             START,
             'Not now',
           )
@@ -127,6 +127,7 @@ export function runUi(
       ),
     offerContinue: async ({ name }, { label }) =>
       (await window.showInformationMessage(`The next step of ${name} is ready for ${label}.`, CONTINUE)) === CONTINUE,
+    offerAgain: async (why) => (await window.showWarningMessage(why, CONTINUE)) === CONTINUE,
     offerFiles: async ({ name }, { label }) =>
       (await window.showWarningMessage(
         `${label} did not ask for its step of ${name} yet. If you sent its first message and it does not know the ` +

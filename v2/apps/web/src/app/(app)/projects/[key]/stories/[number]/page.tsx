@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation'
 import { LiveRefresh } from '../../../../../../components/LiveRefresh.tsx'
 import { getFromApi } from '../../../../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../../../../server/auth/getMe.ts'
+import { OpenInVsCode } from '../../open/OpenInVsCode.tsx'
 import { openProject, projectKeyOf, projectPath } from '../../openProject.ts'
 import { ProjectFrame } from '../../ProjectFrame.tsx'
 import { StoryView } from './StoryView.tsx'
@@ -57,7 +58,12 @@ export default async function StoryPage({ params }: StoryPageProps) {
   // Awaited here, so that a story that does not exist answers with the 404 page.
   const details = StoryDetailsSchema.parse(await getFromApi(path, path))
   return (
-    <ProjectFrame project={project} actor={actor} tab="Stories">
+    <ProjectFrame
+      project={project}
+      actor={actor}
+      tab="Stories"
+      actions={<OpenInVsCode target={{ project: project.key, story: details.story.number }} />}
+    >
       <LiveRefresh projectKey={project.key} storyNumber={details.story.number} />
       <Story projectKey={project.key} actor={actor} details={details} />
     </ProjectFrame>

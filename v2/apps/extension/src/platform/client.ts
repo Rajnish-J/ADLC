@@ -2,6 +2,10 @@
 import {
   AgentDetailSchema,
   AgentListSchema,
+  AgentModelEventSchema,
+  AgentServersSchema,
+  AgentToolResultSchema,
+  AiModelsSchema,
   API_BASE_PATH,
   ApiErrorSchema,
   AUDIT_CLIENT_HEADER,
@@ -22,6 +26,7 @@ import {
   EnvironmentCheckSchema,
   EvidenceDetailSchema,
   EvidenceReceiptSchema,
+  McpServerListSchema,
   MemoryItemSchema,
   MemorySearchSchema,
   MeSchema,
@@ -29,26 +34,41 @@ import {
   NextAssignmentSchema,
   PlatformEventSchema,
   PlatformSchema,
+  PolicyExceptionListSchema,
+  PolicyOverviewSchema,
   ProjectListSchema,
+  ProjectRepositorySchema,
   RunDetailSchema,
   RunHistorySchema,
   RunSchema,
   ScorecardSchema,
+  SignedInComputerSchema,
   StartedBenchmarkTrySchema,
   SkillListSchema,
   SkillSchema,
+  StoredVariablesSchema,
   StoryDetailsSchema,
   StoryListSchema,
   TestReportReceiptSchema,
+  VariableValuesSchema,
+  WorkflowDetailSchema,
   WorkflowListSchema,
+  type StoredVariables,
+  type VariableValues,
   type AddBenchmarkTaskInput,
   type AgentDetail,
   type AgentList,
+  type AgentModelEvent,
+  type AgentServers,
+  type AgentToolResult,
+  type AiModels,
   type AnswerApprovalInput,
+  type AskAgentModelInput,
   type BenchmarkDetail,
   type BenchmarkList,
   type BenchmarkTask,
   type BoardDetails,
+  type CallAgentToolInput,
   type CatalogSyncResult,
   type ChatSession,
   type ChatStreamEvent,
@@ -67,6 +87,8 @@ import {
   type FinishBenchmarkTryInput,
   type Me,
   type MakeContextInput,
+  type LinkRepositoryInput,
+  type McpServerList,
   type MemoryItem,
   type MemorySearch,
   type MyRunList,
@@ -74,13 +96,17 @@ import {
   type NextAssignmentInput,
   type Platform,
   type PlatformEvent,
+  type PolicyExceptionList,
+  type PolicyOverview,
   type ProjectList,
+  type ProjectRepository,
   type Run,
   type RunHistory,
   type RunDetail,
   type Scorecard,
   type Skill,
   type ReportChangesInput,
+  type SignInComputerInput,
   type ReportCheckInput,
   type ReportEnvironmentInput,
   type SkillList,
@@ -96,6 +122,7 @@ import {
   type TestReport,
   type TestReportReceipt,
   type ThisComputer,
+  type WorkflowDetail,
   type WorkflowList,
 } from '@adlc/contracts'
 import { readEvents } from './eventStream.js'
@@ -105,6 +132,8 @@ const TIMEOUT_MS = 10_000
 const SYNC_TIMEOUT_MS = 60_000
 /** The AI provider reads a whole change. */
 const JUDGE_TIMEOUT_MS = 120_000
+/** A remote MCP server has a minute for a call, and every server for its list. */
+const SERVER_TIMEOUT_MS = 90_000
 /** An open stream says something at least every 15 seconds. One that is silent for longer is dead. */
 const SILENCE_MS = 45_000
 /** A run is asked for within minutes of its start, so it is among the newest. */
@@ -136,9 +165,20 @@ export class PlatformError extends Error {
 export class PlatformClient {
   constructor(
     private readonly url: string,
-    private readonly token: string,
+    /** Null before anybody is signed in. */
+    private readonly token: string | null,
     private readonly timeoutMs = TIMEOUT_MS,
   ) {}
+
+  /** Where a person signs in. It can be asked before anybody is signed in. */
+  async signInPlace(): Promise<Platform> {
+    return this.read('/sign-in', PlatformSchema)
+  }
+
+  /** The access token of this computer, for the code that the browser brought. */
+  async signInComputer(proof: SignInComputerInput): Promise<string> {
+    return (await this.send('POST', '/sign-in/computer', proof, SignedInComputerSchema)).token
+  }
 
   /** Who the token belongs to. */
   async me(): Promise<Me> {
@@ -152,6 +192,16 @@ export class PlatformClient {
   /** The active projects the person may see, with their role in each. */
   async projects(): Promise<ProjectList> {
     return this.read('/projects', ProjectListSchema)
+  }
+
+  /** Makes it the repository of the project, which has none yet. Its first sync starts. */
+  async linkRepository(projectKey: string, input: LinkRepositoryInput): Promise<ProjectRepository> {
+    return this.send('POST', `${projectPath(projectKey)}/repository`, input, ProjectRepositorySchema)
+  }
+
+  /** The repository that is linked with the project, if there is one. */
+  async repository(projectKey: string): Promise<ProjectRepository | null> {
+    return this.read(`${projectPath(projectKey)}/repository`, ProjectRepositorySchema.nullable())
   }
 
   /** Replaces the repository agents and skills of a project with what these files define. */
@@ -255,6 +305,17 @@ export class PlatformClient {
     return this.send('POST', `${projectPath(projectKey)}/environment/checks`, input, EnvironmentCheckSchema)
   }
 
+  /** Which variables of a project have a stored value. Of a secret one only the name comes back. */
+  async storedVariables(projectKey: string): Promise<StoredVariables> {
+    return this.read(`${projectPath(projectKey)}/environment/variables`, StoredVariablesSchema)
+  }
+
+  /** The stored values of these variables. The platform records who got them. */
+  async variableValues(projectKey: string, names: string[]): Promise<VariableValues> {
+    const path = `${projectPath(projectKey)}/environment/variables/values`
+    return this.send('POST', path, { names }, VariableValuesSchema)
+  }
+
   /** Tells how the services of an environment are now. */
   async reportEnvironment(projectKey: string, id: string, input: ReportEnvironmentInput): Promise<void> {
     await this.call('PUT', `${projectPath(projectKey)}/environment/running/${encodeURIComponent(id)}`, { body: input })
@@ -263,6 +324,11 @@ export class PlatformClient {
   /** Tells which environments still run on this computer. The others from here are gone. */
   async reportStillRunning(input: StillRunningInput): Promise<void> {
     await this.call('PUT', '/me/computers/running', { body: input })
+  }
+
+  /** The MCP servers that the organization connected, not the tools that ADLC itself offers to coding agents. */
+  async mcpServers(): Promise<McpServerList> {
+    return this.read('/mcp/servers', McpServerListSchema)
   }
 
   /** The stories assigned to the person. */
@@ -280,6 +346,10 @@ export class PlatformClient {
 
   async workflows(projectKey: string): Promise<WorkflowList> {
     return this.read(`${projectPath(projectKey)}/workflows`, WorkflowListSchema)
+  }
+
+  async workflow(projectKey: string, id: string): Promise<WorkflowDetail> {
+    return this.read(`${projectPath(projectKey)}/workflows/${id}`, WorkflowDetailSchema)
   }
 
   /** How good each coding agent was on the runs of the project. Only for those who lead it. */
@@ -378,6 +448,40 @@ export class PlatformClient {
     return this.read(`${projectPath(projectKey)}/context/neighbours?${query}`, CodeNeighboursSchema)
   }
 
+  /** The models that the coding agent and the chats can use. */
+  async models(): Promise<AiModels> {
+    return this.read('/ai/models', AiModelsSchema)
+  }
+
+  /** Sends one request of the coding agent to a model, and gives its answer as it is written. */
+  askModel(projectKey: string, input: AskAgentModelInput, signal: AbortSignal): AsyncGenerator<AgentModelEvent> {
+    return this.stream('POST', `${projectPath(projectKey)}/coding-agent/answers`, AgentModelEventSchema, signal, input)
+  }
+
+  /** The tools of remote MCP servers that the coding agent may use. */
+  async agentServers(projectKey: string, ids: readonly string[]): Promise<AgentServers> {
+    const path = `${projectPath(projectKey)}/coding-agent/tools?servers=${ids.map(encodeURIComponent).join(',')}`
+    const timeoutMs = Math.max(this.timeoutMs, SERVER_TIMEOUT_MS)
+    return this.understand(AgentServersSchema, await this.call('GET', path, { timeoutMs }))
+  }
+
+  /** Calls one of them. What changes something was agreed to before. */
+  async callAgentTool(projectKey: string, input: CallAgentToolInput, signal?: AbortSignal): Promise<AgentToolResult> {
+    const path = `${projectPath(projectKey)}/coding-agent/tools/call`
+    const timeoutMs = Math.max(this.timeoutMs, SERVER_TIMEOUT_MS)
+    const more = { body: input, timeoutMs, ...(signal ? { signal } : {}) }
+    return this.understand(AgentToolResultSchema, await this.call('POST', path, more))
+  }
+
+  /** The rules of the project, and those that the person made for their own work. */
+  async policies(projectKey: string): Promise<PolicyOverview> {
+    return this.read(`${projectPath(projectKey)}/policies`, PolicyOverviewSchema)
+  }
+
+  async policyExceptions(projectKey: string): Promise<PolicyExceptionList> {
+    return this.read(`${projectPath(projectKey)}/policies/exceptions`, PolicyExceptionListSchema)
+  }
+
   async startChat(input: CreateChatSessionInput): Promise<ChatSession> {
     return this.send('POST', '/chat/sessions', input, ChatSessionSchema)
   }
@@ -422,12 +526,13 @@ export class PlatformClient {
   private async call(
     method: Method,
     path: string,
-    { body, timeoutMs = this.timeoutMs }: { body?: object; timeoutMs?: number } = {},
+    { body, timeoutMs = this.timeoutMs, signal }: { body?: object; timeoutMs?: number; signal?: AbortSignal } = {},
   ): Promise<unknown> {
     let response: Response
     let text: string
     try {
-      response = await this.request(method, path, body, AbortSignal.timeout(timeoutMs))
+      const limit = AbortSignal.timeout(timeoutMs)
+      response = await this.request(method, path, body, signal ? AbortSignal.any([signal, limit]) : limit)
       text = await response.text()
     } catch {
       throw this.noAnswer()
@@ -471,7 +576,7 @@ export class PlatformClient {
     return fetch(`${this.url}${API_BASE_PATH}${path}`, {
       method,
       headers: {
-        authorization: `Bearer ${this.token}`,
+        ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
         [AUDIT_CLIENT_HEADER]: 'extension',
         ...(body ? { 'content-type': 'application/json' } : {}),
       },

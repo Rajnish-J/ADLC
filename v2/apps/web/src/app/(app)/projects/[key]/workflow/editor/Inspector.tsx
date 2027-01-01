@@ -5,7 +5,10 @@ import {
   CONTEXT_BUDGET_DEFAULT,
   CONTEXT_BUDGET_MAX,
   CONTEXT_BUDGET_MIN,
+  PROMPT_FIELDS,
+  PROMPT_INPUT,
   SDLC_STEPS,
+  type AiModels,
   type SdlcStep,
   type SkillList,
   type WorkflowNode,
@@ -21,7 +24,9 @@ import {
   findNode,
   nameOf,
   refusalOf,
+  stepsToInsert,
   updateNode,
+  variablesOf,
   type AgentChoice,
   type FieldError,
   environmentChoiceOf,
@@ -30,12 +35,16 @@ import {
 } from '../../../../../../components/workflow/editor.ts'
 import { KINDS } from '../../../../../../components/workflow/kinds.ts'
 import { cn } from '../../../../../../lib/utils.ts'
-import { ChoiceField, NumberField, TextField, type Choice } from './fields.tsx'
+import { nameOf as nameOfModel } from '../../../../chat/models.ts'
+import { ConditionField } from './ConditionField.tsx'
+import { ChoiceField, NumberField, PromptField, TextField, type Choice } from './fields.tsx'
 import type { Selection } from './history.ts'
 
 export interface Catalog {
   agents: AgentChoice[]
   skills: Pick<SkillList['skills'][number], 'slug' | 'name'>[]
+  /** Left out when nobody asked. */
+  models?: AiModels['models']
 }
 
 interface InspectorProps {
@@ -96,7 +105,7 @@ export function Inspector({ spec, selection, catalog, errors, onChange, onRemove
         errorOf={errorOf}
         // The kind of a node never changes, so its new data always fits.
         onData={(data, field) =>
-          change((one) => ({ ...one, data: { ...one.data, ...data } }) as unknown as WorkflowNode, field)
+          change((one) => ({ ...one, data: withData(one.data, data) }) as unknown as WorkflowNode, field)
         }
       />
       {node.kind !== 'end' && node.kind !== 'goto' && <LeadsTo node={node} spec={spec} onChange={onChange} />}
@@ -106,6 +115,10 @@ export function Inspector({ spec, selection, catalog, errors, onChange, onRemove
     </div>
   )
 }
+
+/** A setting that is undefined is taken away, as in a workflow that never had it. */
+const withData = (data: object, change: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries({ ...data, ...change }).filter(([, value]) => value !== undefined))
 
 interface SettingsProps {
   spec: WorkflowSpec
@@ -199,6 +212,8 @@ function NodeSettings({ node, spec, catalog, errorOf, onData }: NodeSettingsProp
       return <Note>The run is complete when it gets here.</Note>
     case 'agent': {
       const { agentSlug, harness, skills, requirePlanApproval, sdlcStep, context, outputVar } = node.data
+      const { prompt, tools, model, maxTurns, onError } = node.data
+      const listed = catalog.agents.find(({ slug }) => slug === agentSlug)?.tools ?? []
       return (
         <>
           <ChoiceField
@@ -216,10 +231,46 @@ function NodeSettings({ node, spec, catalog, errorOf, onData }: NodeSettingsProp
             hint="For example claude-code or copilot."
             onChange={(value) => onData({ harness: value || null }, 'harness')}
           />
+          <PromptField
+            label="Prompt"
+            value={prompt ?? ''}
+            placeholder="The task of the run"
+            error={errorOf('prompt')}
+            hint="What this step works on. Without a prompt, it gets the task and the results so far."
+            inserts={insertChoices(spec, node.id)}
+            onChange={(value) => onData({ prompt: value || undefined }, 'prompt')}
+          />
           <Skills
             skills={skillChoices(catalog.skills, skills)}
             chosen={skills}
             onChange={(next) => onData({ skills: next }, 'skills')}
+          />
+          <Tools listed={listed} chosen={tools} onChange={(next) => onData({ tools: next }, 'tools')} />
+          <ChoiceField
+            label="Model"
+            value={model ?? NONE}
+            choices={modelChoices(catalog.models ?? [], model)}
+            error={errorOf('model')}
+            hint={OWN_ONLY}
+            onChange={(next) => onData({ model: next || undefined }, 'model')}
+          />
+          <NumberField
+            label="Most requests to the model"
+            value={maxTurns ?? null}
+            placeholder="No limit of its own"
+            error={errorOf('maxTurns')}
+            hint={OWN_ONLY}
+            onChange={(value) => onData({ maxTurns: value ?? undefined }, 'maxTurns')}
+          />
+          <ChoiceField
+            label="After an error"
+            value={onError ?? 'stop'}
+            choices={[
+              { value: 'stop', label: 'Stop the run' },
+              { value: 'continue', label: 'Go on with the next step' },
+            ]}
+            hint="Going on, the next agent is told about it, and a condition can ask how this step ended."
+            onChange={(next) => onData({ onError: next === 'continue' ? next : undefined }, 'onError')}
           />
           <Label className="leading-normal font-normal">
             <Checkbox
@@ -299,12 +350,12 @@ function NodeSettings({ node, spec, catalog, errorOf, onData }: NodeSettingsProp
           {branch === 'ELSE' && predicate === null ? (
             <Note>Taken when no other condition holds.</Note>
           ) : (
-            <TextField
-              label="Holds when"
-              value={predicate ?? ''}
-              placeholder="=Not(Local.GateResult.pass)"
+            <ConditionField
+              key={node.id}
+              value={predicate}
               error={errorOf('predicate')}
-              onChange={(value) => onData({ predicate: value || null }, 'predicate')}
+              variables={variablesOf(spec)}
+              onChange={(next) => onData({ predicate: next }, 'predicate')}
             />
           )}
         </>
@@ -361,6 +412,98 @@ export function skillChoices(skills: Catalog['skills'], chosen: readonly string[
   return [...names].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'en'))
 }
 
+const OWN_ONLY = 'The coding agent of ADLC follows this. With another one, whoever starts the run is told first.'
+
+const WORDS = { output: 'the result', status: 'how it ended', error: 'the error' } as const
+
+/** What a prompt can insert: the task, and the results of the steps before. */
+export const insertChoices = (spec: WorkflowSpec, id: string): Choice[] => [
+  { value: `{{ ${PROMPT_INPUT} }}`, label: 'The task of the run' },
+  ...stepsToInsert(spec, id).flatMap((step) =>
+    PROMPT_FIELDS.map((field) => ({ value: `{{ ${step.id}.${field} }}`, label: `${nameOf(step)}: ${WORDS[field]}` })),
+  ),
+]
+
+/** The models that answer, and also the chosen one when it is not there any more. */
+export function modelChoices(models: AiModels['models'], chosen: string | undefined): Choice[] {
+  const choices = models
+    .filter(({ id, problem }) => !problem || id === chosen)
+    .map(({ id, label, provider, problem }) => ({
+      value: id,
+      label: `${label ?? nameOfModel(id)}${provider ? `, ${provider.name}` : ''}${problem ? ' (not available)' : ''}`,
+    }))
+  const isMissing = chosen !== undefined && !choices.some(({ value }) => value === chosen)
+  return [
+    { value: NONE, label: 'The model of the agent' },
+    ...choices,
+    ...(isMissing ? [{ value: chosen, label: `${nameOfModel(chosen)} (missing)` }] : []),
+  ]
+}
+
+interface ToolsProps {
+  /** What the agent lists. */
+  listed: readonly string[]
+  /** Undefined for all of them. */
+  chosen: string[] | undefined
+  onChange: (tools: string[] | undefined) => void
+}
+
+/** Turns off tools of the agent for this step. It cannot get more than its agent has. */
+function Tools({ listed, chosen, onChange }: ToolsProps) {
+  const missing = (chosen ?? []).filter((tool) => !listed.includes(tool))
+  const all = [...new Set(listed), ...missing]
+  const toggle = (tool: string) => {
+    const on = chosen ?? all
+    const next = all.filter((one) => (one === tool ? !on.includes(one) : on.includes(one)))
+    onChange(next.length === all.length && missing.length === 0 ? undefined : next)
+  }
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm leading-none font-medium">Tools</legend>
+      {all.length === 0 ? (
+        <Note>The agent lists no tools.</Note>
+      ) : (
+        <Pills
+          choices={all.map((tool) => ({ value: tool, label: missing.includes(tool) ? `${tool} (missing)` : tool }))}
+          chosen={chosen ?? all}
+          onToggle={toggle}
+        />
+      )}
+    </fieldset>
+  )
+}
+
+interface PillsProps {
+  choices: readonly Choice[]
+  chosen: readonly string[]
+  onToggle: (value: string) => void
+}
+
+/** Buttons that are on or off. */
+export const Pills = ({ choices, chosen, onToggle }: PillsProps) => (
+  <div className="flex flex-wrap gap-1.5">
+    {choices.map(({ value, label }) => {
+      const on = chosen.includes(value)
+      return (
+        <Button
+          key={value}
+          variant="outline"
+          size="xs"
+          aria-pressed={on}
+          className={cn(
+            'max-w-full rounded-full',
+            on &&
+              'border-indigo-500/40 bg-indigo-500/15 text-indigo-700 hover:bg-indigo-500/25 hover:text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300 dark:hover:bg-indigo-400/25 dark:hover:text-indigo-300',
+          )}
+          onClick={() => onToggle(value)}
+        >
+          <span className="truncate">{label}</span>
+        </Button>
+      )
+    })}
+  </div>
+)
+
 interface SkillsProps {
   skills: Choice[]
   chosen: string[]
@@ -372,27 +515,11 @@ function Skills({ skills, chosen, onChange }: SkillsProps) {
     <fieldset className="space-y-2">
       <legend className="text-sm leading-none font-medium">Skills</legend>
       {skills.length === 0 && <Note>This project has no skills yet.</Note>}
-      <div className="flex flex-wrap gap-1.5">
-        {skills.map(({ value, label }) => {
-          const on = chosen.includes(value)
-          return (
-            <Button
-              key={value}
-              variant="outline"
-              size="xs"
-              aria-pressed={on}
-              className={cn(
-                'rounded-full',
-                on &&
-                  'border-indigo-500/40 bg-indigo-500/15 text-indigo-700 hover:bg-indigo-500/25 hover:text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300 dark:hover:bg-indigo-400/25 dark:hover:text-indigo-300',
-              )}
-              onClick={() => onChange(on ? chosen.filter((slug) => slug !== value) : [...chosen, value])}
-            >
-              {label}
-            </Button>
-          )
-        })}
-      </div>
+      <Pills
+        choices={skills}
+        chosen={chosen}
+        onToggle={(slug) => onChange(chosen.includes(slug) ? chosen.filter((one) => one !== slug) : [...chosen, slug])}
+      />
     </fieldset>
   )
 }

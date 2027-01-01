@@ -9,7 +9,8 @@ import * as vscode from './vscode.js'
 const { window } = vscode
 type Message = [message: string, ...rest: unknown[]]
 
-export async function openWindow() {
+/** @param extensionPath Where the files of the extension are, for a test that needs its templates. */
+export async function openWindow(extensionPath?: string) {
   const platform = await startPlatform()
   const folder = await tempFolder()
   const storage = await tempFolder()
@@ -42,8 +43,12 @@ export async function openWindow() {
 
   const secrets = new vscode.FakeSecrets()
   secrets.values.set('adlc.credentials', JSON.stringify({ url: platform.url, webUrl: WEB_URL, token: TOKEN }))
-  let context = vscode.fakeContext(secrets, undefined, storage.root)
   let shared: Map<string, unknown> | undefined
+  const newContext = () => ({
+    ...vscode.fakeContext(secrets, shared, storage.root),
+    extensionPath: extensionPath ?? storage.root,
+  })
+  let context = newContext()
   const start = () => void activate(context as unknown as ExtensionContext)
   const stop = async () => {
     await deactivate()
@@ -72,7 +77,7 @@ export async function openWindow() {
     reopenIn: async (path: string, ofComputer: Map<string, unknown>) => {
       await stop()
       shared = ofComputer
-      context = vscode.fakeContext(secrets, shared, storage.root)
+      context = newContext()
       vscode.openRealFolder('work', path)
       start()
     },
@@ -80,7 +85,7 @@ export async function openWindow() {
     restart: async () => {
       await stop()
       const { savedState } = context
-      context = vscode.fakeContext(secrets, shared, storage.root)
+      context = newContext()
       for (const [key, value] of savedState) context.savedState.set(key, value)
       start()
     },
@@ -88,8 +93,9 @@ export async function openWindow() {
       await stop()
       vscode.openFolders()
       vscode.configuration.clear()
-      vscode.otherCommands.clear()
-      vscode.otherCommands.set('setContext', () => {})
+      for (const id of vscode.otherCommands.keys()) {
+        if (!['setContext', 'vscode.diff', 'vscode.changes'].includes(id)) vscode.otherCommands.delete(id)
+      }
       vi.clearAllMocks()
       window.showQuickPick.mockReset().mockResolvedValue(undefined)
       window.showInputBox.mockReset().mockResolvedValue(undefined)

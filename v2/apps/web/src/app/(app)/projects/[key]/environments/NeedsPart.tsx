@@ -93,7 +93,7 @@ function FirstTime({ projectKey, proposal, file }: FirstTimeProps) {
       </ol>
       {proposal && (
         <details open className="rounded-md border">
-          <summary className="cursor-pointer px-3 py-2 font-medium">A proposal, made from the files on GitHub</summary>
+          <summary className="px-3 py-2 font-medium">A proposal, made from the files on GitHub</summary>
           <pre
             tabIndex={0}
             aria-label="Proposal"
@@ -118,6 +118,11 @@ function Description({
     ['Set up', commands.setup],
     ['Fill the database', commands.seed],
     ['Clean up', commands.cleanup],
+    ['Test', commands.test ?? []],
+    ['Lint', commands.lint ?? []],
+    ['Build', commands.build ?? []],
+    ['Check types', commands.typecheck ?? []],
+    ['Format', commands.format ?? []],
   ] as const
   const groups: [string, ReactNode[]][] = [
     ['Tools', tools.map(({ name, version }) => <Line key={name} name={name} detail={version} />)],

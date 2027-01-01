@@ -9,6 +9,10 @@ clients: a web app and a VS Code extension.
 **v2 is a rebuild from scratch under `v2/`, and it replaces v1.** v1 is no longer in the working tree. It is
 kept at the git tag `legacy-v1` for reference only (`git show legacy-v1:<path>`).
 
+Harness, a separate application whose features move into ADLC ([#212](https://github.com/Rajnish-J/ADLC/issues/212)), is kept in the same way at the tag
+`legacy-harness`. In a clone without it, run `git fetch --tags` first. Then read a file with
+`git show legacy-harness:<path>`.
+
 What works today:
 
 - **Planning:** projects, members and roles, stories, tasks and boards, with live updates and an audit log.
@@ -21,7 +25,8 @@ What works today:
 - **Code:** browse, edit and commit to a linked GitHub repository.
 - **Chat** with assistants that look things up and prepare changes, with any OpenAI-compatible model.
 - **VS Code extension:** hands the steps of a run to your coding agent, and shows your stories.
-- **Sign-in** with Google or GitHub, and personal access tokens for the extension.
+- **Sign-in** with Google or GitHub, sign-in to VS Code with a yes in the browser, and personal access tokens
+  for scripts.
 
 The [release notes](docs/RELEASE_NOTES.md) say what changed since v0.1.0, and since v1. There is no production deployment yet: see
 [DEPLOYMENT](docs/DEPLOYMENT.md#open-before-production) for what that still needs.
@@ -57,6 +62,7 @@ npm run dev:api        # then open http://127.0.0.1:4000/health
 | [Architecture decisions](docs/adr/README.md) | Why v2 is built the way it is |
 | [API reference](docs/api/contracts.md) | The shared contracts, generated from `v2/packages/contracts` |
 | [Release notes](docs/RELEASE_NOTES.md) | What each release brings, and what to know when you come from v1 |
+| [What became of Harness](docs/HARNESS_PARITY.md) | Where each feature of the older application is now, and what was left out |
 | [Removed in v2](docs/removed-in-v2.md) | What v1 code tied to one cloud vendor was removed, and why |
 | [Development log](docs/DEVELOPMENT.md) | One row per shipped piece of v2 work |
 | [Wayfinder](docs/wayfinder/README.md) | The v2 plan: map, specs, tasks and what is ready next |
@@ -76,7 +82,7 @@ A change that touches a boundary (auth, RBAC, repository tokens, the orchestrato
 | Path | What it is |
 | --- | --- |
 | `v2/apps/` | `api` (gateway), `web` (Next.js) and `extension` (VS Code). |
-| `v2/packages/` | `core` and `contracts`, shared by every app. |
+| `v2/packages/` | `core` and `contracts`, shared by every app, and `code`, which reads source code. |
 | `v2/services/orchestrator/` | The Python orchestrator. |
 | `v2/scripts/` | The env loader, the sign-in key generator, the generators of the API reference and the permission file, and the check for vendor names. |
 | `v2/e2e/` | The browser tests, the smoke path among them. |

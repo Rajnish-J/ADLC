@@ -21,7 +21,16 @@ import { sendJson, sendStream, startFakeProvider } from '../ai/fakeProvider.js'
 import { buildApp } from '../app.js'
 import { createSession as createSignIn, hashSessionId } from '../auth/sessions.js'
 import { createAccessToken } from '../auth/tokens.js'
-import { chatMessages, projectMembers, projectRepositories, projects, stories, storyTasks } from '../db/schema.js'
+import {
+  chatDrafts,
+  chatMessages,
+  chatRatings,
+  projectMembers,
+  projectRepositories,
+  projects,
+  stories,
+  storyTasks,
+} from '../db/schema.js'
 import { createStory } from '../stories/service.js'
 
 const ISSUER = 'http://localhost:3000'
@@ -104,7 +113,7 @@ async function person(...args: Parameters<typeof api.person>) {
   const actor = { userId: id, orgId: caller.me.organization.id, authMethod: 'session' } as const
   const { token } = await createAccessToken(api.db, actor, { name: 'Test', expiresInDays: 30 })
   const headers: Record<string, string> = { authorization: `Bearer ${token}` }
-  const call = (method: 'GET' | 'POST' | 'PATCH', path: string, payload?: object) =>
+  const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, payload?: object) =>
     app.inject({ method, url: `/api/v1/chat${path}`, headers, ...(payload ? { payload } : {}) })
   /** Sends something that is answered with a stream, and gives its events. */
   const stream = async (path: string, payload: object): Promise<ChatStreamEvent[]> => {
@@ -297,11 +306,36 @@ describe('an answer', () => {
       browser.abort()
       await left
       await expect
-        .poll(async () => (await lead.detail(session)).messages.at(-1))
+        .poll(async () => (await lead.detail(session)).messages.at(-1), { timeout: 20_000 })
         .toMatchObject({ role: 'assistant', content: 'Half', metadata: { interrupted: true } })
     } finally {
       await server.close()
     }
+  })
+
+  it('keeps what it took and how long its tools ran, and no tokens when the provider does not count them', async () => {
+    const session = await lead.start('default')
+    const usage = data({ choices: [], usage: { prompt_tokens: 120, completion_tokens: 7 } })
+    const [first, last] = [chunks({ calls: [['list_projects', {}]] }), 'data: [DONE]\n\n']
+    replies.push((response) => sendStream(response, [...first.slice(0, -1), usage, last]), { text: 'Done' })
+    const events = await lead.say(session)
+    expect(events.find(({ type }) => type === 'tool_call')).toMatchObject({ arguments: '{}' })
+    const result = events.find((event) => event.type === 'tool_result')
+    const { messages } = await lead.detail(session)
+    expect(result).toEqual({
+      type: 'tool_result',
+      callId: messages[1]!.toolCalls[0]!.id,
+      tool: 'list_projects',
+      ok: true,
+      content: messages[2]!.content,
+      ms: expect.any(Number),
+    })
+    expect(messages.map(({ metadata }) => metadata)).toEqual([
+      null,
+      { usage: { model: 'chat-model', promptTokens: 120, completionTokens: 7, ms: expect.any(Number) } },
+      { ms: result!.type === 'tool_result' && result!.ms },
+      { usage: { model: 'chat-model', ms: expect.any(Number) } },
+    ])
   })
 
   it('needs a provider, a message and a chat of the person', async () => {
@@ -721,5 +755,100 @@ describe('chats', () => {
     await lead.call('PATCH', `/sessions/${session}`, { archived: true })
     expect(await list(lead)).toEqual([])
     expect((await app.inject({ method: 'GET', url: '/api/v1/chat/sessions' })).statusCode).toBe(401)
+  })
+
+  it('stay on top while they are pinned, without counting as used', async () => {
+    const [old, recent] = [await lead.start('default'), await lead.start('default')]
+    const ids = async () => (await lead.call('GET', '/sessions')).json().sessions.map(({ id }: { id: string }) => id)
+    expect(await ids()).toEqual([recent, old])
+    const other = await person('owner')
+    expect((await other.call('PATCH', `/sessions/${old}`, { pinned: true })).statusCode).toBe(404)
+    const { updatedAt } = (await lead.detail(old)).session
+    const pinned = (await lead.call('PATCH', `/sessions/${old}`, { pinned: true })).json()
+    expect(pinned).toMatchObject({ updatedAt, pinnedAt: expect.any(String) })
+    expect(await ids()).toEqual([old, recent])
+    await lead.call('PATCH', `/sessions/${old}`, { pinned: false })
+    expect(await ids()).toEqual([recent, old])
+  })
+
+  it('are deleted for good by their owner, with everything in them', async () => {
+    const session = await lead.start('agents')
+    replies.push({ calls: [['update_draft', { data: { name: 'A' } }]] }, { text: 'A private answer' })
+    await lead.say(session, 'A private question')
+    const answer = (await lead.detail(session)).messages.at(-1)!
+    await lead.call('PUT', `/sessions/${session}/messages/${answer.id}/rating`, { rating: 'down', note: 'Private' })
+
+    const other = await person(null, undefined, 'org_admin')
+    expect((await other.call('DELETE', `/sessions/${session}`)).statusCode).toBe(404)
+    expect((await lead.call('DELETE', `/sessions/${session}`)).statusCode).toBe(204)
+    expect((await lead.call('GET', `/sessions/${session}`)).statusCode).toBe(404)
+    expect((await lead.call('POST', `/sessions/${session}/turns`, { content: 'Hi' })).statusCode).toBe(404)
+    expect((await lead.call('DELETE', `/sessions/${session}`)).statusCode).toBe(404)
+    for (const table of [chatMessages, chatDrafts, chatRatings]) {
+      expect(await api.db.select().from(table).where(eq(table.sessionId, session))).toEqual([])
+    }
+    const entry = (await api.audit()).at(-1)!
+    expect(entry).toMatchObject({ action: 'chat.deleted', actorId: lead.id, targetId: session, projectId: null })
+    expect(JSON.stringify(entry)).not.toMatch(/private/i)
+  })
+
+  it('stop an answer that is being written before they are deleted', async () => {
+    const session = await lead.start('default')
+    let isStopped = false
+    replies.push((response) => {
+      response.on('close', () => (isStopped = true))
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.write(delta({ content: 'Half' }))
+    })
+    const answering = lead.call('POST', `/sessions/${session}/turns`, { content: 'Hello' })
+    // The database can be far away.
+    const patient = { timeout: 20_000 }
+    await expect.poll(() => provider.requests.length, patient).toBe(1)
+    expect((await lead.call('DELETE', `/sessions/${session}`)).statusCode).toBe(204)
+    await answering
+    await expect.poll(() => isStopped, patient).toBe(true)
+    expect(await api.db.select().from(chatMessages).where(eq(chatMessages.sessionId, session))).toEqual([])
+  })
+})
+
+describe('a rating', () => {
+  /** What the model was told about earlier answers. */
+  const sentNotes = () => {
+    const [system] = provider.requests.at(-1)!.body!.messages as { content: string }[]
+    return system!.content.includes('wants to be better') ? system!.content : null
+  }
+
+  it('can be given, changed and taken back, and its note reaches the following answers only while it is there', async () => {
+    const session = await lead.start('default')
+    replies.push({ text: 'A long answer' }, { text: 'Short' }, { text: 'Long again' })
+    await lead.say(session)
+    expect(sentNotes()).toBeNull()
+    const [question, answer] = (await lead.detail(session)).messages
+    const path = (id: string) => `/sessions/${session}/messages/${id}/rating`
+    const rate = (payload: object, who = lead, id = answer!.id) => who.call('PUT', path(id), payload)
+
+    expect((await rate({ rating: 'up' })).json()).toEqual({ messageId: answer!.id, rating: 'up', note: null })
+    expect((await rate({ rating: 'down', note: 'answer shorter' })).statusCode).toBe(200)
+    expect((await lead.detail(session)).ratings).toEqual([
+      { messageId: answer!.id, rating: 'down', note: 'answer shorter' },
+    ])
+    await lead.say(session, 'Again')
+    expect(sentNotes()).toContain('- answer shorter')
+
+    const other = await person('owner')
+    const refused = [
+      await rate({ rating: 'up' }, other),
+      await other.call('DELETE', path(answer!.id)),
+      await rate({ rating: 'up' }, lead, question!.id),
+      await rate({ rating: 'up' }, lead, crypto.randomUUID()),
+      await rate({ rating: 'up', note: 'Nice' }),
+      await rate({ rating: 'maybe' }),
+    ]
+    expect(refused.map(({ statusCode }) => statusCode)).toEqual([404, 404, 404, 404, 400, 400])
+
+    expect((await lead.call('DELETE', path(answer!.id))).statusCode).toBe(204)
+    expect((await lead.detail(session)).ratings).toEqual([])
+    await lead.say(session, 'And again')
+    expect(sentNotes()).toBeNull()
   })
 })

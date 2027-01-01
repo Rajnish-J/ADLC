@@ -142,3 +142,56 @@ def test_every_problem_is_reported_at_once_with_a_message() -> None:
 )
 def test_where_parallel_branches_meet(spec: WorkflowSpec, joins: set[str]) -> None:
     assert Graph(spec).joins() == joins
+
+
+def problems(spec: WorkflowSpec, **tools: list[str]) -> list[str]:
+    return [problem.message for problem in validate_workflow(spec, AGENTS, tools)]
+
+
+def test_a_step_can_leave_out_tools_and_cannot_add_any() -> None:
+    spec = in_a_row(agent("a", tools=["read_files"]), agent("b", tools=[]), agent("c"))
+    assert problems(spec, planner=["read_files", "edit_files"]) == []
+    assert problems(spec, planner=["edit_files"]) == ['"A" names tools that its agent does not have: read_files.']
+    # Of an agent that the project does not have, nothing more is said.
+    assert found(in_a_row(agent("a", agentSlug="gone", tools=["x"]))) == [("unknown_agent", "a")]
+
+
+@pytest.mark.parametrize(
+    ("reference", "message"),
+    [
+        ("input", None),
+        ("a.output", None),
+        ("ask.output", None),
+        ("gone.output", 'names the step "gone", which does not exist'),
+        ("c.output", 'names the step "c", which does not come before this one'),
+        ("b.output", 'names the step "b", which does not come before this one'),
+        ("x.output", 'names the step "x", which has no result'),
+        ("start.status", 'names the step "start", which has no result'),
+        ("a", "is not a value"),
+        ("a.tools", "is not a value"),
+    ],
+)
+def test_the_references_of_a_prompt(reference: str, message: str | None) -> None:
+    prompt = f"Do {{{{ {reference} }}}}"
+    spec = in_a_row(agent("a"), node("ask", "approval", question="?"), put("x"), agent("b", prompt=prompt), agent("c"))
+    said = problems(spec)
+    assert len(said) == (message is not None)
+    if message:
+        assert said[0].startswith(f'In the prompt of "B", {{{{ {reference} }}}} {message}')
+
+
+def test_in_a_loop_a_step_comes_before_itself_and_a_branch_does_not_come_before_the_other() -> None:
+    loop = workflow(
+        [
+            agent("build", prompt="{{ build.output }} {{ check.output }}"),
+            node("check", "gate", outputVar="Local.Gate"),
+            when("failed", "Not(Local.Gate.pass)"),
+            otherwise("passed"),
+            node("again", "goto", targetId="build"),
+        ],
+        "start build check failed again",
+        "check passed done",
+    )
+    assert found(loop) == []
+    fork = workflow([agent("a"), agent("b", prompt="{{ a.output }}")], "start a done", "start b done")
+    assert found(fork) == [("bad_prompt", "b")]

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runGit, type GitOptions } from '../repos/git.js'
-import type { Edge } from './relations.js'
+import type { Edge } from '@adlc/code'
 
 const COMMITS = 500
 /** A commit with more files, such as a squashed feature or a new format, says little about any two of them. */

@@ -67,6 +67,10 @@ export interface DescribedService {
   env: Record<string, string>
 }
 
+/** What shows that a change works. */
+export const CHECK_KINDS = ['test', 'lint', 'build', 'typecheck', 'format'] as const
+export type CheckKind = (typeof CHECK_KINDS)[number]
+
 export interface EnvironmentDescription {
   version: 1
   tools: { name: ToolName; version: string }[]
@@ -84,7 +88,8 @@ export interface EnvironmentDescription {
     seed: DescribedCommand[]
     /** Runs before the folder of an environment is deleted. */
     cleanup: DescribedCommand[]
-  }
+    /** Left out when none is described. */
+  } & { [Kind in CheckKind]?: DescribedCommand[] }
 }
 
 const PLACEHOLDER = /\$\{port\.([^}]*)\}/g

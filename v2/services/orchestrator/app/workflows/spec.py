@@ -29,6 +29,7 @@ Variable = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 NodeId = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 # The largest whole number that JavaScript holds exactly, which is also the limit of zod's int().
 PositiveInt = Annotated[int, Field(gt=0, le=2**53 - 1)]
+ToolName = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
 
 class SpecModel(BaseModel):
@@ -53,6 +54,21 @@ class NodeFields(SpecModel):
         return value
 
 
+def _left_out(value: object) -> object:
+    """A setting that nobody made is not in the spec, and null is not a way to write that."""
+    if value is None:
+        raise ValueError("Leave the setting out instead of null.")
+    return value
+
+
+def _without(written: dict[str, Any], optional: tuple[str, ...]) -> dict[str, Any]:
+    """Null is refused when a spec is read, so it is not written either."""
+    return {name: value for name, value in written.items() if name not in optional or value is not None}
+
+
+_AGENT_OPTIONAL = ("prompt", "tools", "model", "max_turns", "maxTurns", "on_error", "onError")
+
+
 class NoData(SpecModel):
     pass
 
@@ -72,6 +88,23 @@ class AgentData(SpecModel):
     context: StepContext = "auto"
     """Whether the step gets a context package. A number is a budget of its own, in tokens."""
     output_var: Variable | None = None
+    # A spec from before these settings has none of them, and stays as it is.
+    prompt: Annotated[str, StringConstraints(min_length=1, max_length=20_000)] | None = None
+    """What the agent works on, with values as in app/workflows/prompts.py. None means the output of the step before."""
+    tools: Annotated[list[ToolName], Field(max_length=100)] | None = None
+    """The only tools of its agent that it may use here. None means all of them."""
+    model: Annotated[str, StringConstraints(min_length=1, max_length=300)] | None = None
+    """Comes before the model of the agent."""
+    max_turns: Annotated[int, Field(ge=1, le=50)] | None = None
+    """How often the agent may ask the model in this step."""
+    on_error: Literal["continue"] | None = None
+    """The run goes on when the agent could not do the step. None means that it ends."""
+
+    _not_null = field_validator("prompt", "tools", "model", "max_turns", "on_error", mode="before")(_left_out)
+
+    @model_serializer(mode="wrap")
+    def _leave_out_what_is_not_set(self, serialize: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return _without(serialize(self), _AGENT_OPTIONAL)
 
 
 class AgentNode(NodeFields):
@@ -172,16 +205,9 @@ class WorkflowSpec(SpecModel):
 
     @model_serializer(mode="wrap")
     def _leave_out_what_is_not_set(self, serialize: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """Null is refused when a spec is read, so it is not written either."""
-        written: dict[str, Any] = serialize(self)
-        return {name: value for name, value in written.items() if name not in _OPTIONAL or value is not None}
+        return _without(serialize(self), _OPTIONAL)
 
-    @field_validator("check_environment", mode="before")
-    @classmethod
-    def _leave_out_instead_of_null(cls, value: object) -> object:
-        if value is None:
-            raise ValueError("Leave the setting out instead of null.")
-        return value
+    _not_null = field_validator("check_environment", mode="before")(_left_out)
 
     @field_validator("spec_version", mode="before")
     @classmethod

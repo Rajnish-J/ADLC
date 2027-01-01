@@ -73,7 +73,7 @@ export const StepChangedEventSchema = z.object({
 export const RepoChangedEventSchema = z.object({
   type: z.literal('repo.changed'),
   projectKey: z.string().regex(PROJECT_KEY_PATTERN),
-  /** What happened: linked, unlinked, synced, sync_failed, code_indexed, code_index_failed, or for CI and deployments, delivery_changed. */
+  /** What happened: linked, unlinked, synced, sync_failed, code_indexed, code_index_failed, or for CI, deployments and pull requests, delivery_changed. */
   action: z.string().min(1),
   /** Null when the platform did it. */
   actorId: z.uuid().nullable(),

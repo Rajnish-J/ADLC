@@ -1,6 +1,13 @@
 // A run that goes on in this window, with everything that is there only for it: the doors of its harnesses, their
 // settings and their step files. All of that is gone when the run is.
-import { TOOL_GROUPS, type CheckItem, type PendingApproval, type Run, type RunStatus } from '@adlc/contracts'
+import {
+  ADLC_HARNESS,
+  TOOL_GROUPS,
+  type CheckItem,
+  type PendingApproval,
+  type Run,
+  type RunStatus,
+} from '@adlc/contracts'
 import { HookActivity } from '../mcp/hooks.js'
 import type { Door, LoopbackServer } from '../mcp/server.js'
 import { toolServer } from '../mcp/tools.js'
@@ -8,6 +15,9 @@ import { debugActions, type AgentDeps } from '../debug/agent.js'
 import { environmentActions, EnvironmentGate, type RunEnvironment } from '../environment/agent.js'
 import type { PlatformClient } from '../platform/client.js'
 import { openingPrompt, stepFile } from './brief.js'
+import type { ServersDeps } from '../agent/mcpTools.js'
+import type { Computer } from '../agent/ownTools.js'
+import type { AgentAccess } from '../agent/session.js'
 import { StepFiles } from './checkpoints.js'
 import { ChangeTracker } from './changes.js'
 import { CodeContext } from './context.js'
@@ -15,6 +25,7 @@ import type { WorkFolder } from './folder.js'
 import type { GitFiles } from './git.js'
 import { harnessWith, type Harness } from './harnesses.js'
 import { ignoreRunsFolder, Materials, type CallPlatform } from './material.js'
+import { OwnAgent, type OwnAgentUi } from './ownAgent.js'
 import { Recorder, type RecorderTimes } from './recorder.js'
 import { refOf } from './restore.js'
 import { explainToHarness, RunSession, type SessionHost, type SessionTimes } from './session.js'
@@ -47,6 +58,8 @@ export interface RunUi {
   offerReview(run: ActiveRunInfo, pending: PendingApproval): void
   /** True when the person wants the harness to go on. */
   offerContinue(run: ActiveRunInfo, harness: Harness): Promise<boolean>
+  /** The coding agent of ADLC stopped in the middle of a step. True when the person wants it to go on. */
+  offerAgain(why: string): Promise<boolean>
   /** True when the person wants the harness to work with step files. */
   offerFiles(run: ActiveRunInfo, harness: Harness): Promise<boolean>
   /** The run waits, because of these problems. True when the person wants to check again. */
@@ -69,6 +82,13 @@ export interface ActiveRunDeps {
   /** Runs the tests of the project, for the run of this window. */
   runTests: AgentDeps['runTests']
   environment: RunEnvironment
+  /** What the coding agent of ADLC needs to work here. */
+  ownAgent: {
+    access: AgentAccess
+    servers: ServersDeps['local']
+    computer: Omit<Computer, 'root'>
+    ui: OwnAgentUi
+  }
   version: string
   times?: Partial<SessionTimes>
   recorderTimes?: Partial<RecorderTimes>
@@ -106,6 +126,9 @@ export class ActiveRun implements SessionHost {
   /** The harnesses that have the tools, but could not be told about them. */
   private readonly withoutTools = new Set<string>()
   private closing: Promise<void> | null = null
+  /** There once it was its turn. */
+  private own: OwnAgent | null = null
+  private readonly materials: Materials
   private readonly recorder: Recorder
   private readonly changes: ChangeTracker
   private readonly security: SecurityChecks
@@ -145,6 +168,7 @@ export class ActiveRun implements SessionHost {
       onChanged: () => this.showRecording(),
       ...(recorderTimes ? { times: recorderTimes } : {}),
     })
+    this.materials = new Materials(call, folder, projectKey, runId)
     this.session = new RunSession({
       run,
       projectKey,
@@ -152,7 +176,7 @@ export class ActiveRun implements SessionHost {
       firstHarness: run.harness ?? 'claude-code',
       isResumed,
       call,
-      materials: new Materials(call, folder, projectKey, runId),
+      materials: this.materials,
       host: this,
       debug: debugActions({ call, runTests }, { projectKey, runId, stepId: () => this.session.stepId }),
       context: new CodeContext({
@@ -171,12 +195,11 @@ export class ActiveRun implements SessionHost {
       // Also while the recording is paused: the rules hold then too.
       checks: async (harness) => {
         const facts = await this.changes.facts()
-        const seen = harness === 'claude-code' ? this.doors.get(harness)?.activity.seenActions : undefined
-        return facts && this.security.of(facts, seen)
+        return facts && this.security.of(facts, this.seenOf(harness)?.seenActions)
       },
       onStepStarted: (stepId) => this.stepStarted(stepId),
       onStepEnded: (stepId) => this.stepEnded(stepId),
-      activityOf: (harness) => (harness === 'claude-code' ? this.doors.get(harness)?.activity : undefined),
+      activityOf: (harness) => this.seenOf(harness),
       onToolsChanged: (harness) => this.doors.get(harness)?.door.toolsChanged(),
       ...(times ? { times } : {}),
     })
@@ -224,6 +247,7 @@ export class ActiveRun implements SessionHost {
     const harness = harnessWith(id)
     const { ui } = this.deps
     if (!harness) return ui.warn(`${this.info.name} needs the harness ${id}, which ADLC does not know in VS Code.`)
+    if (harness.connection === 'own') return this.ownAgent().start()
     try {
       const hasTools = harness.connection === 'mcp' && !this.withoutTools.has(id) && (await this.connect(harness))
       if (!hasTools) await this.startFiles(harness)
@@ -318,6 +342,40 @@ export class ActiveRun implements SessionHost {
     if ((await ask(harness)) && !this.closing && !this.session.isEnded) await this.session.reopen(id)
   }
 
+  /** What was seen of a harness. Only Claude Code and the agent of ADLC tell what they do. */
+  private seenOf(harness: string): HookActivity | OwnAgent | undefined {
+    if (harness === ADLC_HARNESS) return this.own ?? undefined
+    return harness === 'claude-code' ? this.doors.get(harness)?.activity : undefined
+  }
+
+  /** Goes on with the coding agent of ADLC after it stopped. False when it is not its turn. */
+  async goOn(): Promise<boolean> {
+    if (this.closing || this.session.isEnded || this.session.harness !== ADLC_HARNESS) return false
+    await this.session.reopen(ADLC_HARNESS)
+    return true
+  }
+
+  private ownAgent(): OwnAgent {
+    const { call, folder, ui, version, ownAgent } = this.deps
+    const { access, servers, computer } = ownAgent
+    return (this.own ??= new OwnAgent({
+      session: this.session,
+      access,
+      servers: { call, local: servers },
+      computer: { ...computer, root: folder.root },
+      materials: this.materials,
+      folder,
+      projectKey: this.info.projectKey,
+      name: this.info.name,
+      version,
+      prefix: () => this.place?.prefix ?? '',
+      record: (seen) => this.recorder.add(seen),
+      ui: ownAgent.ui,
+      inform: (message) => ui.inform(message),
+      onStopped: (why) => void this.offer(ADLC_HARNESS, () => ui.offerAgain(why)),
+    }))
+  }
+
   /** Gives a harness its door. False when it has to work with step files. */
   private async connect({ id, label, refreshesTools }: Harness): Promise<boolean> {
     const { server, wiring, ui, version, folder } = this.deps
@@ -391,6 +449,8 @@ export class ActiveRun implements SessionHost {
     for (const files of this.files.values()) files.dispose()
     ui.setChatServer(null)
     ui.showRecording(null)
+    // What it did last belongs into the recording.
+    await within(this.own?.dispose() ?? Promise.resolve(), LAST_SEND_MS)
     await Promise.all([
       this.stopRecording(),
       wiring.remove(),

@@ -8,7 +8,7 @@ import { HttpError, parse } from '../errors.js'
 import { createProject, type Caller } from '../projects/service.js'
 import { createStory } from '../stories/service.js'
 import { createTask } from '../stories/tasks.js'
-import { changeDraft } from './store.js'
+import { changeDraft, getSession, updateSession } from './store.js'
 import type { ChatDeps } from './tools/tool.js'
 
 const reasonOf = (error: unknown) => (error instanceof HttpError ? error.message : 'Something went wrong.')
@@ -55,11 +55,22 @@ async function submitStories(deps: ChatDeps, caller: Caller, projectKey: string,
   return result
 }
 
+/** A chat about no project moves to the one that came out of it. The project is there, so a failure is only a warning. */
+async function moveChat({ db }: ChatDeps, { me }: Caller, sessionId: string, projectId: string): Promise<string[]> {
+  try {
+    if ((await getSession(db, me, sessionId)).projectId === null) await updateSession(db, me, sessionId, { projectId })
+    return []
+  } catch {
+    return ['The chat could not be moved to the project. Pick the project below the message box.']
+  }
+}
+
 async function create(deps: ChatDeps, caller: Caller, draft: ChatDraft): Promise<DraftResult> {
   const { kind, data } = draft
   if (kind === 'project') {
     const { project } = await createProject(deps.db, caller, parse(DRAFT_SCHEMAS.project, data), deps.bus)
-    return { projectKey: project.key, created: [{ id: project.id, label: project.key }], warnings: [] }
+    const warnings = await moveChat(deps, caller, draft.sessionId, project.id)
+    return { projectKey: project.key, created: [{ id: project.id, label: project.key }], warnings }
   }
   const projectKey = await projectKeyOf(deps, caller, draft)
   if (kind === 'stories') return submitStories(deps, caller, projectKey, data)

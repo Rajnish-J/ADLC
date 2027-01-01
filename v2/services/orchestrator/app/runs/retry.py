@@ -98,8 +98,10 @@ async def taken_over(connection: AsyncConnection, run: RowMapping) -> Retry | No
 
 def _counts(step: RowMapping, start: RowMapping) -> bool:
     """Whether a step is taken over: it was done when the other one began. An approval does not count for a new run, so
-    a person is asked again. A rejection does, because it allows nothing and only shows the way that the run took."""
-    if step["kind"] not in ("agent", "gate", "approval") or step["status"] != "succeeded":
+    a person is asked again. A rejection does, because it allows nothing and only shows the way that the run took. An
+    agent step that failed counts too: nothing begins after one, unless the workflow goes on."""
+    done = ("succeeded", "failed") if step["kind"] == "agent" else ("succeeded",)
+    if step["kind"] not in ("agent", "gate", "approval") or step["status"] not in done:
         return False
     if step["seq"] >= start["seq"] or step["finished_at"] is None or step["finished_at"] > start["started_at"]:
         return False

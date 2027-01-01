@@ -29,8 +29,14 @@ it('runs a program that is installed, and says how it ended', async () => {
 it('never runs one out of the repository, where the coding agent can put it', async () => {
   await program('repo/node_modules/.bin/scan', 'mine')
   const inside = folder.at('repo/node_modules/.bin')
+  await program('repo/scan', 'mine too')
   expect(
-    await programsOutside(folder.at('repo'), pathOf(inside, '.', ''))('scan', [], folder.at('repo'), 10_000),
+    await programsOutside(folder.at('repo'), pathOf(inside, folder.at('repo'), '.', ''))(
+      'scan',
+      [],
+      folder.at('repo'),
+      10_000,
+    ),
   ).toBeNull()
   await program('tools/scan', 'installed')
   const run = programsOutside(folder.at('repo'), pathOf(inside, folder.at('tools')))

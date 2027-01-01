@@ -22,7 +22,7 @@ function Calendar({ className, ...props }: DayPickerProps) {
         weekday: 'w-(--cell) text-xs font-normal text-muted-foreground',
         day: 'p-0 text-center',
         day_button:
-          'inline-flex size-(--cell) cursor-pointer items-center justify-center rounded-lg text-sm tabular-nums outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+          'inline-flex size-(--cell) items-center justify-center rounded-lg text-sm tabular-nums outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
         today: 'font-semibold text-indigo-600 dark:text-indigo-300',
         selected:
           '[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary/80 [&>button]:hover:text-primary-foreground',

@@ -3,10 +3,11 @@
 import { EMBEDDING_DIMENSIONS } from '@adlc/contracts'
 import type { AiSettings } from '@adlc/core/env'
 import { HttpError } from '../errors.js'
-import { AiError, badResponse } from './errors.js'
+import { AddressRefused } from '../net/addresses.js'
+import { AiError, badResponse, refusedCallIn, ToolCallRefused } from './errors.js'
 import { chatBody, Completion, SseParser, type ChatEvent, type ChatRequest, type ToolCall, type Usage } from './wire.js'
 
-export { AiError, type AiErrorCode } from './errors.js'
+export { AiError, ToolCallRefused, type AiErrorCode } from './errors.js'
 export type { ChatEvent, ChatMessage, ChatRequest, ToolCall, ToolDefinition, Usage } from './wire.js'
 
 /** How long the provider may stay silent. */
@@ -23,10 +24,16 @@ export interface ChatResult {
 
 export interface AiClientOptions {
   timeoutMs?: number
+  /** The name of the provider, for messages. Left out for the one of the settings. */
+  name?: string
+  /** How requests are sent. A stored provider is reached with `guardedFetch`. */
+  fetch?: (url: string, init: RequestInit) => Promise<Response>
+  /** What the list of models needs besides the key, for a provider that has rules of its own. */
+  models?: { query: string; headers: Record<string, string> }
 }
 
 /** A timer that aborts a request when the provider stays silent for too long. */
-function watchdog(timeoutMs: number, caller?: AbortSignal) {
+function watchdog(timeoutMs: number, caller: AbortSignal | undefined, name: string) {
   const controller = new AbortController()
   let timer: NodeJS.Timeout | undefined
   const stop = () => clearTimeout(timer)
@@ -42,15 +49,35 @@ function watchdog(timeoutMs: number, caller?: AbortSignal) {
     /** Why a request failed. A caller who gave up gets their own reason back. */
     failure(error: unknown): unknown {
       if (caller?.aborted) return caller.reason
-      if (controller.signal.aborted) return new AiError('timeout', 'The AI provider did not answer in time.')
+      if (controller.signal.aborted) return new AiError('timeout', `${name} did not answer in time.`)
       if (error instanceof AiError) return error
-      return new AiError('unreachable', 'The AI provider is not reachable.')
+      if (error instanceof AddressRefused) return new AiError('unreachable', `${name} cannot be used. ${error.message}`)
+      return new AiError('unreachable', `${name} is not reachable.`)
     },
   }
 }
 
-const refused = (status: number) =>
-  new AiError('rejected', `The AI provider refused the request (HTTP ${status}).`, status)
+const ANY_PROVIDER = 'The AI provider'
+/** Providers use different statuses for it, so their words decide. */
+const OUT_OF_CREDIT = /insufficient_quota|credit balance|out of credit|billing|payment required/i
+
+/**
+ * Why a stored provider refused a request. `said` is what it wrote. It only decides which message is used, and is never
+ * part of it: it could repeat the key or the prompt.
+ */
+function refused(status: number, said = '', name?: string): AiError {
+  const reject = (message: string) => new AiError('rejected', message, status)
+  if (!name) return reject(`${ANY_PROVIDER} refused the request (HTTP ${status}).`)
+  if (status === 402 || (status !== 401 && OUT_OF_CREDIT.test(said))) {
+    return reject(`${name} is out of credit. Ask an administrator to check the account.`)
+  }
+  if (status === 401 || status === 403) {
+    return reject(`${name} refused the key. Ask an administrator to replace it.`)
+  }
+  if (status === 404) return reject(`${name} does not have this model. Pick another one.`)
+  if (status === 429) return reject(`${name} gets too many requests right now. Try again in a minute.`)
+  return reject(`${name} refused the request (HTTP ${status}).`)
+}
 
 export class AiClient {
   readonly chatModel: string
@@ -59,18 +86,20 @@ export class AiClient {
   readonly contextWindow: number | null
   private readonly base: string
   private readonly timeoutMs: number
+  private readonly name: string | undefined
   private sendDimensions = true
   private wrongLength: number | null = null
 
   constructor(
     private readonly settings: AiSettings,
-    { timeoutMs = TIMEOUT_MS }: AiClientOptions = {},
+    private readonly options: AiClientOptions = {},
   ) {
     this.chatModel = settings.chatModel
     this.embeddingModel = settings.embeddingModel
     this.contextWindow = settings.contextWindow
     this.base = settings.baseUrl.replace(/\/+$/, '')
-    this.timeoutMs = timeoutMs
+    this.timeoutMs = options.timeoutMs ?? TIMEOUT_MS
+    this.name = options.name
   }
 
   /** False without an embedding model, and after the model gave vectors the database cannot store. */
@@ -80,11 +109,16 @@ export class AiClient {
 
   /** The answer as it arrives: text first, then each tool call, then one `done`. */
   async *streamChat(request: ChatRequest): AsyncGenerator<ChatEvent, void, undefined> {
-    const watch = watchdog(this.timeoutMs, request.signal)
+    const watch = this.watch(this.timeoutMs, request.signal)
     try {
       const body = chatBody(request.model ?? this.chatModel, request)
       const response = await this.send('/chat/completions', watch.signal, body)
-      if (!response.ok) throw refused(response.status)
+      if (!response.ok) {
+        const said = await response.text()
+        const error = refused(response.status, said, this.name)
+        const call = request.tools?.length && response.status === 400 ? refusedCallIn(said) : null
+        throw call ? new ToolCallRefused(error.message, error.status, call.tool) : error
+      }
       if (!response.body) throw badResponse()
 
       const parser = new SseParser()
@@ -147,8 +181,16 @@ export class AiClient {
 
   /** The ids of GET /models. Not every provider has it. */
   async listModels(): Promise<string[]> {
-    const { status, json } = await this.exchange('/models', Math.min(this.timeoutMs, MODELS_TIMEOUT_MS))
-    if (status !== 200) throw refused(status)
+    const path = `/models${this.options.models?.query ?? ''}`
+    const timeoutMs = Math.min(this.timeoutMs, MODELS_TIMEOUT_MS)
+    const { status, json, raw } = await this.exchange(
+      path,
+      timeoutMs,
+      undefined,
+      undefined,
+      this.options.models?.headers,
+    )
+    if (status !== 200) throw refused(status, raw, this.name)
     const data = (json as { data?: unknown } | null)?.data
     if (!Array.isArray(data)) throw badResponse()
     return data.flatMap((model) => {
@@ -174,7 +216,7 @@ export class AiClient {
       this.sendDimensions = false
       return this.embedBatch(input, signal)
     }
-    if (status !== 200) throw refused(status)
+    if (status !== 200) throw refused(status, raw, this.name)
 
     const data = (json as { data?: unknown } | null)?.data
     if (!Array.isArray(data) || data.length !== input.length) throw badResponse()
@@ -195,10 +237,16 @@ export class AiClient {
   }
 
   /** A request whose answer is read in one piece. */
-  private async exchange(path: string, timeoutMs: number, body?: object, signal?: AbortSignal) {
-    const watch = watchdog(timeoutMs, signal)
+  private async exchange(
+    path: string,
+    timeoutMs: number,
+    body?: object,
+    signal?: AbortSignal,
+    headers?: Record<string, string>,
+  ) {
+    const watch = this.watch(timeoutMs, signal)
     try {
-      const response = await this.send(path, watch.signal, body)
+      const response = await this.send(path, watch.signal, body, headers)
       const raw = await response.text()
       let json: unknown
       try {
@@ -214,10 +262,20 @@ export class AiClient {
     }
   }
 
-  private send(path: string, signal: AbortSignal, body?: object): Promise<Response> {
-    return fetch(`${this.base}${path}`, {
+  private watch(timeoutMs: number, signal?: AbortSignal) {
+    return watchdog(timeoutMs, signal, this.name ?? ANY_PROVIDER)
+  }
+
+  private send(
+    path: string,
+    signal: AbortSignal,
+    body?: object,
+    headers: Record<string, string> = {},
+  ): Promise<Response> {
+    return (this.options.fetch ?? fetch)(`${this.base}${path}`, {
       method: body ? 'POST' : 'GET',
       headers: {
+        ...headers,
         authorization: `Bearer ${this.settings.apiKey}`,
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
@@ -234,8 +292,11 @@ export function createAiClient(settings: AiSettings | null, options?: AiClientOp
   return settings && new AiClient(settings, options)
 }
 
+export const notConfigured = () =>
+  new HttpError(503, 'ai_not_configured', 'AI is not set up. Ask an administrator to configure a provider.')
+
 /** For a route that cannot work without a model. */
 export function requireAi(client: AiClient | null): AiClient {
   if (client) return client
-  throw new HttpError(503, 'ai_not_configured', 'AI is not set up. Ask an administrator to configure a provider.')
+  throw notConfigured()
 }

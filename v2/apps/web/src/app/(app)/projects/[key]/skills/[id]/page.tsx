@@ -19,7 +19,7 @@ export default async function SkillPage({ params }: SkillPageProps) {
   const entry = SkillSchema.parse(await getFromApi(`/projects/${project.key}/skills/${id}`, path))
   return (
     <ProjectFrame project={project} actor={actor} tab="Agents">
-      <EntryView projectKey={project.key} actor={actor} entry={entry} />
+      <EntryView project={project} actor={actor} entry={entry} />
     </ProjectFrame>
   )
 }

@@ -38,7 +38,7 @@ export function NotificationBell() {
     <Popover onOpenChange={(open) => void opened(open)}>
       <PopoverTrigger
         aria-label={badge ? `Notifications, ${unread} new` : 'Notifications'}
-        className="relative grid size-10 cursor-pointer place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="relative grid size-10 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Bell aria-hidden className="size-5" />
         {badge && (

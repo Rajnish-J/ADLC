@@ -117,7 +117,7 @@ export function Timeline({ ref, rows, at, isPicked, start, onPick, onToggle, onK
               onClick={() => (row.kind === 'fold' ? onToggle(row) : onPick(row))}
               style={{ top: place * ROW_PX, height: ROW_PX }}
               className={cn(
-                'absolute inset-x-0 flex cursor-pointer items-center gap-2 border-l-2 border-transparent pr-3 pl-2 text-sm hover:bg-muted/60',
+                'absolute inset-x-0 flex items-center gap-2 border-l-2 border-transparent pr-3 pl-2 text-sm hover:bg-muted/60',
                 // Not under the details, which cover the lower half of a small screen.
                 'scroll-mb-4 max-lg:scroll-mb-[57svh]',
                 row.kind === 'step' && 'border-t border-t-border/60 bg-muted/40 font-medium',

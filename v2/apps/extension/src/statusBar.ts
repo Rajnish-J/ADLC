@@ -39,14 +39,14 @@ export function statusBarContent(state: ConnectionState): StatusBarContent {
     case 'offline':
       return {
         text: `$(debug-disconnect) ${PLATFORM_NAME}: Offline`,
-        tooltip: `${state.reason}\nTrying again every minute. Click to sign in with another address or token`,
+        tooltip: `${state.reason}\nTrying again every minute. Click to sign in with another address`,
         command: COMMANDS.signIn,
         isWarning: true,
       }
     case 'refused':
       return {
         text: `$(warning) ${PLATFORM_NAME}: Sign in again`,
-        tooltip: `Your access token for ${state.url} has expired or was revoked. Click to sign in with a new one`,
+        tooltip: `This computer is not signed in to ${state.url} any more. Click to sign in again`,
         command: COMMANDS.signIn,
         isWarning: true,
       }

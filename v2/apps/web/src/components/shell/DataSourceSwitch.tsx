@@ -21,7 +21,7 @@ export function DataSourceSwitch({ initial }: { initial: DataSource }) {
   }
 
   return (
-    <label className="flex cursor-pointer items-center gap-2 px-2 text-xs text-muted-foreground">
+    <label className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
       <span aria-hidden>
         {source === 'real' ? 'Real' : 'Mock'}
         <span className="max-sm:hidden"> data</span>

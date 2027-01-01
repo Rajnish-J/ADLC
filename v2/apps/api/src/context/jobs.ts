@@ -10,7 +10,7 @@ import { codeBlobs, codeIndexJobs, projectRepositories, projects, repoBranches }
 import { describeFailure, HttpError, notFound } from '../errors.js'
 import type { EventBus } from '../events/bus.js'
 import { indexBranch, type IndexerDeps } from './indexer.js'
-import { READER_VERSION } from './reader.js'
+import { READER_VERSION } from '@adlc/code'
 
 const CONCURRENCY = 2
 

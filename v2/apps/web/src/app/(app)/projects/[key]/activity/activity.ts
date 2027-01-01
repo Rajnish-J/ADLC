@@ -59,7 +59,11 @@ type Sentence = (context: Context) => string
 const story = ({ entry, names }: Context) => names.stories[entry.targetId] ?? 'a story'
 const task = ({ values }: Context) => (text(values.number) ? `task ${text(values.number)}` : 'a task')
 const user = ({ entry, names }: Context) => personOf(names, entry.targetId)
+const pullRequest = (number: unknown) => `the pull request${text(number) ? ` #${text(number)}` : ''}`
 const branch = ({ values }: Context) => (text(values.branch) ? ` on ${text(values.branch)}` : '')
+
+const variable = (values: Values) => text(values.name) || 'a variable'
+const namesIn = (value: unknown) => (Array.isArray(value) ? value.map(text).filter(Boolean) : [])
 
 /** What was changed about the rules: those that are new or different now, and those that are gone. */
 function rulesOf({ entry }: Context): string {
@@ -88,7 +92,12 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
         const settings = Array.isArray(after.settingsKeys) ? after.settingsKeys : []
         const fields = [
           ...['name', 'description'].filter((name) => name in after),
-          ...settings.map((name) => (name === 'allowedHarnesses' ? 'allowed harnesses' : `setting ${String(name)}`)),
+          ...settings.map((name) => {
+            if (name === 'allowedHarnesses') return 'allowed harnesses'
+            if (name === 'codeToAi')
+              return `whether code may go to the AI provider (now ${after.codeToAi ? 'on' : 'off'})`
+            return `setting ${String(name)}`
+          }),
         ]
         return changed({ fields }, 'the project')
       },
@@ -206,16 +215,38 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
       'memory.archived': ({ values }) => `archived the memory${quoted(values.title)}`,
     },
   },
+  stored_variable: {
+    label: 'Stored value',
+    actions: {
+      'environment.variable_added': ({ values }) => `stored a value for ${variable(values)}`,
+      'environment.variable_changed': ({ values }) =>
+        values.valueReplaced === true
+          ? `replaced the stored value of ${variable(values)}`
+          : `made the stored value of ${variable(values)} ${values.isSecret === false ? 'plain' : 'a secret'}`,
+      'environment.variable_deleted': ({ values }) => `deleted the stored value of ${variable(values)}`,
+      'environment.variables_imported': ({ values }) => {
+        const names = [...namesIn(values.added), ...namesIn(values.replaced)]
+        return `imported stored values${names.length > 0 ? `: ${names.join(', ')}` : ''}`
+      },
+      'environment.values_fetched': ({ values }) => {
+        const names = namesIn(values.names)
+        return `got stored values${names.length > 0 ? `: ${names.join(', ')}` : ''}`
+      },
+    },
+  },
   repository: {
     label: 'Repository',
     actions: {
       'repository.linked': ({ values }) => `linked the repository ${text(values.owner)}/${text(values.name)}`,
       'repository.unlinked': () => 'unlinked the repository',
+      'repository.downloaded': (context) => `downloaded the code${branch(context)}`,
       'repository.sync_requested': (context) => `asked for a sync of the repository${branch(context)}`,
       'repository.code_index_requested': () => 'asked for a new code index of the repository',
       'repository.synced': () => 'synced the repository',
       'repository.catalog_imported': (context) => `imported agents and skills${branch(context)}`,
       'code.committed': (context) => `committed${branch(context)}`,
+      'pull_request.opened': ({ values }) => `opened ${pullRequest(values.number)}`,
+      'pull_request.merged': ({ values }) => `merged ${pullRequest(values.number)}`,
       'code.branch_created': ({ values }) => `created the branch${quoted(values.name)}`,
     },
   },

@@ -17,14 +17,14 @@ already in the database: `users.org_role` and `project_members.role`.
 `PERMISSION_MATRIX` in `v2/packages/contracts/src/rbac.ts` is the only place that says what a role may do. `can()` reads
 it, and everything else calls `can()`.
 
-| Permission                                                                                                                                                                                                                                                                                   | org_admin | owner | lead | developer | viewer |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ----- | ---- | --------- | ------ |
-| `org.manage`, `project.create`                                                                                                                                                                                                                                                               | yes       | no    | no   | no        | no     |
-| `project.update`, `evidence.delete`, `repo.manage`                                                                                                                                                                                                                                           | yes       | yes   | no   | no        | no     |
-| `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `debug.configure`, `environment.configure`, `context.manage`, `memory.curate`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.except`, `audit.view` | yes       | yes   | yes  | no        | no     |
-| `story.pickup`, `code.edit`, `evidence.read`                                                                                                                                                                                                                                                 | yes       | yes   | yes  | yes       | no     |
-| `story.edit`, `story.transition`, `run.start`, `run.cancel`, `work.report`, `debug.run`, `memory.write`, `policy.personal`                                                                                                                                                                   | yes       | yes   | yes  | own       | no     |
-| `project.view`                                                                                                                                                                                                                                                                               | yes       | yes   | yes  | yes       | yes    |
+| Permission                                                                                                                                                                                                                                                                                                         | org_admin | owner | lead | developer | viewer |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ----- | ---- | --------- | ------ |
+| `org.manage`, `project.create`                                                                                                                                                                                                                                                                                     | yes       | no    | no   | no        | no     |
+| `project.update`, `evidence.delete`, `repo.manage`                                                                                                                                                                                                                                                                 | yes       | yes   | no   | no        | no     |
+| `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `agent.configure`, `workflow.edit`, `run.approve`, `pull_request.merge`, `debug.configure`, `environment.configure`, `context.manage`, `memory.curate`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.except`, `audit.view` | yes       | yes   | yes  | no        | no     |
+| `story.pickup`, `code.edit`, `pull_request.open`, `environment.use_values`, `evidence.read`                                                                                                                                                                                                                        | yes       | yes   | yes  | yes       | no     |
+| `story.edit`, `story.transition`, `run.start`, `run.cancel`, `work.report`, `debug.run`, `memory.write`, `policy.personal`                                                                                                                                                                                         | yes       | yes   | yes  | own       | no     |
+| `project.view`                                                                                                                                                                                                                                                                                                     | yes       | yes   | yes  | yes       | yes    |
 
 - An org admin may do everything in every project of their organization, member or not. Anyone else who is not a member
   of a project may do nothing in it.
@@ -61,10 +61,11 @@ could never refuse anyone.
   [#26](https://github.com/Rajnish-J/ADLC/issues/26)) must call the guard, and test a refused role. `updateProject()`
   in `v2/apps/api/src/projects/service.ts` is the example to follow.
 - `permissionChecks.test.ts` fails when a file in the API writes to the database without calling `assertCan()`, unless it
-  is on the test's list of exceptions: sign-in, sessions, access tokens, one's own profile (`users/service.ts`), one's
-  own chats (`chat/store.ts`), one's own notifications (`notifications/service.ts`), one's own GitHub authorization (`repos/userTokens.ts`), the seed, the memory reindex
-  (`memory/reindex.ts`), the repository syncs (`repos/jobs.ts` and `repos/sync.ts`) and the audit writer. Chats are private
-  to their owner, and every query in the store is limited to that person. The reindex runs from the command line with no
+  is on the test's list of exceptions: sign-in, sessions, access tokens, the yes to one's own computer (`auth/computers.ts`), one's own profile (`users/service.ts`), one's
+  own chats (`chat/store.ts`), what is remembered for oneself (`memory/personal.ts`,
+  [#223](https://github.com/Rajnish-J/ADLC/issues/223)), one's own notifications (`notifications/service.ts`), one's own GitHub authorization (`repos/userTokens.ts`), the seed, the memory reindex
+  (`memory/reindex.ts`), the repository syncs (`repos/jobs.ts` and `repos/sync.ts`) and the audit writer. Chats and personal
+  memory are private to their owner, and every query in both is limited to that person. The reindex runs from the command line with no
   signed-in person and only writes vectors. Syncs run in the background, also when the API starts, with no signed-in
   person, and only mirror what GitHub holds. Whatever calls `RepoSyncRunner.enqueue()` has to check the caller first
   ([#26](https://github.com/Rajnish-J/ADLC/issues/26)). GitHub's webhooks (`repos/webhooks.ts`) have no signed-in
@@ -80,7 +81,8 @@ could never refuse anyone.
 - Every service that changes something also calls `recordAudit()` in the same transaction
   ([#16](https://github.com/Rajnish-J/ADLC/issues/16)). `auditCoverage.test.ts` fails when a file writes to the database
   without it. It looks at whole files too. Its exceptions are the seed, the memory reindex, which changes no data a
-  person wrote, and chats: keeping a conversation is not a change to platform data. What an assistant changes is audited
+  person wrote, and chats with what is remembered for one person (`memory/personal.ts`): keeping a conversation is not a
+  change to platform data. What an assistant changes is audited
   by the service that makes the change. Notifications (`notifications/service.ts`) are an exception too: one is written
   in the transaction of the audited change that causes it, such as a new access token, and marking them seen changes
   only the person's own. The code index (`context/indexer.ts`) and the context packages (`context/packages.ts`)

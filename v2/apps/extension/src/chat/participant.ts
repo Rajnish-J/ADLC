@@ -8,10 +8,11 @@ import { chatPage, partsOf, storyPage } from '../links.js'
 import { PlatformError, type PlatformClient } from '../platform/client.js'
 import type { Runs } from '../runs/index.js'
 import type { PlatformAccess } from '../signIn.js'
+import type { CodingChat } from './coding.js'
+import { chooseProject } from './project.js'
+import { plain } from './text.js'
 
 export const PARTICIPANT_ID = 'adlc.assistant'
-/** The project the person chose for the chats of this workspace. */
-const PROJECT_KEY = 'adlc.chatProject'
 /** Longer than this, nobody reads it in a dialog. */
 const CARD_MAX = 1_500
 const APPROVE = 'Approve'
@@ -20,12 +21,11 @@ const RUN_PROMPT = /^([A-Z][A-Z0-9]{1,9}-[1-9]\d{0,8})(?:\s+([\s\S]+))?$/i
 
 export interface ChatDeps extends PlatformAccess {
   startRun: Runs['startRun']
+  /** The coding agent of ADLC. */
+  coding: Pick<CodingChat, 'answer'>
   /** Of this workspace. */
   memento: vscode.Memento
 }
-
-/** Text from people, as it is. */
-export const plain = (text: string) => text.replace(/\s+/g, ' ').replace(/[\\`*_{}[\]()#+\-.!|<>~&$]/g, '\\$&')
 
 export function registerChat(deps: ChatDeps): vscode.Disposable {
   const participant = vscode.chat.createChatParticipant(PARTICIPANT_ID, (request, context, stream, token) =>
@@ -51,6 +51,7 @@ async function answer(
   try {
     if (request.command === 'stories') await listStories(deps, stream, webUrl)
     else if (request.command === 'run') await runStory(deps, request.prompt, stream)
+    else if (request.command === 'code') return await deps.coding.answer(request.prompt, context, stream, token)
     else return await new Conversation(deps, stream, token, webUrl).say(request.prompt, sessionId)
   } catch (error) {
     if (error instanceof PlatformError && error.failure === 'refused') return askToSignIn(stream)
@@ -152,16 +153,8 @@ class Conversation {
 
   /** What the conversation is about. Null for no project. */
   private async project(): Promise<string | null | undefined> {
-    const { connection, memento } = this.deps
-    const { projects } = await connection.call((client) => client.projects())
-    const saved = projects.find(({ project }) => project.key === memento.get<string>(PROJECT_KEY))
-    if (saved) return saved.project.id
-    if (projects.length < 2) return projects[0]?.project.id ?? null
-    const items = projects.map(({ project }) => ({ label: project.key, description: project.name, project }))
-    const choice = await vscode.window.showQuickPick(items, { placeHolder: 'Which project is this chat about?' })
-    if (!choice) return undefined
-    await memento.update(PROJECT_KEY, choice.project.key)
-    return choice.project.id
+    const chosen = await chooseProject(this.deps)
+    return chosen && chosen.id
   }
 
   private async follow(open: (client: PlatformClient) => AsyncGenerator<ChatStreamEvent>): Promise<void> {
@@ -172,6 +165,7 @@ class Conversation {
 
   private show(event: ChatStreamEvent): void {
     if (event.type === 'text') this.stream.markdown(event.text)
+    else if (event.type === 'note') this.stream.markdown(`_${plain(event.text)}_\n\n`)
     else if (event.type === 'tool_call') this.stream.progress(event.label)
     else if (event.type === 'approval_required') this.cards.push(event.card)
     else if (event.type === 'draft') {
@@ -188,11 +182,12 @@ class Conversation {
   private async answerCards(sessionId: string, signal: AbortSignal): Promise<void> {
     for (let card = this.cards.shift(); card && !signal.aborted; card = this.cards.shift()) {
       const input = JSON.stringify(card.input, null, 2)
+      const where = card.server ?? card.projectKey
       const choice =
         input.length > CARD_MAX
           ? undefined
           : await vscode.window.showWarningMessage(
-              `${card.label} in ${card.projectKey}?`,
+              `${card.label}${where ? ` in ${where}` : ''}?`,
               { modal: true, detail: input },
               APPROVE,
               REJECT,

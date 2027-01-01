@@ -1,11 +1,18 @@
 import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
-import { QUALITY_MEASURES, restoreLinkFor, runLinkFor, testsLinkFor, type Score } from '@adlc/contracts'
+import {
+  QUALITY_MEASURES,
+  restoreLinkFor,
+  runLinkFor,
+  testsLinkFor,
+  WorkflowNodeSchema,
+  type Score,
+} from '@adlc/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOLS } from '../mcp/tools.js'
 import { callTool, NEW_PROTOCOL, OLD_PROTOCOL, rpc } from '../testing/mcpClient.js'
 import { ME, storyWith, workflowWith } from '../testing/platform.js'
-import { FakeRun, startedRun, uuid, type FakeStep } from '../testing/runs.js'
+import { FakeRun, SPEC, startedRun, uuid, type FakeStep } from '../testing/runs.js'
 import { openWindow } from '../testing/session.js'
 import * as vscode from '../testing/vscode.js'
 
@@ -316,6 +323,44 @@ describe('Start Run', () => {
     await vscode.commands.executeCommand('adlc.startRun')
     expect(here.platform.runs[0]!.run).toMatchObject({ prompt: 'Rename it', harness: 'copilot', storyId: null })
     expect(here.opened[0]!.harness).toBe('copilot')
+  })
+
+  describe('a workflow that wants a model', () => {
+    const spec: typeof SPEC = {
+      ...SPEC,
+      nodes: [
+        WorkflowNodeSchema.parse({
+          id: 'a',
+          kind: 'agent',
+          label: 'Build',
+          data: { agentSlug: 'builder', model: 'm' },
+        }),
+      ],
+    }
+    const WARNING = 'This workflow has settings that will not be followed'
+
+    it.each([
+      ['starts all the same after a yes', 'Start', 1],
+      ['does not start without one', undefined, 0],
+    ])('%s', async (_name, answer, runs) => {
+      here.platform.workflowSpec = spec
+      here.start()
+      await online()
+      choose('Claude Code')
+      here.reply(WARNING, answer)
+      await vscode.commands.executeCommand('adlc.startRun', { story: storyWith(12, 'Fix') })
+      await here.says(WARNING)
+      const [, options] = here.shown.find(([message]) => message.startsWith(WARNING))!
+      expect(options).toMatchObject({ detail: 'Claude Code does not follow the model of "Build".' })
+      expect(here.platform.runs).toHaveLength(runs)
+    })
+
+    it('says so too when the run was started on the web', async () => {
+      requested([{ harness: 'claude-code' }], { specSnapshot: spec })
+      here.start()
+      await here.says('Claude Code does not follow the model of "Build".')
+      expect(asks()[0]![0]).toMatch(/^Start DEMO-12/)
+    })
   })
 
   it('says how good each coding agent was here, to those who may see it', async () => {

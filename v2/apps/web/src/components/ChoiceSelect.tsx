@@ -31,7 +31,7 @@ export function ChoiceSelect<T extends string>(props: ChoiceSelectProps<T>) {
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           {choices.map(({ value, label }) => (
-            <SelectItem key={label} value={value}>
+            <SelectItem key={value ?? ''} value={value}>
               {label}
             </SelectItem>
           ))}

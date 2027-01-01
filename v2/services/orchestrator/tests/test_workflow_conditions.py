@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -117,3 +119,32 @@ def test_a_whole_name_goes_before_a_field() -> None:
 )
 def test_variable_names(name: str, valid: bool) -> None:
     assert is_variable_name(name) is valid
+
+
+# apps/web/src/components/workflow/conditionForm.test.ts makes `written` of `form`, and the other way round.
+CASES = json.loads((Path(__file__).parents[3] / "tests" / "condition-cases.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", CASES["form"], ids=lambda case: case["text"])
+def test_what_the_form_of_the_editor_writes_gives_the_same_result(case: dict[str, Any]) -> None:
+    read, written = parse_expression(case["text"]), parse_expression(case["written"])
+    values: list[dict[str, Any]] = [
+        VARIABLES,
+        {},
+        {"Local.Gate": {"pass": True}, "Local.Kind": 'say "hi"', "Local.Count": -2.5, "Local.Yes": "false"},
+        {"Local.Kind": "it's", "Local.Count": "1", "Local.Other": 2, "Local.Empty": "x", "Local.Yes": True},
+        {"System.Steps.build": {"status": "failed"}, "Local.Count": 1},
+    ]
+    for variables in values:
+        assert is_true(read(variables)) is is_true(written(variables))
+
+
+@pytest.mark.parametrize("text", CASES["textOnly"])
+def test_what_the_form_cannot_show_still_works_as_text(text: str) -> None:
+    parse_expression(text)
+
+
+@pytest.mark.parametrize("text", CASES["broken"])
+def test_what_the_form_calls_broken_is_broken(text: str) -> None:
+    with pytest.raises(ExpressionError):
+        parse_expression(text)

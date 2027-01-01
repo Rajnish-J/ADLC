@@ -1,14 +1,20 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { AI_PROVIDER_ADDRESSES } from '@adlc/contracts'
+import { and, eq, like, sql } from 'drizzle-orm'
 import { setUpBoard, setUpCatalog } from '../projects/service.js'
+import type { CredentialCipher } from '../repos/cipher.js'
 import { BUILTIN_AGENTS, WORKFLOW_TEMPLATES } from './catalog.js'
 import type { Db } from './client.js'
 import { debugExample } from './debugExample.js'
 import { demoContent, type DemoPeople } from './demoContent.js'
 import {
   agents,
+  aiProviders,
+  auditLog,
   debugSessions,
   diagnoses,
+  mcpServers,
   memoryItems,
+  personalMemories,
   organizations,
   projectMembers,
   projects,
@@ -36,22 +42,24 @@ type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /**
  * Adds the demo organization, users and project with its board, a little work and a failed run, and the catalog that
- * ships with the platform. Running it again changes nothing, except that built-in agents and workflow templates follow their definition
- * in catalog.ts.
+ * ships with the platform. Running it again changes nothing, except that built-in agents and workflow templates follow
+ * their definition in catalog.ts. The AI providers need a `cipher`, because even a made-up key is stored encrypted.
  */
-export async function seed(db: Db): Promise<void> {
+export async function seed(db: Db, cipher: CredentialCipher | null = null): Promise<void> {
   await db.transaction(async (tx) => {
-    const { projectId, people } = await seedDemoProject(tx)
+    const { orgId, projectId, people } = await seedDemoProject(tx)
     await seedCatalog(tx)
     await setUpCatalog(tx, projectId)
     await setUpBoard(tx, projectId)
-    await seedDemoContent(tx, projectId, people)
+    await seedDemoContent(tx, orgId, projectId, people)
     await seedFailedRun(tx, projectId, people.developer)
+    if (cipher) await seedProviders(tx, orgId, people.admin, cipher)
+    await seedMcpServer(tx, orgId, people.admin)
   })
 }
 
 /** Rows that already exist are left as they are. */
-async function seedDemoProject(tx: Transaction): Promise<{ projectId: string; people: DemoPeople }> {
+async function seedDemoProject(tx: Transaction): Promise<{ orgId: string; projectId: string; people: DemoPeople }> {
   await tx.insert(organizations).values(ORGANIZATION).onConflictDoNothing()
   const [organization] = await tx.select().from(organizations).where(eq(organizations.slug, ORGANIZATION.slug))
   const orgId = organization!.id
@@ -77,18 +85,18 @@ async function seedDemoProject(tx: Transaction): Promise<{ projectId: string; pe
       { projectId: added.id, userId: people.owner, role: 'owner' },
       { projectId: added.id, userId: people.developer, role: 'developer' },
     ])
-    return { projectId: added.id, people }
+    return { orgId, projectId: added.id, people }
   }
   const [existing] = await tx
     .select()
     .from(projects)
     .where(and(eq(projects.orgId, orgId), eq(projects.key, PROJECT.key)))
-  return { projectId: existing!.id, people }
+  return { orgId, projectId: existing!.id, people }
 }
 
 /** Only for a project that never had a story, so that nothing a person deleted comes back. */
-async function seedDemoContent(tx: Transaction, projectId: string, people: DemoPeople): Promise<void> {
-  const content = demoContent(projectId, people)
+async function seedDemoContent(tx: Transaction, orgId: string, projectId: string, people: DemoPeople): Promise<void> {
+  const content = demoContent(orgId, projectId, people)
   // Taking the numbers first also makes sure that only one seed adds the stories.
   const [fresh] = await tx
     .update(projects)
@@ -99,8 +107,10 @@ async function seedDemoContent(tx: Transaction, projectId: string, people: DemoP
   await tx.insert(stories).values(content.stories)
   await tx.insert(storyTasks).values(content.tasks)
   await tx.insert(storyActivity).values(content.activity)
-  await tx.insert(memoryItems).values(content.memories)
   await tx.insert(runs).values(content.runs)
+  // Some came from one of the runs.
+  await tx.insert(memoryItems).values(content.memories)
+  await tx.insert(personalMemories).values(content.personalMemories)
 }
 
 /** A failed run with a debug session and its diagnosis. Later runs of the seed leave it as it is. */
@@ -114,6 +124,68 @@ async function seedFailedRun(tx: Transaction, projectId: string, userId: string)
   await tx.insert(testResults).values(example.results)
   await tx.insert(debugSessions).values(example.session)
   await tx.insert(diagnoses).values(example.diagnosis)
+}
+
+/** Their keys are made up. They count as refused, so nobody can pick their models and nothing is sent there. */
+const PROVIDERS = [
+  { id: '00000000-0000-4000-8000-0000000a1001', name: 'Anthropic (demo)', kind: 'anthropic' },
+  { id: '00000000-0000-4000-8000-0000000a1002', name: 'Groq (demo)', kind: 'groq' },
+] as const
+
+/** Only for an organization that never had a provider, so that nothing a person removed comes back. */
+async function seedProviders(tx: Transaction, orgId: string, adminId: string, cipher: CredentialCipher): Promise<void> {
+  const [had] = await tx
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(and(eq(auditLog.orgId, orgId), like(auditLog.action, 'ai_provider.%')))
+    .limit(1)
+  if (had) return
+  const testProblem = 'The key of the demo data is made up. An administrator can replace it.'
+  await tx
+    .insert(aiProviders)
+    .values(
+      PROVIDERS.map(({ id, name, kind }) => ({
+        id,
+        orgId,
+        name,
+        kind,
+        baseUrl: AI_PROVIDER_ADDRESSES[kind],
+        keyEnc: cipher.encrypt('made-up-demo-key', { table: 'ai_providers', rowId: id }),
+        testedAt: new Date(),
+        testProblem,
+        createdById: adminId,
+      })),
+    )
+    .onConflictDoNothing()
+}
+
+/** Its address is made up, so it is switched off and nothing is sent there. */
+async function seedMcpServer(tx: Transaction, orgId: string, adminId: string): Promise<void> {
+  const [had] = await tx
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(and(eq(auditLog.orgId, orgId), like(auditLog.action, 'mcp_server.%')))
+    .limit(1)
+  if (had) return
+  await tx
+    .insert(mcpServers)
+    .values({
+      id: '00000000-0000-4000-8000-0000000a2001',
+      orgId,
+      name: 'Notes (demo)',
+      slug: 'notes_demo',
+      transport: 'http',
+      url: 'https://notes.example.com/mcp',
+      enabled: false,
+      foundTools: [
+        { name: 'search_notes', title: 'Search notes', description: 'Finds notes by their words.', readOnly: true },
+        { name: 'add_note', title: 'Add a note', description: 'Writes a new note.', readOnly: false },
+        { name: 'list_tags', title: 'List tags', description: 'Lists all tags.', readOnly: true, isNew: true },
+      ],
+      testedAt: new Date(),
+      createdById: adminId,
+    })
+    .onConflictDoNothing()
 }
 
 /** Nobody can edit built-in agents and templates in the platform, so they are updated to match the code. */

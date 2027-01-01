@@ -44,7 +44,11 @@ const present = (row: TokenRow): GitHubAuthorization =>
   })
 
 export const authorizationRequired = () =>
-  new HttpError(409, 'github_authorization_required', 'Connect your GitHub account to commit and create branches.')
+  new HttpError(
+    409,
+    'github_authorization_required',
+    'Connect your GitHub account to change something in the repository.',
+  )
 
 function configured({ cipher, userAuth }: UserTokenDeps) {
   if (!userAuth) {
@@ -185,4 +189,16 @@ export async function userAccessToken(deps: UserTokenDeps, userId: string): Prom
   })
   if (!token) throw authorizationRequired()
   return token
+}
+
+/** Calls GitHub with the token of a user. When GitHub does not take it any more, they have to connect again. */
+export async function asOwner<T>(github: GitHubClient, userId: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.code !== 'token_rejected') throw error
+    // Taken back at GitHub. The next call asks for a new one, which then fails too and deletes what is stored.
+    github.forgetUserToken(userId)
+    throw authorizationRequired()
+  }
 }

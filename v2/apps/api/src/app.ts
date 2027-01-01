@@ -1,12 +1,15 @@
-import { API_BASE_PATH } from '@adlc/contracts'
+import { API_BASE_PATH, type SignInMethod } from '@adlc/contracts'
 import type { AiSettings } from '@adlc/core/env'
 import Fastify, { type FastifyInstance, type FastifyLoggerOptions, type FastifyServerOptions } from 'fastify'
 import { createAiClient } from './ai/client.js'
+import { ModelSource } from './ai/models.js'
+import { codingAgentRoutes } from './ai/codingAgentRoutes.js'
 import { aiRoutes } from './ai/routes.js'
 import { auditRoutes } from './audit/routes.js'
 import { approvalKey } from './chat/approvals.js'
 import { chatRoutes } from './chat/routes.js'
 import { requireUser } from './auth/bearer.js'
+import { computerRoutes } from './auth/computers.js'
 import { devAuthRoutes } from './auth/devRoutes.js'
 import { internalAuthRoutes, type InternalAuthOptions } from './auth/routes.js'
 import { tokenRoutes } from './auth/tokenRoutes.js'
@@ -20,6 +23,8 @@ import { EventBus } from './events/bus.js'
 import { eventRoutes } from './events/routes.js'
 import { harnessRoutes } from './harness/routes.js'
 import { healthRoutes, type HealthProbes } from './health.js'
+import { McpConnections } from './mcp/connections.js'
+import { mcpRoutes } from './mcp/routes.js'
 import { memoryRoutes } from './memory/routes.js'
 import { OrchestratorClient, type OrchestratorOptions } from './orchestrator/client.js'
 import { orchestratorRoutes } from './orchestrator/internalRoutes.js'
@@ -28,6 +33,7 @@ import { orgRoutes } from './org/routes.js'
 import { platformRoutes } from './platform/routes.js'
 import { projectRoutes } from './projects/routes.js'
 import { FailureLimiter, limitUser } from './rateLimit.js'
+import type { CredentialCipher } from './repos/cipher.js'
 import { DeliveryReader } from './repos/delivery.js'
 import type { RepoSyncRunner } from './repos/jobs.js'
 import { policyRoutes } from './policies/routes.js'
@@ -38,7 +44,10 @@ import { repoRoutes } from './repos/routes.js'
 import { githubWebhookRoutes } from './repos/webhooks.js'
 import { runRoutes } from './runs/routes.js'
 import { storyRoutes } from './stories/routes.js'
+import { toolRoutes } from './tools/routes.js'
 import { userRoutes } from './users/routes.js'
+import type { WebOptions } from './web/page.js'
+import { webRoutes } from './web/routes.js'
 
 export interface AppOptions {
   /** Off when left out. */
@@ -48,14 +57,24 @@ export interface AppOptions {
   bus?: EventBus
   /** Who changes runs and the catalog. Without it they answer 503, and the orchestrator has no route to call. */
   orchestrator?: OrchestratorOptions
-  /** The AI provider. Left out or null, AI is not configured. */
+  /** The AI provider of the AI_* settings. Organization admins can add others, which are in the database. */
   ai?: AiSettings | null
+  /** Encrypts the keys of AI providers and of web search, and the credentials of MCP servers. Without it, none can be added. */
+  cipher?: CredentialCipher | null
+  /** Whether an AI provider may be on a private network (AI_ALLOW_PRIVATE_ADDRESSES). */
+  allowPrivateAi?: boolean
+  /** For tests, which have their MCP server on this computer. Never in the running API (ADR 0017). */
+  allowPrivateMcp?: boolean
+  /** For tests, which have their web pages and their search on this computer. Never in the running API (ADR 0017). */
+  web?: WebOptions
   /** Runs the repository syncs while the API is up. Without it, linking and syncing answer 503. */
   repoSync?: RepoSyncRunner
   /** Keeps the code index up to date with the syncs while the API is up. */
   codeIndex?: CodeIndexRunner
   /** GITHUB_WEBHOOK_SECRET. Without it, or without `repoSync`, there is no webhook route. */
   githubWebhookSecret?: string | null
+  /** How people can sign in, for the status page. */
+  signIn?: SignInMethod[]
   /** How often an open event stream gets a sign of life. */
   heartbeatMs?: number
   /** Who may say, in X-Forwarded-For, which address a request came from. Without it, that is who opened the connection. */
@@ -110,24 +129,45 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       app.register(orchestratorRoutes, { db: auth.db, bus, token: options.orchestrator.token })
     }
     const ai = createAiClient(options.ai ?? null)
+    const providers = { db: auth.db, cipher: options.cipher ?? null, allowPrivate: options.allowPrivateAi ?? false }
+    const models = new ModelSource(providers, ai)
+    const allowPrivateMcp = options.allowPrivateMcp ?? false
+    const connections = new McpConnections({ cipher: providers.cipher, allowPrivate: allowPrivateMcp })
+    app.addHook('preClose', () => connections.stop())
+    const mcp = { db: auth.db, cipher: providers.cipher, connections, allowPrivate: allowPrivateMcp }
     const cardKey = approvalKey(options.orchestrator?.token ?? null)
+    // VS Code calls these before anybody is signed in there.
+    app.register(computerRoutes, { prefix: API_BASE_PATH, db: auth.db, issuer: auth.issuer, failures })
     const signedIn = async (v1: FastifyInstance) => {
       // Every route below needs a signed-in caller.
       v1.addHook('onRequest', requireUser(auth, failures))
       v1.addHook('onRequest', limitUser())
       const routeOptions: RouteOptions = { ...auth, bus, orchestrator }
-      v1.register(aiRoutes, { ai })
+      v1.register(aiRoutes, { models, providers })
+      v1.register(codingAgentRoutes, { db: auth.db, models, connections, heartbeatMs })
+      v1.register(mcpRoutes, mcp)
+      v1.register(toolRoutes, mcp)
+      v1.register(webRoutes, { db: auth.db, cipher: providers.cipher })
       v1.register(userRoutes, routeOptions)
       v1.register(orgRoutes, routeOptions)
       v1.register(tokenRoutes, routeOptions)
       v1.register(notificationRoutes, routeOptions)
-      v1.register(platformRoutes, routeOptions)
+      v1.register(platformRoutes, {
+        db: auth.db,
+        issuer: auth.issuer,
+        health: options.health ?? null,
+        signIn: options.signIn ?? [],
+        ai,
+        github: repoSync?.deps.github ?? null,
+        hasVault: providers.cipher !== null,
+        hasWebhooks: Boolean(options.githubWebhookSecret),
+      })
       v1.register(projectRoutes, routeOptions)
       v1.register(storyRoutes, routeOptions)
       v1.register(memoryRoutes, { db: auth.db, bus, ai })
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
       v1.register(debugRoutes, { db: auth.db, bus, orchestrator, ai })
-      v1.register(environmentRoutes, { db: auth.db, bus, orchestrator })
+      v1.register(environmentRoutes, { db: auth.db, bus, orchestrator, cipher: providers.cipher })
       v1.register(recordingRoutes, { db: auth.db, ai })
       v1.register(qualityRoutes, { db: auth.db })
       v1.register(benchmarkRoutes, { db: auth.db, bus, orchestrator, ai })
@@ -136,7 +176,17 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(harnessRoutes, { db: auth.db, orchestrator })
       v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null, delivery, orchestrator })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })
-      v1.register(chatRoutes, { db: auth.db, bus, orchestrator, ai, approvalKey: cardKey, heartbeatMs })
+      v1.register(chatRoutes, {
+        db: auth.db,
+        bus,
+        orchestrator,
+        ai,
+        connections,
+        web: { ...options.web, cipher: providers.cipher },
+        models,
+        approvalKey: cardKey,
+        heartbeatMs,
+      })
       v1.register(auditRoutes, routeOptions)
       v1.register(eventRoutes, { db: auth.db, bus, heartbeatMs })
     }

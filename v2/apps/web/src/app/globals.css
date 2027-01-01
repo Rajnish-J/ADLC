@@ -133,6 +133,30 @@ html[data-font='poppins'] {
   a:focus-visible {
     @apply ring-3 ring-ring/50;
   }
+
+  /* The only place that decides about the hand: on everything that can be clicked, and not on what is switched off. */
+  :is(
+    a[href],
+    button,
+    summary,
+    select,
+    input:is([type='checkbox'], [type='radio'], [type='file']),
+    label:has(:is([type='checkbox'], [type='radio'], [role='checkbox'], [role='radio'], [role='switch'])),
+    [role='button'],
+    [role='tab'],
+    [role='option'],
+    [role='treeitem'],
+    [role='checkbox'],
+    [role='radio'],
+    [role='switch'],
+    [role='combobox']:not(input),
+    [role^='menuitem']
+  ) {
+    cursor: pointer;
+  }
+  :is(:disabled, [aria-disabled='true'], [data-disabled], label:has(:is(:disabled, [data-disabled]))) {
+    cursor: default;
+  }
 }
 
 /* The sign-in page only: soft rays of light from the top. */
@@ -158,5 +182,48 @@ html[data-font='poppins'] {
   }
   to {
     opacity: 1;
+  }
+}
+
+/* The colors of code in an answer (highlight.js). They meet WCAG AA on the block behind them. */
+@layer components {
+  .hljs-comment,
+  .hljs-quote,
+  .hljs-meta {
+    @apply text-muted-foreground;
+  }
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-literal,
+  .hljs-deletion {
+    @apply text-rose-700 dark:text-rose-300;
+  }
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-addition {
+    @apply text-emerald-700 dark:text-emerald-300;
+  }
+  .hljs-number,
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-variable,
+  .hljs-template-variable,
+  .hljs-symbol {
+    @apply text-amber-700 dark:text-amber-300;
+  }
+  .hljs-title,
+  .hljs-name,
+  .hljs-section,
+  .hljs-built_in,
+  .hljs-type,
+  .hljs-selector-class,
+  .hljs-selector-id {
+    @apply text-indigo-700 dark:text-indigo-300;
+  }
+  .hljs-emphasis {
+    font-style: italic;
+  }
+  .hljs-strong {
+    font-weight: 600;
   }
 }

@@ -10,7 +10,7 @@ export type ConnectionState =
   | { status: 'connected'; url: string; me: Me }
   /** The sign-in is kept and tried again. */
   | { status: 'offline'; url: string; reason: string }
-  /** The token has expired or was revoked. Only a new sign-in helps. */
+  /** The token was revoked, or has expired. Only a new sign-in helps. */
   | { status: 'refused'; url: string }
 
 /** How long to wait before an unreachable platform is tried again, and how long a good check counts. */
@@ -73,16 +73,26 @@ export class Connection<Client extends SignInClient = SignInClient> {
       await this.check()
   }
 
-  /** Stores the sign-in once the platform accepted it. Throws a PlatformError when it did not. */
-  async signIn(url: string, token: string): Promise<Me> {
+  /**
+   * Stores the sign-in once the platform accepted it. Throws a PlatformError when it did not.
+   * @param isOwn The token was made for this computer, and is of no use elsewhere.
+   */
+  async signIn(url: string, token: string, isOwn = false): Promise<Me> {
     const client = this.clientFor({ url, token })
     const me = await client.me()
     const { webUrl } = await client.platform()
-    const credentials = { url, webUrl, token }
+    const credentials = { url, webUrl, token, ...(isOwn ? { isOwn } : {}) }
+    // What is stored and not what this window knows, because another window can have signed in meanwhile.
+    const before = await this.store.read()
     await this.store.write(credentials)
     this.use(credentials)
     this.checkedAt = Date.now()
     this.set({ status: 'connected', url, me })
+    // Nothing uses it any more. Otherwise the list in the web app would show this computer twice.
+    if (before?.isOwn && before.token !== token)
+      void this.clientFor(before)
+        .revokeToken()
+        .catch(() => {})
     return me
   }
 
@@ -106,18 +116,23 @@ export class Connection<Client extends SignInClient = SignInClient> {
 
   /** Calls the platform as the person who is signed in. Asks for a new sign-in when the token no longer works. */
   async call<T>(work: (client: Client) => Promise<T>): Promise<T> {
-    const { credentials, generation } = this
+    const { credentials } = this
     if (!credentials) throw new PlatformError('refused', 'Nobody is signed in.')
     try {
       return await work(this.clientFor(credentials))
     } catch (error) {
-      const isRefused = error instanceof PlatformError && error.failure === 'refused'
-      if (isRefused && generation === this.generation) {
-        clearTimeout(this.timer)
-        this.set({ status: 'refused', url: credentials.url })
-      }
+      if (error instanceof PlatformError && error.failure === 'refused') await this.refuse(credentials)
       throw error
     }
+  }
+
+  /** The platform refuses this sign-in. Another window can have replaced it, and its message may still be on the way. */
+  private async refuse(refused: Credentials): Promise<void> {
+    const stored = await this.store.read().catch(() => refused)
+    if (this.credentials !== refused) return
+    if (!isSame(stored, refused)) return this.reload()
+    clearTimeout(this.timer)
+    this.set({ status: 'refused', url: refused.url })
   }
 
   dispose(): void {
@@ -150,9 +165,12 @@ export class Connection<Client extends SignInClient = SignInClient> {
     try {
       state = { status: 'connected', url, me: await this.clientFor(credentials).me() }
     } catch (error) {
-      const isRefused = error instanceof PlatformError && error.failure === 'refused'
+      if (error instanceof PlatformError && error.failure === 'refused') {
+        if (generation === this.generation) await this.refuse(credentials)
+        return
+      }
       const reason = error instanceof PlatformError ? error.message : 'The platform could not be checked.'
-      state = isRefused ? { status: 'refused', url } : { status: 'offline', url, reason }
+      state = { status: 'offline', url, reason }
     }
     if (generation !== this.generation) return
     this.checkedAt = Date.now()

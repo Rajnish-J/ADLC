@@ -30,6 +30,11 @@
         "category": "ADLC"
       },
       {
+        "command": "adlc.signInWithToken",
+        "title": "Sign In with an Access Token",
+        "category": "ADLC"
+      },
+      {
         "command": "adlc.signOut",
         "title": "Sign Out",
         "category": "ADLC"
@@ -37,6 +42,11 @@
       {
         "command": "adlc.openWeb",
         "title": "Open Web App",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.newProject",
+        "title": "New Project from Template",
         "category": "ADLC"
       },
       {
@@ -137,6 +147,21 @@
         "title": "Delete Environment",
         "category": "ADLC",
         "icon": "$(trash)"
+      },
+      {
+        "command": "adlc.testMcpServer",
+        "title": "Test Local MCP Server",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.continueAgent",
+        "title": "Continue Coding Agent",
+        "category": "ADLC"
+      },
+      {
+        "command": "adlc.chooseMcpServers",
+        "title": "Choose MCP Servers for the Coding Agent",
+        "category": "ADLC"
       },
       {
         "command": "adlc.openStory",
@@ -363,6 +388,10 @@
           {
             "name": "run",
             "description": "Start a run for a story, for example DEMO-12"
+          },
+          {
+            "name": "code",
+            "description": "Change the code in the open folder, without a run"
           }
         ]
       }
@@ -398,9 +427,14 @@
     "package": "npx --yes @vscode/vsce@4.1.1 package --no-dependencies --skip-license"
   },
   "dependencies": {
+    "@adlc/code": "*",
     "@adlc/contracts": "*",
     "@adlc/core": "*",
+    "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/server": "2.6.0",
+    "diff": "^8.0.4",
+    "ignore": "^7.0.19",
+    "picomatch": "^4.0.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {

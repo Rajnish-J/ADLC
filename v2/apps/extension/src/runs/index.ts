@@ -1,6 +1,6 @@
 // Runs in VS Code: this window as a place where they can happen, the links to them, and the commands.
 import { randomUUID } from 'node:crypto'
-import { RunClientIdSchema } from '@adlc/contracts'
+import { ADLC_HARNESS, RunClientIdSchema } from '@adlc/contracts'
 import { PLATFORM_NAME } from '@adlc/core'
 import * as vscode from 'vscode'
 import manifest from '../../package.json' with { type: 'json' }
@@ -21,6 +21,7 @@ import type { ActiveRunDeps } from './activeRun.js'
 import { WorkFolder } from './folder.js'
 import { GitFiles } from './git.js'
 import { HARNESSES } from './harnesses.js'
+import { CodeConsent } from './consent.js'
 import { RunManager, WINDOW_KEY } from './manager.js'
 import { isInstalled } from './openHarness.js'
 import { startRun, type StoryRef } from './startRun.js'
@@ -31,8 +32,6 @@ import { Wiring, type ChangedConfig } from './wiring.js'
 /** As in the manifest. */
 export const MCP_PROVIDER_ID = 'adlc.run'
 const CONFIGS_KEY = 'adlc.changedConfigs'
-/** How long a link waits for the sign-in that is being checked. */
-const CONNECT_WAIT_MS = 10_000
 
 export interface RunsDeps extends PlatformAccess {
   /** Of this workspace. */
@@ -41,6 +40,8 @@ export interface RunsDeps extends PlatformAccess {
   globalState: vscode.Memento
   /** A folder for the extension that every window shares. */
   storage: string
+  /** What the coding agent of ADLC needs. */
+  ownAgent: ActiveRunDeps['ownAgent']
 }
 
 export interface Runs {
@@ -49,17 +50,24 @@ export interface Runs {
   benchmarks: BenchmarkRunner
   environment: Pick<Environment, 'desk' | 'reporter'>
   startRun: (story?: StoryRef, instructions?: string) => Promise<boolean>
+  /** Does what a link asks for, once the sign-in is known. One that is not known does nothing. */
+  openLink: (path: string, parameters: URLSearchParams) => Promise<void>
   disposables: vscode.Disposable[]
 }
 
-export function registerRuns({ connection, ready, memento, globalState, storage }: RunsDeps): Runs {
+export function registerRuns({ connection, ready, memento, globalState, storage, ownAgent }: RunsDeps): Runs {
   const folder = () => vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file')
   const chatServer = new ChatServer(manifest.version)
   const recordingItem = vscode.window.createStatusBarItem('adlc.recording', vscode.StatusBarAlignment.Left)
   recordingItem.name = `${PLATFORM_NAME} recording`
   const place = placeFinder(folder, memento)
   const call = connection.call.bind(connection) as ActiveRunDeps['call']
-  const harnesses = () => (place() ? HARNESSES.filter(isInstalled).map(({ id }) => id) : [])
+  const consent = new CodeConsent(call)
+  const harnesses = async () => {
+    if (!place()) return []
+    const found = HARNESSES.filter(isInstalled).map(({ id }) => id)
+    return (await consent.isGiven()) ? found : found.filter((id) => id !== ADLC_HARNESS)
+  }
   // The rules of a project are checked with git, so no run starts without it.
   const features = async () => ['checks', 'environment', ...((await place()?.git.isReady()) ? ['git'] : [])]
   const computer = thisComputer(storage)
@@ -75,6 +83,7 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
       () => connection.webUrl,
     ),
     version: manifest.version,
+    ownAgent,
     runTests: (input) => withNotice(tests.desk, input),
     environment: {
       get desk() {
@@ -117,7 +126,7 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
     agreed: () => benchmarks.runner.agreed,
   })
   const start: Runs['startRun'] = (story, instructions) =>
-    startRun({ connection, ready, runs: manager, canStartHere: environment.canStartHere }, story, instructions)
+    startRun({ connection, ready, runs: manager, canStartHere: environment.canStartHere, consent }, story, instructions)
 
   const openRun = async () => {
     const run = manager.activeRun
@@ -128,11 +137,13 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
       async (webUrl) => void (await openPage(runPage(webUrl, run))),
     )
   }
-  const connected = async () => {
-    await ready
-    for (let waited = 0; connection.state.status === 'connecting' && waited < CONNECT_WAIT_MS; waited += 100) {
-      await new Promise((resolve) => setTimeout(resolve, 100))
-    }
+  const openLink: Runs['openLink'] = async (path, parameters) => {
+    if (path === '/tests') return tests.openLink(parameters)
+    const [project, run] = [parameters.get('project'), parameters.get('run')]
+    if (path === '/benchmark') return benchmarks.openLink(parameters)
+    if (path === '/environment') return environment.openLink(parameters)
+    if (path === '/run') await manager.openLink(project, run)
+    else if (path === '/restore') await manager.openRestoreLink(project, run, parameters.get('step'))
   }
   const beat = () => void window.beat().catch(() => {})
   const lookHere = () => {
@@ -145,6 +156,7 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
     benchmarks: benchmarks.runner,
     environment,
     startRun: start,
+    openLink,
     disposables: [
       ...tests.disposables,
       ...benchmarks.disposables,
@@ -155,19 +167,7 @@ export function registerRuns({ connection, ready, memento, globalState, storage 
       vscode.commands.registerCommand(COMMANDS.startRun, (node?: { story?: StoryRef }) => start(node?.story)),
       vscode.commands.registerCommand(COMMANDS.openRun, openRun),
       vscode.commands.registerCommand(COMMANDS.toggleRecording, () => manager.toggleRecording()),
-      vscode.window.registerUriHandler({
-        handleUri: async ({ path, query }) => {
-          const parameters = new URLSearchParams(query)
-          if (path === '/tests') return tests.openLink(parameters)
-          const [project, run] = [parameters.get('project'), parameters.get('run')]
-          if (!['/run', '/restore', '/benchmark', '/environment'].includes(path)) return
-          await connected()
-          if (path === '/benchmark') return benchmarks.openLink(parameters)
-          if (path === '/environment') return environment.openLink(parameters)
-          if (path === '/run') await manager.openLink(project, run)
-          else await manager.openRestoreLink(project, run, parameters.get('step'))
-        },
-      }),
+      vscode.commands.registerCommand(COMMANDS.continueAgent, () => manager.goOn()),
       vscode.extensions.onDidChange(beat),
       vscode.workspace.onDidGrantWorkspaceTrust(lookHere),
       vscode.workspace.onDidChangeWorkspaceFolders(lookHere),

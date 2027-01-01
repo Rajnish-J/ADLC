@@ -1,0 +1,30 @@
+{
+  "name": "@adlc/code",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reads source code (symbols, imports, how files are related) and the tools of MCP servers. Used by the API and the VS Code extension.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./mcp-tools": {
+      "types": "./dist/mcpTools.d.ts",
+      "default": "./dist/mcpTools.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@adlc/contracts": "*",
+    "@adlc/core": "*",
+    "@vscode/tree-sitter-wasm": "^0.3.1"
+  }
+}

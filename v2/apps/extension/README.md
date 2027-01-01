@@ -5,12 +5,55 @@ platform's assistants, and sync the agents and skills your project defines.
 
 ## Sign in
 
-1. In the web app, open **Settings → Access tokens** and create a personal access token.
-2. In VS Code, run **ADLC: Sign In** from the Command Palette.
-3. Enter the platform URL, which is the address of the API, then the token.
+1. Run **ADLC: Sign In** from the Command Palette and enter the platform URL, which is the address of the API.
+2. Your browser opens the web app. Sign in there when you have to, check the name of the computer, and say yes.
+3. The browser opens VS Code again, which is now signed in.
+
+You do this once. VS Code stays signed in after a restart and after an update, also when you do not use it for a long time.
+It ends when you run **ADLC: Sign Out**, or remove the computer in the web app under **Settings → Access tokens**. Do that
+when you lose or sell a computer. Without a connection, ADLC tries again every minute by itself.
+
+On a computer without a browser, or in an editor that links cannot open, create a personal access token under **Settings →
+Access tokens** and run **ADLC: Sign In with an Access Token**. Such a token has an end date.
 
 The URL must use `https`, except for an address on your own computer. The status bar shows the connection. VS Code keeps
-the URL and the token in its secret storage, not in your settings.
+the URL and the sign-in in its secret storage, not in your settings. On Linux, that needs a keyring. Without one, VS Code
+may forget the sign-in when it closes.
+
+## Open VS Code from the web app
+
+**Open in VS Code** on the page of a project, a story or a run starts VS Code, opens the folder of the project and shows
+what the page is about. **Copy link** there gives a link for somebody else. When nobody is signed in, the sign-in starts
+first and the link goes on after it.
+
+A folder is the one of the project when one of its git remotes is the repository that is linked with the project. ADLC
+remembers it. The first time it asks: choose the folder, or clone the repository into a folder of your choice, with the
+rights that git has on your computer. Another folder counts only when you say so. When the folder is not open yet, it opens
+in a new window, or in this one when this one is empty. VS Code still asks whether you trust the folder.
+
+A link never starts a run by itself, and a run that waits for you is only offered. A link for another platform than the one
+you are signed in to stops and says so. The links start with `vscode://`, so they open VS Code and not an editor that is
+made from it.
+
+## New project
+
+**ADLC: New Project from Template** starts the code of a project. You choose the project of the platform, a template and an
+empty folder.
+
+| Template   | What you get                                    | Needs   |
+| ---------- | ----------------------------------------------- | ------- |
+| Blank      | a README                                        | nothing |
+| Next.js    | a web app with TypeScript and Tailwind CSS      | Node.js |
+| FastAPI    | an HTTP service in Python with a health address | uv      |
+| Python CLI | a command in Python                             | uv      |
+
+Each one has a `.gitignore`, a test that passes, and an `.adlc/environment.yaml`, so ADLC can check your computer and start
+the services. ADLC writes the files and makes the first commit. It installs nothing: the README says how to, or run **ADLC:
+Set Up Project or Fill Database**. When you want it, you also get a `.devcontainer/devcontainer.json`. ADLC never starts a container.
+
+Then you can give the address of a GitHub repository that you made and that is still empty. ADLC pushes there after a yes
+that names it, with the rights that git has on your computer. The owner of the project can link the repository at once. When
+the push fails, the project stays in its folder, and you can try again.
 
 ## Runs
 
@@ -24,7 +67,8 @@ Start a run in one of these ways:
   page of the run. A run waits two minutes for VS Code.
 - In the chat, write `@adlc /run DEMO-12`.
 
-You need an open folder that you trust, and a coding agent in VS Code. A window works on one run at a time. Runs that were
+You need an open folder that you trust, and a coding agent: one in VS Code, or [that of
+ADLC](#the-coding-agent-of-adlc). A window works on one run at a time. Runs that were
 started elsewhere never begin without your yes. When a plan waits for approval, **Review in browser** opens the run.
 
 ADLC opens the coding agent with its first message. In Claude Code you send it yourself. For most others the message is
@@ -34,11 +78,12 @@ copied, and you paste it.
 
 | Coding agent                                 | Gets its steps by | Tool calls and skills seen | Changed files         |
 | -------------------------------------------- | ----------------- | -------------------------- | --------------------- |
+| ADLC                                         | the extension     | yes                        | seen by ADLC and git  |
 | Claude Code                                  | MCP tools         | yes, by hooks              | seen by hooks and git |
 | GitHub Copilot, Codex                        | MCP tools         | no                         | seen by git           |
 | Cline, Roo Code, Kilo Code, Continue, Gemini | step files        | no                         | seen by git           |
 
-No agent reports its model or its tokens. In a folder without git, the changed files are those that the agent names.
+Only the agent of ADLC reports its model and its tokens. In a folder without git, the changed files are those that the agent names.
 
 The MCP tools come in groups. A step gets the groups it needs, because every tool takes some of the agent's attention:
 
@@ -54,6 +99,29 @@ takes ten seconds at most. Without it the step starts anyway, and the page of th
 
 Only Claude Code is known to read the list of tools again when it changes, and only with the newer MCP protocol. All other
 agents get every group from the start. An answer with more than 30,000 characters is cut, and says how to get the rest.
+
+### The coding agent of ADLC
+
+ADLC has a coding agent of its own, so a run needs no other one. You find it as **ADLC** in the list of coding agents when a
+project of yours allows that code goes to the AI provider. The owner sets that in the settings of the project. You have to
+be a developer, a lead or an owner of it.
+
+- **It asks before it changes something.** A change opens as a diff with **Allow** and **Reject**. A command is shown
+  word for word, and you can allow the same one for the rest of the run. Closing the question is a no.
+- **It stops when you cancel** the notice that shows its work. The step stays open. **ADLC: Continue Coding Agent** goes on
+  with it, also after the agent stopped because of a problem. So it does after you closed VS Code, when you take up the run
+  again.
+- **What it says and does** is in the output **ADLC Agent**.
+- **Its tools** are those that the agent of the step lists. ADLC tells you about names that it does not know. An agent
+  without tools can only answer.
+- **A step of a workflow can have settings of its own:** fewer tools, another model, or a limit of requests to the model.
+  Other coding agents do not follow the model and the limit, and are only asked to use fewer tools. ADLC then says so and
+  asks you before the run starts.
+- **MCP servers** are used when the list names them, such as `mcp__github` for all tools of a server, or
+  `mcp__github__get_me` for one. A call that changes something waits for your yes.
+- **It never** pushes, resets or deletes a branch, and it does not open files that usually hold secrets.
+
+Without a run, write `@adlc /code` in the [chat](#chat).
 
 ### What a run changes on your computer
 
@@ -72,7 +140,7 @@ agents get every group from the start. An answer with more than 30,000 character
 During a run the status bar says **Recording** with the name of the story. Hold the mouse over it to see how much is
 recorded.
 
-- **In every project:** the names of the tools that Claude Code uses, the paths of files, how commands ended, and which
+- **In every project:** the names of the tools that Claude Code and the agent of ADLC use, the paths of files, how commands ended, and which
   files changed in the folder. That includes files that you change yourself during the run.
 - **Only when the owner of the project switched it on:** command lines, their output, and what changed in the files.
 - **Never:** the content of files such as `.env`. The values in them are taken out of everything else.
@@ -158,6 +226,11 @@ that another program uses, or a database that does not answer.
 - **The values of variables stay on this computer.** ADLC reads whether a name is set. To see whether a database answers,
   it opens a connection to its address and sends nothing. Logs are shown without the values of `.env` files.
 
+**Stored values:** a project can store values for its developers. When the check finds that one of these variables is missing,
+it offers **Use the stored values**. ADLC shows the names and the file, and gets the values only after your yes. It adds them
+at the end of a `.env` file that git ignores, and never replaces what is there. To take a value that was changed, delete its
+line and check again. The audit log of the project keeps that you got the values.
+
 **ADLC: Make Environment of Its Own** makes a new folder for another run, in `<repository>-adlc/`, with the last commit on a
 new branch. Its services get free ports. ADLC offers it when you start a run while another one works with the same
 repository.
@@ -213,6 +286,9 @@ shown first, and happens only when you approve it. The conversation is in the we
 
 - `@adlc /stories` lists your open stories.
 - `@adlc /run DEMO-12` starts a run. Text after the key goes to the agent as instructions.
+- `@adlc /code Add a test for the login` lets the [coding agent of ADLC](#the-coding-agent-of-adlc) change the code in the
+  open folder, without a story. It shows each change first. The rules of the project about files and commands hold. The
+  conversation is only in this window and is not recorded. It does not start while a run is at work here.
 
 ## Agents and skills
 
@@ -240,27 +316,32 @@ Problems panel. When two files define an agent or a skill of the same name, the 
 
 ## Commands
 
-| Command                                            | What it does                                                |
-| -------------------------------------------------- | ----------------------------------------------------------- |
-| **ADLC: Start Run**                                | Starts a run on a story or a quick fix, in this window      |
-| **ADLC: Open Run in Browser**                      | Opens the run of this window in the web app                 |
-| **ADLC: Pause or Resume Recording**                | Stops recording the run of this window, or goes on with it  |
-| **ADLC: Run Tests**                                | Runs the tests of the project for the run of this window    |
-| **ADLC: Run or Continue Benchmark**                | Runs a benchmark, or goes on with it                        |
-| **ADLC: Stop Benchmark After This Try**            | Starts no other try                                         |
-| **ADLC: Skip This Try of the Benchmark**           | Leaves out the try of this window                           |
-| **ADLC: Make Benchmark Task from a Merged Change** | Turns a merged change into a task, and checks it            |
-| **ADLC: Check Environment**                        | Says whether this computer has what the project needs       |
-| **ADLC: Start Services**                           | Starts the services of the project                          |
-| **ADLC: Stop Services**                            | Stops the services that this window started                 |
-| **ADLC: Show Log of a Service**                    | Shows what a service wrote                                  |
-| **ADLC: Propose Environment**                      | Makes a description from the files of the project           |
-| **ADLC: Set Up Project or Fill Database**          | Runs the commands of the project for it                     |
-| **ADLC: Make Environment of Its Own**              | Makes a folder with its own branch and ports                |
-| **ADLC: Delete Environment**                       | Deletes such a folder                                       |
-| **ADLC: Refresh Stories**                          | Reads the stories again                                     |
-| **ADLC: Sync Agents and Skills**                   | Sends the agents and skills of the open folder to a project |
-| **ADLC: Refresh Agents and Skills**                | Reads the files again                                       |
-| **ADLC: Sign In**                                  | Signs in with a platform URL and a personal access token    |
-| **ADLC: Sign Out**                                 | Revokes the token and removes it from VS Code               |
-| **ADLC: Open Web App**                             | Opens the web app in your browser                           |
+| Command                                            | What it does                                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **ADLC: New Project from Template**                | Writes a template into an empty folder, and can push it to an empty repository               |
+| **ADLC: Start Run**                                | Starts a run on a story or a quick fix, in this window                                       |
+| **ADLC: Open Run in Browser**                      | Opens the run of this window in the web app                                                  |
+| **ADLC: Pause or Resume Recording**                | Stops recording the run of this window, or goes on with it                                   |
+| **ADLC: Continue Coding Agent**                    | Lets the coding agent of ADLC go on with its step                                            |
+| **ADLC: Choose MCP Servers for the Coding Agent**  | Says which servers `@adlc /code` may use in this folder                                      |
+| **ADLC: Run Tests**                                | Runs the tests of the project for the run of this window                                     |
+| **ADLC: Run or Continue Benchmark**                | Runs a benchmark, or goes on with it                                                         |
+| **ADLC: Stop Benchmark After This Try**            | Starts no other try                                                                          |
+| **ADLC: Skip This Try of the Benchmark**           | Leaves out the try of this window                                                            |
+| **ADLC: Make Benchmark Task from a Merged Change** | Turns a merged change into a task, and checks it                                             |
+| **ADLC: Check Environment**                        | Says whether this computer has what the project needs                                        |
+| **ADLC: Start Services**                           | Starts the services of the project                                                           |
+| **ADLC: Stop Services**                            | Stops the services that this window started                                                  |
+| **ADLC: Show Log of a Service**                    | Shows what a service wrote                                                                   |
+| **ADLC: Propose Environment**                      | Makes a description from the files of the project                                            |
+| **ADLC: Set Up Project or Fill Database**          | Runs the commands of the project for it                                                      |
+| **ADLC: Make Environment of Its Own**              | Makes a folder with its own branch and ports                                                 |
+| **ADLC: Delete Environment**                       | Deletes such a folder                                                                        |
+| **ADLC: Test Local MCP Server**                    | Starts an MCP server of your organization and lists its tools, after you confirm the command |
+| **ADLC: Refresh Stories**                          | Reads the stories again                                                                      |
+| **ADLC: Sync Agents and Skills**                   | Sends the agents and skills of the open folder to a project                                  |
+| **ADLC: Refresh Agents and Skills**                | Reads the files again                                                                        |
+| **ADLC: Sign In**                                  | Signs in with a yes in your browser                                                          |
+| **ADLC: Sign In with an Access Token**             | Signs in with a personal access token, for a computer without a browser                      |
+| **ADLC: Sign Out**                                 | Revokes the token and removes it from VS Code                                                |
+| **ADLC: Open Web App**                             | Opens the web app in your browser                                                            |

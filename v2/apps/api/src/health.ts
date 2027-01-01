@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import type { Db } from './db/client.js'
 
-const TIMEOUT_MS = 3_000
+export const TIMEOUT_MS = 3_000
 
 /** Each resolves when the dependency answers, and rejects when it does not. */
 export interface HealthProbes {
@@ -26,7 +26,8 @@ export function healthProbes(db: Pick<Db, 'execute'>, orchestratorUrl: string): 
   }
 }
 
-async function stateOf(probe: () => Promise<unknown>, timeoutMs: number): Promise<DependencyState> {
+/** Never fails, and never takes longer than the time it gets. */
+export async function stateOf(probe: () => Promise<unknown>, timeoutMs: number): Promise<DependencyState> {
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<DependencyState>((resolve) => {
     timer = setTimeout(() => resolve('down'), timeoutMs)

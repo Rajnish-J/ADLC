@@ -18,7 +18,15 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { duration } from '../../../../../../../lib/format.ts'
 import { decisionOn, mayAnswer } from './ApprovalCard.tsx'
-import { describeChange, describeContext, describeEvent, describePatch, evaluationsByStep, timeline } from './run.ts'
+import {
+  describeChange,
+  describeContext,
+  describeEvent,
+  describePatch,
+  describeTokens,
+  evaluationsByStep,
+  timeline,
+} from './run.ts'
 import { RunView } from './RunView.tsx'
 
 vi.mock('next/navigation.js', () => ({ useRouter: () => ({ refresh: () => {} }) }))
@@ -366,6 +374,19 @@ it('says how a piece of evidence ended, and what became of its output', () => {
   expect(say('test.finished', 'adds', { result: 'failed' })).toBe('Test ended, adds, failed')
   expect(say('browser.request', 'GET /a', { status: 500 })).toBe('Browser request failed, GET /a, status 500')
   expect(say('evidence.deleted', null, {})).toBe('The evidence of this run was deleted')
+})
+
+it('says what a request to a model took, and what nobody counted', () => {
+  const say = (data: RunEvent['data']) => describeEvent(event({ type: 'usage', summary: 'big', data }))
+  expect(say({ tokensIn: 1200, tokensOut: 40 })).toBe('Model asked, big, 1200 tokens in, 40 tokens out')
+  expect(say({})).toBe('Model asked, big')
+  const steps = (...counts: (number | null)[]) =>
+    counts.map((tokensIn) => ({ kind: 'agent', status: 'succeeded', tokensIn }) as RunStep)
+  expect(describeTokens({ tokensIn: 0, tokensOut: 0 }, steps(null))).toBe('Not reported')
+  expect(describeTokens({ tokensIn: 5, tokensOut: 2 }, steps(5))).toBe('5 in, 2 out')
+  expect(describeTokens({ tokensIn: 5, tokensOut: 2 }, steps(5, null))).toBe(
+    '5 in, 2 out, without the steps that do not report them',
+  )
 })
 
 it('says how a file changed, and why its content is not there', () => {

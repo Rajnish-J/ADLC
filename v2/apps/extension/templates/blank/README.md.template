@@ -1,0 +1,6 @@
+# {{name}}
+
+An empty project. Bring your own stack.
+
+`.adlc/environment.yaml` says what the project needs to run. ADLC reads it. Its test only checks that this file is in git:
+replace it with yours when there is something to test.

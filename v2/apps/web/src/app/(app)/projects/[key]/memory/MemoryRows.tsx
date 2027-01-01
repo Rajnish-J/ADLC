@@ -8,7 +8,7 @@ import { day } from '../../../../../lib/format.ts'
 import { controlsOf, MAX_SHOWN, type StoryRef } from './memory.ts'
 import { MemoryActions } from './MemoryActions.tsx'
 
-const SOURCES: Record<MemorySource, string> = {
+export const SOURCES: Record<MemorySource, string> = {
   manual: 'written by hand',
   run: 'captured from a run',
   story_done: 'written when its story was done',
@@ -86,7 +86,7 @@ function MemoryRow({ projectKey, actor, item, story, people }: MemoryRowProps) {
   return (
     <li>
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <summary className="flex list-none items-center gap-2 px-3 py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <ChevronRight
             aria-hidden
             className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"

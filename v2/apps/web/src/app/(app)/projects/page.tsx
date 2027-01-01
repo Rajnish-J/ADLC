@@ -1,6 +1,7 @@
-// Every project the person can open, with search.
+// Every project the person can open, with search, as cards or as a table.
 import { actorFor, can, ProjectListSchema } from '@adlc/contracts'
 import type { Metadata } from 'next'
+import { cookies } from 'next/headers.js'
 import { Suspense } from 'react'
 import { Page } from '../../../components/Page.tsx'
 import { Badge } from '../../../components/ui/badge.tsx'
@@ -11,6 +12,7 @@ import { getDataSource } from '../../../server/dataSource.ts'
 import { ProjectCardsSkeleton } from '../ProjectCards.tsx'
 import { CreateProjectDialog } from './CreateProjectDialog.tsx'
 import { ProjectSearch } from './ProjectSearch.tsx'
+import { parseView, VIEW_COOKIE } from './projectsView.ts'
 
 export const metadata: Metadata = { title: 'Projects' }
 
@@ -32,7 +34,7 @@ async function Projects({ mayCreate }: { mayCreate: boolean }) {
       badges={<Badge variant="secondary">{count}</Badge>}
       actions={mayCreate && <CreateProjectDialog />}
     >
-      <ProjectSearch projects={projects} />
+      <ProjectSearch projects={projects} savedView={parseView((await cookies()).get(VIEW_COOKIE)?.value)} />
     </Page>
   )
 }

@@ -18,6 +18,15 @@ LAST_OUTPUT = "System.LastMessage.Text"
 FINDINGS = "System.GateFindings"
 """What a gate found about the tests when it did not pass: `reason` and `sessionId`. For the next agent step only."""
 
+TASK = "System.Task"
+"""The task of the run, which stays when the steps have output."""
+
+FAILED = "System.FailedStep"
+"""The agent step before, when it failed and the run went on: `label` and `error`. For the next agent step only."""
+
+STEPS = "System.Steps"
+"""Before the id of a step: how it ended the last time, with `status`, `output` and `error`."""
+
 Step = dict[str, Any]
 """One step of a run, with the fields of RunStepSchema in packages/contracts/src/runs.ts, except for runId."""
 
@@ -71,6 +80,26 @@ class RunState(TypedDict):
     """Set for a run that tries again from a step of another one."""
 
 
+def results(state: RunState) -> dict[str, dict[str, Any]]:
+    """How each step ended the last time, by its node."""
+    found: dict[str, dict[str, Any]] = {}
+    for step in state["steps"]:
+        if step["kind"] in ("agent", "gate", "approval") and step["status"] != "running":
+            output = {"gate": step["gateReason"], "approval": (step["approval"] or {}).get("comment")}
+            found[step["nodeId"]] = {
+                "label": step["label"] or step["nodeId"],
+                "status": step["status"],
+                "output": output.get(step["kind"], step["output"]),
+                "error": step["error"],
+            }
+    return found
+
+
+def readable(state: RunState) -> dict[str, Any]:
+    """The variables, with the results of the steps as `System.Steps.<id>`."""
+    return {**{f"{STEPS}.{id}": result for id, result in results(state).items()}, **state["variables"]}
+
+
 def iso(at: datetime) -> str:
     """The time as the contract writes it. These sort in the order of time."""
     return at.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -112,7 +141,7 @@ def initial_state(
 ) -> RunState:
     """The input of a new run. `task` is what the first agent gets to work on."""
     state: RunState = {
-        "variables": {**(variables or {}), LAST_OUTPUT: task},
+        "variables": {**(variables or {}), LAST_OUTPUT: task, TASK: task},
         "steps": [],
         "failure": None,
         "tokens": 0,

@@ -1,9 +1,11 @@
 // Stands in for the `vscode` module, which exists only inside VS Code. It has only what the extension uses, and
 // vitest.config.ts puts it in place.
+import { mkdir, readFile as readRealFile, rename, rm, writeFile as writeRealFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import picomatch from 'picomatch'
 import { vi } from 'vitest'
+import { encode, type Encoding } from '../agent/text.js'
 
 type Listener<T> = (event: T) => void
 
@@ -44,19 +46,44 @@ export const Uri = {
     const { protocol, pathname, search } = new URL(value)
     return { scheme: protocol.slice(0, -1), path: pathname, query: search.slice(1), toString: () => value }
   },
-  file: fileUri,
+  file: (fsPath: string) => ({ ...fileUri(fsPath.replaceAll('\\', '/').replace(/^(?!\/)/, '/')), fsPath }),
+  from: ({ scheme, path, query = '' }: { scheme: string; path: string; query?: string }) => ({
+    ...{ scheme, path, query, fsPath: path },
+    toString: () => `${scheme}:${path}?${query}`,
+  }),
   joinPath: (base: FakeUri, ...parts: string[]) => fileUri([base.path, ...parts].join('/')),
 }
 export const env = {
-  openExternal: vi.fn(async () => true),
+  openExternal: vi.fn<(uri: { toString(): string }) => Promise<boolean>>(async () => true),
   uriScheme: 'vscode',
+  /** As VS Code does for a link to an extension: it adds the number of the window. */
+  asExternalUri: async (uri: { toString(): string }) => Uri.parse(`${uri.toString()}?windowId=3`),
   clipboard: { writeText: vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined) },
 }
 
 type Run = (...args: never[]) => unknown
 const registered = new Map<string, Run>()
+interface ContentProvider {
+  provideTextDocumentContent(uri: FakeUri): string
+}
+/** By their scheme. */
+const contentProviders = new Map<string, ContentProvider>()
 /** What VS Code itself and other extensions bring. */
 export const otherCommands = new Map<string, Run>([['setContext', () => {}]])
+/** What the editor shows as a change, as one text: `title: path: before => after`. */
+export const shownDiffs: string[] = []
+const textAt = (uri: FakeUri) => contentProviders.get(uri.scheme)!.provideTextDocumentContent(uri)
+const diffText = (before: FakeUri, after: FakeUri) => `${after.path}: ${textAt(before)} => ${textAt(after)}`
+for (const [id, run] of Object.entries({
+  'vscode.diff': (before: FakeUri, after: FakeUri, title: string) => {
+    shownDiffs.push(`${title}: ${diffText(before, after)}`)
+  },
+  'vscode.changes': (title: string, files: [FakeUri, FakeUri, FakeUri][]) => {
+    shownDiffs.push(`${title}: ${files.map(([, before, after]) => diffText(before, after)).join(', ')}`)
+  },
+})) {
+  otherCommands.set(id, run as Run)
+}
 export const commands = {
   registerCommand: (id: string, run: Run) => {
     registered.set(id, run)
@@ -136,7 +163,15 @@ const cancelled = new Emitter<void>()
 /** Presses Cancel in the notices that are open. */
 export const cancelProgress = () => cancelled.fire()
 
+export class TabInputTextDiff {
+  constructor(
+    readonly original: FakeUri,
+    readonly modified: FakeUri,
+  ) {}
+}
+
 export const window = {
+  tabGroups: { all: [] as { tabs: { input: unknown }[] }[], close: vi.fn(async () => true) },
   state: { focused: true },
   registerUriHandler: (handler: UriHandler) => {
     uriHandler = handler
@@ -151,7 +186,7 @@ export const window = {
           ? benchmarkItem
           : statusBarItem,
   createOutputChannel: () => outputChannel,
-  showTextDocument: vi.fn(async () => {}),
+  showTextDocument: vi.fn<(document: { getText(): string }, options?: object) => Promise<void>>(async () => {}),
   onDidChangeWindowState: windowState.event,
   withProgress: <T>(...[, task]: [options: unknown, task: (progress: object, token: object) => Promise<T>]) =>
     task({ report: () => {} }, { onCancellationRequested: cancelled.event }),
@@ -161,6 +196,7 @@ export const window = {
   showQuickPick: vi
     .fn<(items: PickItem[], options: { placeHolder: string }) => Promise<PickItem | undefined>>()
     .mockResolvedValue(undefined),
+  showOpenDialog: vi.fn<(options: object) => Promise<FakeUri[] | undefined>>().mockResolvedValue(undefined),
   registerTreeDataProvider: (id: string, provider: unknown) => {
     treeProviders.set(id, provider)
     return { dispose: () => void treeProviders.delete(id) }
@@ -209,9 +245,23 @@ export const workspace = {
     get: (key: string, fallback: unknown) => configuration.get(`${section}.${key}`) ?? fallback,
   }),
   onDidGrantWorkspaceTrust: trusted.event,
+  registerTextDocumentContentProvider: (scheme: string, provider: ContentProvider) => {
+    contentProviders.set(scheme, provider)
+    return { dispose: () => void contentProviders.delete(scheme) }
+  },
   workspaceFolders: undefined as FakeFolder[] | undefined,
   onDidChangeWorkspaceFolders: foldersChanged.event,
-  openTextDocument: async ({ content }: { content: string }) => ({ getText: () => editor.write(content) }),
+  openTextDocument: async (what: { content: string } | FakeUri, options?: { encoding?: string }) => {
+    if ('content' in what) return { getText: () => editor.write(what.content) }
+    if (contentProviders.has(what.scheme)) return { uri: what, getText: () => textAt(what) }
+    return openDocument(what.fsPath, options?.encoding)
+  },
+  /** The open editors, with a real file behind each. */
+  textDocuments: [] as FakeDocument[],
+  applyEdit: vi.fn(async (edit: WorkspaceEdit) => {
+    for (const step of edit.steps) await step()
+    return true
+  }),
   findFiles: vi.fn(async (include: RelativePattern, exclude: string) => {
     const isWanted = matcher(include)
     const isExcluded = matcher(new RelativePattern(include.folder, exclude))
@@ -237,7 +287,71 @@ export const workspace = {
   fs: {
     stat: async (uri: FakeUri) => ({ size: existing(uri).byteLength }),
     readFile: vi.fn(async (uri: FakeUri) => existing(uri)),
+    writeFile: (uri: FakeUri, bytes: Uint8Array) => writeRealFile(uri.fsPath, bytes),
   },
+}
+
+const DECODERS: Record<string, string> = { utf16le: 'utf-16le', utf16be: 'utf-16be', windows1252: 'windows-1252' }
+/** A file in an editor. As in VS Code, one line end counts for all of its lines. */
+export class FakeDocument {
+  isDirty = false
+  readonly uri: FakeUri
+  constructor(
+    readonly fsPath: string,
+    private text: string,
+    readonly encoding: string,
+  ) {
+    this.uri = Uri.file(fsPath)
+  }
+  getText = () => this.text
+  positionAt = (at: number) => at
+  /** What the person types, or an edit. */
+  change(text: string): void {
+    this.text = text
+    this.isDirty = true
+  }
+  async save(): Promise<boolean> {
+    const bytes = encode({ text: editor.write(this.text), encoding: this.encoding as Encoding })
+    await writeRealFile(this.fsPath, bytes!)
+    this.isDirty = false
+    return true
+  }
+}
+/** Opens a file that is really on this computer. */
+export async function openDocument(fsPath: string, encoding = 'utf8'): Promise<FakeDocument> {
+  const open = workspace.textDocuments.find(({ uri }) => uri.path === Uri.file(fsPath).path)
+  if (open) return open
+  const text = new TextDecoder(DECODERS[encoding] ?? 'utf-8').decode(await readRealFile(fsPath))
+  const document = new FakeDocument(fsPath, text, encoding)
+  workspace.textDocuments.push(document)
+  return document
+}
+export class WorkspaceEdit {
+  readonly steps: (() => Promise<void>)[] = []
+  get size() {
+    return this.steps.length
+  }
+  replace(uri: FakeUri, { startLine: from, startCharacter: to }: Range, text: string): void {
+    this.steps.push(async () => {
+      const document = await openDocument(uri.fsPath)
+      document.change(document.getText().slice(0, from) + text + document.getText().slice(to))
+    })
+  }
+  createFile(uri: FakeUri, { contents }: { contents: Uint8Array }): void {
+    this.steps.push(async () => {
+      await mkdir(dirname(uri.fsPath), { recursive: true })
+      await writeRealFile(uri.fsPath, contents, { flag: 'wx' })
+    })
+  }
+  deleteFile(uri: FakeUri): void {
+    this.steps.push(() => rm(uri.fsPath))
+  }
+  renameFile(from: FakeUri, to: FakeUri): void {
+    this.steps.push(async () => {
+      await mkdir(dirname(to.fsPath), { recursive: true })
+      await rename(from.fsPath, to.fsPath)
+    })
+  }
 }
 
 /** Opens folders with these files, by path in the folder. Without an argument, closes them all. */
@@ -423,6 +537,7 @@ export function fakeContext(
     /** That of every window, when a test has more than one. */
     globalState: shared ? mementoOf(shared) : memento,
     globalStorageUri: { fsPath: storage },
+    extensionPath: storage,
     workspaceState: memento,
     /** Everything the extension kept outside secret storage. */
     savedState: state,

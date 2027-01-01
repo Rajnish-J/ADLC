@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access } from 'node:fs/promises'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { delimiter, isAbsolute, join, relative } from 'node:path'
 import { pathInFolder } from '../mcp/hooks.js'
 
 const OUTPUT_MAX_BYTES = 64 * 1024 * 1024
@@ -22,7 +22,7 @@ export type RunProgram = (name: string, args: readonly string[], cwd: string, ti
 export const programsOutside =
   (outside: string, env: NodeJS.ProcessEnv = process.env, isWindows = process.platform === 'win32'): RunProgram =>
   async (name, args, cwd, timeout) => {
-    const program = await find(name, outside, env.PATH ?? '', isWindows)
+    const program = await findProgram(name, outside, env, isWindows)
     if (!program) return null
     // Windows starts a script only with a shell. The arguments are fixed words, never text from the repository.
     const needsShell = program.endsWith('.cmd')
@@ -43,10 +43,18 @@ export const programsOutside =
     })
   }
 
-async function find(name: string, outside: string, path: string, isWindows: boolean): Promise<string | null> {
-  for (const folder of path.split(delimiter)) {
-    if (!isAbsolute(folder) || pathInFolder(outside, folder) !== null) continue
-    for (const file of isWindows ? [`${name}.exe`, `${name}.cmd`] : [name]) {
+/** The full path of a program of the computer. Null when there is none, or only one in the folder `outside`. */
+export async function findProgram(
+  name: string,
+  outside: string,
+  env: NodeJS.ProcessEnv = process.env,
+  isWindows = process.platform === 'win32',
+): Promise<string | null> {
+  const files = !isWindows || /\.(exe|cmd)$/i.test(name) ? [name] : [`${name}.exe`, `${name}.cmd`]
+  for (const folder of (env.PATH ?? '').split(delimiter)) {
+    const isInside = relative(outside, folder) === '' || pathInFolder(outside, folder) !== null
+    if (!isAbsolute(folder) || isInside) continue
+    for (const file of files) {
       const program = join(folder, file)
       if (await isProgram(program)) return program
     }

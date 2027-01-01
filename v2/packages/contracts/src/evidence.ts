@@ -52,6 +52,7 @@ const content = {
   contentWithheld: z.literal(true).optional(),
 }
 
+const tokenCount = z.int().nonnegative().max(2_147_483_647).optional()
 const contextCount = z.int().nonnegative().max(1_000_000)
 
 const tool = { ...about, tool: text(200), path: text(1_000).optional(), durationMs: duration }
@@ -126,6 +127,16 @@ export const EvidenceItemSchema = z.discriminatedUnion('type', [
     purpose: ContextPurposeSchema,
     reason: ContextMissingSchema,
   }),
+  // One request of a coding agent to a model. Only the one of ADLC tells it. A provider that does not count leaves out the
+  // tokens, and they are not zero then.
+  z.strictObject({
+    type: z.literal('usage'),
+    ...about,
+    model: text(300),
+    tokensIn: tokenCount,
+    tokensOut: tokenCount,
+    durationMs: duration,
+  }),
   // The extension keeps the files as they were at the start of the step, on the computer only.
   z.strictObject({ type: z.literal('files.saved'), ...about }),
 ])
@@ -159,7 +170,7 @@ export function isExtendedEvidence(item: EvidenceItem): boolean {
 const namesSecretFile = (command: string) => command.split(/[\s"'`=<>|;&()]+/).some(looksSecret)
 
 /** The short texts of an item that come from the work, or that anyone could have named. */
-const REDACTED = ['agentName', 'tool', 'path', 'command', 'name', 'url'] as const
+const REDACTED = ['agentName', 'tool', 'path', 'command', 'name', 'url', 'model'] as const
 
 /**
  * The item as it may be sent or stored. The extension calls it before sending, with the values of the `.env` files of the

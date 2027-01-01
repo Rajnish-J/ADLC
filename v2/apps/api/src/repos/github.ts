@@ -3,6 +3,7 @@
 // ever sent to GitHub, in a header.
 import type { GitHubAccountType, GitHubRepositorySelection } from '@adlc/contracts'
 import { createPrivateKey, type KeyObject } from 'node:crypto'
+import { Readable } from 'node:stream'
 import { SignJWT } from 'jose'
 import { z } from 'zod'
 import { HttpError } from '../errors.js'
@@ -10,8 +11,10 @@ import { HttpError } from '../errors.js'
 const API = 'https://api.github.com'
 const TIMEOUT_MS = 15_000
 const DOWNLOAD_TIMEOUT_MS = 60_000
+/** Where GitHub keeps the zips of repositories. */
+const ARCHIVES = 'https://codeload.github.com/'
 /** What a token for an installation may do, beside the files. Each is asked for alone: GitHub refuses all when one is missing. */
-export type ReadRight = 'actions' | 'deployments'
+export type ReadRight = 'actions' | 'deployments' | 'pull_requests'
 
 /** A cached installation token is replaced this long before it expires. */
 const TOKEN_MARGIN_MS = 5 * 60_000
@@ -72,6 +75,24 @@ export interface UserGrant {
   refreshToken: string
   refreshExpiresAt: Date
 }
+
+/** GitHub understood a change and said no. `reasons` are its own words: text to look at or show, never to log. */
+export class GitHubRefusal extends Error {
+  constructor(
+    readonly status: number,
+    readonly reasons: string[],
+    /** Which part of what was sent is wrong, when GitHub says so. */
+    readonly fields: string[],
+  ) {
+    super(`GitHub refused it with ${status}`)
+  }
+}
+const RefusalBody = z.object({
+  message: z.string().catch(''),
+  errors: z
+    .array(z.union([z.string(), z.object({ message: z.string().optional(), field: z.string().optional() })]))
+    .catch([]),
+})
 
 const TOKEN_URL = 'https://github.com/login/oauth/access_token'
 /** What GitHub says about a code or a refresh token that is used up, expired or revoked. */
@@ -239,6 +260,39 @@ export class GitHubClient {
     return this.read(response, schema)
   }
 
+  /**
+   * Changes something of a repository, as the person whose token it is.
+   * @throws GitHubRefusal when GitHub says no to it, and `github_outcome_unknown` when it may have been done all the same.
+   */
+  async change<T>(
+    method: 'POST' | 'PUT',
+    path: string,
+    token: string,
+    body: Record<string, unknown>,
+    schema: z.ZodType<T>,
+  ): Promise<T> {
+    const unknown = () =>
+      new HttpError(
+        502,
+        'github_outcome_unknown',
+        'GitHub did not answer, so it may be done all the same. Look at GitHub before you try again.',
+      )
+    const response = await this.call(path, token, { method, body: JSON.stringify(body) }).catch(() => {
+      throw unknown()
+    })
+    if (response.status >= 500) throw unknown()
+    if (response.ok || response.status === 401 || isLimited(response)) return this.read(response, schema)
+    const { message, errors } = RefusalBody.catch({ message: '', errors: [] }).parse(
+      await response.json().catch(() => null),
+    )
+    const own = errors.map((error) => (typeof error === 'string' ? { message: error } : error))
+    throw new GitHubRefusal(
+      response.status,
+      [message, ...own.flatMap((error) => error.message ?? [])].filter(Boolean),
+      own.flatMap((error) => ('field' in error && error.field) || []),
+    )
+  }
+
   /** The zip of an artifact. Null when it is larger than allowed or is not there any more. */
   async artifact(path: string, token: string, maxBytes: number): Promise<Uint8Array | null> {
     const answer = await this.call(path, token, { redirect: 'manual' })
@@ -264,6 +318,35 @@ export class GitHubClient {
     } catch {
       throw new HttpError(502, 'github_unreachable', 'GitHub could not be reached. Try again.')
     }
+  }
+
+  /**
+   * The zip of a branch, which is passed on while it arrives. With `check`, it is only asked whether there is one.
+   * GitHub makes it of what is committed, without `.git`.
+   */
+  async archive(path: string, token: string | null, { check = false } = {}): Promise<Readable | null> {
+    const answer = await this.call(path, token, { redirect: 'manual' })
+    const place = answer.headers.get('location')
+    if (answer.status === 404) throw new HttpError(404, 'github_not_found', 'GitHub does not show this.')
+    if (answer.status === 403 && !isLimited(answer)) throw missingRights()
+    if (answer.status !== 302 || !place?.startsWith(ARCHIVES)) {
+      if (answer.ok || answer.status < 400) {
+        throw new HttpError(502, 'github_error', 'GitHub sent an answer the platform could not read.')
+      }
+      await this.read(answer, z.unknown())
+    }
+    if (check) return null
+    const stop = new AbortController()
+    // The address itself allows the download, for some minutes. So the token stays here, and the address does too.
+    const file = await within(stop, this.fetch(place!, { redirect: 'error', signal: stop.signal }))
+    if (file.status === 404) throw new HttpError(404, 'github_not_found', 'GitHub does not show this.')
+    if (!file.ok || !file.body) throw unreachable()
+    return Readable.from(arriving(file.body, stop), { objectMode: false })
+  }
+
+  /** Asks GitHub for the app itself. Throws when its id and key are not accepted, or GitHub does not answer. */
+  async checkApp(): Promise<void> {
+    await this.read(await this.call('/app', await this.appToken()), z.object({ id: z.number() }))
   }
 
   /** The JWT that proves the caller is the app. GitHub accepts it for at most 10 minutes. */
@@ -308,6 +391,34 @@ export class GitHubClient {
     const body = schema.safeParse(await response.json().catch(() => null))
     if (!body.success) throw new HttpError(502, 'github_error', 'GitHub sent an answer the platform could not read.')
     return body.data
+  }
+}
+
+const unreachable = () => new HttpError(502, 'github_unreachable', 'GitHub could not be reached. Try again.')
+
+/** Waits for GitHub, but not for ever. Only the waiting counts, so a large file or a slow reader can take their time. */
+async function within<T>(stop: AbortController, work: Promise<T>): Promise<T> {
+  const timer = setTimeout(() => stop.abort(), DOWNLOAD_TIMEOUT_MS)
+  try {
+    return await work
+  } catch {
+    throw unreachable()
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** The parts of a download, each asked for when the one before is passed on. Who stops reading ends the download. */
+async function* arriving(body: ReadableStream<Uint8Array>, stop: AbortController): AsyncGenerator<Uint8Array> {
+  const reader = body.getReader()
+  try {
+    for (;;) {
+      const { done, value } = await within(stop, reader.read())
+      if (done) return
+      yield value
+    }
+  } finally {
+    stop.abort()
   }
 }
 

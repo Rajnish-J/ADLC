@@ -5,6 +5,7 @@ import { staysInFolder } from '../paths.js'
 import { findSecrets } from '../secrets.js'
 import { loadWithLines, YamlProblem, type LocatedYaml, type YamlPath } from './lines.js'
 import {
+  CHECK_KINDS,
   ENVIRONMENT_MAX_LENGTH,
   LOCK_FILES,
   PACKAGE_MANAGERS,
@@ -371,7 +372,7 @@ function read(reader: Reader, root: Mapping): EnvironmentDescription {
   const names = Object.keys(isMapping(root.services) ? root.services : {})
   checkServices(reader, services, names)
   const commands = reader.mapping(root.commands, ['commands'], 'commands')
-  reader.fields(commands, ['commands'], ['setup', 'seed', 'cleanup'])
+  reader.fields(commands, ['commands'], ['setup', 'seed', 'cleanup', ...CHECK_KINDS])
   const description: EnvironmentDescription = {
     version: 1,
     tools: readTools(reader, root.tools),
@@ -387,6 +388,12 @@ function read(reader: Reader, root: Mapping): EnvironmentDescription {
       setup: readCommands(reader, commands.setup, ['commands', 'setup']),
       seed: readCommands(reader, commands.seed, ['commands', 'seed']),
       cleanup: readCommands(reader, commands.cleanup, ['commands', 'cleanup']),
+      ...Object.fromEntries(
+        CHECK_KINDS.filter((kind) => commands[kind] !== undefined).map((kind) => [
+          kind,
+          readCommands(reader, commands[kind], ['commands', kind]),
+        ]),
+      ),
     },
   }
   checkPlaceholders(reader, description)

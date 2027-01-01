@@ -147,6 +147,13 @@
       "developer": "no",
       "viewer": "no"
     },
+    "environment.use_values": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "yes",
+      "viewer": "no"
+    },
     "context.manage": {
       "org_admin": "yes",
       "owner": "yes",
@@ -173,6 +180,20 @@
       "owner": "yes",
       "lead": "yes",
       "developer": "yes",
+      "viewer": "no"
+    },
+    "pull_request.open": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "yes",
+      "viewer": "no"
+    },
+    "pull_request.merge": {
+      "org_admin": "yes",
+      "owner": "yes",
+      "lead": "yes",
+      "developer": "no",
       "viewer": "no"
     },
     "evidence.read": {

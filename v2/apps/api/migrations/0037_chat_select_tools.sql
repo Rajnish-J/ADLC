@@ -1,0 +1,1 @@
+ALTER TABLE "chat_sessions" ADD COLUMN "select_tools" boolean DEFAULT true NOT NULL;

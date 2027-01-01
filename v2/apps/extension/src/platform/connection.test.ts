@@ -29,8 +29,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/** One window. Like the extension, it hears about every change of the secrets. */
-function openWindow() {
+/** One window. Like the extension, it hears about every change of the secrets, unless the message gets lost. */
+function openWindow({ hears = true } = {}) {
   const seen: ConnectionState['status'][] = []
   const connection = new Connection(
     store,
@@ -38,7 +38,7 @@ function openWindow() {
     ({ status }) => seen.push(status),
   )
   connections.push(connection)
-  secrets.onDidChange(() => void connection.reload())
+  if (hears) secrets.onDidChange(() => void connection.reload())
   return { connection, seen }
 }
 const settle = () => vi.advanceTimersByTimeAsync(0)
@@ -156,6 +156,50 @@ it('follows a sign-in and a sign-out in another window', async () => {
   await settle()
   expect(first.state.status).toBe('signedOut')
   expect(first.webUrl).toBeNull()
+})
+
+it('does not sign out a window that hears late about a new sign-in', async () => {
+  await store.write({ url: URL, webUrl: WEB_URL, token: 'sdlc_pat_old', isOwn: true })
+  const [first, second] = [openWindow().connection, openWindow()]
+  const third = openWindow({ hears: false })
+  await Promise.all([first.reload(), second.connection.reload(), third.connection.reload()])
+  await settle()
+  const gone = new Set<string>()
+  revoke.mockImplementation(async (token) => void gone.add(token))
+  me.mockImplementation(async (token) => {
+    if (gone.has(token)) throw refused()
+    return ME
+  })
+  await first.signIn(URL, 'sdlc_pat_new', true)
+  await settle()
+  expect([...gone]).toEqual(['sdlc_pat_old'])
+  await expect(third.connection.call((client) => client.me())).rejects.toMatchObject({ failure: 'refused' })
+  await settle()
+  for (const { connection, seen } of [second, third]) {
+    expect(connection.state.status).toBe('connected')
+    expect(seen).not.toContain('refused')
+  }
+  expect(await third.connection.call((client) => client.me())).toEqual(ME)
+})
+
+it('leaves a pasted token alone when the computer gets its own sign-in', async () => {
+  const { connection } = await openSignedIn()
+  await connection.signIn(URL, 'sdlc_pat_own', true)
+  await settle()
+  expect(revoke).not.toHaveBeenCalled()
+  expect(await store.read()).toMatchObject({ token: 'sdlc_pat_own', isOwn: true })
+})
+
+it('stays signed in through years offline', async () => {
+  const { connection } = await openSignedIn()
+  me.mockRejectedValue(unreachable())
+  await vi.advanceTimersByTimeAsync(RECHECK_MS)
+  await connection.recheck()
+  expect(connection.state.status).toBe('offline')
+  vi.setSystemTime(Date.now() + 5 * 365 * 24 * 60 * 60 * 1000)
+  me.mockResolvedValue(ME)
+  await vi.advanceTimersByTimeAsync(RECHECK_MS)
+  expect(connection.state.status).toBe('connected')
 })
 
 it('ignores an answer about a sign-in that is gone', async () => {

@@ -1,16 +1,29 @@
 // A platform on this computer that knows some tokens.
+import { createHash } from 'node:crypto'
 import { createServer, type IncomingHttpHeaders, type RequestListener, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import {
   ACCESS_TOKEN_PREFIX,
   AddBenchmarkTaskInputSchema,
+  AskAgentModelInputSchema,
   DEFAULT_BOARD_COLUMNS,
   type AddBenchmarkTaskInput,
+  type AgentDetail,
+  type AgentModelEvent,
+  type AgentServers,
+  type CallAgentToolInput,
+  type PolicyException,
+  type PolicyRule,
+  type Skill,
+  type AiModels,
+  type AskAgentModelInput,
   type AnswerApprovalInput,
   EvidenceBatchSchema,
   evidenceSettingsOf,
   checkPasses,
+  GetValuesInputSchema,
   HarnessWindowInputSchema,
+  LinkRepositoryInputSchema,
   isExtendedEvidence,
   ReportChangesInputSchema,
   ReportCheckInputSchema,
@@ -22,6 +35,7 @@ import {
   type ContextPackageWithTexts,
   type DebugSessionDetail,
   type EvidenceBatch,
+  type McpServer,
   type PlatformEvent,
   type ProjectRole,
   type ReportChangesInput,
@@ -30,6 +44,7 @@ import {
   type StillRunningInput,
   type ThisComputer,
   type Scorecard,
+  type SignInComputerInput,
   type StartRunInput,
   type Story,
   type SubmitAssignmentInput,
@@ -39,7 +54,7 @@ import {
 import { PlatformError } from '../platform/client.js'
 import { receiptOf } from './debug.js'
 import { savedTask, type FakeBenchmark } from './benchmarks.js'
-import type { FakeRun } from './runs.js'
+import { SPEC, type FakeRun } from './runs.js'
 
 /** Made up. Built from the prefix, so that secret scanners do not take it for a real token. */
 export const TOKEN = `${ACCESS_TOKEN_PREFIX}for-tests`
@@ -125,6 +140,8 @@ export async function startPlatform() {
   const requests: { method: string; path: string; headers: IncomingHttpHeaders }[] = []
   const platform = {
     tokens,
+    /** The codes for the browser sign-in, with the challenge that each belongs to. */
+    codes: new Map<string, string>(),
     requests,
     projects: [projectWith('DEMO', 'Demo', 'lead')],
     /** Every sync the platform took. */
@@ -137,7 +154,11 @@ export async function startPlatform() {
     /** The harnesses of each open window. */
     windows: new Map<string, string[]>(),
     stories: [] as Story[],
+    /** The repository of the project, as owner/name. */
+    repository: null as string | null,
     workflows: [workflowWith(1, 'Fix', true)],
+    /** Of every workflow. */
+    workflowSpec: SPEC,
     /** Undefined: there is none for the person. */
     scorecard: undefined as Scorecard | undefined,
     benchmark: null as FakeBenchmark | null,
@@ -148,12 +169,37 @@ export async function startPlatform() {
       said: { content: string } | AnswerApprovalInput,
     ) => ChatStreamEvent[],
     chats: [] as { projectId: string | null }[],
+    models: {
+      configured: true,
+      models: [{ id: 'small' }, { id: 'large', contextWindow: 400_000 }],
+      defaultModel: 'small',
+      contextWindow: 50_000,
+    } as AiModels,
+    /** What the model says to each request of the coding agent. */
+    onAgent: (() => [
+      { type: 'text', text: 'Done.' },
+      { type: 'done', model: 'small', cut: false, usage: null },
+    ]) as (input: AskAgentModelInput) => AgentModelEvent[],
+    /** The agents and the skills of the project. */
+    agents: [] as AgentDetail[],
+    skills: [] as Skill[],
+    /** What the platform knows about the remote MCP servers, and each call of one of their tools. */
+    agentServers: [] as AgentServers['servers'],
+    agentCalls: [] as CallAgentToolInput[],
+    /** The rules of the project, and the exceptions from them. */
+    rules: [] as PolicyRule[],
+    exceptions: [] as PolicyException[],
+    /** The MCP servers of the organization. */
+    mcpServers: [] as McpServer[],
     /** Each batch of evidence that was taken. */
     evidence: [] as EvidenceBatch[],
     /** Each report of what a run changed. */
     changes: [] as ReportChangesInput[],
     /** Each test run that was taken. */
     testRuns: [] as TestReport[],
+    /** The stored values of variables, and the names that were asked for each time. */
+    variables: {} as Record<string, string>,
+    askedValues: [] as string[][],
     /** Each check of the environment, and the latest state of each one that runs. */
     checks: [] as ReportCheckInput[],
     environments: new Map<string, ReportEnvironmentInput>(),
@@ -184,7 +230,18 @@ export async function startPlatform() {
     }
     const token = headers.authorization?.replace('Bearer ', '') ?? ''
     if (platform.isDown) send(503, { error: 'unavailable', message: 'The database is away.' })
-    else if (!tokens.has(token)) send(401, { error: 'unauthorized', message: 'Sign in again.' })
+    else if (method === 'GET' && path === '/api/v1/sign-in') send(200, { webUrl: WEB_URL })
+    else if (method === 'POST' && path === '/api/v1/sign-in/computer') {
+      const { code, verifier } = JSON.parse(text) as SignInComputerInput
+      if (platform.codes.get(code) !== createHash('sha256').update(verifier).digest('base64url')) {
+        return send(400, { error: 'invalid_code', message: 'This sign-in was used already.' })
+      }
+      platform.codes.delete(code)
+      const made = `sdlc_pat_${code}`
+      tokens.add(made)
+      const accessToken = { id: idOf(950), kind: 'computer', name: 'PC', hint: made.slice(0, 13), createdAt: TIME }
+      send(201, { token: made, accessToken: { ...accessToken, lastUsedAt: null, expiresAt: null } })
+    } else if (!tokens.has(token)) send(401, { error: 'unauthorized', message: 'Sign in again.' })
     else if (method === 'GET' && path === '/api/v1/me') send(200, { ...ME, capabilities: ['new:one'], preferences: {} })
     else if (method === 'GET' && path === '/api/v1/platform') send(200, { webUrl: WEB_URL })
     else if (method === 'GET' && path === '/api/v1/projects') send(200, { projects: platform.projects })
@@ -204,6 +261,8 @@ export async function startPlatform() {
       response.write('data: {"type":"ready"}\n\n')
       listeners.add(response)
       response.on('close', () => listeners.delete(response))
+    } else if (method === 'GET' && path === '/api/v1/projects/DEMO/repository' && !platform.repository) {
+      response.writeHead(200, { 'content-type': 'application/json' }).end('null')
     } else {
       try {
         const answer = workspaceAnswer(platform, method, path, text ? (JSON.parse(text) as object) : {})
@@ -228,16 +287,29 @@ type FakePlatform = Pick<
   | 'onStart'
   | 'windows'
   | 'stories'
+  | 'repository'
   | 'workflows'
+  | 'workflowSpec'
   | 'scorecard'
   | 'benchmark'
   | 'benchmarkTasks'
   | 'onChat'
   | 'chats'
+  | 'models'
+  | 'onAgent'
+  | 'mcpServers'
+  | 'agents'
+  | 'skills'
+  | 'agentServers'
+  | 'agentCalls'
+  | 'rules'
+  | 'exceptions'
   | 'evidence'
   | 'changes'
   | 'testRuns'
   | 'checks'
+  | 'variables'
+  | 'askedValues'
   | 'environments'
   | 'stillRunning'
   | 'computers'
@@ -283,21 +355,45 @@ function workspaceAnswer(
       }),
     }
   }
+  if (route === 'GET /ai/models') return platform.models
+  if (route === 'GET /mcp/servers') return { servers: platform.mcpServers, canStoreCredentials: true }
   if (route === 'GET /me/stories') return { stories: stories.filter(({ assignee }) => assignee?.id === ME.user.id) }
   if (route === 'POST /chat/sessions') {
     const { projectId } = body as { projectId: string | null }
     platform.chats.push({ projectId })
     const more = { archivedAt: null, createdAt: TIME, updatedAt: TIME }
-    return { id: CHAT_ID, title: 'New chat', assistant: 'default', projectId, model: null, ...more }
+    const setup = { model: null, mode: 'normal', attachments: [], selectTools: true }
+    return { id: CHAT_ID, title: 'New chat', assistant: 'default', projectId, ...setup, pinnedAt: null, ...more }
   }
   if (match(/^POST \/chat\/sessions\/[\w-]+\/(turns|approvals)$/)) {
     return route.includes(CHAT_ID) ? platform.onChat(body as { content: string }) : undefined
   }
   const inProject = match(/^\w+ \/projects\/DEMO(\/.*)$/)?.[1]
   if (inProject === undefined) return undefined
+  if (inProject === '/coding-agent/answers') return platform.onAgent(AskAgentModelInputSchema.parse(body))
   if (inProject === '/workflows') return { workflows: platform.workflows }
-  if (inProject === '/agents') return { agents: [] }
-  if (inProject === '/skills') return { skills: [] }
+  if (inProject?.startsWith('/workflows/')) {
+    const workflow = platform.workflows.find(({ id }) => inProject.endsWith(id))
+    return workflow && { ...workflow, spec: platform.workflowSpec }
+  }
+  if (inProject === '/coding-agent/tools') {
+    const ids = new URLSearchParams(path.split('?')[1]).get('servers')!.split(',')
+    return { servers: platform.agentServers.filter(({ id }) => ids.includes(id)) }
+  }
+  if (inProject === '/coding-agent/tools/call') {
+    const call = body as CallAgentToolInput
+    platform.agentCalls.push(call)
+    return { text: `Did ${call.tool}.`, isError: false }
+  }
+  if (inProject === '/policies') {
+    const none = { rules: [], version: 0, updatedAt: null, updatedBy: null }
+    return { platform: [], project: { ...none, rules: platform.rules }, mine: none, overruled: [] }
+  }
+  if (inProject === '/policies/exceptions') return { exceptions: platform.exceptions }
+  if (inProject === '/agents') return { agents: platform.agents }
+  if (inProject === '/skills') return { skills: platform.skills }
+  const catalogId = /^\/(?:agents|skills)\/([\w-]+)$/.exec(inProject)?.[1]
+  if (catalogId) return [...platform.agents, ...platform.skills].find(({ id }) => id === catalogId)
   if (inProject === '/quality/scorecard') return platform.scorecard
   if (inProject === '/environment/checks') {
     const input = ReportCheckInputSchema.parse(body)
@@ -315,6 +411,21 @@ function workspaceAnswer(
       items,
       checkedAt: TIME,
     }
+  }
+  if (inProject === '/environment/variables') {
+    const variables = Object.keys(platform.variables).map((name) => ({
+      ...{ name, isSecret: true, value: null, valueChangedAt: TIME },
+    }))
+    return { variables, canStore: true, lostAccess: [] }
+  }
+  if (inProject === '/environment/variables/values') {
+    const { names } = GetValuesInputSchema.parse(body)
+    platform.askedValues.push(names)
+    const values = names.flatMap((name) => {
+      const value = platform.variables[name]
+      return value === undefined ? [] : [{ name, value }]
+    })
+    return { values }
   }
   const environmentId = /^\/environment\/running\/([\w-]+)$/.exec(inProject)?.[1]
   if (environmentId) {
@@ -343,6 +454,15 @@ function workspaceAnswer(
   if (number) {
     const story = stories.find((one) => one.number === Number(number))
     return story && { story, links: [] }
+  }
+  if (inProject === '/repository') {
+    if (method === 'POST') platform.repository = new URL(LinkRepositoryInputSchema.parse(body).url).pathname.slice(1)
+    const [owner, name] = platform.repository?.split('/') ?? []
+    return {
+      ...{ id: idOf(800), projectId: idOf(801), provider: 'github', owner, name, defaultBranch: null },
+      ...{ defaultBranchPinned: false, connectionId: null, status: 'queued', lastSyncedAt: null, lastError: null },
+      ...{ createdById: ME.user.id, createdAt: TIME, updatedAt: TIME },
+    }
   }
   if (route.startsWith('POST') && inProject === '/runs') {
     const input = body as StartRunInput
