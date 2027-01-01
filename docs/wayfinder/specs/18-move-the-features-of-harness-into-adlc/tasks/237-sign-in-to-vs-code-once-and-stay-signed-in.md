@@ -33,16 +33,16 @@ As a developer, I want to sign in to the extension once so that ADLC is ready ev
 
 ## Acceptance criteria
 
-- [ ] A person signs in from VS Code without copying a token.
+- [x] A person signs in from VS Code without copying a token.
 - [ ] After a restart of VS Code and of the computer, the extension is connected without any question.
-- [ ] With the clock moved forward by several years without any use, the sign-in still works, with a test.
-- [ ] No network, a sleeping computer or a restart of the API never signs a person out. The extension tries again by itself.
-- [ ] Several windows that are open at the same time do not sign each other out, with a test.
-- [ ] No link ever contains the token. The code in a link works once, for a few minutes, and only for the window that asked, with tests for a stolen and a repeated code.
-- [ ] The secret is kept only in the secret storage of VS Code, and hashed in the database.
-- [ ] After removing a computer in the web app, its next call is refused, and VS Code offers to sign in.
-- [ ] A new sign-in is in the audit log, and the person is notified, as for a token today.
-- [ ] A sign-in made before this change works until its end date.
+- [x] With the clock moved forward by several years without any use, the sign-in still works, with a test.
+- [x] No network, a sleeping computer or a restart of the API never signs a person out. The extension tries again by itself.
+- [x] Several windows that are open at the same time do not sign each other out, with a test.
+- [x] No link ever contains the token. The code in a link works once, for a few minutes, and only for the window that asked, with tests for a stolen and a repeated code.
+- [x] The secret is kept only in the secret storage of VS Code, and hashed in the database.
+- [x] After removing a computer in the web app, its next call is refused, and VS Code offers to sign in.
+- [x] A new sign-in is in the audit log, and the person is notified, as for a token today.
+- [x] A sign-in made before this change works until its end date.
 
 ## Notes
 

@@ -2,7 +2,7 @@
 issue: 214
 title: "[Port] Provider keys and model catalog"
 url: https://github.com/Rajnish-J/ADLC/issues/214
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -34,13 +34,13 @@ As an organization admin, I want to store keys for several AI providers so that 
 
 ## Acceptance criteria
 
-- [ ] Keys are encrypted with the existing cipher and bound to their row. No response contains a key.
-- [ ] A chat with a model of a second provider uses that provider's address and key, with a test against the fake provider.
-- [ ] Without any stored provider, everything works as today with the `AI_*` settings.
-- [ ] An address on a private network is refused, unless the operator allows it for a local model server.
-- [ ] Removing or switching off a provider gives chats that use it a clear message, not a crash.
-- [ ] Embeddings still use the configured embedding model, so stored vectors stay comparable.
-- [ ] Only an organization admin can list, change or test providers.
+- [x] Keys are encrypted with the existing cipher and bound to their row. No response contains a key.
+- [x] A chat with a model of a second provider uses that provider's address and key, with a test against the fake provider.
+- [x] Without any stored provider, everything works as today with the `AI_*` settings.
+- [x] An address on a private network is refused, unless the operator allows it for a local model server.
+- [x] Removing or switching off a provider gives chats that use it a clear message, not a crash.
+- [x] Embeddings still use the configured embedding model, so stored vectors stay comparable.
+- [x] Only an organization admin can list, change or test providers.
 
 ## Notes
 

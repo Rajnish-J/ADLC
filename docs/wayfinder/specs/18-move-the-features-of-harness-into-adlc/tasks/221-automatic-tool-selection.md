@@ -2,7 +2,7 @@
 issue: 221
 title: "[Port] Automatic tool selection"
 url: https://github.com/Rajnish-J/ADLC/issues/221
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -33,13 +33,13 @@ As a person who chats, I want the assistant to find the right tools by itself so
 
 ## Acceptance criteria
 
-- [ ] The selection only ever leaves tools out. It never adds one that the person, the mode or the Tools page does not allow, with tests.
-- [ ] If the selection fails or takes too long, all allowed tools are offered and the answer goes on.
-- [ ] With few tools, nothing is selected and no extra model call is made.
-- [ ] Attached tools are always offered.
-- [ ] Yes on the card counts for this chat only. No is remembered for this chat.
-- [ ] The tokens of the selection are counted in the usage of the answer.
-- [ ] A set of example messages measures how often the needed tool is picked. The result is written in the pull request.
+- [x] The selection only ever leaves tools out. It never adds one that the person, the mode or the Tools page does not allow, with tests.
+- [x] If the selection fails or takes too long, all allowed tools are offered and the answer goes on.
+- [x] With few tools, nothing is selected and no extra model call is made.
+- [x] Attached tools are always offered.
+- [x] Yes on the card counts for this chat only. No is remembered for this chat.
+- [x] The tokens of the selection are counted in the usage of the answer.
+- [x] A set of example messages measures how often the needed tool is picked. The result is written in the pull request.
 
 ## Notes
 

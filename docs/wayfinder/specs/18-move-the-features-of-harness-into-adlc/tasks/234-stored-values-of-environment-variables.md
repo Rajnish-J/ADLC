@@ -2,7 +2,7 @@
 issue: 234
 title: "[Port] Stored values of environment variables"
 url: https://github.com/Rajnish-J/ADLC/issues/234
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -29,13 +29,13 @@ As a lead, I want to store the values a project needs so that a new developer ca
 
 ## Acceptance criteria
 
-- [ ] No response to the web app contains a secret value. Only the extension can fetch it, for a person with the permission.
-- [ ] Each fetch, change and deletion is in the audit log, with the name and never the value.
-- [ ] Values never reach an AI provider, evidence, recordings, memory or logs, with tests.
-- [ ] VS Code writes only to a file that git ignores, and never replaces a value that is already there without asking.
-- [ ] The import handles quotes, comments, `export`, several lines and names that are there twice, and shows what it will do before it saves.
-- [ ] A person who leaves the project can no longer fetch values. The page says that values they already have should be changed.
-- [ ] A project that uses only names works as before.
+- [x] No response to the web app contains a secret value. Only the extension can fetch it, for a person with the permission.
+- [x] Each fetch, change and deletion is in the audit log, with the name and never the value.
+- [x] Values never reach an AI provider, evidence, recordings, memory or logs, with tests.
+- [x] VS Code writes only to a file that git ignores, and never replaces a value that is already there without asking.
+- [x] The import handles quotes, comments, `export`, several lines and names that are there twice, and shows what it will do before it saves.
+- [x] A person who leaves the project can no longer fetch values. The page says that values they already have should be changed.
+- [x] A project that uses only names works as before.
 
 ## Notes
 

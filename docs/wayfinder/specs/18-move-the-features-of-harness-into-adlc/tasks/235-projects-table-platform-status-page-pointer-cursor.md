@@ -2,7 +2,7 @@
 issue: 235
 title: "[Port] Projects table, platform status page, pointer cursor"
 url: https://github.com/Rajnish-J/ADLC/issues/235
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -27,11 +27,11 @@ As an organization admin, I want an overview of projects and of the platform so 
 
 ## Acceptance criteria
 
-- [ ] The table shows only projects the person may see, and works by keyboard and on a phone.
-- [ ] The status page shows no secret, no part of one, and no address with a password. A test checks the whole answer.
-- [ ] Other people do not see the status page, and the API refuses them.
-- [ ] A part that does not answer is shown as such within a few seconds. It does not block the page.
-- [ ] The cursor is set in one place, not on each button.
+- [x] The table shows only projects the person may see, and works by keyboard and on a phone.
+- [x] The status page shows no secret, no part of one, and no address with a password. A test checks the whole answer.
+- [x] Other people do not see the status page, and the API refuses them.
+- [x] A part that does not answer is shown as such within a few seconds. It does not block the page.
+- [x] The cursor is set in one place, not on each button.
 
 ## Notes
 

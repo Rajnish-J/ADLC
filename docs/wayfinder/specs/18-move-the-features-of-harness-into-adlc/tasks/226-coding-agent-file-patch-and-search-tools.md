@@ -2,7 +2,7 @@
 issue: 226
 title: "[Port] Coding agent: file, patch and search tools"
 url: https://github.com/Rajnish-J/ADLC/issues/226
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -32,13 +32,13 @@ As a developer, I want the agent to read, change and find files safely so that I
 
 ## Acceptance criteria
 
-- [ ] The guard refuses paths outside the folder: `..`, absolute paths, symbolic links and junctions, other drives and Windows device names. It is tested on Windows and Linux.
-- [ ] `.git` and files that hold secrets, such as `.env`, cannot be read or changed by the agent.
-- [ ] When one part of a patch does not fit, no file is changed, and the model learns which part and why.
-- [ ] An edit whose text is found more than once is refused, with the number of places.
-- [ ] A file with unsaved changes in the editor is not overwritten without a word.
-- [ ] Line endings and the encoding of a file stay as they were.
-- [ ] Search leaves out what `.gitignore` leaves out, and results and large files are cut at a limit that is named.
+- [x] The guard refuses paths outside the folder: `..`, absolute paths, symbolic links and junctions, other drives and Windows device names. It is tested on Windows and Linux.
+- [x] `.git` and files that hold secrets, such as `.env`, cannot be read or changed by the agent.
+- [x] When one part of a patch does not fit, no file is changed, and the model learns which part and why.
+- [x] An edit whose text is found more than once is refused, with the number of places.
+- [x] A file with unsaved changes in the editor is not overwritten without a word.
+- [x] Line endings and the encoding of a file stay as they were.
+- [x] Search leaves out what `.gitignore` leaves out, and results and large files are cut at a limit that is named.
 
 ## Notes
 

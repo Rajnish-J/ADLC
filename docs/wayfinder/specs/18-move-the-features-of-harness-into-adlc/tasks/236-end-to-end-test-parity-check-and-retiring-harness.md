@@ -53,13 +53,13 @@ As the owner, I want proof that nothing is missing so that I can delete the Harn
 
 ## Acceptance criteria
 
-- [ ] Both tests pass in CI, without a real AI provider.
+- [x] Both tests pass in CI, without a real AI provider.
 - [ ] One full story was done with a real AI provider, and what was found is written down.
-- [ ] Every row of the parity table is done, or the owner has agreed to leave it out.
-- [ ] The security review covers the new boundaries, with no open finding that is high.
-- [ ] `git show legacy-harness:README.md` works in a fresh clone.
-- [ ] No link in ADLC points to the Harness repository.
-- [ ] The owner has the final list of what to do before the deletion: open branches, stashes and local `.env` files, and data to keep from its database.
+- [x] Every row of the parity table is done, or the owner has agreed to leave it out.
+- [x] The security review covers the new boundaries, with no open finding that is high.
+- [x] `git show legacy-harness:README.md` works in a fresh clone.
+- [x] No link in ADLC points to the Harness repository.
+- [x] The owner has the final list of what to do before the deletion: open branches, stashes and local `.env` files, and data to keep from its database.
 
 ## Notes
 

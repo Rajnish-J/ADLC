@@ -173,7 +173,7 @@ stand-ins in all tests.
 
 | # | Criterion | Code | Proof | State |
 | --- | --- | --- | --- | --- |
-| 1 | The guard refuses paths outside the folder: `..`, absolute paths, symbolic links and junctions, other drives and Windows device names. It is tested on Windows and Linux. | `agent/paths.ts` | paths.test.ts, on Windows and, in CI, on Linux | Waits for CI |
+| 1 | The guard refuses paths outside the folder: `..`, absolute paths, symbolic links and junctions, other drives and Windows device names. It is tested on Windows and Linux. | `agent/paths.ts` | paths.test.ts, in CI on Windows and Linux | Done |
 | 2 | `.git` and files that hold secrets, such as `.env`, cannot be read or changed by the agent. | `agent/paths.ts` | files.test.ts "lets no tool near %s"; git.test.ts "keeps files with secrets closed" | Done |
 | 3 | When one part of a patch does not fit, no file is changed, and the model learns which part and why. | `agent/patch.ts` | files.test.ts "changes nothing when one part does not fit, and says which and why" | Done |
 | 4 | An edit whose text is found more than once is refused, with the number of places. | `agent/text.ts` | text.test.ts "is refused when its text is in several places, with their number" | Done |
@@ -198,7 +198,7 @@ stand-ins in all tests.
 | --- | --- | --- | --- | --- |
 | 1 | No command runs without a yes to exactly that command. A changed command asks again. | `agent/ask.ts` | commands.test.ts "asks for exactly the command, and where it runs"; session.test.ts "asks once for a command that was allowed for the session, and again for another one" | Done |
 | 2 | The agent has no tool for push, reset, force, deleting a branch or dropping a stash. `run_command` refuses these as well, also with git options in front or as a second command. | `agent/commandRules.ts` | commandRules.test.ts; git.test.ts "has no way to delete an entry" | Done |
-| 3 | A command has a time limit. Stopping it also stops what it started, on Windows and Linux. | `agent/shell.ts` | commands.test.ts "stops it with everything it started, when the %s says so", on Windows and, in CI, on Linux | Waits for CI |
+| 3 | A command has a time limit. Stopping it also stops what it started, on Windows and Linux. | `agent/shell.ts` | commands.test.ts "stops it with everything it started, when the %s says so", in CI on Windows and Linux | Done |
 | 4 | Output is cut at a limit, and the end is kept, because that is where errors are. | `agent/shell.ts` | commands.test.ts "keeps the end of a long output" | Done |
 | 5 | Secrets in the output are removed before the model gets it. | `agent/tools/commands.ts` | commands.test.ts "takes secrets out of what the model gets" | Done |
 | 6 | Git arguments that start with `-` or point outside the folder are refused. | `agent/git.ts` | git.test.ts "takes a path with the sign of an option for a path" and "takes no name that is an option" | Done |
@@ -289,7 +289,7 @@ stand-ins in all tests.
 
 | # | Criterion | Code | Proof | State |
 | --- | --- | --- | --- | --- |
-| 1 | Both tests pass in CI, without a real AI provider. | `e2e/new-features.spec.ts`, `apps/extension/src/journey.test.ts` | CI jobs Browser and JavaScript | Waits for CI |
+| 1 | Both tests pass in CI, without a real AI provider. | `e2e/new-features.spec.ts`, `apps/extension/src/journey.test.ts` | CI jobs Browser and JavaScript | Done |
 | 2 | One full story was done with a real AI provider, and what was found is written down. | None | No real AI provider was there | **Open** |
 | 3 | Every row of the parity table is done, or the owner has agreed to leave it out. | `docs/HARNESS_PARITY.md` | Every row is done, different or left out with the yes of the owner | Done |
 | 4 | The security review covers the new boundaries, with no open finding that is high. | `docs/SECURITY_REVIEW.md`, `docs/THREAT_MODEL.md` | Part "The features of Harness", no open finding that is high | Done |
@@ -323,4 +323,4 @@ stand-ins in all tests.
 | 5 | A link cannot change the address of the platform or the person who is signed in. A link for another platform says so and stops. | `linkHandler.ts` | open.test.ts "stops at a link for another platform, and changes nothing" | Done |
 | 6 | A link to something the person may not see gives the same message as one that does not exist. | `open/index.ts` | open.test.ts "does not know the project of others by another message" | Done |
 | 7 | The links that exist today for runs, tests, benchmarks, restoring and environments work as before, and also start the sign-in when it is needed. | `linkHandler.ts` | open.test.ts "does the same for the links to runs"; the older tests of each link still pass | Done |
-| 8 | It is tested on Windows and Linux. | CI jobs JavaScript (Linux) and Windows | open.test.ts on both | Waits for CI |
+| 8 | It is tested on Windows and Linux. | CI jobs JavaScript (Linux) and Windows | open.test.ts on both | Done |

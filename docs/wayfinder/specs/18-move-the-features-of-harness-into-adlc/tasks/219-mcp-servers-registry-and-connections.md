@@ -2,7 +2,7 @@
 issue: 219
 title: "[Port] MCP servers: registry and connections"
 url: https://github.com/Rajnish-J/ADLC/issues/219
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -32,13 +32,13 @@ As an organization admin, I want to connect MCP servers once so that assistants 
 
 ## Acceptance criteria
 
-- [ ] Credentials are encrypted and never returned. Errors of a server are cleaned of them before anyone sees them.
-- [ ] The platform refuses addresses on private networks, also after a redirect and when a name resolves to one, with tests.
-- [ ] A server that hangs or fails does not stop the answer. The model and the person get a short reason.
-- [ ] After a failure the server is not tried again at once on every message.
-- [ ] A changed or removed server closes its connection, and its tools are gone from the next message on.
-- [ ] A changed command in VS Code asks again. In a folder that is not trusted, nothing starts.
-- [ ] Tests use an MCP server made for the test, not one on the internet.
+- [x] Credentials are encrypted and never returned. Errors of a server are cleaned of them before anyone sees them.
+- [x] The platform refuses addresses on private networks, also after a redirect and when a name resolves to one, with tests.
+- [x] A server that hangs or fails does not stop the answer. The model and the person get a short reason.
+- [x] After a failure the server is not tried again at once on every message.
+- [x] A changed or removed server closes its connection, and its tools are gone from the next message on.
+- [x] A changed command in VS Code asks again. In a folder that is not trusted, nothing starts.
+- [x] Tests use an MCP server made for the test, not one on the internet.
 
 ## Notes
 

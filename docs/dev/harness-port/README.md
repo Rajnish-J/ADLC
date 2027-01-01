@@ -119,7 +119,7 @@ The guides are in [USAGE](../../USAGE.md): [add an AI provider](../../USAGE.md#a
 
 ## Traceability
 
-@COUNT@ of 183 criteria have code and a passing test or check. The full table is in [traceability.md](traceability.md).
+176 of 183 criteria have code and a passing test or check. The full table is in [traceability.md](traceability.md).
 
 ## What is not done
 
@@ -134,7 +134,26 @@ The guides are in [USAGE](../../USAGE.md): [add an AI provider](../../USAGE.md#a
 
 ## Test report
 
-@REPORT@
+2027-01-01. From CI, for commit `3980656`.
+
+| Check | Result |
+| --- | --- |
+| Lint, types and unit tests on Linux | 4,032 passed, 2 skipped |
+| Database tests | 880 passed |
+| Unit tests on Windows | 1,430 passed, 5 skipped |
+| `pytest`, `ruff` and `mypy` | 836 passed, no type errors |
+| Tests of the templates | 4 passed |
+| Browser tests | 46 passed (9 min) |
+| `docs:lint`, `vendor:check`, secret scan and dependency audit | Passed |
+
+CI found two things that did not show before, and both are fixed: three type errors in the orchestrator (`82826cc`), and a
+test that did not wait for the end of a download (`c4df3d6`).
+
+Two tests can fail on the developer's computer and pass in CI: `quality.db.test.ts` measures a query against a database that
+is far away, and `benchmarks.test.ts` makes a symbolic link, which Windows does not allow to everybody.
+
+Run a test again from `v2/`, for example `npx vitest run apps/extension/src/agent`. The files `*.db.test.ts` need
+`DATABASE_URL`.
 
 ## Known limitations and follow-ups
 

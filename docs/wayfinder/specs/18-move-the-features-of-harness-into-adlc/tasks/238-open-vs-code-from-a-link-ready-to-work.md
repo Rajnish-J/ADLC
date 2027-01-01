@@ -34,13 +34,13 @@ As a developer, I want to click a link in ADLC and land in VS Code with the righ
 ## Acceptance criteria
 
 - [ ] With VS Code closed, one click on a story leads to the open folder with that story shown.
-- [ ] The link survives the sign-in and the change to another window or folder. It is done once, not twice.
-- [ ] A folder counts as the project only when its git remote matches the linked repository, or the person chose it.
-- [ ] A link never starts a run, a command or an agent without a yes in VS Code, and never trusts a folder by itself.
-- [ ] A link cannot change the address of the platform or the person who is signed in. A link for another platform says so and stops.
-- [ ] A link to something the person may not see gives the same message as one that does not exist.
-- [ ] The links that exist today for runs, tests, benchmarks, restoring and environments work as before, and also start the sign-in when it is needed.
-- [ ] It is tested on Windows and Linux.
+- [x] The link survives the sign-in and the change to another window or folder. It is done once, not twice.
+- [x] A folder counts as the project only when its git remote matches the linked repository, or the person chose it.
+- [x] A link never starts a run, a command or an agent without a yes in VS Code, and never trusts a folder by itself.
+- [x] A link cannot change the address of the platform or the person who is signed in. A link for another platform says so and stops.
+- [x] A link to something the person may not see gives the same message as one that does not exist.
+- [x] The links that exist today for runs, tests, benchmarks, restoring and environments work as before, and also start the sign-in when it is needed.
+- [x] It is tested on Windows and Linux.
 
 ## Notes
 

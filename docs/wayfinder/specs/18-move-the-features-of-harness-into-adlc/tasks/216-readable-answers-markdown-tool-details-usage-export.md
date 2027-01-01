@@ -2,7 +2,7 @@
 issue: 216
 title: "[Port] Readable answers: Markdown, tool details, usage, export"
 url: https://github.com/Rajnish-J/ADLC/issues/216
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -28,13 +28,13 @@ As a person who chats, I want answers that are easy to read and check so that I 
 
 ## Acceptance criteria
 
-- [ ] HTML in an answer is shown as text. Links with `javascript:` or `data:` do nothing. The content security policy is not loosened.
-- [ ] Images from other servers are not loaded, so an answer cannot send data out through an address.
-- [ ] A half-finished code block or table does not break the page while the answer arrives.
-- [ ] Long tool results are cut on the page, with a way to see the rest that the server kept.
-- [ ] A provider that reports no token usage leaves the numbers out instead of showing zero.
-- [ ] Usage is stored with the message, so it is still there after a reload. Older messages show without it.
-- [ ] The export has the text, the tool calls and the dates, and no hidden instructions.
+- [x] HTML in an answer is shown as text. Links with `javascript:` or `data:` do nothing. The content security policy is not loosened.
+- [x] Images from other servers are not loaded, so an answer cannot send data out through an address.
+- [x] A half-finished code block or table does not break the page while the answer arrives.
+- [x] Long tool results are cut on the page, with a way to see the rest that the server kept.
+- [x] A provider that reports no token usage leaves the numbers out instead of showing zero.
+- [x] Usage is stored with the message, so it is still there after a reload. Older messages show without it.
+- [x] The export has the text, the tool calls and the dates, and no hidden instructions.
 
 ## Notes
 

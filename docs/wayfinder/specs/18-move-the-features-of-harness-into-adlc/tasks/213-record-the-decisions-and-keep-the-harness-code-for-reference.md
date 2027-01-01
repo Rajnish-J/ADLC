@@ -2,7 +2,7 @@
 issue: 213
 title: "[Port] Record the decisions, and keep the Harness code for reference"
 url: https://github.com/Rajnish-J/ADLC/issues/213
-state: open
+state: closed
 labels: [wayfinder:grilling]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -44,12 +44,12 @@ As a maintainer, I want the decisions of the migration written down and the old 
 
 ## Acceptance criteria
 
-- [ ] The owner has answered the three questions, and the ADRs hold the answers.
-- [ ] ADR 0007 and ADR 0014 point to the ADRs that change them.
-- [ ] The full Harness history was scanned for secrets before the push. A finding is shown to the owner first.
-- [ ] `git show legacy-harness:README.md` works in a fresh clone of ADLC after `git fetch --tags`.
-- [ ] CI does not run for the old code, and nothing of it is in the working tree.
-- [ ] `node docs/wayfinder/sync.mjs` was run, and its result is committed.
+- [x] The owner has answered the three questions, and the ADRs hold the answers.
+- [x] ADR 0007 and ADR 0014 point to the ADRs that change them.
+- [x] The full Harness history was scanned for secrets before the push. A finding is shown to the owner first.
+- [x] `git show legacy-harness:README.md` works in a fresh clone of ADLC after `git fetch --tags`.
+- [x] CI does not run for the old code, and nothing of it is in the working tree.
+- [x] `node docs/wayfinder/sync.mjs` was run, and its result is committed.
 
 ## Notes
 

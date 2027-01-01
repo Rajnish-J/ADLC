@@ -2,7 +2,7 @@
 issue: 215
 title: "[Port] Providers page and a better model picker"
 url: https://github.com/Rajnish-J/ADLC/issues/215
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -29,12 +29,12 @@ As a person who chats, I want to see what a model is good at and what it costs s
 
 ## Acceptance criteria
 
-- [ ] An admin adds a provider, tests it and picks one of its models in a chat, without a restart.
-- [ ] A person who is not an admin does not see the tab, and the API refuses them.
-- [ ] The picker works by keyboard and with a screen reader, and on a phone.
-- [ ] A chat whose model no longer exists says so and offers the default model.
-- [ ] With only the `AI_*` settings, the picker looks right with one provider.
-- [ ] The demo data has providers and models too.
+- [x] An admin adds a provider, tests it and picks one of its models in a chat, without a restart.
+- [x] A person who is not an admin does not see the tab, and the API refuses them.
+- [x] The picker works by keyboard and with a screen reader, and on a phone.
+- [x] A chat whose model no longer exists says so and offers the default model.
+- [x] With only the `AI_*` settings, the picker looks right with one provider.
+- [x] The demo data has providers and models too.
 
 ## Notes
 

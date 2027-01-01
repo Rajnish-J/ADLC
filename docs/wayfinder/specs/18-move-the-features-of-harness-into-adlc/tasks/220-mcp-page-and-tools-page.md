@@ -30,11 +30,11 @@ As an organization admin, I want to see and control every tool an assistant can 
 ## Acceptance criteria
 
 - [ ] An admin connects the GitHub server through the guided setup and sees its tools.
-- [ ] A tool that is switched off is not offered to a model, and a call to it is refused, with tests for both.
-- [ ] Members can look at the Tools page. Only an organization admin can change it.
-- [ ] Each change is in the audit log with who, what and when.
-- [ ] New tools of a known server are marked as new after a test.
-- [ ] The pages have an empty state, an error state and demo data.
+- [x] A tool that is switched off is not offered to a model, and a call to it is refused, with tests for both.
+- [x] Members can look at the Tools page. Only an organization admin can change it.
+- [x] Each change is in the audit log with who, what and when.
+- [x] New tools of a known server are marked as new after a test.
+- [x] The pages have an empty state, an error state and demo data.
 
 ## Notes
 

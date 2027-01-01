@@ -2,7 +2,7 @@
 issue: 233
 title: "[Port] Starter templates for new projects"
 url: https://github.com/Rajnish-J/ADLC/issues/233
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -28,13 +28,13 @@ As a developer, I want to start a new project from a template so that the first 
 
 ## Acceptance criteria
 
-- [ ] For each template, a test makes a project and checks that its own test passes.
-- [ ] A folder that is not empty is refused. No file is ever overwritten.
-- [ ] A push goes only to a repository without commits, after a yes that names it.
-- [ ] When the push fails, the local project stays, and the message says how to try again.
-- [ ] Names with spaces, accents or a leading number give valid package names.
-- [ ] No container is started, and Docker is not needed.
-- [ ] The versions in the templates are current, and one place lists them.
+- [x] For each template, a test makes a project and checks that its own test passes.
+- [x] A folder that is not empty is refused. No file is ever overwritten.
+- [x] A push goes only to a repository without commits, after a yes that names it.
+- [x] When the push fails, the local project stays, and the message says how to try again.
+- [x] Names with spaces, accents or a leading number give valid package names.
+- [x] No container is started, and Docker is not needed.
+- [x] The versions in the templates are current, and one place lists them.
 
 ## Notes
 

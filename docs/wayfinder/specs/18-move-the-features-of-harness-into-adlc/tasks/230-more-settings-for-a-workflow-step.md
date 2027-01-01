@@ -2,7 +2,7 @@
 issue: 230
 title: "[Port] More settings for a workflow step"
 url: https://github.com/Rajnish-J/ADLC/issues/230
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -29,13 +29,13 @@ As a lead, I want to say for each step what the agent should do, with which tool
 
 ## Acceptance criteria
 
-- [ ] Existing workflows open, run and are saved unchanged. No version of the format is needed for them.
-- [ ] A step can only leave out tools of its catalog agent. It cannot add any.
-- [ ] A prompt can only insert values. It cannot run code or read anything else, with tests.
-- [ ] Results put into a prompt are cut at a limit and marked as data.
-- [ ] After an error in a step that goes on, later steps and conditions can see that it failed.
-- [ ] A coding agent that cannot follow a setting, such as the model, says so before the run starts.
-- [ ] A condition made with the form and the same condition as text give the same result. A text the form cannot show stays text.
+- [x] Existing workflows open, run and are saved unchanged. No version of the format is needed for them.
+- [x] A step can only leave out tools of its catalog agent. It cannot add any.
+- [x] A prompt can only insert values. It cannot run code or read anything else, with tests.
+- [x] Results put into a prompt are cut at a limit and marked as data.
+- [x] After an error in a step that goes on, later steps and conditions can see that it failed.
+- [x] A coding agent that cannot follow a setting, such as the model, says so before the run starts.
+- [x] A condition made with the form and the same condition as text give the same result. A text the form cannot show stays text.
 
 ## Notes
 

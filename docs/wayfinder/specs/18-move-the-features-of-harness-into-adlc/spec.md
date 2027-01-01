@@ -87,38 +87,38 @@ In ADLC, "harness" already means a coding agent such as Claude Code or Copilot. 
 ## Acceptance criteria
 
 - [ ] Every feature under "In scope" works in ADLC, and the parity check in #236 has no open row.
-- [ ] A person without the right role cannot use any of the new features through the API.
-- [ ] No secret stored by the new features can be read back by a client.
-- [ ] Workflows, chats and runs from before this spec still work.
-- [ ] ADLC works without any of the new settings: no provider keys, no MCP servers, no web access.
+- [x] A person without the right role cannot use any of the new features through the API.
+- [x] No secret stored by the new features can be read back by a client.
+- [x] Workflows, chats and runs from before this spec still work.
+- [x] ADLC works without any of the new settings: no provider keys, no MCP servers, no web access.
 - [ ] A person signs in to VS Code once, and a link from the web app opens the right folder there.
-- [ ] The Harness code can be read in this repository after the Harness repository is gone.
+- [x] The Harness code can be read in this repository after the Harness repository is gone.
 
 ## Tasks
 
-- [ ] #213 [Port] Record the decisions, and keep the Harness code for reference
-- [ ] #214 [Port] Provider keys and model catalog
-- [ ] #215 [Port] Providers page and a better model picker
-- [ ] #216 [Port] Readable answers: Markdown, tool details, usage, export
-- [ ] #217 [Port] Pin, delete and rate chats
-- [ ] #218 [Port] Attach agents, skills and tools to a chat
-- [ ] #219 [Port] MCP servers: registry and connections
+- [x] #213 [Port] Record the decisions, and keep the Harness code for reference
+- [x] #214 [Port] Provider keys and model catalog
+- [x] #215 [Port] Providers page and a better model picker
+- [x] #216 [Port] Readable answers: Markdown, tool details, usage, export
+- [x] #217 [Port] Pin, delete and rate chats
+- [x] #218 [Port] Attach agents, skills and tools to a chat
+- [x] #219 [Port] MCP servers: registry and connections
 - [ ] #220 [Port] MCP page and Tools page
-- [ ] #221 [Port] Automatic tool selection
-- [ ] #222 [Port] Read web pages and search the web
-- [ ] #223 [Port] Personal and conversation memory
-- [ ] #224 [Port] Memory insights page
-- [ ] #225 [Port] Coding agent: agent loop and access to models
-- [ ] #226 [Port] Coding agent: file, patch and search tools
-- [ ] #227 [Port] Coding agent: code reading and project overview tools
-- [ ] #228 [Port] Coding agent: command and git tools
-- [ ] #229 [Port] Coding agent: use it in runs and in the VS Code chat
-- [ ] #230 [Port] More settings for a workflow step
+- [x] #221 [Port] Automatic tool selection
+- [x] #222 [Port] Read web pages and search the web
+- [x] #223 [Port] Personal and conversation memory
+- [x] #224 [Port] Memory insights page
+- [x] #225 [Port] Coding agent: agent loop and access to models
+- [x] #226 [Port] Coding agent: file, patch and search tools
+- [x] #227 [Port] Coding agent: code reading and project overview tools
+- [x] #228 [Port] Coding agent: command and git tools
+- [x] #229 [Port] Coding agent: use it in runs and in the VS Code chat
+- [x] #230 [Port] More settings for a workflow step
 - [ ] #231 [Port] Open, list and merge pull requests
-- [ ] #232 [Port] Pick a repository from a list, download as ZIP
-- [ ] #233 [Port] Starter templates for new projects
-- [ ] #234 [Port] Stored values of environment variables
-- [ ] #235 [Port] Projects table, platform status page, pointer cursor
+- [x] #232 [Port] Pick a repository from a list, download as ZIP
+- [x] #233 [Port] Starter templates for new projects
+- [x] #234 [Port] Stored values of environment variables
+- [x] #235 [Port] Projects table, platform status page, pointer cursor
 - [ ] #237 [Extension] Sign in to VS Code once and stay signed in
 - [ ] #238 [Extension] Open VS Code from a link, ready to work
 - [ ] #236 [Port] End-to-end test, parity check and retiring Harness

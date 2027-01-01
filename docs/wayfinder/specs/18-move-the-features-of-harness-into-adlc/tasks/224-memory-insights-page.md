@@ -2,7 +2,7 @@
 issue: 224
 title: "[Port] Memory insights page"
 url: https://github.com/Rajnish-J/ADLC/issues/224
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -28,10 +28,10 @@ As a member of a project, I want to see what an assistant is told and where it c
 
 ## Acceptance criteria
 
-- [ ] The preview uses the same code as the chat, so it cannot differ, with a test.
-- [ ] A person sees only their own personal and conversation items in the numbers and in the preview.
-- [ ] A source that was deleted or that the person may not see is named without a link.
-- [ ] The view has an empty state, demo data, and works on a phone.
+- [x] The preview uses the same code as the chat, so it cannot differ, with a test.
+- [x] A person sees only their own personal and conversation items in the numbers and in the preview.
+- [x] A source that was deleted or that the person may not see is named without a link.
+- [x] The view has an empty state, demo data, and works on a phone.
 
 ## Notes
 

@@ -2,7 +2,7 @@
 issue: 218
 title: "[Port] Attach agents, skills and tools to a chat"
 url: https://github.com/Rajnish-J/ADLC/issues/218
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -32,13 +32,13 @@ As a person who chats, I want to give a chat the agent, skills and tools I need 
 
 ## Acceptance criteria
 
-- [ ] What is attached and the mode are stored with the chat and survive a reload.
-- [ ] Changes need an approval in every mode, as today. No mode switches approvals off.
-- [ ] In *chat only*, the request to the model has no tools, with a test on the request.
-- [ ] A person can attach only what they may see in the project of the chat. The API checks this for every message, not only when attaching.
-- [ ] An agent, skill or server that was deleted or switched off is left out with a note, and the chat goes on.
-- [ ] Tools of an MCP server that change something need an approval. A tool that does not say what it does counts as one that changes something.
-- [ ] The menu works by keyboard and with a screen reader.
+- [x] What is attached and the mode are stored with the chat and survive a reload.
+- [x] Changes need an approval in every mode, as today. No mode switches approvals off.
+- [x] In *chat only*, the request to the model has no tools, with a test on the request.
+- [x] A person can attach only what they may see in the project of the chat. The API checks this for every message, not only when attaching.
+- [x] An agent, skill or server that was deleted or switched off is left out with a note, and the chat goes on.
+- [x] Tools of an MCP server that change something need an approval. A tool that does not say what it does counts as one that changes something.
+- [x] The menu works by keyboard and with a screen reader.
 
 ## Notes
 

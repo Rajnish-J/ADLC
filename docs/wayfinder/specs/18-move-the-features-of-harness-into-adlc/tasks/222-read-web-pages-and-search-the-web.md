@@ -2,7 +2,7 @@
 issue: 222
 title: "[Port] Read web pages and search the web"
 url: https://github.com/Rajnish-J/ADLC/issues/222
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -30,12 +30,12 @@ As a person who chats, I want the assistant to read a page I name and to search 
 
 ## Acceptance criteria
 
-- [ ] While web access is off, no model is offered the tools, and a call to them is refused.
-- [ ] Addresses on private networks, local names and other protocols than http and https are refused. This is checked for every redirect and for the address a name resolves to, with tests.
-- [ ] Time, size and number of redirects are limited. Only text is read.
-- [ ] Text from a page is marked as data in the prompt. A page with instructions in it does not lead to a change without an approval, with a test.
-- [ ] With a list of allowed domains, everything else is refused, also after a redirect.
-- [ ] Tests do not need the internet.
+- [x] While web access is off, no model is offered the tools, and a call to them is refused.
+- [x] Addresses on private networks, local names and other protocols than http and https are refused. This is checked for every redirect and for the address a name resolves to, with tests.
+- [x] Time, size and number of redirects are limited. Only text is read.
+- [x] Text from a page is marked as data in the prompt. A page with instructions in it does not lead to a change without an approval, with a test.
+- [x] With a list of allowed domains, everything else is refused, also after a redirect.
+- [x] Tests do not need the internet.
 
 ## Notes
 

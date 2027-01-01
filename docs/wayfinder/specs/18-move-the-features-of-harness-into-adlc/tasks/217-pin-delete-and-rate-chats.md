@@ -2,7 +2,7 @@
 issue: 217
 title: "[Port] Pin, delete and rate chats"
 url: https://github.com/Rajnish-J/ADLC/issues/217
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -29,12 +29,12 @@ As a person who chats, I want to keep important chats on top, delete the ones I 
 
 ## Acceptance criteria
 
-- [ ] Only the person who owns a chat can pin, delete or rate in it.
-- [ ] Deleting removes the messages, ratings and memory of the chat. An answer that is being written is stopped first.
-- [ ] A deleted chat cannot be opened by its address, and an open tab says that it is gone.
-- [ ] A deletion is in the audit log without the content.
-- [ ] After a note such as "answer shorter", the next request to the model contains the note, with a test.
-- [ ] Taking a rating back also removes the memory it made.
+- [x] Only the person who owns a chat can pin, delete or rate in it.
+- [x] Deleting removes the messages, ratings and memory of the chat. An answer that is being written is stopped first.
+- [x] A deleted chat cannot be opened by its address, and an open tab says that it is gone.
+- [x] A deletion is in the audit log without the content.
+- [x] After a note such as "answer shorter", the next request to the model contains the note, with a test.
+- [x] Taking a rating back also removes the memory it made.
 
 ## Notes
 

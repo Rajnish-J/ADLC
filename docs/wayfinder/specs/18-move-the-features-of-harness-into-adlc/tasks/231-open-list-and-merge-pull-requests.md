@@ -30,12 +30,12 @@ As a developer, I want to open and merge a pull request from ADLC so that a stor
 
 ## Acceptance criteria
 
-- [ ] Pull requests are opened and merged with the token of the person, so GitHub shows who did it.
-- [ ] The API checks the role: developers and up can open, leads and up can merge. Both are in the audit log.
-- [ ] A merge names the commit the person saw. When the branch moved on, it is refused.
-- [ ] Conflicts, failed checks, protected branches, missing reviews and a missing permission each give a message that says what to do.
-- [ ] A branch without changes, or with an open pull request, does not make a second one.
-- [ ] Without the new permission, everything else on the Code page works as before.
+- [x] Pull requests are opened and merged with the token of the person, so GitHub shows who did it.
+- [x] The API checks the role: developers and up can open, leads and up can merge. Both are in the audit log.
+- [x] A merge names the commit the person saw. When the branch moved on, it is refused.
+- [x] Conflicts, failed checks, protected branches, missing reviews and a missing permission each give a message that says what to do.
+- [x] A branch without changes, or with an open pull request, does not make a second one.
+- [x] Without the new permission, everything else on the Code page works as before.
 - [ ] One pull request was opened and merged in a real test repository. The pull request of this task links to it.
 
 ## Notes

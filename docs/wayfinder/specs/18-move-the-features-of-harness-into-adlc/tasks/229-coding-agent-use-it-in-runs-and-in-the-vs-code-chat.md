@@ -2,7 +2,7 @@
 issue: 229
 title: "[Port] Coding agent: use it in runs and in the VS Code chat"
 url: https://github.com/Rajnish-J/ADLC/issues/229
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -33,13 +33,13 @@ As a developer, I want to use the agent of ADLC for a story and for a quick chan
 
 ## Acceptance criteria
 
-- [ ] A story goes through a whole workflow with this agent, without another coding agent installed.
-- [ ] A tool that the catalog agent does not list is not offered, and a call to it is refused.
-- [ ] The recording has every tool call, the model and the tokens. The scorecards can use them.
-- [ ] Policies of the project stop this agent as they stop the others.
-- [ ] Closing VS Code in the middle of a step loses no reported work, and the step can be taken up again.
-- [ ] In the VS Code chat outside a run, nothing is reported to a story.
-- [ ] Runs with the other coding agents work as before.
+- [x] A story goes through a whole workflow with this agent, without another coding agent installed.
+- [x] A tool that the catalog agent does not list is not offered, and a call to it is refused.
+- [x] The recording has every tool call, the model and the tokens. The scorecards can use them.
+- [x] Policies of the project stop this agent as they stop the others.
+- [x] Closing VS Code in the middle of a step loses no reported work, and the step can be taken up again.
+- [x] In the VS Code chat outside a run, nothing is reported to a story.
+- [x] Runs with the other coding agents work as before.
 
 ## Notes
 

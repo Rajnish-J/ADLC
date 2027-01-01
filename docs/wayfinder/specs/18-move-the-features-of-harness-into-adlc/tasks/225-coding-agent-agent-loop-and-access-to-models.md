@@ -2,7 +2,7 @@
 issue: 225
 title: "[Port] Coding agent: agent loop and access to models"
 url: https://github.com/Rajnish-J/ADLC/issues/225
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -32,15 +32,15 @@ As a developer, I want a coding agent that comes with ADLC so that I can work wi
 
 ## Acceptance criteria
 
-- [ ] The endpoint refuses people without the permission, and projects whose owner did not allow it. It has a rate limit.
-- [ ] The endpoint accepts only models of the catalog, and never returns the key or the address of a provider.
-- [ ] The agent does not start in a folder that is not trusted.
-- [ ] Cancelling stops the model request and the running tool.
-- [ ] A lost connection or a refused request ends in a state from which the person can go on.
-- [ ] A tool that fails gives the error to the model. It does not end the loop.
-- [ ] A conversation that gets too long for the model is shortened without breaking pairs of tool calls and results.
-- [ ] Tokens and the model are counted for each request.
-- [ ] The loop is tested with the fake provider, without VS Code.
+- [x] The endpoint refuses people without the permission, and projects whose owner did not allow it. It has a rate limit.
+- [x] The endpoint accepts only models of the catalog, and never returns the key or the address of a provider.
+- [x] The agent does not start in a folder that is not trusted.
+- [x] Cancelling stops the model request and the running tool.
+- [x] A lost connection or a refused request ends in a state from which the person can go on.
+- [x] A tool that fails gives the error to the model. It does not end the loop.
+- [x] A conversation that gets too long for the model is shortened without breaking pairs of tool calls and results.
+- [x] Tokens and the model are counted for each request.
+- [x] The loop is tested with the fake provider, without VS Code.
 
 ## Notes
 

@@ -2,7 +2,7 @@
 issue: 227
 title: "[Port] Coding agent: code reading and project overview tools"
 url: https://github.com/Rajnish-J/ADLC/issues/227
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -30,12 +30,12 @@ As a developer, I want the agent to look up code by its structure so that it fin
 
 ## Acceptance criteria
 
-- [ ] TypeScript, JavaScript, Python and SQL are read with the parser that ADLC already has.
-- [ ] For other languages, the tools say that the answer comes from a text search.
-- [ ] A file with a syntax error still gives what can be read.
-- [ ] The tools only read, need no approval, and use the path guard of #226.
-- [ ] Results name the file and the line.
-- [ ] They answer within a few seconds in a repository of the size of ADLC. The measured time is in the pull request.
+- [x] TypeScript, JavaScript, Python and SQL are read with the parser that ADLC already has.
+- [x] For other languages, the tools say that the answer comes from a text search.
+- [x] A file with a syntax error still gives what can be read.
+- [x] The tools only read, need no approval, and use the path guard of #226.
+- [x] Results name the file and the line.
+- [x] They answer within a few seconds in a repository of the size of ADLC. The measured time is in the pull request.
 
 ## Notes
 

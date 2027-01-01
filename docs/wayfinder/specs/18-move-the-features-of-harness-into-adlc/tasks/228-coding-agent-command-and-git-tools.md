@@ -2,7 +2,7 @@
 issue: 228
 title: "[Port] Coding agent: command and git tools"
 url: https://github.com/Rajnish-J/ADLC/issues/228
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -31,13 +31,13 @@ As a developer, I want the agent to run checks and use git so that it can prove 
 
 ## Acceptance criteria
 
-- [ ] No command runs without a yes to exactly that command. A changed command asks again.
-- [ ] The agent has no tool for push, reset, force, deleting a branch or dropping a stash. `run_command` refuses these as well, also with git options in front or as a second command.
-- [ ] A command has a time limit. Stopping it also stops what it started, on Windows and Linux.
-- [ ] Output is cut at a limit, and the end is kept, because that is where errors are.
-- [ ] Secrets in the output are removed before the model gets it.
-- [ ] Git arguments that start with `-` or point outside the folder are refused.
-- [ ] A commit has the person's name, and shows its message and files before the yes.
+- [x] No command runs without a yes to exactly that command. A changed command asks again.
+- [x] The agent has no tool for push, reset, force, deleting a branch or dropping a stash. `run_command` refuses these as well, also with git options in front or as a second command.
+- [x] A command has a time limit. Stopping it also stops what it started, on Windows and Linux.
+- [x] Output is cut at a limit, and the end is kept, because that is where errors are.
+- [x] Secrets in the output are removed before the model gets it.
+- [x] Git arguments that start with `-` or point outside the folder are refused.
+- [x] A commit has the person's name, and shows its message and files before the yes.
 
 ## Notes
 

@@ -2,7 +2,7 @@
 issue: 223
 title: "[Port] Personal and conversation memory"
 url: https://github.com/Rajnish-J/ADLC/issues/223
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -34,13 +34,13 @@ As a person who chats, I want the assistant to remember what I told it so that I
 
 ## Acceptance criteria
 
-- [ ] Personal and conversation memory is seen by its owner only. Leads, admins and other members cannot read it, with tests for every endpoint and for search.
-- [ ] An assistant never writes to project memory without the proposal and the acceptance that exist today.
-- [ ] The chat shows when something was remembered, with a way to undo it.
-- [ ] When there is more than fits, newer and pinned items win, and the limit is tested.
-- [ ] Reading other chats never crosses to another person or another project.
-- [ ] Memory and search from before this change give the same results as before.
-- [ ] Deleting a person removes their personal memory.
+- [x] Personal and conversation memory is seen by its owner only. Leads, admins and other members cannot read it, with tests for every endpoint and for search.
+- [x] An assistant never writes to project memory without the proposal and the acceptance that exist today.
+- [x] The chat shows when something was remembered, with a way to undo it.
+- [x] When there is more than fits, newer and pinned items win, and the limit is tested.
+- [x] Reading other chats never crosses to another person or another project.
+- [x] Memory and search from before this change give the same results as before.
+- [x] Deleting a person removes their personal memory.
 
 ## Notes
 

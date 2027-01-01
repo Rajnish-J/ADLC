@@ -2,7 +2,7 @@
 issue: 232
 title: "[Port] Pick a repository from a list, download as ZIP"
 url: https://github.com/Rajnish-J/ADLC/issues/232
-state: open
+state: closed
 labels: [wayfinder:task]
 assignees: []
 parent: "#212 [Spec] Move the features of Harness into ADLC"
@@ -27,12 +27,12 @@ As a project owner, I want to choose my repository from a list so that I do not 
 
 ## Acceptance criteria
 
-- [ ] All repositories can be reached, also with more than 100, with paging or search on the server.
-- [ ] The list has only what both the person and the GitHub App or token can reach. When one is missing, the dialog says how to give access.
-- [ ] A person without a GitHub connection gets the way to connect, and the field for the address.
-- [ ] The ZIP has the files of the branch, without `.git` and without drafts that are not committed.
-- [ ] Only members who may read the code can download it. No link with a token reaches the browser.
-- [ ] A large repository does not fill the memory of the API. The file is passed on while it arrives.
+- [x] All repositories can be reached, also with more than 100, with paging or search on the server.
+- [x] The list has only what both the person and the GitHub App or token can reach. When one is missing, the dialog says how to give access.
+- [x] A person without a GitHub connection gets the way to connect, and the field for the address.
+- [x] The ZIP has the files of the branch, without `.git` and without drafts that are not committed.
+- [x] Only members who may read the code can download it. No link with a token reaches the browser.
+- [x] A large repository does not fill the memory of the API. The file is passed on while it arrives.
 
 ## Notes
 
