@@ -21,6 +21,8 @@ export const McpToolSchema = z.object({
   description: z.string(),
   /** Whether the server says that it changes nothing. Without that it counts as a tool that does. */
   readOnly: z.boolean(),
+  /** The last test found it, and the one before did not. */
+  isNew: z.boolean(),
 })
 export type McpTool = z.infer<typeof McpToolSchema>
 
@@ -157,6 +159,14 @@ export const CreateMcpServerInputSchema = z.discriminatedUnion('transport', [
   }),
 ])
 export type CreateMcpServerInput = z.input<typeof CreateMcpServerInputSchema>
+
+/** The answer of POST /mcp/servers/try: what a test of a server would find, without saving anything. */
+export const McpTrialSchema = z.object({
+  /** What went wrong, without any credential. Null when it worked. */
+  problem: z.string().nullable(),
+  tools: z.array(McpToolSchema),
+})
+export type McpTrial = z.infer<typeof McpTrialSchema>
 
 /** The body of PATCH /mcp/servers/:id. Fields that are left out do not change. The transport never changes. */
 export const UpdateMcpServerInputSchema = z

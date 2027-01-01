@@ -133,7 +133,7 @@ async function addServer(values: Partial<typeof mcpServers.$inferInsert> = {}): 
     { name: 'echo', title: 'Echo', description: 'Says it again.', readOnly: true },
     { name: 'write', title: null, description: 'Changes something.', readOnly: false },
   ]
-  const common = { orgId: organization!.id, transport: 'http', url: mcp.url, foundTools } as const
+  const common = { orgId: organization!.id, transport: 'http', url: mcp.url, foundTools, testedAt: new Date() } as const
   const [row] = await api.db
     .insert(mcpServers)
     .values({ ...common, name: 'Notes', slug: 'notes', ...values })
@@ -202,6 +202,7 @@ describe('what is attached', () => {
         await addServer({ name: 'Local', slug: 'local', transport: 'stdio', url: null, command: 'npx' }),
         'runs on your computer',
       ],
+      [await addServer({ name: 'Untested', slug: 'untested', testedAt: null }), 'test it first'],
       [{ kind: 'mcp', id: crypto.randomUUID() }, 'removed'],
       [{ kind: 'tool', id: 'mcp__gone__echo' }, 'removed'],
       [{ kind: 'tool', id: 'nothing' }, 'no such tool'],

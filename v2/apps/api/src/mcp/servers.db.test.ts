@@ -97,13 +97,21 @@ describe('adding and changing', () => {
     const tested = await test(id)
     expect(tested.lastTest).toMatchObject({ ok: true, problem: null })
     expect(tested.tools).toEqual([
-      { name: 'mcp__my_server__echo', tool: 'echo', label: 'Echo', description: 'Says it again.', readOnly: true },
+      {
+        name: 'mcp__my_server__echo',
+        tool: 'echo',
+        label: 'Echo',
+        description: 'Says it again.',
+        readOnly: true,
+        isNew: false,
+      },
       {
         name: 'mcp__my_server__write',
         tool: 'write',
         label: 'write',
         description: 'Changes something.',
         readOnly: false,
+        isNew: false,
       },
     ])
     expect(fake.seen.at(-1)!.headers.authorization).toBe(`Bearer ${TOKEN}`)

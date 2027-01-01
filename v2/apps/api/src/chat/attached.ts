@@ -17,6 +17,7 @@ import type { Db } from '../db/client.js'
 import { HttpError } from '../errors.js'
 import { McpProblem, type McpConnections, type McpServerRow } from '../mcp/connections.js'
 import { foundToolsOf, mcpServersOf } from '../mcp/servers.js'
+import { SWITCHED_OFF, switchesOf } from '../tools/switches.js'
 import { toolsOfServer } from './tools/mcp.js'
 import { PLATFORM_TOOLS, refusal } from './tools/platform.js'
 import type { ChatTool } from './tools/tool.js'
@@ -50,7 +51,8 @@ function mayUse({ minProjectRole }: Pick<Skill, 'minProjectRole'>, { actor }: Pr
 function serverProblem(row: McpServerRow | undefined): string | null {
   if (!row) return 'It was removed.'
   if (!row.enabled) return 'An organization admin switched it off.'
-  return row.transport === 'http' ? null : IN_VS_CODE
+  if (row.transport !== 'http') return IN_VS_CODE
+  return row.testedAt ? null : 'An organization admin has to test it first.'
 }
 
 /** `mcp__<slug>__<tool>`. A slug never holds two underscores in a row. */
@@ -66,11 +68,12 @@ export async function findAttached(
   if (attachments.length === 0) return NOTHING
   const idsOf = (kind: ChatAttachmentInput['kind']) => attachments.flatMap((one) => (one.kind === kind ? [one.id] : []))
   const needsServers = attachments.some(({ kind, id }) => kind === 'mcp' || id.startsWith(MCP_TOOL_PREFIX))
-  const [entries, rows] = await Promise.all([
+  const [entries, rows, switches] = await Promise.all([
     access
       ? findEntries(db, access, { agents: idsOf('agent'), skills: idsOf('skill') })
       : { agents: [] as AgentDetail[], skills: [] as Skill[] },
     needsServers ? mcpServersOf(db, me.organization.id) : [],
+    switchesOf(db, me.organization.id),
   ])
 
   const found = { agent: null as AgentDetail | null, skills: [] as Skill[], tools: [] as ChatTool[] }
@@ -99,6 +102,9 @@ export async function findAttached(
       const row = rows.find(({ slug }) => slug === slugIn(id))
       const problem = serverProblem(row)
       if (problem) return `${row?.name ?? 'Its MCP server'}: ${problem}`
+      const known = foundToolsOf(row!).find(({ name }) => name === id)
+      if (!known) return `${row!.name} no longer has this tool.`
+      if (!switches.allows({ name: id, server: { id: row!.id, tool: known.tool } })) return SWITCHED_OFF
       const server = servers.get(row!.id) ?? { row: row!, only: new Set<string>() }
       server.only?.add(id)
       servers.set(row!.id, server)
@@ -106,7 +112,7 @@ export async function findAttached(
     }
     const tool = PLATFORM_TOOLS.get(id)
     if (!tool) return 'There is no such tool.'
-    const reason = refusal(tool, me, access)
+    const reason = refusal(tool, me, access, switches)
     if (!reason) found.tools.push(tool)
     return reason
   }
@@ -182,10 +188,11 @@ export async function loadSetup(
 
 /** Everything that the person can attach to a chat about this project. */
 export async function listOptions(db: Db, me: Me, access: ProjectAccess | null): Promise<ChatOption[]> {
-  const [{ agents }, { skills }, rows] = await Promise.all([
+  const [{ agents }, { skills }, rows, switches] = await Promise.all([
     access ? listAgents(db, me, access.project.key) : { agents: [] },
     access ? listSkills(db, me, access.project.key) : { skills: [] },
     mcpServersOf(db, me.organization.id),
+    switchesOf(db, me.organization.id),
   ])
   const servers = rows.filter((row) => serverProblem(row) === null)
   const hint = ({ slug, branch }: Pick<Skill, 'slug' | 'branch'>) => (branch ? `${slug}, branch ${branch}` : slug)
@@ -201,13 +208,14 @@ export async function listOptions(db: Db, me: Me, access: ProjectAccess | null):
       return { kind: 'mcp', id, name, hint: 'MCP server', description }
     }),
     ...servers.flatMap((row) =>
-      foundToolsOf(row).map((tool): ChatOption => {
+      foundToolsOf(row).flatMap((tool): ChatOption[] => {
+        if (!switches.allows({ name: tool.name, server: { id: row.id, tool: tool.tool } })) return []
         const name = `${tool.label} (${row.name})`
-        return { kind: 'tool', id: tool.name, name, hint: row.name, description: short(tool.description) }
+        return [{ kind: 'tool', id: tool.name, name, hint: row.name, description: short(tool.description) }]
       }),
     ),
     ...[...PLATFORM_TOOLS.values()]
-      .filter((tool) => refusal(tool, me, access) === null)
+      .filter((tool) => refusal(tool, me, access, switches) === null)
       .map(({ name, label, description }): ChatOption => {
         return { kind: 'tool', id: name, name: label, hint: 'ADLC', description: short(description) }
       }),

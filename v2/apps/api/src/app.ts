@@ -42,6 +42,7 @@ import { repoRoutes } from './repos/routes.js'
 import { githubWebhookRoutes } from './repos/webhooks.js'
 import { runRoutes } from './runs/routes.js'
 import { storyRoutes } from './stories/routes.js'
+import { toolRoutes } from './tools/routes.js'
 import { userRoutes } from './users/routes.js'
 
 export interface AppOptions {
@@ -134,6 +135,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       const routeOptions: RouteOptions = { ...auth, bus, orchestrator }
       v1.register(aiRoutes, { models, providers })
       v1.register(mcpRoutes, mcp)
+      v1.register(toolRoutes, mcp)
       v1.register(userRoutes, routeOptions)
       v1.register(orgRoutes, routeOptions)
       v1.register(tokenRoutes, routeOptions)

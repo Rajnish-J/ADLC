@@ -11,6 +11,7 @@ import {
   auditLog,
   debugSessions,
   diagnoses,
+  mcpServers,
   memoryItems,
   organizations,
   projectAgents,
@@ -222,5 +223,28 @@ it('adds AI providers that nobody can use, once, and only when their made-up key
     })
     await seed(db, cipher)
     expect(await providers()).toEqual([])
+  })
+})
+
+it('adds an MCP server that is switched off, once', async () => {
+  await withDb(database.url, async (db) => {
+    const servers = () => db.select().from(mcpServers)
+    await seed(db)
+    const added = await servers()
+    expect(added.map(({ name, enabled, foundTools }) => [name, enabled, foundTools.length])).toEqual([
+      ['Notes (demo)', false, 3],
+    ])
+    await seed(db)
+    expect(await servers()).toEqual(added)
+
+    // Somebody removed it, which the audit log knows.
+    await db.delete(mcpServers)
+    const { orgId, id } = added[0]!
+    await db.insert(auditLog).values({
+      ...{ orgId, client: 'web', action: 'mcp_server.deleted' },
+      ...{ targetType: 'mcp_server', targetId: id },
+    })
+    await seed(db)
+    expect(await servers()).toEqual([])
   })
 })

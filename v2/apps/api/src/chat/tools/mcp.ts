@@ -46,9 +46,19 @@ function fromRemote({ id, name: serverName }: McpServerRow, remote: RemoteTool):
 export const fromCard = ({ tool, label, access = 'write', server }: StoredCard): ChatTool | null =>
   server ? { ...toolOf(server, { name: tool, label, access }), description: '' } : null
 
-/** The tools of a server that answers now. Throws an McpProblem, which says why, when it does not. */
-export const toolsOfServer = async (
+/**
+ * The tools of a server that answers now. Throws an McpProblem, which says why, when it does not. Only tools that a test
+ * found are in it: an admin has to be able to see a tool, and switch it off, before a model gets it.
+ */
+export async function toolsOfServer(
   connections: McpConnections,
   row: McpServerRow,
   signal: AbortSignal,
-): Promise<ChatTool[]> => (await connections.tools(row, signal)).map((remote) => fromRemote(row, remote))
+): Promise<ChatTool[]> {
+  const known = new Map(row.foundTools.map((tool) => [tool.name, tool]))
+  return (await connections.tools(row, signal)).flatMap((remote) => {
+    const found = known.get(remote.tool)
+    // A tool that changed since counts as one that changes something, if either of them says so.
+    return found ? [fromRemote(row, { ...remote, readOnly: remote.readOnly && found.readOnly })] : []
+  })
+}

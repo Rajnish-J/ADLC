@@ -22,6 +22,7 @@ import { findProjectById, loadProjectAccess } from '../auth/access.js'
 import { describeFailure, HttpError, notFound, parse } from '../errors.js'
 import { listPersonalMemory } from '../memory/personal.js'
 import type { Caller } from '../projects/service.js'
+import { switchesOf } from '../tools/switches.js'
 import { ASSISTANTS } from './assistants.js'
 import { findAttached, listOptions, nameAttachments } from './attached.js'
 import { failureEvent, openCards, startAnswer, startTurn, type EngineDeps, type TurnContext } from './engine.js'
@@ -88,10 +89,17 @@ export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions
     const { project } = parse(ChatAssistantsQuerySchema, request.query)
     const me = request.me!
     const access = project ? await loadProjectAccess(db, me, project) : null
+    const switches = await switchesOf(db, me.organization.id)
     return {
       assistants: ASSISTANTS.map((assistant) => {
         const { name, label, description, draft } = assistant
-        return { name, label, description, draft, tools: chatToolsFor(assistant, me, access).map(({ info }) => info) }
+        return {
+          name,
+          label,
+          description,
+          draft,
+          tools: chatToolsFor(assistant, me, access, switches).map(({ info }) => info),
+        }
       }),
     }
   })

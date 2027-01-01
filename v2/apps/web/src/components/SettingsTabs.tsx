@@ -9,6 +9,8 @@ const TABS = [
   { label: 'Access tokens', href: '/settings/tokens' },
   { label: 'Git connections', href: '/settings/connections' },
   { label: 'AI providers', href: '/settings/providers' },
+  { label: 'MCP servers', href: '/settings/mcp' },
+  { label: 'Tools', href: '/settings/tools' },
 ] as const
 
 /** These belong to the organization, so only its admins get them. */

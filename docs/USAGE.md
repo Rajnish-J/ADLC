@@ -39,7 +39,7 @@ What stays off without its settings:
 | Insights, in a project  | **Debug** shows why a test failed in a run, with the evidence, and which tests are flaky (see [find out why a test failed](#find-out-why-a-test-failed)). **Context** shows what a coding agent knows before it starts (see [what an agent knows](#see-what-an-agent-knows)). **Recordings** plays a run back, compares two and tries again from a step (see [look back at a run](#look-back-at-a-run)). **Quality** shows leads and owners how good each coding agent is on your own runs (_Scorecards_), and compares two setups on the same tasks (_Benchmarks_, see [compare coding agents](#compare-coding-agents)). It shows everyone the rules that runs have to keep, what was found and which exceptions hold (_Governance_, see [set rules](#set-rules-for-runs)), and which coding agents may work in the project. **Environments** shows what the project needs, your computers, and the state of CI and deployments (see [check the computer](#check-the-computer-before-a-run)) |
 | Code                    | Browse and edit the files of a linked GitHub repository, save drafts, commit and create branches                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Chat                    | Assistants that answer questions and prepare changes. A change happens only after you approve it. The model can be picked for each chat, with its size and price. Each tool call can be opened to see what went in and came out, and a chat can be copied or downloaded as Markdown. A chat can be pinned to the top, archived, or deleted for good. Rate an answer with a thumb up or down: the note of a thumb down goes along with the following questions in that chat, until you take the rating back. Agents, skills, MCP servers and tools can be attached to a chat (see [set up a chat](#set-up-a-chat))                                                                                                                                                                                                                                                                                                                                                                             |
-| Account and settings    | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens and the [AI providers](#add-an-ai-provider)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Account and settings    | Your profile, appearance, access tokens and, for organization admins, the GitHub tokens and the [AI providers](#add-an-ai-provider). Everyone sees the [MCP servers](#connect-an-mcp-server) and [tools](#switch-tools-on-and-off)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Notifications           | The bell in the header tells you when an access token is created for you, or when a sign-in account is linked to yours. Revoke a token you did not make under **Settings → Access tokens**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ### VS Code extension
@@ -257,7 +257,12 @@ provider is in [ADR 0016](adr/0016-several-ai-providers.md#what-the-providers-sa
 ## Connect an MCP server
 
 Organization admins can connect MCP servers, so that assistants and agents can use the tools of other systems. Every
-member can see which servers there are and what their tools do. There are two kinds:
+member can see which servers there are and what their tools do, under **Settings → MCP servers**.
+
+For GitHub there is a guided setup under **Known servers**. Pick **Connect**, make a token with the link, paste it and
+pick **Test**. You see the tools that it found, and only then is the server saved.
+
+**Add server** takes any other one. There are two kinds:
 
 - **A remote server** has an address that starts with `https://`. The API connects to it. Its token or headers are stored
   encrypted and cannot be shown again. When you change the address, you have to give them again. An address on a private
@@ -265,7 +270,8 @@ member can see which servers there are and what their tools do. There are two ki
 - **A local command,** such as `npx some-server`, runs on the computer of each person. The platform never starts it. Name
   the environment variables that it needs, and not their values: everyone can read the command.
 
-Testing a remote server connects to it and keeps the list of its tools. When it fails, the server says why in a few words.
+Testing a remote server connects to it and keeps the list of its tools. Chats can use only tools that a test found. Test
+it again when the server has new tools: they are marked as new. When the test fails, the server says why in a few words.
 It is then left alone for 30 seconds, so that a broken server does not slow down every answer.
 
 To test a local command, open a folder in VS Code and run **ADLC: Test Local MCP Server**. It shows the exact command and
@@ -274,6 +280,15 @@ It asks you for the value of each variable once, and keeps them in the secret st
 
 The name of a tool starts with the name of its server, such as `mcp__github__get_me`. So two servers cannot have names
 that are almost the same. The decisions are in [ADR 0017](adr/0017-mcp-servers-and-web-access.md).
+
+## Switch tools on and off
+
+**Settings → Tools** lists every tool that an assistant can use: those that are built in, and those of each MCP server. It
+says what each one does, whether it changes something, and which assistants have it. Everyone can look.
+
+Organization admins can switch off one tool or a whole group. This counts at once, also in chats that are open: the model
+no longer gets the tool, and a call to it is refused. A change that waits for an approval is refused too, when its tool
+was switched off in the meantime. Each switch is in the audit log.
 
 ## Set up a chat
 

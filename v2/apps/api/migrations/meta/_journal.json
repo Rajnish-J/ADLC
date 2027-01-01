@@ -253,6 +253,13 @@
       "when": 1798779787667,
       "tag": "0035_chat_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798780697950,
+      "tag": "0036_disabled_tools",
+      "breakpoints": true
     }
   ]
 }

@@ -49,6 +49,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [stories](#stories)
 - [tasks](#tasks)
 - [testProposals](#testproposals)
+- [tools](#tools)
 - [workflowSpec](#workflowspec)
 
 ## accessTokens
@@ -32927,6 +32928,7 @@ A tool that a server listed.
 | `label` | `string` | yes |  |
 | `description` | `string` | yes |  |
 | `readOnly` | `boolean` | yes | Whether the server says that it changes nothing. Without that it counts as a tool that does. |
+| `isNew` | `boolean` | yes | The last test found it, and the one before did not. |
 
 <details>
 <summary>JSON Schema of McpToolSchema</summary>
@@ -32953,6 +32955,9 @@ A tool that a server listed.
     },
     "readOnly": {
       "type": "boolean"
+    },
+    "isNew": {
+      "type": "boolean"
     }
   },
   "required": [
@@ -32960,7 +32965,8 @@ A tool that a server listed.
     "tool",
     "label",
     "description",
-    "readOnly"
+    "readOnly",
+    "isNew"
   ],
   "additionalProperties": false
 }
@@ -33108,6 +33114,9 @@ What came out when the server was last tested.
           },
           "readOnly": {
             "type": "boolean"
+          },
+          "isNew": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -33115,7 +33124,8 @@ What came out when the server was last tested.
           "tool",
           "label",
           "description",
-          "readOnly"
+          "readOnly",
+          "isNew"
         ],
         "additionalProperties": false
       }
@@ -33276,6 +33286,9 @@ The answer of GET /mcp/servers.
                 },
                 "readOnly": {
                   "type": "boolean"
+                },
+                "isNew": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -33283,7 +33296,8 @@ The answer of GET /mcp/servers.
                 "tool",
                 "label",
                 "description",
-                "readOnly"
+                "readOnly",
+                "isNew"
               ],
               "additionalProperties": false
             }
@@ -33516,6 +33530,78 @@ Type: `{ transport: "http" } | { transport: "stdio" }`
       "additionalProperties": false
     }
   ]
+}
+```
+
+</details>
+
+### McpTrialSchema
+
+The answer of POST /mcp/servers/try: what a test of a server would find, without saving anything.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `problem` | `string \| null` | yes | What went wrong, without any credential. Null when it worked. |
+| `tools` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of McpTrialSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "problem": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "isNew": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "tool",
+          "label",
+          "description",
+          "readOnly",
+          "isNew"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "problem",
+    "tools"
+  ],
+  "additionalProperties": false
 }
 ```
 
@@ -68524,6 +68610,373 @@ Values: `package.json`, `pyproject.toml`
 The commands that fit to the files, at most one for each runner.
 
 A helper function. See the source for its signature.
+
+## tools
+
+Source: [`tools.ts`](../../v2/packages/contracts/src/tools.ts)
+
+### TOOL_SET_KINDS
+
+`builtin`: the tools of ADLC itself. `web`: reading the web. `mcp`: the tools of one MCP server.
+
+Values: `builtin`, `web`, `mcp`
+
+### ToolSetKindSchema
+
+Type: `"builtin" | "web" | "mcp"`
+
+<details>
+<summary>JSON Schema of ToolSetKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "builtin",
+    "web",
+    "mcp"
+  ]
+}
+```
+
+</details>
+
+### ToolSettingSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | The name for a model. It is unique in the organization. |
+| `label` | `string` | yes |  |
+| `description` | `string` | yes |  |
+| `access` | `"read" \| "draft" \| "remember" \| "write"` | yes |  |
+| `enabled` | `boolean` | yes |  |
+| `isNew` | `boolean` | yes | The last test of its server found it, and the one before did not. |
+| `assistants` | `string[]` | yes | The names of the assistants that have it. Every chat can have the others, when a person attaches them. |
+
+<details>
+<summary>JSON Schema of ToolSettingSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "access": {
+      "type": "string",
+      "enum": [
+        "read",
+        "draft",
+        "remember",
+        "write"
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "isNew": {
+      "type": "boolean"
+    },
+    "assistants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "name",
+    "label",
+    "description",
+    "access",
+    "enabled",
+    "isNew",
+    "assistants"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ToolSetSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | yes | `builtin`, `web`, or the id of an MCP server. |
+| `kind` | `"builtin" \| "web" \| "mcp"` | yes |  |
+| `name` | `string` | yes |  |
+| `enabled` | `boolean` | yes | When it is off, all of its tools are. |
+| `problem` | `string \| null` | yes | Why its tools do not work now, such as a failed test. Null when they do. |
+| `tools` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ToolSetSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "builtin",
+        "web",
+        "mcp"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "problem": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "draft",
+              "remember",
+              "write"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "isNew": {
+            "type": "boolean"
+          },
+          "assistants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "description",
+          "access",
+          "enabled",
+          "isNew",
+          "assistants"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "name",
+    "enabled",
+    "problem",
+    "tools"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ToolListSchema
+
+The answer of GET /tools.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `groups` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ToolListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "web",
+              "mcp"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "access": {
+                  "type": "string",
+                  "enum": [
+                    "read",
+                    "draft",
+                    "remember",
+                    "write"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "isNew": {
+                  "type": "boolean"
+                },
+                "assistants": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "label",
+                "description",
+                "access",
+                "enabled",
+                "isNew",
+                "assistants"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "enabled",
+          "problem",
+          "tools"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "groups"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SwitchToolInputSchema
+
+The body of PATCH /tools.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `group` | `string` | yes | The id of the group. |
+| `tool` | `string \| null` | yes | The name of one tool. Null switches the whole group, and keeps the switches of its tools. |
+| `enabled` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of SwitchToolInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "group": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "tool": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "group",
+    "tool",
+    "enabled"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
 
 ## workflowSpec
 

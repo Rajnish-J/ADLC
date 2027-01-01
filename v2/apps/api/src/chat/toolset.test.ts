@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import type { ProjectAccess } from '../auth/access.js'
 import { ASSISTANTS, assistantOf } from './assistants.js'
+import { ALL_ON, Switches } from '../tools/switches.js'
 import { definitionOf } from './tools/tool.js'
 import { toolsFor, toolsOf } from './toolset.js'
 
@@ -18,7 +19,7 @@ const access = (role: ProjectRole | null, orgRole: OrgRole = 'member') =>
   ({ project: { key: 'DEMO' }, actor: actorFor(me(orgRole).user, role) }) as ProjectAccess
 
 const available = (name: ChatAssistant, person: Me, project: ProjectAccess | null) =>
-  toolsFor(assistantOf(name), person, project)
+  toolsFor(assistantOf(name), person, project, ALL_ON)
     .filter(({ info }) => info.available && info.access !== 'read')
     .map(({ info }) => info.name)
 
@@ -84,9 +85,21 @@ describe('the tools of a person', () => {
 
   it('need a project for a change, and say why something is missing', () => {
     const infos = (project: ProjectAccess | null) =>
-      Object.fromEntries(toolsFor(assistantOf('stories'), me(), project).map(({ info }) => [info.name, info]))
+      Object.fromEntries(toolsFor(assistantOf('stories'), me(), project, ALL_ON).map(({ info }) => [info.name, info]))
     expect(infos(null).update_story).toMatchObject({ available: false, reason: 'Pick a project first.' })
     expect(infos(null).list_stories).toMatchObject({ available: true, reason: null })
     expect(infos(access('viewer')).update_story!.reason).toBe('Your role in this project does not allow it.')
+  })
+  it('leave out what an admin switched off, alone or as a group', () => {
+    const on = (...off: string[]) => {
+      const switches = new Switches(off.map((tool) => ({ serverId: null, tool })))
+      return toolsFor(assistantOf('stories'), me(), access('lead'), switches)
+        .filter(({ info }) => info.available)
+        .map(({ info }) => info.name)
+    }
+    expect(on()).toContain('update_story')
+    expect(on('update_story')).not.toContain('update_story')
+    expect(on('update_story')).toContain('add_task')
+    expect(on('builtin/*')).toEqual([])
   })
 })

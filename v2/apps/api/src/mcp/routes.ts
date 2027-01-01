@@ -10,6 +10,7 @@ import {
   deleteMcpServer,
   listMcpServers,
   testMcpServer,
+  tryMcpServer,
   updateMcpServer,
   type McpDeps,
 } from './servers.js'
@@ -31,6 +32,11 @@ export async function mcpRoutes(app: FastifyInstance, deps: McpDeps): Promise<vo
   app.post('/mcp/servers', { onRequest }, async (request, reply) => {
     const input = parse(CreateMcpServerInputSchema, request.body, 'Check the details of the server.')
     return reply.code(201).send(await createMcpServer(deps, callerOf(request), input))
+  })
+
+  app.post('/mcp/servers/try', { onRequest }, (request) => {
+    const input = parse(CreateMcpServerInputSchema, request.body, 'Check the details of the server.')
+    return tryMcpServer(deps, callerOf(request), input)
   })
 
   app.patch<IdRoute>('/mcp/servers/:id', { onRequest }, async (request) => {

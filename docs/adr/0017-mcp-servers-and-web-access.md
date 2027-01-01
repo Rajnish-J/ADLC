@@ -2,8 +2,9 @@
 
 **Status:** accepted, 2026-12-31 ([#213](https://github.com/Rajnish-J/ADLC/issues/213), spec
 [#212](https://github.com/Rajnish-J/ADLC/issues/212)). The repo owner decided on 2026-12-31 who may add servers. Built by
-[#219](https://github.com/Rajnish-J/ADLC/issues/219) (servers), and to be built by [#220](https://github.com/Rajnish-J/ADLC/issues/220)
-to [#222](https://github.com/Rajnish-J/ADLC/issues/222) (the pages, choosing tools, and the web).
+[#219](https://github.com/Rajnish-J/ADLC/issues/219) (servers) and [#220](https://github.com/Rajnish-J/ADLC/issues/220) (the
+pages and switches), and to be built by [#221](https://github.com/Rajnish-J/ADLC/issues/221) (choosing tools) and
+[#222](https://github.com/Rajnish-J/ADLC/issues/222) (the web).
 
 ## Context
 
@@ -35,6 +36,16 @@ direction. In the code, the servers that ADLC connects to are always called **MC
 - Limits: 20 s to connect, 15 s to list the tools, 60 s for a call. A connection closes after 300 s without use. After a
   failure, the server is left alone for 30 s. An answer may have 5,000,000 bytes, and a model gets 20,000 characters of a
   result.
+
+### Switches
+
+- Organization admins can switch off every tool, and every group. Everyone can see the switches.
+- Only what is **off** is stored. So a tool that comes with a new version of ADLC, or that a test finds, is on. The page
+  marks tools that a test found for the first time.
+- The API checks the switches when it offers tools to a model, and again right before each call, also one that a person
+  approved. Hiding a tool on a page is not a check.
+- Only tools that a test found are offered. So an admin has seen every tool before a model gets it. A tool counts as
+  reading only when the server says so both in the test and now.
 
 ### Web
 

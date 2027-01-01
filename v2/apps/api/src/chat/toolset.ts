@@ -2,6 +2,7 @@
 import type { Me } from '@adlc/contracts'
 import type { ProjectAccess } from '../auth/access.js'
 import type { Assistant } from './assistants.js'
+import type { Switches } from '../tools/switches.js'
 import { attachTools } from './tools/attach.js'
 import { draftTool } from './tools/draft.js'
 import { ownTools } from './tools/own.js'
@@ -21,13 +22,22 @@ export function toolsOf({ name, tools, draft }: Assistant): ChatTool[] {
 }
 
 /** The tools of the assistant itself, for what belongs to the team. */
-export const toolsFor = (assistant: Assistant, me: Me, access: ProjectAccess | null): OfferedTool[] =>
-  toolsOf(assistant).map((tool) => offer(tool, me, access))
+export const toolsFor = (
+  assistant: Assistant,
+  me: Me,
+  access: ProjectAccess | null,
+  switches: Switches,
+): OfferedTool[] => toolsOf(assistant).map((tool) => offer(tool, me, access, switches))
 
 /** All tools of a chat: also those that every assistant has, for what belongs to the person or the chat alone. */
-export const chatToolsFor = (assistant: Assistant, me: Me, access: ProjectAccess | null): OfferedTool[] => [
-  ...toolsFor(assistant, me, access),
-  ...[...ownTools, ...attachTools].map((tool) => offer(tool, me, access)),
+export const chatToolsFor = (
+  assistant: Assistant,
+  me: Me,
+  access: ProjectAccess | null,
+  switches: Switches,
+): OfferedTool[] => [
+  ...toolsFor(assistant, me, access, switches),
+  ...[...ownTools, ...attachTools].map((tool) => offer(tool, me, access, switches)),
 ]
 
 /** A tool that a chat with this assistant can have had, also one that the person attached. */

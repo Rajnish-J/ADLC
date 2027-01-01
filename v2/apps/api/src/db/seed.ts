@@ -12,6 +12,7 @@ import {
   auditLog,
   debugSessions,
   diagnoses,
+  mcpServers,
   memoryItems,
   organizations,
   projectMembers,
@@ -52,6 +53,7 @@ export async function seed(db: Db, cipher: CredentialCipher | null = null): Prom
     await seedDemoContent(tx, projectId, people)
     await seedFailedRun(tx, projectId, people.developer)
     if (cipher) await seedProviders(tx, orgId, people.admin, cipher)
+    await seedMcpServer(tx, orgId, people.admin)
   })
 }
 
@@ -151,6 +153,35 @@ async function seedProviders(tx: Transaction, orgId: string, adminId: string, ci
         createdById: adminId,
       })),
     )
+    .onConflictDoNothing()
+}
+
+/** Its address is made up, so it is switched off and nothing is sent there. */
+async function seedMcpServer(tx: Transaction, orgId: string, adminId: string): Promise<void> {
+  const [had] = await tx
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(and(eq(auditLog.orgId, orgId), like(auditLog.action, 'mcp_server.%')))
+    .limit(1)
+  if (had) return
+  await tx
+    .insert(mcpServers)
+    .values({
+      id: '00000000-0000-4000-8000-0000000a2001',
+      orgId,
+      name: 'Notes (demo)',
+      slug: 'notes_demo',
+      transport: 'http',
+      url: 'https://notes.example.com/mcp',
+      enabled: false,
+      foundTools: [
+        { name: 'search_notes', title: 'Search notes', description: 'Finds notes by their words.', readOnly: true },
+        { name: 'add_note', title: 'Add a note', description: 'Writes a new note.', readOnly: false },
+        { name: 'list_tags', title: 'List tags', description: 'Lists all tags.', readOnly: true, isNew: true },
+      ],
+      testedAt: new Date(),
+      createdById: adminId,
+    })
     .onConflictDoNothing()
 }
 

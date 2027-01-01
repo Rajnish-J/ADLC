@@ -1286,6 +1286,8 @@ export interface FoundMcpTool {
   title: string | null
   description: string
   readOnly: boolean
+  /** The test before did not find it. */
+  isNew?: boolean
 }
 
 /** The MCP servers that ADLC connects to (ADR 0017). */
@@ -1327,6 +1329,24 @@ export const mcpServers = pgTable(
       sql`case ${t.transport} when 'http' then ${t.url} is not null and ${t.command} is null else ${t.command} is not null and ${t.url} is null and ${t.credentialsEnc} is null end`,
     ),
   ],
+)
+
+/** The tools that organization admins switched off. A tool without a row is on. */
+export const disabledTools = pgTable(
+  'disabled_tools',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    /** Null for a tool of the platform itself. */
+    serverId: uuid('server_id').references(() => mcpServers.id, { onDelete: 'cascade' }),
+    /** The name that the server gave it, which stays when an admin renames the server. */
+    tool: text('tool').notNull(),
+    disabledById: uuid('disabled_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+  },
+  (t) => [unique('disabled_tools_org_id_server_id_tool_unique').on(t.orgId, t.serverId, t.tool).nullsNotDistinct()],
 )
 
 /** A conversation with the assistants, private to the person who started it (`sessions` is the sign-in table). */

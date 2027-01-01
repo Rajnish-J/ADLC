@@ -7,6 +7,7 @@ import {
   type McpServer,
   type McpServerList,
   type McpTool,
+  type McpTrial,
   type UpdateMcpServerInputSchema,
 } from '@adlc/contracts'
 import { redactSecrets } from '@adlc/core'
@@ -44,12 +45,13 @@ export function foundToolsOf({ slug, foundTools }: Pick<McpServerRow, 'slug' | '
     slug,
     foundTools.map(({ name }) => name),
   )
-  return foundTools.map(({ name, title, description, readOnly }) => ({
+  return foundTools.map(({ name, title, description, readOnly, isNew = false }) => ({
     name: names.get(name)!,
     tool: name,
     label: title ?? name,
     description,
     readOnly,
+    isNew,
   }))
 }
 
@@ -240,6 +242,32 @@ export async function deleteMcpServer({ db, connections }: McpDeps, caller: Call
   connections.close({ id })
 }
 
+/** Connects to a server that is not saved, so that an admin can see whether the details are right. */
+export async function tryMcpServer(deps: McpDeps, { me }: Caller, input: CreateInput): Promise<McpTrial> {
+  assertCan(actorFor(me.user), 'org.manage')
+  if (input.transport === 'stdio') throw new HttpError(409, 'local_command', NOT_STARTED)
+  const id = randomUUID()
+  const { name } = input
+  const row: McpServerRow = {
+    ...{ id, orgId: me.organization.id, name, slug: slugOf(name), transport: 'http', enabled: true },
+    ...{ url: checkUrl(deps, input.url), ...sealed(deps, id, input.credentials) },
+    ...{ command: null, args: [], envNames: [], foundTools: [], testedAt: null, testProblem: null },
+    ...{ createdById: me.user.id, createdAt: new Date(), updatedAt: new Date() },
+  }
+  try {
+    const tools = await deps.connections.test(row)
+    const foundTools = tools.map(({ tool, title, description, readOnly }) => ({
+      ...{ name: tool, title, description, readOnly },
+    }))
+    return { problem: null, tools: foundToolsOf({ slug: row.slug, foundTools }) }
+  } catch (error) {
+    if (!(error instanceof McpProblem)) throw error
+    return { problem: error.message, tools: [] }
+  }
+}
+
+const NOT_STARTED = 'The platform never starts a command. Test this server in VS Code.'
+
 /** Connects to a server, asks for its tools, and keeps the answer. */
 export async function testMcpServer(deps: McpDeps, caller: Caller, id: string): Promise<McpServer> {
   const { db, connections } = deps
@@ -247,13 +275,17 @@ export async function testMcpServer(deps: McpDeps, caller: Caller, id: string): 
   const [row] = await db.select().from(mcpServers).where(ofOrg(caller, id))
   if (!row) throw noServer()
   if (row.transport === 'stdio') {
-    throw new HttpError(409, 'local_command', 'The platform never starts a command. Test this server in VS Code.')
+    throw new HttpError(409, 'local_command', NOT_STARTED)
   }
   let foundTools = row.foundTools
   let testProblem: string | null = null
   try {
     const tools = await connections.test(row)
-    foundTools = tools.map(({ tool: name, title, description, readOnly }) => ({ name, title, description, readOnly }))
+    const known = new Set(row.foundTools.map(({ name }) => name))
+    foundTools = tools.map(({ tool: name, title, description, readOnly }) => {
+      // After the first test everything would be new.
+      return { name, title, description, readOnly, isNew: known.size > 0 && !known.has(name) }
+    })
   } catch (error) {
     if (!(error instanceof McpProblem)) throw error
     testProblem = error.message

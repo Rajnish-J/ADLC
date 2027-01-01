@@ -23,6 +23,7 @@ import type { Db } from '../db/client.js'
 import { describeFailure, HttpError, notFound } from '../errors.js'
 import { McpProblem } from '../mcp/connections.js'
 import type { Caller } from '../projects/service.js'
+import { SWITCHED_OFF, switchesOf } from '../tools/switches.js'
 import { CARD_LIFETIME_MS, cardsOf, isSignedBy, signCard, type StoredCard } from './approvals.js'
 import { assistantOf, type Assistant } from './assistants.js'
 import { loadSetup, type Setup } from './attached.js'
@@ -97,6 +98,9 @@ function argumentsFor(tool: ChatTool, text: string): { input: never } | string {
 async function run(tool: ChatTool, context: ToolContext, args: string, log: FastifyBaseLogger) {
   const checked = argumentsFor(tool, args)
   if (typeof checked === 'string') return failed(checked)
+  // An admin may have switched it off since the model or the person got it.
+  const { deps, caller } = context
+  if (!(await switchesOf(deps.db, caller.me.organization.id)).allows(tool)) return failed(SWITCHED_OFF)
   try {
     return {
       ok: true,
@@ -245,7 +249,8 @@ async function runApproved(context: TurnContext, call: ToolCall, card: StoredCar
   if (!access && card.projectId !== null) return failed('There is no such project.')
   const tool = toolOfCard(card)
   // The person's role may have changed since the card was made.
-  const { info } = tool ? offer(tool, caller.me, access) : { info: null }
+  const switches = await switchesOf(deps.db, caller.me.organization.id)
+  const { info } = tool ? offer(tool, caller.me, access, switches) : { info: null }
   if (!tool || !info?.available) return failed(info?.reason ?? 'This action is no longer available.')
   // It is finished also when the person leaves, and so has no signal.
   return run(tool, { ...toolContextOf(context, access), signal: undefined }, call.arguments, log)
@@ -312,10 +317,11 @@ async function planFor({ deps, caller, sessionId, signal, log }: TurnContext): P
 }
 
 /** The tools of a request, each name once. In the mode `chat` there are none. */
-function toolsFor(assistant: Assistant, me: Me, access: ProjectAccess | null, { session, setup }: Plan) {
+async function toolsFor(db: Db, assistant: Assistant, me: Me, access: ProjectAccess | null, { session, setup }: Plan) {
   if (session.mode === 'chat') return { offered: [], usable: new Map<string, ChatTool>() }
-  const own: OfferedTool[] = chatToolsFor(assistant, me, access)
-  const offered = [...own, ...setup.tools.map((tool) => offer(tool, me, access))]
+  const switches = await switchesOf(db, me.organization.id)
+  const own: OfferedTool[] = chatToolsFor(assistant, me, access, switches)
+  const offered = [...own, ...setup.tools.map((tool) => offer(tool, me, access, switches))]
   const usable = new Map<string, ChatTool>()
   for (const { tool, info } of offered) {
     if (info.available && !usable.has(tool.name) && usable.size < MAX_REQUEST_TOOLS) usable.set(tool.name, tool)
@@ -349,7 +355,7 @@ async function takeStep(context: TurnContext, plan: Plan): Promise<'continue' | 
   const { ai, model, id: modelId } = await deps.models.choose(me.organization.id, plan.model)
   const assistant = assistantOf(session.assistant)
   const access = session.projectId ? await findProjectById(db, me, session.projectId) : null
-  const { offered, usable } = toolsFor(assistant, me, access, plan)
+  const { offered, usable } = await toolsFor(db, assistant, me, access, plan)
   const history = await listMessages(db, me, sessionId)
   const drafts = await listDrafts(db, me, sessionId)
   const memory = await memoryOf(db, me, sessionId, access?.project.id ?? null)

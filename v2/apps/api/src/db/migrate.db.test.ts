@@ -48,6 +48,7 @@ describe('migrations', () => {
         'context_packages',
         'debug_sessions',
         'diagnoses',
+        'disabled_tools',
         'environment_checks',
         'git_connections',
         'github_user_tokens',
