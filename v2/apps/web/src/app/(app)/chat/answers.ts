@@ -40,6 +40,16 @@ export function summariesOf(messages: readonly ChatSessionMessage[]): TurnSummar
   return turns
 }
 
+/** The message to rate for each turn: the last one of its answer. Null when it is not saved. */
+export function answerIdsOf(messages: readonly ChatSessionMessage[]): (string | null)[] {
+  const ids: (string | null)[] = []
+  for (const { id, role } of messages) {
+    if (role === 'user' || ids.length === 0) ids.push(null)
+    if (role === 'assistant') ids[ids.length - 1] = id
+  }
+  return ids
+}
+
 /** Splits what is shown at each thing the person said. The number is the place of the item in the whole list. */
 export function turnsIn(items: readonly ChatItem[]): { item: ChatItem; index: number }[][] {
   const turns: { item: ChatItem; index: number }[][] = []

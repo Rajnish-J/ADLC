@@ -8,6 +8,7 @@ import {
   UpdateChatSessionInputSchema,
   type AppendChatMessage,
   type ChatDraft,
+  type ChatRating,
   type ChatSession,
   type ChatSessionMessage,
   type CreateChatSessionInput,
@@ -16,10 +17,10 @@ import {
   type Me,
   type UpdateChatSessionInput,
 } from '@adlc/contracts'
-import { and, asc, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm'
 import { canViewProject } from '../auth/access.js'
 import type { Db } from '../db/client.js'
-import { chatDrafts, chatMessages, chatSessions } from '../db/schema.js'
+import { chatDrafts, chatMessages, chatRatings, chatSessions } from '../db/schema.js'
 import { HttpError, notFound, parse } from '../errors.js'
 import type { Transaction } from '../projects/service.js'
 import { cardsOf, type StoredCard } from './approvals.js'
@@ -35,6 +36,7 @@ const toSession = (row: typeof chatSessions.$inferSelect): ChatSession => ({
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
   archivedAt: row.archivedAt?.toISOString() ?? null,
+  pinnedAt: row.pinnedAt?.toISOString() ?? null,
 })
 
 const toMessage = (row: typeof chatMessages.$inferSelect): ChatSessionMessage => ({
@@ -75,7 +77,7 @@ export async function createSession(db: Db, me: Me, input: CreateChatSessionInpu
   return toSession(row!)
 }
 
-/** The caller's sessions that are not archived, the last used first. */
+/** The caller's sessions that are not archived: the pinned ones, then the last used first. */
 export async function listSessions(db: Db, me: Me): Promise<ChatSession[]> {
   const rows = await db
     .select()
@@ -87,7 +89,7 @@ export async function listSessions(db: Db, me: Me): Promise<ChatSession[]> {
         isNull(chatSessions.archivedAt),
       ),
     )
-    .orderBy(desc(chatSessions.updatedAt), desc(chatSessions.id))
+    .orderBy(desc(isNotNull(chatSessions.pinnedAt)), desc(chatSessions.updatedAt), desc(chatSessions.id))
     .limit(MAX_LISTED_SESSIONS)
   return rows.map(toSession)
 }
@@ -97,19 +99,35 @@ export async function getSession(db: Db, me: Me, id: string): Promise<ChatSessio
 }
 
 export async function updateSession(db: Db, me: Me, id: string, input: UpdateChatSessionInput): Promise<ChatSession> {
-  const { archived, ...changes } = parse(UpdateChatSessionInputSchema, input)
+  const { archived, pinned, ...changes } = parse(UpdateChatSessionInputSchema, input)
   await checkProject(db, me, changes.projectId)
   const [row] = await db
     .update(chatSessions)
     .set({
       ...changes,
       ...(archived === undefined ? {} : { archivedAt: archived ? sql`now()` : null }),
-      updatedAt: sql`now()`,
+      ...(pinned === undefined ? {} : { pinnedAt: pinned ? sql`now()` : null }),
+      // Pinning is no use of the chat: without the pin it is back where it was.
+      ...(pinned !== undefined && Object.keys(input).length === 1 ? {} : { updatedAt: sql`now()` }),
     })
     .where(owned(me, id))
     .returning()
   if (!row) throw noSession()
   return toSession(row)
+}
+
+/** Deletes a session for good, with its messages, drafts and ratings. `record` belongs to the same transaction. */
+export async function deleteSession(
+  db: Db,
+  me: Me,
+  id: string,
+  record: (tx: Transaction, session: ChatSession) => Promise<void>,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx.delete(chatSessions).where(owned(me, id)).returning()
+    if (!row) throw noSession()
+    await record(tx, toSession(row))
+  })
 }
 
 /** The messages of a session, in the order they were added. */
@@ -225,6 +243,49 @@ export async function answerCard(
     }
     throw new HttpError(409, 'already_answered', 'This card was already answered.')
   })
+}
+
+// Ratings. The notes are the memory of a chat: taking a rating back also takes its note away.
+
+/** What the person said about the answers of a session, the oldest first. */
+export async function listRatings(db: Db, me: Me, sessionId: string): Promise<ChatRating[]> {
+  await findSession(db, me, sessionId)
+  return db
+    .select({ messageId: chatRatings.messageId, rating: chatRatings.rating, note: chatRatings.note })
+    .from(chatRatings)
+    .where(eq(chatRatings.sessionId, sessionId))
+    .orderBy(asc(chatRatings.updatedAt), asc(chatRatings.messageId))
+}
+
+const noAnswer = () => notFound('There is no such answer.')
+
+export async function rateMessage(
+  db: Db,
+  me: Me,
+  sessionId: string,
+  messageId: string,
+  { rating, note }: { rating: ChatRating['rating']; note: string | null },
+): Promise<ChatRating> {
+  await findSession(db, me, sessionId)
+  const isAnswer = and(
+    eq(chatMessages.id, messageId),
+    eq(chatMessages.sessionId, sessionId),
+    eq(chatMessages.role, 'assistant'),
+  )
+  const [message] = await db.select({ id: chatMessages.id }).from(chatMessages).where(isAnswer)
+  if (!message) throw noAnswer()
+  const said = { rating, note: note || null }
+  await db
+    .insert(chatRatings)
+    .values({ messageId, sessionId, ...said })
+    .onConflictDoUpdate({ target: chatRatings.messageId, set: { ...said, updatedAt: sql`clock_timestamp()` } })
+  return { messageId, ...said }
+}
+
+/** Takes back what the person said. When there was nothing, nothing changes. */
+export async function unrateMessage(db: Db, me: Me, sessionId: string, messageId: string): Promise<void> {
+  await findSession(db, me, sessionId)
+  await db.delete(chatRatings).where(and(eq(chatRatings.messageId, messageId), eq(chatRatings.sessionId, sessionId)))
 }
 
 // Drafts.

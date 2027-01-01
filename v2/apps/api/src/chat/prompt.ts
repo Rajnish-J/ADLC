@@ -1,5 +1,5 @@
 // What the model is sent: the instructions of the assistant, and as much of the conversation as fits.
-import type { ChatDraft, ChatSessionMessage, Me } from '@adlc/contracts'
+import type { ChatDraft, ChatRating, ChatSessionMessage, Me } from '@adlc/contracts'
 import type { ChatMessage } from '../ai/client.js'
 import type { ProjectAccess } from '../auth/access.js'
 import type { Assistant } from './assistants.js'
@@ -48,12 +48,29 @@ function draftSection(assistant: Assistant, drafts: readonly ChatDraft[]): strin
   return lines.join('\n')
 }
 
+/** A note is up to 500 characters, so this many always fit. */
+const MAX_NOTES = 20
+
+/** What the person wanted to be better in this chat. The newest notes win when there are many. */
+function notesSection(ratings: readonly ChatRating[]): string {
+  const notes = ratings.flatMap(({ note }) => (note ? [`- ${note.replace(/\s+/g, ' ')}`] : [])).slice(-MAX_NOTES)
+  if (notes.length === 0) return ''
+  return [
+    '## What the person wants to be better in this chat',
+    '',
+    'They wrote this about earlier answers. Follow it in every answer. When two notes disagree, the later one counts.',
+    '',
+    ...notes,
+  ].join('\n')
+}
+
 export function systemPrompt(
   assistant: Assistant,
   me: Me,
   access: ProjectAccess | null,
   tools: readonly OfferedTool[],
   drafts: readonly ChatDraft[],
+  ratings: readonly ChatRating[] = [],
 ): string {
   const missing = tools.filter(({ info }) => !info.available).map(({ info }) => `- ${info.label}: ${info.reason}`)
   const role = access && (access.actor.projectRole ?? 'none (organization admin)')
@@ -67,7 +84,9 @@ export function systemPrompt(
       : '- No project is picked for this chat.',
     ...(missing.length > 0 ? ['', 'What this person cannot do here, and why:', '', ...missing] : []),
   ].join('\n')
-  return [PREAMBLE, assistant.instructions, context, draftSection(assistant, drafts)].filter(Boolean).join('\n\n')
+  return [PREAMBLE, assistant.instructions, context, notesSection(ratings), draftSection(assistant, drafts)]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 const LOST_RESULT = JSON.stringify({ ok: false, error: 'The result was lost. Look up the current state first.' })

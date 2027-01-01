@@ -36,6 +36,7 @@ describe('migrations', () => {
         'benchmarks',
         'chat_drafts',
         'chat_messages',
+        'chat_ratings',
         'chat_sessions',
         'code_blobs',
         'code_chunks',

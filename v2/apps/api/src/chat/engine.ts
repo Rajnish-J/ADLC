@@ -26,6 +26,7 @@ import {
   getSession,
   listDrafts,
   listMessages,
+  listRatings,
   updateSession,
 } from './store.js'
 import { definitionOf, type ChatDeps, type ChatTool, type ToolContext } from './tools/tool.js'
@@ -244,7 +245,8 @@ async function takeStep(
   const offered = toolsFor(assistant, me, access)
   const usable = new Map(offered.filter(({ info }) => info.available).map(({ tool }) => [tool.name, tool]))
   const history = await listMessages(db, me, sessionId)
-  const system = systemPrompt(assistant, me, access, offered, await listDrafts(db, me, sessionId))
+  const drafts = await listDrafts(db, me, sessionId)
+  const system = systemPrompt(assistant, me, access, offered, drafts, await listRatings(db, me, sessionId))
   const tools = [...usable.values()].map(definitionOf)
   const messages = modelMessages(history, ai.contextWindow, system.length + JSON.stringify(tools).length)
 

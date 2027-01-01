@@ -59,6 +59,7 @@ import {
   type Cause,
   type ChangedFile,
   type ChatAssistant,
+  type ChatRating,
   type ChatToolCall,
   type CheckItem,
   type CodeIndexStats,
@@ -1292,6 +1293,7 @@ export const chatSessions = pgTable(
     createdAt,
     updatedAt,
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    pinnedAt: timestamp('pinned_at', { withTimezone: true }),
   },
   (t) => [index('chat_sessions_user_id_updated_at_idx').on(t.userId, t.updatedAt)],
 )
@@ -1314,6 +1316,27 @@ export const chatMessages = pgTable(
   (t) => [
     uniqueIndex('chat_messages_session_id_seq_unique').on(t.sessionId, t.seq),
     check('chat_messages_tool_call_id', sql`(${t.role} = 'tool') = (${t.toolCallId} is not null)`),
+  ],
+)
+
+/** What a person thinks of an answer in their chat. The note is given to the following answers of that chat. */
+export const chatRatings = pgTable(
+  'chat_ratings',
+  {
+    messageId: uuid('message_id')
+      .primaryKey()
+      .references(() => chatMessages.id, { onDelete: 'cascade' }),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => chatSessions.id, { onDelete: 'cascade' }),
+    rating: text('rating').$type<ChatRating['rating']>().notNull(),
+    note: text('note'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index('chat_ratings_session_id_updated_at_idx').on(t.sessionId, t.updatedAt),
+    check('chat_ratings_up_or_down', sql`${t.rating} = 'down' or (${t.rating} = 'up' and ${t.note} is null)`),
   ],
 )
 

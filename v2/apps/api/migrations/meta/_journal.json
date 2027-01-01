@@ -218,6 +218,13 @@
       "when": 1798736582040,
       "tag": "0030_ai_providers",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798776577963,
+      "tag": "0031_chat_pin_and_ratings",
+      "breakpoints": true
     }
   ]
 }

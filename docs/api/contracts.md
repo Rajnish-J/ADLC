@@ -7771,6 +7771,7 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
 | `createdAt` | `string (date-time)` | yes |  |
 | `updatedAt` | `string (date-time)` | yes |  |
 | `archivedAt` | `string (date-time) \| null` | yes |  |
+| `pinnedAt` | `string (date-time) \| null` | yes | Since when it stays at the top of the list. Null when it does not. |
 
 <details>
 <summary>JSON Schema of ChatSessionSchema</summary>
@@ -7842,6 +7843,18 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
           "type": "null"
         }
       ]
+    },
+    "pinnedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -7852,7 +7865,8 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
     "model",
     "createdAt",
     "updatedAt",
-    "archivedAt"
+    "archivedAt",
+    "pinnedAt"
   ],
   "additionalProperties": false
 }
@@ -8113,6 +8127,7 @@ Fields that are left out do not change.
 | `projectId` | `string (uuid) \| null` | no |  |
 | `model` | `string \| null` | no |  |
 | `archived` | `boolean` | no |  |
+| `pinned` | `boolean` | no |  |
 
 <details>
 <summary>JSON Schema of UpdateChatSessionInputSchema</summary>
@@ -8167,6 +8182,9 @@ Fields that are left out do not change.
       ]
     },
     "archived": {
+      "type": "boolean"
+    },
+    "pinned": {
       "type": "boolean"
     }
   },
@@ -16669,13 +16687,108 @@ The body of POST /chat/sessions/:id/turns. A new message rejects the cards that 
 
 </details>
 
+### ChatRatingSchema
+
+What the person thinks of one answer. Only they see it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `messageId` | `string (uuid)` | yes | The assistant message. |
+| `rating` | `"up" \| "down"` | yes |  |
+| `note` | `string \| null` | yes | What to do better. The following answers in this chat get it. Only with a thumbs-down. |
+
+<details>
+<summary>JSON Schema of ChatRatingSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "rating": {
+      "type": "string",
+      "enum": [
+        "up",
+        "down"
+      ]
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "messageId",
+    "rating",
+    "note"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### RateChatMessageInputSchema
+
+The body of PUT /chat/sessions/:id/messages/:messageId/rating. It replaces what was said before.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `rating` | `"up" \| "down"` | yes |  |
+| `note` | `string \| null` | yes |  |
+
+<details>
+<summary>JSON Schema of RateChatMessageInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "rating": {
+      "type": "string",
+      "enum": [
+        "up",
+        "down"
+      ]
+    },
+    "note": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 500
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "rating",
+    "note"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### ChatSessionListSchema
 
 The answer of GET /chat/sessions.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `sessions` | `object[]` | yes | The last used first. Without archived ones. |
+| `sessions` | `object[]` | yes | The pinned ones, then the last used first. Without archived ones. |
 
 <details>
 <summary>JSON Schema of ChatSessionListSchema</summary>
@@ -16752,6 +16865,18 @@ The answer of GET /chat/sessions.
                 "type": "null"
               }
             ]
+          },
+          "pinnedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -16762,7 +16887,8 @@ The answer of GET /chat/sessions.
           "model",
           "createdAt",
           "updatedAt",
-          "archivedAt"
+          "archivedAt",
+          "pinnedAt"
         ],
         "additionalProperties": false
       }
@@ -16787,6 +16913,7 @@ The answer of GET /chat/sessions/:id.
 | `messages` | `object[]` | yes |  |
 | `drafts` | `object[]` | yes | Newest first. |
 | `approvals` | `object[]` | yes | The cards that wait for an answer. |
+| `ratings` | `object[]` | yes |  |
 
 <details>
 <summary>JSON Schema of ChatSessionDetailSchema</summary>
@@ -16861,6 +16988,18 @@ The answer of GET /chat/sessions/:id.
               "type": "null"
             }
           ]
+        },
+        "pinnedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -16871,7 +17010,8 @@ The answer of GET /chat/sessions/:id.
         "model",
         "createdAt",
         "updatedAt",
-        "archivedAt"
+        "archivedAt",
+        "pinnedAt"
       ],
       "additionalProperties": false
     },
@@ -17157,13 +17297,46 @@ The answer of GET /chat/sessions/:id.
         ],
         "additionalProperties": false
       }
+    },
+    "ratings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "rating": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "messageId",
+          "rating",
+          "note"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
     "session",
     "messages",
     "drafts",
-    "approvals"
+    "approvals",
+    "ratings"
   ],
   "additionalProperties": false
 }

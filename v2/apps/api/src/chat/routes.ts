@@ -5,6 +5,7 @@ import {
   ChatSessionSchema,
   ChatTurnInputSchema,
   CreateChatSessionInputSchema,
+  RateChatMessageInputSchema,
   SubmitChatDraftInputSchema,
   UpdateChatDraftInputSchema,
   UpdateChatSessionInputSchema,
@@ -14,6 +15,7 @@ import {
   type ChatStreamEvent,
 } from '@adlc/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { clientOf, recordAudit } from '../audit/record.js'
 import { loadProjectAccess } from '../auth/access.js'
 import { describeFailure, HttpError, notFound, parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
@@ -22,16 +24,21 @@ import { failureEvent, openCards, startAnswer, startTurn, type EngineDeps, type 
 import {
   changeDraft,
   createSession,
+  deleteSession,
   getSession,
   listDrafts,
   listMessages,
+  listRatings,
   listSessions,
+  rateMessage,
+  unrateMessage,
   updateSession,
 } from './store.js'
 import { submitDraft } from './submit.js'
 import { toolsFor } from './toolset.js'
 
 type IdRoute = { Params: { id: string } }
+type MessageRoute = { Params: { id: string; messageId: string } }
 
 export interface ChatRouteOptions extends EngineDeps {
   heartbeatMs?: number | undefined
@@ -52,16 +59,23 @@ function idOf(request: FastifyRequest<IdRoute>, what: string): string {
   return id.data
 }
 
+function messageIdOf(request: FastifyRequest<MessageRoute>): string {
+  const id = ChatSessionSchema.shape.id.safeParse(request.params.messageId)
+  if (!id.success) throw notFound('There is no such answer.')
+  return id.data
+}
+
 const SESSIONS = '/chat/sessions'
+const RATING = `${SESSIONS}/:id/messages/:messageId/rating`
 const DRAFT = '/chat/drafts/:id'
 
 export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions): Promise<void> {
   const { heartbeatMs = HEARTBEAT_MS, ...deps } = options
   const { db } = deps
-  /** The sessions with an answer under way, and how to stop it. */
-  const active = new Map<string, AbortController>()
+  /** The sessions with an answer under way, how to stop it, and when it has ended. */
+  const active = new Map<string, { controller: AbortController; ended: Promise<void> }>()
   // An answer can take minutes, and closing the server would wait for it.
-  app.addHook('preClose', async () => active.forEach((controller) => controller.abort()))
+  app.addHook('preClose', async () => active.forEach(({ controller }) => controller.abort()))
 
   app.get('/chat/assistants', async (request): Promise<ChatAssistantList> => {
     const { project } = parse(ChatAssistantsQuerySchema, request.query)
@@ -86,16 +100,51 @@ export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions
     const sessionId = idOf(request, 'chat')
     const caller = callerOf(request)
     const session = await getSession(db, caller.me, sessionId)
-    const [messages, drafts] = await Promise.all([
+    const [messages, drafts, ratings] = await Promise.all([
       listMessages(db, caller.me, sessionId),
       listDrafts(db, caller.me, sessionId),
+      listRatings(db, caller.me, sessionId),
     ])
-    return { session, messages, drafts, approvals: openCards({ deps, caller, sessionId }, messages) }
+    return { session, messages, drafts, ratings, approvals: openCards({ deps, caller, sessionId }, messages) }
   })
 
   app.patch<IdRoute>(`${SESSIONS}/:id`, (request) => {
     const input = parse(UpdateChatSessionInputSchema, request.body)
     return updateSession(db, request.me!, idOf(request, 'chat'), input)
+  })
+
+  app.delete<IdRoute>(`${SESSIONS}/:id`, async (request, reply) => {
+    const sessionId = idOf(request, 'chat')
+    const { me, ...origin } = callerOf(request)
+    // First, so that nobody can stop an answer of someone else.
+    await getSession(db, me, sessionId)
+    const answer = active.get(sessionId)
+    answer?.controller.abort()
+    // A change that the person approved is finished, and nothing is saved after the chat is gone.
+    await answer?.ended
+    await deleteSession(db, me, sessionId, (tx) =>
+      // Without its title or project: a chat is private, also when it is gone.
+      recordAudit(tx, {
+        orgId: me.organization.id,
+        actorId: me.user.id,
+        client: clientOf(origin),
+        action: 'chat.deleted',
+        targetType: 'chat',
+        targetId: sessionId,
+        after: { authMethod: origin.authMethod },
+      }),
+    )
+    return reply.code(204).send()
+  })
+
+  app.put<MessageRoute>(RATING, async (request) => {
+    const input = parse(RateChatMessageInputSchema, request.body, 'Say whether the answer was good.')
+    return rateMessage(db, request.me!, idOf(request, 'chat'), messageIdOf(request), input)
+  })
+
+  app.delete<MessageRoute>(RATING, async (request, reply) => {
+    await unrateMessage(db, request.me!, idOf(request, 'chat'), messageIdOf(request))
+    return reply.code(204).send()
   })
 
   /**
@@ -115,7 +164,9 @@ export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions
       throw new HttpError(409, 'chat_busy', 'The assistant is still answering. Wait for it to finish.')
     }
     const controller = new AbortController()
-    active.set(sessionId, controller)
+    let end = () => {}
+    const ended = new Promise<void>((resolve) => (end = resolve))
+    active.set(sessionId, { controller, ended })
     const response = reply.raw
     const send = (text: string) => {
       if (!response.destroyed && !response.writableEnded) response.write(text)
@@ -150,6 +201,7 @@ export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions
     } finally {
       clearInterval(heartbeat)
       active.delete(session.id)
+      end()
     }
   }
 

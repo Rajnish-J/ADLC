@@ -47,6 +47,8 @@ export const ChatSessionSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   archivedAt: z.iso.datetime().nullable(),
+  /** Since when it stays at the top of the list. Null when it does not. */
+  pinnedAt: z.iso.datetime().nullable(),
 })
 export type ChatSession = z.infer<typeof ChatSessionSchema>
 
@@ -98,6 +100,7 @@ export const UpdateChatSessionInputSchema = z.strictObject({
   projectId: z.uuid().nullable().optional(),
   model: model.nullable().optional(),
   archived: z.boolean().optional(),
+  pinned: z.boolean().optional(),
 })
 export type UpdateChatSessionInput = z.input<typeof UpdateChatSessionInputSchema>
 
@@ -275,9 +278,28 @@ export type AnswerApprovalInput = z.infer<typeof AnswerApprovalInputSchema>
 export const ChatTurnInputSchema = z.strictObject({ content: z.string().trim().min(1).max(20_000) })
 export type ChatTurnInput = z.infer<typeof ChatTurnInputSchema>
 
+/** What the person thinks of one answer. Only they see it. */
+export const ChatRatingSchema = z.object({
+  /** The assistant message. */
+  messageId: z.uuid(),
+  rating: z.enum(['up', 'down']),
+  /** What to do better. The following answers in this chat get it. Only with a thumbs-down. */
+  note: z.string().nullable(),
+})
+export type ChatRating = z.infer<typeof ChatRatingSchema>
+
+/** The body of PUT /chat/sessions/:id/messages/:messageId/rating. It replaces what was said before. */
+export const RateChatMessageInputSchema = z
+  .strictObject({
+    rating: z.enum(['up', 'down']),
+    note: z.string().trim().max(500).nullable().default(null),
+  })
+  .refine(({ rating, note }) => rating === 'down' || !note, { path: ['note'], message: 'A note needs a thumbs-down.' })
+export type RateChatMessageInput = z.input<typeof RateChatMessageInputSchema>
+
 /** The answer of GET /chat/sessions. */
 export const ChatSessionListSchema = z.object({
-  /** The last used first. Without archived ones. */
+  /** The pinned ones, then the last used first. Without archived ones. */
   sessions: z.array(ChatSessionSchema),
 })
 export type ChatSessionList = z.infer<typeof ChatSessionListSchema>
@@ -290,6 +312,7 @@ export const ChatSessionDetailSchema = z.object({
   drafts: z.array(ChatDraftSchema),
   /** The cards that wait for an answer. */
   approvals: z.array(ApprovalCardSchema),
+  ratings: z.array(ChatRatingSchema),
 })
 export type ChatSessionDetail = z.infer<typeof ChatSessionDetailSchema>
 

@@ -1,10 +1,11 @@
 'use client'
 // The person's conversations. Nobody else sees them.
-import type { ChatSession } from '@adlc/contracts'
-import { MessageSquare, MoreHorizontal } from 'lucide-react'
+import type { ChatSession, UpdateChatSessionInput } from '@adlc/contracts'
+import { MessageSquare, MoreHorizontal, Pin } from 'lucide-react'
 import Link from 'next/link.js'
 import { useRouter } from 'next/navigation.js'
 import { useId, useState, type FormEvent } from 'react'
+import { ConfirmDialog } from '../../../components/ConfirmDialog.tsx'
 import { EmptyState } from '../../../components/EmptyState.tsx'
 import { Field, FormEnd } from '../../../components/FormDialog.tsx'
 import { RowList } from '../../../components/RowList.tsx'
@@ -30,6 +31,7 @@ export function SessionList({ sessions, current }: SessionListProps) {
   const router = useRouter()
   const { busy, run } = useApiAction()
   const [renaming, setRenaming] = useState<ChatSession | null>(null)
+  const [deleting, setDeleting] = useState<ChatSession | null>(null)
   if (sessions.length === 0) {
     return (
       <EmptyState icon={MessageSquare} title="No chats yet">
@@ -37,13 +39,15 @@ export function SessionList({ sessions, current }: SessionListProps) {
       </EmptyState>
     )
   }
-  const change = (id: string, archived: boolean, onSuccess?: () => void) =>
-    run({ method: 'PATCH', path: `/chat/sessions/${id}`, body: { archived }, ...(onSuccess && { onSuccess }) })
+  const change = (id: string, body: UpdateChatSessionInput, onSuccess?: () => void) =>
+    run({ method: 'PATCH', path: `/chat/sessions/${id}`, body, ...(onSuccess && { onSuccess }) })
+  /** The open chat leaves the list, so its page has to be left too. */
+  const leave = (id: string) => id === current && router.push('/chat')
   return (
     <>
       <RowList>
         {sessions.map((session) => {
-          const { id, title, updatedAt } = session
+          const { id, title, updatedAt, pinnedAt } = session
           return (
             <li key={id} className="flex items-center justify-between gap-2 px-3 py-2">
               <div className="min-w-0">
@@ -55,7 +59,10 @@ export function SessionList({ sessions, current }: SessionListProps) {
                 >
                   {title}
                 </Link>
-                <p className="truncate text-xs text-muted-foreground tabular-nums">{minute(updatedAt)}</p>
+                <p className="flex items-center gap-1 truncate text-xs text-muted-foreground tabular-nums">
+                  {pinnedAt && <Pin role="img" aria-label="Pinned" className="size-3 shrink-0 fill-current" />}
+                  {minute(updatedAt)}
+                </p>
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -66,9 +73,15 @@ export function SessionList({ sessions, current }: SessionListProps) {
                   }
                 />
                 <DropdownMenuContent align="end" className="w-32">
+                  <DropdownMenuItem onClick={() => change(id, { pinned: pinnedAt === null })}>
+                    {pinnedAt ? 'Unpin' : 'Pin'}
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setRenaming(session)}>Rename</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => change(id, true, () => id === current && router.push('/chat'))}>
+                  <DropdownMenuItem onClick={() => change(id, { archived: true }, () => leave(id))}>
                     Archive
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onClick={() => setDeleting(session)}>
+                    Delete
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -76,6 +89,23 @@ export function SessionList({ sessions, current }: SessionListProps) {
           )
         })}
       </RowList>
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Delete "${deleting?.title ?? ''}"?`}
+        description="Its messages, drafts and ratings are deleted for good. What was made from it, such as stories, stays. To only hide it, archive it instead."
+        confirm="Delete chat"
+        onConfirm={() => {
+          if (!deleting) return
+          const { id } = deleting
+          run({
+            method: 'DELETE',
+            path: `/chat/sessions/${id}`,
+            success: 'Chat deleted',
+            onSuccess: () => leave(id),
+          })
+        }}
+      />
       <Dialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)}>
         <DialogContent>
           <DialogHeader>

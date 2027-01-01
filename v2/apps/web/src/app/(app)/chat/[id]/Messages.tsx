@@ -24,9 +24,11 @@ interface MessagesProps {
   details?: ReadonlyMap<string, ToolDetail>
   /** What each turn took, in words, in the order of the turns. */
   summaries?: readonly (string | null)[]
+  /** What goes next to the copy button of each answer, by the place of its turn. */
+  actions?: (turn: number) => ReactNode
 }
 
-export function Messages({ items, answering, details = NOTHING, summaries = [] }: MessagesProps) {
+export function Messages({ items, answering, details = NOTHING, summaries = [], actions }: MessagesProps) {
   const turns = turnsIn(items)
   return (
     <div role="log" aria-label="Conversation" aria-busy={answering} className="space-y-3">
@@ -39,7 +41,11 @@ export function Messages({ items, answering, details = NOTHING, summaries = [] }
             {turn.map(({ item, index }) => (
               <Item key={index} item={item} details={details} />
             ))}
-            {finished && answer && <AnswerEnd answer={answer} summary={summaries[i] ?? null} />}
+            {finished && answer && (
+              <AnswerEnd answer={answer} summary={summaries[i] ?? null}>
+                {actions?.(i)}
+              </AnswerEnd>
+            )}
           </div>
         )
       })}
@@ -50,7 +56,7 @@ export function Messages({ items, answering, details = NOTHING, summaries = [] }
   )
 }
 
-function AnswerEnd({ answer, summary }: { answer: string; summary: string | null }) {
+function AnswerEnd({ answer, summary, children }: { answer: string; summary: string | null; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
       <Button
@@ -62,6 +68,7 @@ function AnswerEnd({ answer, summary }: { answer: string; summary: string | null
       >
         <Copy aria-hidden />
       </Button>
+      {children}
       {summary}
     </div>
   )

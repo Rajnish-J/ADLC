@@ -55,6 +55,7 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `memory_items` | None | API | |
 | `chat_sessions` | None | API | |
 | `chat_messages` | None | API | |
+| `chat_ratings` | None | API | |
 | `chat_drafts` | None | API | |
 | `git_connections` | None | API | |
 | `ai_providers` | None | API | |

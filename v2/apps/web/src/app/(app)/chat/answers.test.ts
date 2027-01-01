@@ -4,7 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Markdown, safeAddress } from './[id]/Markdown.tsx'
 import { Messages } from './[id]/Messages.tsx'
+import { RatingButtons } from './[id]/RatingButtons.tsx'
 import {
+  answerIdsOf,
   fileName,
   mergeDetails,
   SHOWN_CHARS,
@@ -118,6 +120,33 @@ describe('what an answer took', () => {
     const [summary] = summariesOf([message('assistant', 'Hi', { metadata: { usage: { model: 'm', ms: 65_000 } } })])
     expect(summaryText(summary, new Map())).toBe('m, 1 min 5 s')
     expect([12, 1_500, 61_000].map(timeText)).toEqual(['12 ms', '1.5 s', '1 min 1 s'])
+  })
+})
+
+describe('rating an answer', () => {
+  it('is about the last message of each answer that is saved', () => {
+    const [first, last, old] = [message('assistant', ''), message('assistant', 'Done'), message('assistant', 'Old')]
+    expect(
+      answerIdsOf([old, message('user', 'Hi'), first, message('tool', '{}'), last, message('user', 'More')]),
+    ).toEqual([old.id, last.id, null])
+  })
+
+  it('shows what was said before, and a note only with a thumbs-down', () => {
+    const shown = (rating: 'up' | 'down' | null, note: string | null = null) =>
+      renderToStaticMarkup(
+        createElement(RatingButtons, {
+          path: '/chat',
+          rating: rating && { messageId: 'm', rating, note },
+          onChange: () => {},
+        }),
+      )
+    const pressed = (text: string) => [...text.matchAll(/aria-pressed="(\w+)"/g)].map(([, value]) => value)
+    expect(pressed(shown(null))).toEqual(['false', 'false'])
+    expect(pressed(shown('up'))).toEqual(['true', 'false'])
+    expect(pressed(shown('down'))).toEqual(['false', 'true'])
+    expect(shown('up')).not.toMatch(/note/i)
+    expect(shown('down')).toContain('Add a note')
+    expect(shown('down', 'Answer shorter')).toContain('Note: Answer shorter')
   })
 })
 

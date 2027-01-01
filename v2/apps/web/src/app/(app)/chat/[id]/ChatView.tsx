@@ -10,17 +10,19 @@ import {
   type ChatSessionDetail,
   type UpdateChatSessionInput,
 } from '@adlc/contracts'
-import { ArrowUp, Bot, Square } from 'lucide-react'
+import { ArrowUp, Bot, Square, Trash2 } from 'lucide-react'
+import Link from 'next/link.js'
 import { useRouter } from 'next/navigation.js'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { toast } from 'sonner'
 import { ChoiceSelect } from '../../../../components/ChoiceSelect.tsx'
 import { EmptyState } from '../../../../components/EmptyState.tsx'
 import { Button } from '../../../../components/ui/button.tsx'
 import { Textarea } from '../../../../components/ui/textarea.tsx'
-import { callApi } from '../../../../lib/callApi.ts'
+import { callApi, requestApi } from '../../../../lib/callApi.ts'
 import { streamChat } from '../../../../lib/chatStream.ts'
 import {
+  answerIdsOf,
   mergeDetails,
   summariesOf,
   summaryText,
@@ -35,6 +37,7 @@ import { DraftCard } from '../DraftCard.tsx'
 import { modelLabels, problemWith } from '../models.ts'
 import { ExportMenu } from './ExportMenu.tsx'
 import { Messages } from './Messages.tsx'
+import { RatingButtons } from './RatingButtons.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { ToolList } from './ToolList.tsx'
 
@@ -61,6 +64,8 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
   const [text, setText] = useState('')
   const [streaming, setStreaming] = useState(false)
   const [saving, setSaving] = useState(false)
+  /** Someone deleted it, for example in another tab. */
+  const [gone, setGone] = useState(false)
   const stop = useRef<AbortController>(null)
   const end = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
@@ -98,7 +103,20 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
     if (follow.current) end.current?.scrollIntoView({ block: 'end' })
   }, [detail, live])
 
-  const read = async () => (await callApi('GET', path, { schema: ChatSessionDetailSchema })).data
+  const answerIds = useMemo(() => answerIdsOf(detail.messages), [detail.messages])
+
+  const read = useCallback(async () => {
+    const answer = await requestApi('GET', path, { schema: ChatSessionDetailSchema })
+    if (answer.problem !== undefined && answer.code === 'not_found') setGone(true)
+    return answer.data
+  }, [path])
+
+  // Coming back to this tab: the chat may have been deleted in another one.
+  useEffect(() => {
+    const look = () => document.visibilityState === 'visible' && void read()
+    document.addEventListener('visibilitychange', look)
+    return () => document.removeEventListener('visibilitychange', look)
+  }, [read])
 
   /** Puts what is saved in the place of what was streamed. */
   async function settle(shown: Live, checks: number) {
@@ -189,6 +207,33 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
     void send()
   }
 
+  const ratingFor = (turn: number) => {
+    const messageId = answerIds[turn]
+    // Without one, the answer under way is not saved yet.
+    if (!messageId) return null
+    return (
+      <RatingButtons
+        key={messageId}
+        path={`${path}/messages/${messageId}/rating`}
+        rating={detail.ratings.find((one) => one.messageId === messageId) ?? null}
+        onChange={(rating) =>
+          setDetail((current) => ({
+            ...current,
+            ratings: [...current.ratings.filter((one) => one.messageId !== messageId), ...(rating ? [rating] : [])],
+          }))
+        }
+      />
+    )
+  }
+
+  if (gone) {
+    return (
+      <EmptyState icon={Trash2} title="This chat is gone">
+        It was deleted, so it cannot be read or continued. <Link href="/chat">See your chats</Link>
+      </EmptyState>
+    )
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {items.length === 0 ? (
@@ -202,7 +247,7 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
             disabled={streaming || detail.messages.length === 0}
             transcript={() => transcriptOf(session, detail.messages, labels, names)}
           />
-          <Messages items={items} answering={streaming} details={details} summaries={summaries} />
+          <Messages items={items} answering={streaming} details={details} summaries={summaries} actions={ratingFor} />
         </>
       )}
       {cards.map((card) => (
