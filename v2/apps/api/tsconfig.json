@@ -11,6 +11,7 @@
     "src/**/*.test.ts",
     "src/db/testDatabase.ts",
     "src/ai/fakeProvider.ts",
+    "src/mcp/fakeMcpServer.ts",
     "src/context/shop.ts",
     "src/context/evaluation"
   ]

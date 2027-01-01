@@ -60,6 +60,7 @@ enum values. It needs no database, because CI already fails when `schema.ts` and
 | `chat_drafts` | None | API | |
 | `git_connections` | None | API | |
 | `ai_providers` | None | API | |
+| `mcp_servers` | None | API | |
 | `github_user_tokens` | None | API | |
 | `project_repositories` | None | API | |
 | `repo_branches` | None | API | |

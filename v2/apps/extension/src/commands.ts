@@ -33,6 +33,8 @@ export const COMMANDS = {
   prepareEnvironment: 'adlc.prepareEnvironment',
   makeEnvironment: 'adlc.makeEnvironment',
   deleteEnvironment: 'adlc.deleteEnvironment',
+  // Registered in mcp/localCommand.ts.
+  testMcpServer: 'adlc.testMcpServer',
   // Registered in views/stories.ts.
   openStory: 'adlc.openStory',
   refreshStories: 'adlc.refreshStories',

@@ -22,6 +22,7 @@ import {
   type ContextPackageWithTexts,
   type DebugSessionDetail,
   type EvidenceBatch,
+  type McpServer,
   type PlatformEvent,
   type ProjectRole,
   type ReportChangesInput,
@@ -148,6 +149,8 @@ export async function startPlatform() {
       said: { content: string } | AnswerApprovalInput,
     ) => ChatStreamEvent[],
     chats: [] as { projectId: string | null }[],
+    /** The MCP servers of the organization. */
+    mcpServers: [] as McpServer[],
     /** Each batch of evidence that was taken. */
     evidence: [] as EvidenceBatch[],
     /** Each report of what a run changed. */
@@ -234,6 +237,7 @@ type FakePlatform = Pick<
   | 'benchmarkTasks'
   | 'onChat'
   | 'chats'
+  | 'mcpServers'
   | 'evidence'
   | 'changes'
   | 'testRuns'
@@ -283,6 +287,7 @@ function workspaceAnswer(
       }),
     }
   }
+  if (route === 'GET /mcp/servers') return { servers: platform.mcpServers, canStoreCredentials: true }
   if (route === 'GET /me/stories') return { stories: stories.filter(({ assignee }) => assignee?.id === ME.user.id) }
   if (route === 'POST /chat/sessions') {
     const { projectId } = body as { projectId: string | null }

@@ -61,7 +61,7 @@ cp .env.example .env
 | AI | `AI_BASE_URL`, `AI_API_KEY`, `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL`, `AI_CONTEXT_WINDOW` | Chat, quality gates, and search by meaning in the memory and, where a project allows it, in its code, with any OpenAI-compatible provider (optional) |
 | More AI providers | `AI_ALLOW_PRIVATE_ADDRESSES` | `true` lets organization admins add a provider on a private network, such as a model server of your own (optional) |
 | Quality gates | `GATE_POLICY_FILE` | Other evaluators or thresholds than the defaults, or the checks of the [rules](adr/0013-quality-measures-and-policies.md#what-the-security-checks-look-at) (optional) |
-| Vault | `REPO_CREDENTIAL_KEY` | Encrypting stored repository tokens and the keys of AI providers. Without it, none can be saved (optional) |
+| Vault | `REPO_CREDENTIAL_KEY` | Encrypting stored repository tokens, the keys of AI providers and the credentials of MCP servers. Without it, none can be saved (optional) |
 | GitHub App | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | Reading repositories through the app, which [cannot be connected yet](adr/0009-github-integration.md#not-built-yet), and syncing on a push (optional) |
 
 Use the direct host of the database, not a connection pooler. On Neon, that is the host without `-pooler`. The

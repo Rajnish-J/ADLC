@@ -29,7 +29,7 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export interface TestApiOptions extends Pick<
   AppOptions,
-  'ai' | 'cipher' | 'allowPrivateAi' | 'githubWebhookSecret' | 'trustedProxies'
+  'ai' | 'cipher' | 'allowPrivateAi' | 'allowPrivateMcp' | 'githubWebhookSecret' | 'trustedProxies'
 > {
   /** The repository syncs, on the database and event bus of the test. */
   repoSync?: (db: Db, bus: EventBus) => AppOptions['repoSync']
@@ -42,6 +42,7 @@ export async function openTestApi({
   ai,
   cipher,
   allowPrivateAi,
+  allowPrivateMcp,
   githubWebhookSecret,
   repoSync,
   codeIndex,
@@ -66,6 +67,7 @@ export async function openTestApi({
       ai: ai ?? null,
       cipher: cipher ?? null,
       allowPrivateAi: allowPrivateAi ?? false,
+      allowPrivateMcp: allowPrivateMcp ?? false,
       githubWebhookSecret: githubWebhookSecret ?? null,
       trustedProxies: trustedProxies ?? null,
       ...(sync ? { repoSync: sync } : {}),

@@ -240,27 +240,28 @@ Problems panel. When two files define an agent or a skill of the same name, the 
 
 ## Commands
 
-| Command                                            | What it does                                                |
-| -------------------------------------------------- | ----------------------------------------------------------- |
-| **ADLC: Start Run**                                | Starts a run on a story or a quick fix, in this window      |
-| **ADLC: Open Run in Browser**                      | Opens the run of this window in the web app                 |
-| **ADLC: Pause or Resume Recording**                | Stops recording the run of this window, or goes on with it  |
-| **ADLC: Run Tests**                                | Runs the tests of the project for the run of this window    |
-| **ADLC: Run or Continue Benchmark**                | Runs a benchmark, or goes on with it                        |
-| **ADLC: Stop Benchmark After This Try**            | Starts no other try                                         |
-| **ADLC: Skip This Try of the Benchmark**           | Leaves out the try of this window                           |
-| **ADLC: Make Benchmark Task from a Merged Change** | Turns a merged change into a task, and checks it            |
-| **ADLC: Check Environment**                        | Says whether this computer has what the project needs       |
-| **ADLC: Start Services**                           | Starts the services of the project                          |
-| **ADLC: Stop Services**                            | Stops the services that this window started                 |
-| **ADLC: Show Log of a Service**                    | Shows what a service wrote                                  |
-| **ADLC: Propose Environment**                      | Makes a description from the files of the project           |
-| **ADLC: Set Up Project or Fill Database**          | Runs the commands of the project for it                     |
-| **ADLC: Make Environment of Its Own**              | Makes a folder with its own branch and ports                |
-| **ADLC: Delete Environment**                       | Deletes such a folder                                       |
-| **ADLC: Refresh Stories**                          | Reads the stories again                                     |
-| **ADLC: Sync Agents and Skills**                   | Sends the agents and skills of the open folder to a project |
-| **ADLC: Refresh Agents and Skills**                | Reads the files again                                       |
-| **ADLC: Sign In**                                  | Signs in with a platform URL and a personal access token    |
-| **ADLC: Sign Out**                                 | Revokes the token and removes it from VS Code               |
-| **ADLC: Open Web App**                             | Opens the web app in your browser                           |
+| Command                                            | What it does                                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **ADLC: Start Run**                                | Starts a run on a story or a quick fix, in this window                                       |
+| **ADLC: Open Run in Browser**                      | Opens the run of this window in the web app                                                  |
+| **ADLC: Pause or Resume Recording**                | Stops recording the run of this window, or goes on with it                                   |
+| **ADLC: Run Tests**                                | Runs the tests of the project for the run of this window                                     |
+| **ADLC: Run or Continue Benchmark**                | Runs a benchmark, or goes on with it                                                         |
+| **ADLC: Stop Benchmark After This Try**            | Starts no other try                                                                          |
+| **ADLC: Skip This Try of the Benchmark**           | Leaves out the try of this window                                                            |
+| **ADLC: Make Benchmark Task from a Merged Change** | Turns a merged change into a task, and checks it                                             |
+| **ADLC: Check Environment**                        | Says whether this computer has what the project needs                                        |
+| **ADLC: Start Services**                           | Starts the services of the project                                                           |
+| **ADLC: Stop Services**                            | Stops the services that this window started                                                  |
+| **ADLC: Show Log of a Service**                    | Shows what a service wrote                                                                   |
+| **ADLC: Propose Environment**                      | Makes a description from the files of the project                                            |
+| **ADLC: Set Up Project or Fill Database**          | Runs the commands of the project for it                                                      |
+| **ADLC: Make Environment of Its Own**              | Makes a folder with its own branch and ports                                                 |
+| **ADLC: Delete Environment**                       | Deletes such a folder                                                                        |
+| **ADLC: Test Local MCP Server**                    | Starts an MCP server of your organization and lists its tools, after you confirm the command |
+| **ADLC: Refresh Stories**                          | Reads the stories again                                                                      |
+| **ADLC: Sync Agents and Skills**                   | Sends the agents and skills of the open folder to a project                                  |
+| **ADLC: Refresh Agents and Skills**                | Reads the files again                                                                        |
+| **ADLC: Sign In**                                  | Signs in with a platform URL and a personal access token                                     |
+| **ADLC: Sign Out**                                 | Revokes the token and removes it from VS Code                                                |
+| **ADLC: Open Web App**                             | Opens the web app in your browser                                                            |

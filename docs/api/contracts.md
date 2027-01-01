@@ -28,6 +28,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [evidence](#evidence)
 - [health](#health)
 - [identity](#identity)
+- [mcpServers](#mcpservers)
 - [memory](#memory)
 - [notifications](#notifications)
 - [org](#org)
@@ -32231,6 +32232,768 @@ The signed-in user and their organization.
     "user",
     "organization"
   ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## mcpServers
+
+Source: [`mcpServers.ts`](../../v2/packages/contracts/src/mcpServers.ts)
+
+### MCP_TRANSPORTS
+
+`http`: a remote server, which the API calls. `stdio`: a command, which only VS Code starts.
+
+Values: `http`, `stdio`
+
+### McpTransportSchema
+
+Type: `"http" | "stdio"`
+
+<details>
+<summary>JSON Schema of McpTransportSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "http",
+    "stdio"
+  ]
+}
+```
+
+</details>
+
+### MCP_TOOL_PREFIX
+
+The start of the name of every tool of an MCP server. No tool of ADLC itself starts with it.
+
+```json
+"mcp__"
+```
+
+### McpToolSchema
+
+A tool that a server listed.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | The name for a model: `mcp__<server>__<tool>`. It is unique in the organization. |
+| `tool` | `string` | yes | The name that the server gave it. |
+| `label` | `string` | yes |  |
+| `description` | `string` | yes |  |
+| `readOnly` | `boolean` | yes | Whether the server says that it changes nothing. Without that it counts as a tool that does. |
+
+<details>
+<summary>JSON Schema of McpToolSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "readOnly": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "tool",
+    "label",
+    "description",
+    "readOnly"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### McpTestSchema
+
+What came out when the server was last tested.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `at` | `string (date-time)` | yes |  |
+| `ok` | `boolean` | yes |  |
+| `problem` | `string \| null` | yes | What went wrong, without any credential. Null when it worked. |
+
+<details>
+<summary>JSON Schema of McpTestSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "problem": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "at",
+    "ok",
+    "problem"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### McpServerSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `name` | `string` | yes |  |
+| `transport` | `"http" \| "stdio"` | yes |  |
+| `url` | `string \| null` | yes | Null for a command. |
+| `credentialHeaders` | `string[]` | yes | The headers that carry the credentials. Only their names. |
+| `command` | `string \| null` | yes | Null for a remote server. |
+| `args` | `string[]` | yes |  |
+| `envNames` | `string[]` | yes | The environment variables that the command needs. Each person gives their values in VS Code, where they stay. |
+| `enabled` | `boolean` | yes |  |
+| `tools` | `object[]` | yes | What the last test that worked found. Always empty for a command: the platform cannot test it. |
+| `lastTest` | `object \| null` | yes | Null until somebody tests it. |
+| `createdAt` | `string (date-time)` | yes |  |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of McpServerSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "transport": {
+      "type": "string",
+      "enum": [
+        "http",
+        "stdio"
+      ]
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "credentialHeaders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "command": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "args": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "envNames": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "tool",
+          "label",
+          "description",
+          "readOnly"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "lastTest": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "problem": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "at",
+            "ok",
+            "problem"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "transport",
+    "url",
+    "credentialHeaders",
+    "command",
+    "args",
+    "envNames",
+    "enabled",
+    "tools",
+    "lastTest",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### McpServerListSchema
+
+The answer of GET /mcp/servers.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `servers` | `object[]` | yes |  |
+| `canStoreCredentials` | `boolean` | yes | False without REPO_CREDENTIAL_KEY: no credential can be stored then. |
+
+<details>
+<summary>JSON Schema of McpServerListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "http",
+              "stdio"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credentialHeaders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "command": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "envNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tool": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string"
+                },
+                "readOnly": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "tool",
+                "label",
+                "description",
+                "readOnly"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "lastTest": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "problem": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "at",
+                  "ok",
+                  "problem"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "transport",
+          "url",
+          "credentialHeaders",
+          "command",
+          "args",
+          "envNames",
+          "enabled",
+          "tools",
+          "lastTest",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "canStoreCredentials": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "servers",
+    "canStoreCredentials"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### CreateMcpServerInputSchema
+
+The body of POST /mcp/servers.
+
+Type: `{ transport: "http" } | { transport: "stdio" }`
+
+<details>
+<summary>JSON Schema of CreateMcpServerInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "transport": {
+          "type": "string",
+          "const": "http"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "[a-z0-9]"
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 500,
+          "format": "uri"
+        },
+        "credentials": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "token": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000,
+                  "allOf": [
+                    {
+                      "pattern": "^[\\x20-\\x7e]+$"
+                    },
+                    {
+                      "pattern": "^\\S+$"
+                    }
+                  ]
+                },
+                "headers": {
+                  "default": [],
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4000,
+                        "pattern": "^[\\x20-\\x7e]+$"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "headers"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "transport",
+        "name",
+        "url",
+        "credentials",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "transport": {
+          "type": "string",
+          "const": "stdio"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "[a-z0-9]"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "args": {
+          "default": [],
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "envNames": {
+          "default": [],
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+          }
+        },
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "transport",
+        "name",
+        "command",
+        "args",
+        "envNames",
+        "enabled"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### UpdateMcpServerInputSchema
+
+The body of PATCH /mcp/servers/:id. Fields that are left out do not change. The transport never changes.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | no |  |
+| `enabled` | `boolean` | no |  |
+| `url` | `string (uri)` | no | Needs `credentials` as well, so that the old ones are not sent to a new address. |
+| `credentials` | `object \| null` | no | Replaces all of them. Null removes them. The old ones cannot be read back. |
+| `command` | `string` | no |  |
+| `args` | `string[]` | no |  |
+| `envNames` | `string[]` | no |  |
+
+<details>
+<summary>JSON Schema of UpdateMcpServerInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "[a-z0-9]"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "url": {
+      "type": "string",
+      "maxLength": 500,
+      "format": "uri"
+    },
+    "credentials": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "token": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "allOf": [
+                {
+                  "pattern": "^[\\x20-\\x7e]+$"
+                },
+                {
+                  "pattern": "^\\S+$"
+                }
+              ]
+            },
+            "headers": {
+              "default": [],
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                  },
+                  "value": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "pattern": "^[\\x20-\\x7e]+$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "headers"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "args": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 1000
+      }
+    },
+    "envNames": {
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+      }
+    }
+  },
   "additionalProperties": false
 }
 ```

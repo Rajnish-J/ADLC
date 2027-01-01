@@ -4,6 +4,8 @@ import * as vscode from 'vscode'
 import { registerChat } from './chat/participant.js'
 import { registerCommands } from './commands.js'
 import { registerDiscovery } from './discovery/index.js'
+import { registerLocalMcp } from './mcp/localCommand.js'
+import type { LocalMcpServers } from './mcp/localServers.js'
 import { PlatformClient } from './platform/client.js'
 import { Connection, type ConnectionState } from './platform/connection.js'
 import { CREDENTIALS_KEY, CredentialStore } from './platform/credentials.js'
@@ -19,6 +21,7 @@ export interface ExtensionApi {
 
 /** Set while the extension is active. */
 let runs: Runs | undefined
+let localMcp: LocalMcpServers | undefined
 
 export function activate(context: vscode.ExtensionContext): ExtensionApi {
   const item = vscode.window.createStatusBarItem('adlc.connection', vscode.StatusBarAlignment.Left)
@@ -45,6 +48,8 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     storage: context.globalStorageUri.fsPath,
   })
   runs = started
+  const local = registerLocalMcp({ ...access, secrets: context.secrets, memento: context.workspaceState })
+  localMcp = local.servers
   const live = new LiveEvents(connection, (event) => {
     stories.tree.onEvent(event)
     started.manager.onEvent(event)
@@ -57,6 +62,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     live,
     ...stories.disposables,
     ...started.disposables,
+    ...local.disposables,
     registerChat({ ...access, startRun: started.startRun, memento: context.workspaceState }),
     ...registerCommands({ connection, ready, memento: context.globalState }),
     ...registerDiscovery({ connection, ready, memento: context.workspaceState }),
@@ -72,8 +78,8 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
 }
 
 /**
- * VS Code waits for this a few seconds: tests and services are stopped, the settings of the harnesses are put back, and
- * the window signs off.
+ * VS Code waits for this a few seconds: tests, services and local MCP servers are stopped, the settings of the harnesses
+ * are put back, and the window signs off.
  */
 export async function deactivate(): Promise<void> {
   await Promise.all([
@@ -81,6 +87,8 @@ export async function deactivate(): Promise<void> {
     runs?.environment.desk.dispose(),
     runs?.benchmarks.dispose(),
     runs?.manager.dispose(),
+    localMcp?.dispose(),
   ])
   runs = undefined
+  localMcp = undefined
 }

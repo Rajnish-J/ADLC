@@ -22,6 +22,7 @@ import {
   GITHUB_ACCOUNT_TYPES,
   GITHUB_REPOSITORY_SELECTIONS,
   ISSUE_PROVIDERS,
+  MCP_TRANSPORTS,
   MEMORY_KINDS,
   MEMORY_SCOPES,
   MEMORY_SOURCES,
@@ -128,6 +129,8 @@ export const orgRole = pgEnum('org_role', ORG_ROLES)
 export const projectRole = pgEnum('project_role', PROJECT_ROLES)
 export const oauthProvider = pgEnum('oauth_provider', OAUTH_PROVIDERS)
 export const aiProviderKind = pgEnum('ai_provider_kind', AI_PROVIDER_KINDS)
+/** `http`: the API calls it. `stdio`: a command that only VS Code starts. */
+export const mcpTransport = pgEnum('mcp_transport', MCP_TRANSPORTS)
 export const catalogSource = pgEnum('catalog_source', CATALOG_SOURCES)
 export const executionTarget = pgEnum('execution_target', EXECUTION_TARGETS)
 export const runStatus = pgEnum('run_status', RUN_STATUSES)
@@ -1272,6 +1275,55 @@ export const aiProviders = pgTable(
   (t) => [
     uniqueIndex('ai_providers_org_id_name_unique').on(t.orgId, sql`lower(${t.name})`),
     check('ai_providers_key_encrypted', sql`${t.keyEnc} like 'v2:%'`),
+  ],
+)
+
+/** A tool under the names that its server gave it. */
+export interface FoundMcpTool {
+  name: string
+  title: string | null
+  description: string
+  readOnly: boolean
+}
+
+/** The MCP servers that ADLC connects to (ADR 0017). */
+export const mcpServers = pgTable(
+  'mcp_servers',
+  {
+    id,
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** Made of the name, for the names of its tools. Two servers never share one. */
+    slug: text('slug').notNull(),
+    transport: mcpTransport('transport').notNull(),
+    url: text('url'),
+    /** The headers with the credentials, as JSON. Null without any. */
+    credentialsEnc: text('credentials_enc'),
+    /** The names of those headers, to show them without decrypting. */
+    credentialHeaders: jsonb('credential_headers').$type<string[]>().notNull().default([]),
+    command: text('command'),
+    args: jsonb('args').$type<string[]>().notNull().default([]),
+    /** Never their values: those stay on the computer of each person. */
+    envNames: jsonb('env_names').$type<string[]>().notNull().default([]),
+    enabled: boolean('enabled').notNull().default(true),
+    /** What it listed when it was last tested with success, under the names that the server gave. */
+    foundTools: jsonb('found_tools').$type<FoundMcpTool[]>().notNull().default([]),
+    testedAt: timestamp('tested_at', { withTimezone: true }),
+    /** Why the last test failed. Null when it worked, or without a test. */
+    testProblem: text('test_problem'),
+    createdById: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    uniqueIndex('mcp_servers_org_id_slug_unique').on(t.orgId, t.slug),
+    check('mcp_servers_credentials_encrypted', sql`${t.credentialsEnc} like 'v2:%'`),
+    check(
+      'mcp_servers_transport_fields',
+      sql`case ${t.transport} when 'http' then ${t.url} is not null and ${t.command} is null else ${t.command} is not null and ${t.url} is null and ${t.credentialsEnc} is null end`,
+    ),
   ],
 )
 

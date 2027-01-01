@@ -21,6 +21,8 @@ import { EventBus } from './events/bus.js'
 import { eventRoutes } from './events/routes.js'
 import { harnessRoutes } from './harness/routes.js'
 import { healthRoutes, type HealthProbes } from './health.js'
+import { McpConnections } from './mcp/connections.js'
+import { mcpRoutes } from './mcp/routes.js'
 import { memoryRoutes } from './memory/routes.js'
 import { OrchestratorClient, type OrchestratorOptions } from './orchestrator/client.js'
 import { orchestratorRoutes } from './orchestrator/internalRoutes.js'
@@ -52,10 +54,12 @@ export interface AppOptions {
   orchestrator?: OrchestratorOptions
   /** The AI provider of the AI_* settings. Organization admins can add others, which are in the database. */
   ai?: AiSettings | null
-  /** Encrypts the keys of AI providers. Without it, none can be added. */
+  /** Encrypts the keys of AI providers and the credentials of MCP servers. Without it, none can be added. */
   cipher?: CredentialCipher | null
   /** Whether an AI provider may be on a private network (AI_ALLOW_PRIVATE_ADDRESSES). */
   allowPrivateAi?: boolean
+  /** For tests, which have their MCP server on this computer. Never in the running API (ADR 0017). */
+  allowPrivateMcp?: boolean
   /** Runs the repository syncs while the API is up. Without it, linking and syncing answer 503. */
   repoSync?: RepoSyncRunner
   /** Keeps the code index up to date with the syncs while the API is up. */
@@ -118,6 +122,10 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
     const ai = createAiClient(options.ai ?? null)
     const providers = { db: auth.db, cipher: options.cipher ?? null, allowPrivate: options.allowPrivateAi ?? false }
     const models = new ModelSource(providers, ai)
+    const allowPrivateMcp = options.allowPrivateMcp ?? false
+    const connections = new McpConnections({ cipher: providers.cipher, allowPrivate: allowPrivateMcp })
+    app.addHook('preClose', () => connections.stop())
+    const mcp = { db: auth.db, cipher: providers.cipher, connections, allowPrivate: allowPrivateMcp }
     const cardKey = approvalKey(options.orchestrator?.token ?? null)
     const signedIn = async (v1: FastifyInstance) => {
       // Every route below needs a signed-in caller.
@@ -125,6 +133,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.addHook('onRequest', limitUser())
       const routeOptions: RouteOptions = { ...auth, bus, orchestrator }
       v1.register(aiRoutes, { models, providers })
+      v1.register(mcpRoutes, mcp)
       v1.register(userRoutes, routeOptions)
       v1.register(orgRoutes, routeOptions)
       v1.register(tokenRoutes, routeOptions)

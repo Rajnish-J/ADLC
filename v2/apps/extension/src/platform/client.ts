@@ -22,6 +22,7 @@ import {
   EnvironmentCheckSchema,
   EvidenceDetailSchema,
   EvidenceReceiptSchema,
+  McpServerListSchema,
   MemoryItemSchema,
   MemorySearchSchema,
   MeSchema,
@@ -67,6 +68,7 @@ import {
   type FinishBenchmarkTryInput,
   type Me,
   type MakeContextInput,
+  type McpServerList,
   type MemoryItem,
   type MemorySearch,
   type MyRunList,
@@ -263,6 +265,11 @@ export class PlatformClient {
   /** Tells which environments still run on this computer. The others from here are gone. */
   async reportStillRunning(input: StillRunningInput): Promise<void> {
     await this.call('PUT', '/me/computers/running', { body: input })
+  }
+
+  /** The MCP servers that the organization connected, not the tools that ADLC itself offers to coding agents. */
+  async mcpServers(): Promise<McpServerList> {
+    return this.read('/mcp/servers', McpServerListSchema)
   }
 
   /** The stories assigned to the person. */

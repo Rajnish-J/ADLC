@@ -1,8 +1,9 @@
 # 0017: MCP servers and web access
 
 **Status:** accepted, 2026-12-31 ([#213](https://github.com/Rajnish-J/ADLC/issues/213), spec
-[#212](https://github.com/Rajnish-J/ADLC/issues/212)). The repo owner decided on 2026-12-31 who may add servers. To be built
-by [#219](https://github.com/Rajnish-J/ADLC/issues/219) to [#222](https://github.com/Rajnish-J/ADLC/issues/222).
+[#212](https://github.com/Rajnish-J/ADLC/issues/212)). The repo owner decided on 2026-12-31 who may add servers. Built by
+[#219](https://github.com/Rajnish-J/ADLC/issues/219) (servers), and to be built by [#220](https://github.com/Rajnish-J/ADLC/issues/220)
+to [#222](https://github.com/Rajnish-J/ADLC/issues/222) (the pages, choosing tools, and the web).
 
 ## Context
 
@@ -23,10 +24,17 @@ direction. In the code, the servers that ADLC connects to are always called **MC
   folder, after a yes to the exact command. A changed command asks again.
 - Credentials are encrypted with the cipher of [ADR 0009](0009-github-integration.md), bound to their row, and are never
   returned. They are removed from every error before anyone sees it.
-- A tool is named `mcp__<server>__<tool>`, so it can never replace one that is built in.
+- A tool is named `mcp__<server>__<tool>`, so it can never replace one that is built in. Two servers whose names would
+  give the same `<server>` cannot both be added.
+- Credentials are never part of the address, because every member can see it. They go into headers.
+- The command and its arguments hold no secret, for the same reason. Each person gives the values of its variables in VS
+  Code, where they stay.
+- A local command gets those variables and what every program needs, such as `PATH`. It does not get the other variables
+  of the computer. It is never a program out of the open folder, where a coding agent could have put it.
 - A tool that does not say that it only reads counts as one that changes something, and needs an approval.
 - Limits: 20 s to connect, 15 s to list the tools, 60 s for a call. A connection closes after 300 s without use. After a
-  failure, the server is left alone for 30 s.
+  failure, the server is left alone for 30 s. An answer may have 5,000,000 bytes, and a model gets 20,000 characters of a
+  result.
 
 ### Web
 
