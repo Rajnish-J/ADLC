@@ -32,8 +32,6 @@ import { Wiring, type ChangedConfig } from './wiring.js'
 /** As in the manifest. */
 export const MCP_PROVIDER_ID = 'adlc.run'
 const CONFIGS_KEY = 'adlc.changedConfigs'
-/** How long a link waits for the sign-in that is being checked. */
-const CONNECT_WAIT_MS = 10_000
 
 export interface RunsDeps extends PlatformAccess {
   /** Of this workspace. */
@@ -52,7 +50,7 @@ export interface Runs {
   benchmarks: BenchmarkRunner
   environment: Pick<Environment, 'desk' | 'reporter'>
   startRun: (story?: StoryRef, instructions?: string) => Promise<boolean>
-  /** Does what a link to this extension asks for. One that is not known does nothing. */
+  /** Does what a link asks for, once the sign-in is known. One that is not known does nothing. */
   openLink: (path: string, parameters: URLSearchParams) => Promise<void>
   disposables: vscode.Disposable[]
 }
@@ -139,21 +137,13 @@ export function registerRuns({ connection, ready, memento, globalState, storage,
       async (webUrl) => void (await openPage(runPage(webUrl, run))),
     )
   }
-  const connected = async () => {
-    await ready
-    for (let waited = 0; connection.state.status === 'connecting' && waited < CONNECT_WAIT_MS; waited += 100) {
-      await new Promise((resolve) => setTimeout(resolve, 100))
-    }
-  }
   const openLink: Runs['openLink'] = async (path, parameters) => {
     if (path === '/tests') return tests.openLink(parameters)
     const [project, run] = [parameters.get('project'), parameters.get('run')]
-    if (!['/run', '/restore', '/benchmark', '/environment'].includes(path)) return
-    await connected()
     if (path === '/benchmark') return benchmarks.openLink(parameters)
     if (path === '/environment') return environment.openLink(parameters)
     if (path === '/run') await manager.openLink(project, run)
-    else await manager.openRestoreLink(project, run, parameters.get('step'))
+    else if (path === '/restore') await manager.openRestoreLink(project, run, parameters.get('step'))
   }
   const beat = () => void window.beat().catch(() => {})
   const lookHere = () => {

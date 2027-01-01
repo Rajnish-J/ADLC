@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu.tsx'
 import { fileName } from '../answers.ts'
-import { copyText } from './Markdown.tsx'
+import { copyText } from '../../../../lib/copyText.ts'
 
 export function ExportMenu({
   title,

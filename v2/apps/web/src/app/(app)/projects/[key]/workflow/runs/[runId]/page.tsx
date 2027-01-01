@@ -11,6 +11,7 @@ import {
 import { LiveRefresh } from '../../../../../../../components/LiveRefresh.tsx'
 import { getFromApi } from '../../../../../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../../../../../server/auth/getMe.ts'
+import { OpenInVsCode } from '../../../open/OpenInVsCode.tsx'
 import { openProject, projectMetadata, projectPath } from '../../../openProject.ts'
 import { ProjectFrame } from '../../../ProjectFrame.tsx'
 import { RunView } from './RunView.tsx'
@@ -54,7 +55,12 @@ export default async function RunPage({ params }: RunPageProps) {
   // Awaited here, so that a run that does not exist answers with the 404 page.
   const detail = RunDetailSchema.parse(await getFromApi(`/projects/${project.key}/runs/${runId}`, path))
   return (
-    <ProjectFrame project={project} actor={actor} tab="Workflow">
+    <ProjectFrame
+      project={project}
+      actor={actor}
+      tab="Workflow"
+      actions={<OpenInVsCode target={{ project: project.key, run: detail.run.id }} />}
+    >
       <LiveRefresh projectKey={project.key} runs={detail.run.id} debug={detail.run.id} />
       <Run projectKey={project.key} actor={actor} detail={detail} />
     </ProjectFrame>

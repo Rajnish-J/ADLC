@@ -34,6 +34,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [memory](#memory)
 - [memoryInsights](#memoryinsights)
 - [notifications](#notifications)
+- [openLinks](#openlinks)
 - [org](#org)
 - [personalMemory](#personalmemory)
 - [platform](#platform)
@@ -38979,6 +38980,64 @@ The body of POST /notifications/read: every notification up to and including thi
 ```
 
 </details>
+
+## openLinks
+
+Source: [`openLinks.ts`](../../v2/packages/contracts/src/openLinks.ts)
+
+### OpenTargetSchema
+
+What a link is about: a project, or a story or a run in it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | `string` | yes |  |
+| `story` | `integer` | no | The number of the story. |
+| `run` | `string (uuid)` | no |  |
+
+<details>
+<summary>JSON Schema of OpenTargetSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+    },
+    "story": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "run": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "project"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### openLinkFor()
+
+@param platform The address of the web app that the link comes from.
+
+A helper function. See the source for its signature.
+
+### openPageFor()
+
+The page of the web app that opens VS Code. It is the link to send to somebody, who may not have VS Code yet.
+
+A helper function. See the source for its signature.
 
 ## org
 

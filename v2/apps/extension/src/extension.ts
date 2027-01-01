@@ -14,6 +14,7 @@ import { registerLinks } from './linkHandler.js'
 import { registerLocalMcp } from './mcp/localCommand.js'
 import type { LocalMcpServers } from './mcp/localServers.js'
 import { registerNewProject } from './newProject/index.js'
+import { registerOpenLinks } from './open/index.js'
 import { BrowserSignIn } from './platform/browserSignIn.js'
 import { PlatformClient } from './platform/client.js'
 import { Connection, type ConnectionState } from './platform/connection.js'
@@ -72,6 +73,13 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
   runs = started
   const coding = new CodingChat({ ...access, ...ownAgent, memento: context.workspaceState, runs: started.manager })
   const browser = new BrowserSignIn()
+  // Before anything else shows a folder: a link can wait for this one.
+  const open = registerOpenLinks({
+    ...access,
+    runs: started,
+    globalState: context.globalState,
+    storage: context.globalStorageUri.fsPath,
+  })
   const live = new LiveEvents(connection, (event) => {
     stories.tree.onEvent(event)
     started.manager.onEvent(event)
@@ -91,7 +99,8 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     registerNewProject({ ...access, extensionPath: context.extensionPath }),
     ...registerCommands({ connection, ready, memento: context.globalState, browser }),
     ...registerDiscovery({ connection, ready, memento: context.workspaceState }),
-    registerLinks({ browser, runs: started }),
+    ...open.disposables,
+    registerLinks({ browser, runs: started, open }),
     { dispose: () => browser.cancel() },
     // Every window hears about a change, the one that made it too.
     context.secrets.onDidChange(({ key }) => {

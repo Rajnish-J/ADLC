@@ -20,6 +20,21 @@ The URL must use `https`, except for an address on your own computer. The status
 the URL and the sign-in in its secret storage, not in your settings. On Linux, that needs a keyring. Without one, VS Code
 may forget the sign-in when it closes.
 
+## Open VS Code from the web app
+
+**Open in VS Code** on the page of a project, a story or a run starts VS Code, opens the folder of the project and shows
+what the page is about. **Copy link** there gives a link for somebody else. When nobody is signed in, the sign-in starts
+first and the link goes on after it.
+
+A folder is the one of the project when one of its git remotes is the repository that is linked with the project. ADLC
+remembers it. The first time it asks: choose the folder, or clone the repository into a folder of your choice, with the
+rights that git has on your computer. Another folder counts only when you say so. When the folder is not open yet, it opens
+in a new window, or in this one when this one is empty. VS Code still asks whether you trust the folder.
+
+A link never starts a run by itself, and a run that waits for you is only offered. A link for another platform than the one
+you are signed in to stops and says so. The links start with `vscode://`, so they open VS Code and not an editor that is
+made from it.
+
 ## New project
 
 **ADLC: New Project from Template** starts the code of a project. You choose the project of the platform, a template and an

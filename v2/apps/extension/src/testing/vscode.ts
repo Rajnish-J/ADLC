@@ -47,7 +47,7 @@ export const Uri = {
     return { scheme: protocol.slice(0, -1), path: pathname, query: search.slice(1), toString: () => value }
   },
   file: (fsPath: string) => ({ ...fileUri(fsPath.replaceAll('\\', '/').replace(/^(?!\/)/, '/')), fsPath }),
-  from: ({ scheme, path, query }: { scheme: string; path: string; query: string }) => ({
+  from: ({ scheme, path, query = '' }: { scheme: string; path: string; query?: string }) => ({
     ...{ scheme, path, query, fsPath: path },
     toString: () => `${scheme}:${path}?${query}`,
   }),
@@ -186,7 +186,7 @@ export const window = {
           ? benchmarkItem
           : statusBarItem,
   createOutputChannel: () => outputChannel,
-  showTextDocument: vi.fn(async () => {}),
+  showTextDocument: vi.fn<(document: { getText(): string }, options?: object) => Promise<void>>(async () => {}),
   onDidChangeWindowState: windowState.event,
   withProgress: <T>(...[, task]: [options: unknown, task: (progress: object, token: object) => Promise<T>]) =>
     task({ report: () => {} }, { onCancellationRequested: cancelled.event }),
@@ -253,6 +253,7 @@ export const workspace = {
   onDidChangeWorkspaceFolders: foldersChanged.event,
   openTextDocument: async (what: { content: string } | FakeUri, options?: { encoding?: string }) => {
     if ('content' in what) return { getText: () => editor.write(what.content) }
+    if (contentProviders.has(what.scheme)) return { uri: what, getText: () => textAt(what) }
     return openDocument(what.fsPath, options?.encoding)
   },
   /** The open editors, with a real file behind each. */

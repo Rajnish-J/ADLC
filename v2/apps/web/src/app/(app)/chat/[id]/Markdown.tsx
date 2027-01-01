@@ -6,8 +6,8 @@ import { memo, useRef, useState, type ComponentProps, type ReactNode } from 'rea
 import ReactMarkdown, { type Components } from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
-import { toast } from 'sonner'
 import { Button } from '../../../../components/ui/button.tsx'
+import { copyText } from '../../../../lib/copyText.ts'
 
 /** Anything else, such as javascript: or data:, gives null. */
 export function safeAddress(address: string | undefined): string | null {
@@ -36,17 +36,6 @@ function SafeLink({ to, children }: { to: string | undefined; children: ReactNod
       {children}
     </a>
   )
-}
-
-export async function copyText(text: string, what: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success(`${what} copied`)
-    return true
-  } catch {
-    toast.error('The browser did not allow copying. Select the text instead.')
-    return false
-  }
 }
 
 function CodeBlock({ children }: { children?: ReactNode }) {

@@ -199,6 +199,11 @@ export class PlatformClient {
     return this.send('POST', `${projectPath(projectKey)}/repository`, input, ProjectRepositorySchema)
   }
 
+  /** The repository that is linked with the project, if there is one. */
+  async repository(projectKey: string): Promise<ProjectRepository | null> {
+    return this.read(`${projectPath(projectKey)}/repository`, ProjectRepositorySchema.nullable())
+  }
+
   /** Replaces the repository agents and skills of a project with what these files define. */
   async syncCatalog(projectKey: string, input: SyncCatalogInput): Promise<CatalogSyncResult> {
     const path = `${projectPath(projectKey)}/catalog/sync`

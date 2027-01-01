@@ -4,9 +4,10 @@ import type { ChatSelection } from '@adlc/contracts'
 import { Check, CircleSlash, Clock, Copy, LoaderCircle, ListFilter, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
 import { Button } from '../../../../components/ui/button.tsx'
+import { copyText } from '../../../../lib/copyText.ts'
 import { answerText, SHOWN_CHARS, timeText, turnsIn, type ToolDetail } from '../answers.ts'
 import { selectionText, type ChatItem, type ToolState } from '../chat.ts'
-import { copyText, Markdown } from './Markdown.tsx'
+import { Markdown } from './Markdown.tsx'
 
 const STATES: Record<ToolState, { icon: LucideIcon; text: string; className: string }> = {
   running: { icon: LoaderCircle, text: 'running', className: 'motion-safe:animate-spin text-muted-foreground' },

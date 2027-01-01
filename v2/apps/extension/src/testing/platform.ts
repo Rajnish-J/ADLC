@@ -154,6 +154,8 @@ export async function startPlatform() {
     /** The harnesses of each open window. */
     windows: new Map<string, string[]>(),
     stories: [] as Story[],
+    /** The repository of the project, as owner/name. */
+    repository: null as string | null,
     workflows: [workflowWith(1, 'Fix', true)],
     /** Of every workflow. */
     workflowSpec: SPEC,
@@ -259,6 +261,8 @@ export async function startPlatform() {
       response.write('data: {"type":"ready"}\n\n')
       listeners.add(response)
       response.on('close', () => listeners.delete(response))
+    } else if (method === 'GET' && path === '/api/v1/projects/DEMO/repository' && !platform.repository) {
+      response.writeHead(200, { 'content-type': 'application/json' }).end('null')
     } else {
       try {
         const answer = workspaceAnswer(platform, method, path, text ? (JSON.parse(text) as object) : {})
@@ -283,6 +287,7 @@ type FakePlatform = Pick<
   | 'onStart'
   | 'windows'
   | 'stories'
+  | 'repository'
   | 'workflows'
   | 'workflowSpec'
   | 'scorecard'
@@ -450,9 +455,9 @@ function workspaceAnswer(
     const story = stories.find((one) => one.number === Number(number))
     return story && { story, links: [] }
   }
-  if (route.startsWith('POST') && inProject === '/repository') {
-    const { url } = LinkRepositoryInputSchema.parse(body)
-    const [owner, name] = new URL(url).pathname.slice(1).split('/')
+  if (inProject === '/repository') {
+    if (method === 'POST') platform.repository = new URL(LinkRepositoryInputSchema.parse(body).url).pathname.slice(1)
+    const [owner, name] = platform.repository?.split('/') ?? []
     return {
       ...{ id: idOf(800), projectId: idOf(801), provider: 'github', owner, name, defaultBranch: null },
       ...{ defaultBranchPinned: false, connectionId: null, status: 'queued', lastSyncedAt: null, lastError: null },

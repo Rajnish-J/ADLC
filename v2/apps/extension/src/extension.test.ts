@@ -215,10 +215,12 @@ describe('sign in through the browser', () => {
     window.showWarningMessage.mockResolvedValueOnce('Sign in')
     window.showInputBox.mockClear()
     await commands.executeCommand('adlc.chooseMcpServers')
-    await vscode.openLink('vscode://adlc.adlc-extension/run?project=DEMO&run=x')
+    // A second refusal says nothing more. A link would start the sign-in itself (open/open.test.ts).
+    await commands.executeCommand('adlc.chooseMcpServers')
     await vi.waitFor(() => expect(window.showWarningMessage).toHaveBeenCalledWith(expect.any(String), 'Sign in'))
     await shows('Sign in again')
     await vi.waitFor(() => expect(window.showInputBox).toHaveBeenCalledOnce())
+    expect(window.showWarningMessage).toHaveBeenCalledOnce()
   })
 })
 

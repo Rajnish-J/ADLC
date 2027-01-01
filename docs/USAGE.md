@@ -67,6 +67,10 @@ You sign in once: it holds after a restart and has no end date. It ends with **A
 computer in the web app under **Settings → Access tokens**. Do that for a computer that you lost or sold. That page also
 makes personal access tokens, for scripts and for **ADLC: Sign In with an Access Token** on a computer without a browser.
 
+**Open in VS Code** on the page of a project, a story or a run opens the folder of the project in VS Code and shows the same
+thing there. The first time, VS Code asks where the folder is, or clones the linked repository. **Copy link** gives a link to
+send to somebody. Its page also says how to install VS Code and the extension.
+
 The ADLC view in the activity bar then shows your **Stories**, and the **Agents and Skills** that the open folder defines.
 `@adlc` in the chat of VS Code talks to the platform's assistants. The [guide of the
 extension](../v2/apps/extension/README.md) has all commands, the supported coding agents, and what a run changes on your
