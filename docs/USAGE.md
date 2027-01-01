@@ -423,6 +423,10 @@ only. After a no, or when you write something else instead, you are not asked ab
 **Use in chat** on the page of an agent or skill opens a new chat with it. An assistant can also propose to attach
 something, and you decide on a card.
 
+A chat can be about a project, which you pick below the message box. An assistant can propose to move the chat to one, on
+a card. In a chat without a project, organization admins can also pick **Make a project**, or ask the assistant for one. It
+prepares a draft. Once you review and submit it, the chat moves to the new project.
+
 The **mode** says what may happen without you:
 
 | Mode      | Looks something up            | Changes something |

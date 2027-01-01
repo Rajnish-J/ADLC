@@ -1,5 +1,7 @@
 import {
+  actorFor,
   AiModelsSchema,
+  can,
   ChatAssistantListSchema,
   ChatOptionListSchema,
   ChatSessionDetailSchema,
@@ -22,7 +24,7 @@ export const metadata: Metadata = { title: 'Chat' }
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const id = encodeURIComponent((await params).id)
   const path = `/chat/${id}`
-  await getMe(path)
+  const { user } = await getMe(path)
   const [answer, sessionList, projectList, modelList] = await Promise.all([
     getFromApi(`/chat/sessions/${id}`, path),
     getFromApi('/chat/sessions', path),
@@ -48,6 +50,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
           options={ChatOptionListSchema.parse(optionList).options}
           projects={projects}
           ai={AiModelsSchema.parse(modelList)}
+          mayCreateProject={can(actorFor(user), 'project.create')}
         />
         <section aria-label="Your chats" className="min-w-0 space-y-3 max-lg:hidden lg:sticky lg:top-6">
           <h2 className="text-base font-medium">Your chats</h2>

@@ -6,12 +6,11 @@ import type { z } from 'zod'
 import { clientOf, recordAudit } from '../audit/record.js'
 import { assertCan } from '../auth/access.js'
 import { ASSISTANTS } from '../chat/assistants.js'
-import { attachTools } from '../chat/tools/attach.js'
-import { ownTools } from '../chat/tools/own.js'
+import { UPDATE_DRAFT } from '../chat/tools/draft.js'
 import { PLATFORM_TOOLS } from '../chat/tools/platform.js'
 import type { ChatTool } from '../chat/tools/tool.js'
 import { webTools } from '../chat/tools/web.js'
-import { toolsOf } from '../chat/toolset.js'
+import { sharedTools, toolsOf } from '../chat/toolset.js'
 import type { Db } from '../db/client.js'
 import { disabledTools } from '../db/schema.js'
 import { notFound } from '../errors.js'
@@ -22,12 +21,11 @@ import { BUILTIN, switchesOf, type Switches } from './switches.js'
 
 /** The platform's own tools, each name once: every specialist has its own tool for drafts, with the same name. */
 function builtinTools(): { tool: ChatTool; assistants: string[] }[] {
-  const shared = [...ownTools, ...attachTools]
-  const all = [...PLATFORM_TOOLS.values(), ...ASSISTANTS.flatMap(toolsOf), ...shared]
+  const all = [...PLATFORM_TOOLS.values(), ...ASSISTANTS.flatMap(toolsOf), ...sharedTools]
   return [...new Map(all.map((tool) => [tool.name, tool])).values()].map((tool) => ({
     tool,
     assistants: ASSISTANTS.filter(
-      (assistant) => shared.includes(tool) || toolsOf(assistant).some(({ name }) => name === tool.name),
+      (assistant) => sharedTools.includes(tool) || toolsOf(assistant).some(({ name }) => name === tool.name),
     ).map(({ label }) => label),
   }))
 }
@@ -43,7 +41,7 @@ function builtinGroup(switches: Switches): ToolSet {
     problem: null,
     tools: builtinTools().map(({ tool, assistants }) => {
       const { name, access } = tool
-      const { label, description } = access === 'draft' ? DRAFTS : tool
+      const { label, description } = name === UPDATE_DRAFT ? DRAFTS : tool
       return { name, label, description, access, enabled: switches.isOn({ name }), isNew: false, assistants }
     }),
   }

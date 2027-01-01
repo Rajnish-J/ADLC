@@ -11,7 +11,7 @@ import {
   type ChatSessionDetail,
   type UpdateChatSessionInput,
 } from '@adlc/contracts'
-import { ArrowUp, Bot, Square, Trash2 } from 'lucide-react'
+import { ArrowUp, Bot, FolderPlus, Square, Trash2 } from 'lucide-react'
 import Link from 'next/link.js'
 import { useRouter } from 'next/navigation.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -33,6 +33,7 @@ import {
   withEvent,
   type ToolDetail,
 } from '../answers.ts'
+import { CreateProjectDialog } from '../../projects/CreateProjectDialog.tsx'
 import { ApprovalCardView } from '../ApprovalCardView.tsx'
 import { applyEvent, conversationOf, IDLE, isSaved, startLive, toolLabels, withDraft, type Live } from '../chat.ts'
 import { DraftCard } from '../DraftCard.tsx'
@@ -62,9 +63,10 @@ interface ChatViewProps {
   options: ChatOption[]
   projects: { id: string; key: string; name: string }[]
   ai: AiModels
+  mayCreateProject: boolean
 }
 
-export function ChatView({ initial, assistants, options, projects, ai }: ChatViewProps) {
+export function ChatView({ initial, assistants, options, projects, ai, mayCreateProject }: ChatViewProps) {
   const router = useRouter()
   const [detail, setDetail] = useState(initial)
   const [live, setLive] = useState(IDLE)
@@ -204,7 +206,9 @@ export function ChatView({ initial, assistants, options, projects, ai }: ChatVie
   }
 
   async function draftChanged(draft: ChatDraft | null) {
-    if (draft) {
+    // With a new project, the chat may have moved to it.
+    const mayHaveMoved = draft?.kind === 'project' && draft.status === 'submitted'
+    if (draft && !mayHaveMoved) {
       setDetail((current) => ({ ...current, drafts: withDraft(current.drafts, draft) }))
       setLive((current) => ({ ...current, drafts: current.drafts.filter(({ id }) => id !== draft.id) }))
       return
@@ -214,6 +218,7 @@ export function ChatView({ initial, assistants, options, projects, ai }: ChatVie
       setDetail(saved)
       setLive((current) => ({ ...current, drafts: [] }))
     }
+    if (mayHaveMoved) router.refresh()
   }
 
   const belowCall = (callId: string) => {
@@ -267,11 +272,25 @@ export function ChatView({ initial, assistants, options, projects, ai }: ChatVie
         </EmptyState>
       ) : (
         <>
-          <ExportMenu
-            title={session.title}
-            disabled={streaming || detail.messages.length === 0}
-            transcript={() => transcriptOf(session, detail.messages, labels, names)}
-          />
+          <div className="flex flex-wrap justify-end gap-1">
+            {mayCreateProject && session.projectId === null && (
+              <CreateProjectDialog
+                name={session.title}
+                description="This chat moves to the new project. You can move it back below the message box."
+                onCreated={({ id }) => void change({ projectId: id })}
+                trigger={
+                  <Button variant="ghost" size="sm" disabled={busy}>
+                    <FolderPlus aria-hidden /> Make a project
+                  </Button>
+                }
+              />
+            )}
+            <ExportMenu
+              title={session.title}
+              disabled={streaming || detail.messages.length === 0}
+              transcript={() => transcriptOf(session, detail.messages, labels, names)}
+            />
+          </div>
           <Messages
             items={items}
             answering={streaming}

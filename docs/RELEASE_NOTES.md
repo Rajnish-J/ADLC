@@ -13,6 +13,8 @@ These features came from Harness, an older application ([#212](https://github.co
 - **A better chat.** Answers with Markdown and code, details of each tool call, tokens and time, copy, download, pin, delete
   and rate ([#216](https://github.com/Rajnish-J/ADLC/issues/216), [#217](https://github.com/Rajnish-J/ADLC/issues/217)). Attach an agent, skills, MCP servers and tools, and choose what may happen without a
   question ([#218](https://github.com/Rajnish-J/ADLC/issues/218)).
+- **From a chat to a project.** A chat can become a new project or move to one. An assistant can propose both, and you decide
+  ([#236](https://github.com/Rajnish-J/ADLC/issues/236)).
 - **Tools from outside.** Connect MCP servers, switch each tool on or off, and let assistants read the web
   ([#219](https://github.com/Rajnish-J/ADLC/issues/219) to [#222](https://github.com/Rajnish-J/ADLC/issues/222)).
 - **Assistants remember,** for you or for one chat, and you can see and change all of it ([#223](https://github.com/Rajnish-J/ADLC/issues/223), [#224](https://github.com/Rajnish-J/ADLC/issues/224)).

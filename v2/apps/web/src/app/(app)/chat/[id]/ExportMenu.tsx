@@ -29,7 +29,7 @@ export function ExportMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" size="sm" className="ml-auto" disabled={disabled}>
+          <Button variant="ghost" size="sm" disabled={disabled}>
             <Download aria-hidden /> Export
           </Button>
         }

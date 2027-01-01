@@ -7,6 +7,7 @@ import { chatSessions, notifications, personalAccessTokens, projects } from '../
 /** The first word of the names that the tests give their projects. A new test adds its own. */
 export const TEST_PROJECTS = [
   'Catalog',
+  'Chat',
   'Code',
   'Context',
   'Debug',

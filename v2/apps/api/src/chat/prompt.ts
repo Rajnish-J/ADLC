@@ -31,9 +31,11 @@ const PREAMBLE = `You are an assistant in ADLC, a platform where teams plan stor
 const MAX_DRAFT_CHARS = 20_000
 
 function draftSection(assistant: Assistant, drafts: readonly ChatDraft[]): string {
-  if (!assistant.draft) return ''
+  // Every assistant can propose a project, so the others are told about that draft once there is one.
+  const kind = assistant.draft ?? (drafts.some((draft) => draft.kind === 'project') ? 'project' : null)
+  if (!kind) return ''
   // Newest first.
-  const latest = drafts.find(({ kind }) => kind === assistant.draft)
+  const latest = drafts.find((draft) => draft.kind === kind)
   const lines = ['## The draft', '']
   if (!latest || latest.status === 'discarded') lines.push('There is no draft yet.')
   else if (latest.status === 'submitted') {

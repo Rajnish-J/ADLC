@@ -14,21 +14,12 @@ The code of Harness is in this repository at the tag `legacy-harness`. Read a fi
 | --- | --- |
 | Done | ADLC does it |
 | Different | ADLC reaches the same goal in another way. The row says how |
-| Left out | The owner agreed to it in [#212](https://github.com/Rajnish-J/ADLC/issues/212) |
-| **Open** | ADLC does not do it, and the owner has not decided yet |
+| Left out | The owner agreed to it, in [#212](https://github.com/Rajnish-J/ADLC/issues/212) or on 2027-01-01 |
 
 **Checked with** names the test. Names that end with `.spec.ts` are browser tests in `v2/e2e/` against the running web app,
 API and orchestrator. The others run the code of the extension or the API without the running application: *journey* is
 `v2/apps/extension/src/journey.test.ts`, with a stand-in for VS Code. AI providers, MCP servers and GitHub were stand-ins in
 all of them. What was never tried with the real thing is [below](#never-tried-with-the-real-thing).
-
-## Open rows
-
-| Feature of Harness | What ADLC does today | Proposal |
-| --- | --- | --- |
-| A chat can become a new project. The assistant proposes one, or the person picks **Open as project** | A project is made on the **Projects** page or from a template in VS Code. A chat can then be moved to it by hand | Leave out: three clicks do the same, and the files that Harness moved along do not exist in an ADLC chat |
-| The assistant proposes to move a chat to a project that exists | The person picks the project at the top of the chat. Nothing proposes it | Leave out, or add it as another card like the one that attaches things |
-| Tokens for code hosts other than GitHub, and for anything else | Only GitHub ([ADR 0009](adr/0009-github-integration.md)) | Leave out: Harness stored these tokens, but could not test them, and no project could use them |
 
 ## Models
 
@@ -49,6 +40,8 @@ all of them. What was never tried with the real thing is [below](#never-tried-wi
 | Modes Auto, Manual and Chat | Done | Normal, ask first and chat only | `chat-setup.spec.ts` |
 | Approval of changes | Done | It was there before | `code-chat.spec.ts` |
 | Question before an MCP server is used that is not attached | Done | A card in the chat | API test `selection.db.test.ts` |
+| A chat becomes a new project, proposed by the assistant or by hand | Done | The assistant prepares a draft that the person submits, or the person picks **Make a project**. The chat then moves there. An organization admin can do this, as with every new project | `chat-project.spec.ts` |
+| The assistant proposes to move a chat to a project that exists | Done | A card in the chat. The person can also pick the project below the message box | `chat-project.spec.ts` |
 | Reading the other chats of a project | Different | An assistant reads only chats of the same person, because ADLC has many people | API test `personal.db.test.ts` |
 | Files that an assistant writes | Different | An assistant in the web app prepares a draft of a file. The agent in VS Code changes files | `code-chat.spec.ts`, journey |
 
@@ -121,13 +114,15 @@ coding agent of a run.
 
 ## Left out
 
-The owner agreed to these in [#212](https://github.com/Rajnish-J/ADLC/issues/212):
+The owner agreed to the first four in [#212](https://github.com/Rajnish-J/ADLC/issues/212), and to the last one on
+2027-01-01:
 
 - **Checkouts on the server, and a container for each project.** The coding agent works in VS Code.
 - **Version history, snapshots, deployments and preview addresses.** Harness only had the menus.
 - **The branch ledger, and the skills for commits and pull requests.** ADLC has its development log, `/feature-commit` and
   `/ship-check`.
 - **The data in the Harness database.** Only features moved.
+- **Tokens for code hosts other than GitHub.** Harness could store them, but not test them, and no project could use them.
 
 ## Never tried with the real thing
 
@@ -168,14 +163,13 @@ facts are from 2027-01-01.
 
 | # | What | State |
 | --- | --- | --- |
-| 1 | Decide the [open rows](#open-rows) | To do |
-| 2 | Branches | Nothing to keep: every local and remote branch is part of `main`, and `main` is the tag `legacy-harness`. There are no open pull requests or issues, no releases, and the wiki has no pages |
-| 3 | The stash `stash@{0}`, "WIP on fix/chat-delete" | Only on the owner's computer: 38 files, mostly mouse pointers and the skill that prepares pull requests. Look with `git stash show -p stash@{0}`, then keep or drop it |
-| 4 | `backend/.env` and `frontend/.env` | Only on the owner's computer, not in git. They hold the keys of AI providers, `DATABASE_URL` and `CREDENTIALS_ENCRYPTION_KEY` |
-| 5 | Data in the Harness database | Does not move. Export what you want to keep: saved agents, skills, workflows, chats and memories. Stored tokens and keys can only be read with `CREDENTIALS_ENCRYPTION_KEY` |
-| 6 | Files in `backend/workspace` | Work of the agent that was never pushed is only there |
-| 7 | A copy in one file | `git bundle create harness.bundle --all` in the Harness folder. It includes the last stash. Keep it outside GitHub |
-| 8 | After the deletion | Revoke the keys and tokens that only Harness used, and delete its database |
+| 1 | Branches | Nothing to keep: every local and remote branch is part of `main`, and `main` is the tag `legacy-harness`. There are no open pull requests or issues, no releases, and the wiki has no pages |
+| 2 | The stash `stash@{0}`, "WIP on fix/chat-delete" | Only on the owner's computer: 38 files, mostly mouse pointers and the skill that prepares pull requests. Look with `git stash show -p stash@{0}`, then keep or drop it |
+| 3 | `backend/.env` and `frontend/.env` | Only on the owner's computer, not in git. They hold the keys of AI providers, `DATABASE_URL` and `CREDENTIALS_ENCRYPTION_KEY` |
+| 4 | Data in the Harness database | Does not move. Export what you want to keep: saved agents, skills, workflows, chats and memories. Stored tokens and keys can only be read with `CREDENTIALS_ENCRYPTION_KEY` |
+| 5 | Files in `backend/workspace` | Work of the agent that was never pushed is only there |
+| 6 | A copy in one file | `git bundle create harness.bundle --all` in the Harness folder. It includes the last stash. Keep it outside GitHub |
+| 7 | After the deletion | Revoke the keys and tokens that only Harness used, and delete its database |
 
 Pull requests and their comments are deleted with the repository, and are not in the bundle. A tag keeps the code and its
 history, which a fresh clone of ADLC confirmed.

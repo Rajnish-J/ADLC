@@ -44,6 +44,14 @@ const ANSWERS: [RegExp, (match: RegExpMatchArray) => Answer][] = [
       ],
     }),
   ],
+  [
+    /^Move this chat to (.+)$/,
+    ([, project]) => ({ call: ['move_chat', { project, reason: 'You talk about its stories.' }] }),
+  ],
+  [
+    /^Propose the project (.+) ([A-Z0-9]+)$/,
+    ([, name, key]) => ({ call: ['propose_project', { data: { name: `${name} ${key}`, key } }] }),
+  ],
   [/^Remember that (.+)$/, ([, text]) => ({ call: ['remember', { level: 'personal', text }] })],
   // Everything an answer could do to a page that trusts it.
   [
