@@ -34,6 +34,8 @@ export const COMMANDS = {
   prepareEnvironment: 'adlc.prepareEnvironment',
   makeEnvironment: 'adlc.makeEnvironment',
   deleteEnvironment: 'adlc.deleteEnvironment',
+  // Registered in newProject/index.ts.
+  newProject: 'adlc.newProject',
   // Registered in mcp/localCommand.ts.
   testMcpServer: 'adlc.testMcpServer',
   // Registered in chat/coding.ts.

@@ -1,0 +1,20 @@
+[project]
+name = "{{package}}"
+version = "0.1.0"
+description = {{json}}
+readme = "README.md"
+requires-python = ">={{runtime.python}}"
+dependencies = []
+
+[project.scripts]
+{{package}} = "{{module}}.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>={{pypi.pytest}}"]
+
+[build-system]
+requires = ["uv_build>={{pypi.uv_build}}"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

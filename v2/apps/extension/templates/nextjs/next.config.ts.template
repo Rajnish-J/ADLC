@@ -1,0 +1,8 @@
+import type { NextConfig } from 'next'
+
+const nextConfig: NextConfig = {
+  // Otherwise Next.js can take a lock file further up for the root of this project.
+  turbopack: { root: import.meta.dirname },
+}
+
+export default nextConfig

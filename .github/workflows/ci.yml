@@ -88,6 +88,26 @@ jobs:
       - run: npm run build:packages
       - run: npx vitest run apps/extension packages/core packages/code
 
+  # Makes a project from each template of the extension, and runs its own checks with the packages it names. Not a required
+  # check: a package that somebody else publishes can break it.
+  templates:
+    name: Templates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: v2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: v2/.nvmrc
+          cache: npm
+          cache-dependency-path: v2/package-lock.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: npm ci
+      - run: npm run test:templates
+
   e2e:
     name: Browser
     runs-on: ubuntu-latest

@@ -1,0 +1,24 @@
+[project]
+name = "{{package}}"
+version = "0.1.0"
+description = {{json}}
+readme = "README.md"
+requires-python = ">={{runtime.python}}"
+dependencies = [
+  "fastapi>={{pypi.fastapi}}",
+  "uvicorn>={{pypi.uvicorn}}",
+]
+
+[dependency-groups]
+dev = [
+  "httpx>={{pypi.httpx}}",
+  "pytest>={{pypi.pytest}}",
+]
+
+# An application, not a package that others install.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

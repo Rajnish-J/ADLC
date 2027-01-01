@@ -12,6 +12,7 @@ import { gitPath } from './discovery/branch.js'
 import { registerDiscovery } from './discovery/index.js'
 import { registerLocalMcp } from './mcp/localCommand.js'
 import type { LocalMcpServers } from './mcp/localServers.js'
+import { registerNewProject } from './newProject/index.js'
 import { PlatformClient } from './platform/client.js'
 import { Connection, type ConnectionState } from './platform/connection.js'
 import { CREDENTIALS_KEY, CredentialStore } from './platform/credentials.js'
@@ -82,6 +83,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     ...agentUi.disposables,
     coding,
     registerChat({ ...access, startRun: started.startRun, memento: context.workspaceState, coding }),
+    registerNewProject({ ...access, extensionPath: context.extensionPath }),
     ...registerCommands({ connection, ready, memento: context.globalState }),
     ...registerDiscovery({ connection, ready, memento: context.workspaceState }),
     // Every window hears about a change, the one that made it too.

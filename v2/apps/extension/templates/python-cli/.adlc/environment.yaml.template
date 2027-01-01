@@ -1,0 +1,18 @@
+# What this project needs to run. ADLC checks it in VS Code.
+# It holds names of variables and never their values.
+version: 1
+
+tools:
+  uv: '*'
+
+# Folders whose packages have to be installed as their lock file says.
+packages:
+  - manager: uv
+    folder: '.'
+
+# Run only when a person asks for them.
+commands:
+  setup:
+    - command: uv sync
+  test:
+    - command: uv run python -m pytest

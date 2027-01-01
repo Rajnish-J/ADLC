@@ -1,0 +1,29 @@
+{
+  "name": "{{package}}",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">={{runtime.node}}"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "next": "^{{npm.next}}",
+    "react": "^{{npm.react}}",
+    "react-dom": "^{{npm.react-dom}}"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^{{npm.@tailwindcss/postcss}}",
+    "@types/node": "^{{npm.@types/node}}",
+    "@types/react": "^{{npm.@types/react}}",
+    "@types/react-dom": "^{{npm.@types/react-dom}}",
+    "tailwindcss": "^{{npm.tailwindcss}}",
+    "typescript": "^{{npm.typescript}}",
+    "vitest": "^{{npm.vitest}}"
+  }
+}

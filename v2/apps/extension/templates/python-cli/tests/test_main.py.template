@@ -1,0 +1,12 @@
+import pytest
+
+from {{module}}.__main__ import greet, main
+
+
+def test_greets_by_name() -> None:
+    assert greet("Ada") == "Hello, Ada!"
+
+
+def test_greets_the_world_without_a_name(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main([]) == 0
+    assert capsys.readouterr().out == "Hello, world!\n"

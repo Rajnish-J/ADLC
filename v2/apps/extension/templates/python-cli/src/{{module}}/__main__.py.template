@@ -1,0 +1,21 @@
+"""The command."""
+
+import argparse
+import sys
+from collections.abc import Sequence
+
+
+def greet(name: str) -> str:
+    return f"Hello, {name}!"
+
+
+def main(arguments: Sequence[str] | None = None) -> int:
+    """Gives the exit code back, so that a test can call it."""
+    parser = argparse.ArgumentParser(prog="{{package}}")
+    parser.add_argument("name", nargs="?", default="world", help="who to greet")
+    print(greet(parser.parse_args(arguments).name))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

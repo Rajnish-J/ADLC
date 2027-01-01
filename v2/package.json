@@ -21,6 +21,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "npm run build:packages && vitest run",
+    "test:templates": "npm run build:packages && vitest run --config vitest.templates.config.ts",
     "test:db": "npm run build:packages && node scripts/with-env.mjs vitest run --config vitest.db.config.ts",
     "test:e2e": "npm run build:packages && node scripts/with-env.mjs playwright test",
     "test:smoke": "npm run build:packages && node scripts/with-env.mjs playwright test smoke-",

@@ -12,6 +12,26 @@ platform's assistants, and sync the agents and skills your project defines.
 The URL must use `https`, except for an address on your own computer. The status bar shows the connection. VS Code keeps
 the URL and the token in its secret storage, not in your settings.
 
+## New project
+
+**ADLC: New Project from Template** starts the code of a project. You choose the project of the platform, a template and an
+empty folder.
+
+| Template   | What you get                                    | Needs   |
+| ---------- | ----------------------------------------------- | ------- |
+| Blank      | a README                                        | nothing |
+| Next.js    | a web app with TypeScript and Tailwind CSS      | Node.js |
+| FastAPI    | an HTTP service in Python with a health address | uv      |
+| Python CLI | a command in Python                             | uv      |
+
+Each one has a `.gitignore`, a test that passes, and an `.adlc/environment.yaml`, so ADLC can check your computer and start
+the services. ADLC writes the files and makes the first commit. It installs nothing: the README says how to, or run **ADLC:
+Set Up Project or Fill Database**. When you want it, you also get a `.devcontainer/devcontainer.json`. ADLC never starts a container.
+
+Then you can give the address of a GitHub repository that you made and that is still empty. ADLC pushes there after a yes
+that names it, with the rights that git has on your computer. The owner of the project can link the repository at once. When
+the push fails, the project stays in its folder, and you can try again.
+
 ## Runs
 
 A run takes a story, or a quick fix, through a workflow. The platform decides what comes next. Your coding agent does the
@@ -270,6 +290,7 @@ Problems panel. When two files define an agent or a skill of the same name, the 
 
 | Command                                            | What it does                                                                                 |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **ADLC: New Project from Template**                | Writes a template into an empty folder, and can push it to an empty repository               |
 | **ADLC: Start Run**                                | Starts a run on a story or a quick fix, in this window                                       |
 | **ADLC: Open Run in Browser**                      | Opens the run of this window in the web app                                                  |
 | **ADLC: Pause or Resume Recording**                | Stops recording the run of this window, or goes on with it                                   |

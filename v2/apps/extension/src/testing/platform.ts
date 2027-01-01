@@ -21,6 +21,7 @@ import {
   evidenceSettingsOf,
   checkPasses,
   HarnessWindowInputSchema,
+  LinkRepositoryInputSchema,
   isExtendedEvidence,
   ReportChangesInputSchema,
   ReportCheckInputSchema,
@@ -412,6 +413,15 @@ function workspaceAnswer(
   if (number) {
     const story = stories.find((one) => one.number === Number(number))
     return story && { story, links: [] }
+  }
+  if (route.startsWith('POST') && inProject === '/repository') {
+    const { url } = LinkRepositoryInputSchema.parse(body)
+    const [owner, name] = new URL(url).pathname.slice(1).split('/')
+    return {
+      ...{ id: idOf(800), projectId: idOf(801), provider: 'github', owner, name, defaultBranch: null },
+      ...{ defaultBranchPinned: false, connectionId: null, status: 'queued', lastSyncedAt: null, lastError: null },
+      ...{ createdById: ME.user.id, createdAt: TIME, updatedAt: TIME },
+    }
   }
   if (route.startsWith('POST') && inProject === '/runs') {
     const input = body as StartRunInput

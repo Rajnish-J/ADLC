@@ -1,0 +1,6 @@
+{
+  "name": {{json}},
+  "image": "{{image.node}}",
+  "forwardPorts": [3000],
+  "postCreateCommand": "npm install"
+}

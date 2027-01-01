@@ -2,6 +2,7 @@
 **
 !dist/extension.cjs
 !dist/grammars/*.wasm
+!templates/**
 !media/adlc.svg
 !package.json
 !README.md

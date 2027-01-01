@@ -40,6 +40,11 @@
         "category": "ADLC"
       },
       {
+        "command": "adlc.newProject",
+        "title": "New Project from Template",
+        "category": "ADLC"
+      },
+      {
         "command": "adlc.refreshDefinitions",
         "title": "Refresh Agents and Skills",
         "category": "ADLC",

@@ -1,0 +1,13 @@
+# What this project needs to run. ADLC checks it, and starts the services in VS Code.
+# It holds names of variables and never their values.
+version: 1
+
+# Programs and their versions, such as:
+# tools:
+#   node: '>=22'
+
+# Run only when a person asks for them.
+commands:
+  test:
+    # Replace it with your own.
+    - command: git ls-files --error-unmatch README.md

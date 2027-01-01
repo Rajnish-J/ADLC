@@ -37,6 +37,7 @@ import {
   PolicyExceptionListSchema,
   PolicyOverviewSchema,
   ProjectListSchema,
+  ProjectRepositorySchema,
   RunDetailSchema,
   RunHistorySchema,
   RunSchema,
@@ -81,6 +82,7 @@ import {
   type FinishBenchmarkTryInput,
   type Me,
   type MakeContextInput,
+  type LinkRepositoryInput,
   type McpServerList,
   type MemoryItem,
   type MemorySearch,
@@ -92,6 +94,7 @@ import {
   type PolicyExceptionList,
   type PolicyOverview,
   type ProjectList,
+  type ProjectRepository,
   type Run,
   type RunHistory,
   type RunDetail,
@@ -172,6 +175,11 @@ export class PlatformClient {
   /** The active projects the person may see, with their role in each. */
   async projects(): Promise<ProjectList> {
     return this.read('/projects', ProjectListSchema)
+  }
+
+  /** Makes it the repository of the project, which has none yet. Its first sync starts. */
+  async linkRepository(projectKey: string, input: LinkRepositoryInput): Promise<ProjectRepository> {
+    return this.send('POST', `${projectPath(projectKey)}/repository`, input, ProjectRepositorySchema)
   }
 
   /** Replaces the repository agents and skills of a project with what these files define. */

@@ -485,6 +485,17 @@ CI `Docs` job fail when the committed reference is out of date.
 orchestrator reads a copy generated from it. After a change, run `npm run rbac:generate` and commit
 `services/orchestrator/app/rbac.json`. `npm test` fails when it is out of date.
 
+## Change the templates for new projects
+
+They are in `apps/extension/templates/`, one file for each file of a project, with `.template` after the name. Placeholders
+such as `{{json}}` are explained in `apps/extension/src/newProject/templates.ts`. Every version is in `versions.json`:
+
+```bash
+node scripts/template-versions.mjs           # says which versions are old
+node scripts/template-versions.mjs --write   # takes the newest ones
+npm run test:templates                       # then checks that they fit together
+```
+
 ## Checks
 
 Run these before you push. CI runs the same ones.
@@ -495,6 +506,7 @@ npm run lint             # ESLint and Prettier; `npm run format` fixes formattin
 npm run typecheck
 npm test                 # unit tests, no database needed
 npm run test:db          # database tests; needs `DATABASE_URL`, with the right to create databases
+npm run test:templates   # makes a project from each template of the extension and runs its checks; needs uv and the network
 npm run test:e2e         # browser tests; needs uv, a migrated and seeded database, and `npx playwright install chromium` once
 npm run test:smoke       # only the two browser tests that take a story from sign-in through a run to done
 npm run build

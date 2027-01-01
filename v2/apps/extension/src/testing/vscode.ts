@@ -194,6 +194,7 @@ export const window = {
   showQuickPick: vi
     .fn<(items: PickItem[], options: { placeHolder: string }) => Promise<PickItem | undefined>>()
     .mockResolvedValue(undefined),
+  showOpenDialog: vi.fn<(options: object) => Promise<FakeUri[] | undefined>>().mockResolvedValue(undefined),
   registerTreeDataProvider: (id: string, provider: unknown) => {
     treeProviders.set(id, provider)
     return { dispose: () => void treeProviders.delete(id) }
