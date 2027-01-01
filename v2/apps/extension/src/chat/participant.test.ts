@@ -129,6 +129,8 @@ describe('a change the assistant wants to make', () => {
     callId,
     tool: 'update_story',
     label: 'Update story',
+    access: 'write',
+    server: null,
     input,
     projectKey: 'DEMO',
     expiresAt: '2026-12-31T08:00:00.000Z',
@@ -148,6 +150,14 @@ describe('a change the assistant wants to make', () => {
     }
     return answers
   }
+
+  it('names the MCP server that gets it, or nothing without a project', async () => {
+    withCards({ ...card(), server: 'Notes' }, { ...card({}, 'c2'), projectKey: null })
+    here.reply('Update story in Notes?', 'Reject')
+    here.reply('Update story?', 'Reject')
+    await start()
+    expect((await say('Rename it')).text.match(/rejected/g)).toHaveLength(2)
+  })
 
   it('happens after a yes that shows exactly what will be done', async () => {
     const answers = withCards(card())

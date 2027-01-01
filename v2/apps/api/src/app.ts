@@ -153,7 +153,16 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(harnessRoutes, { db: auth.db, orchestrator })
       v1.register(repoRoutes, { db: auth.db, bus, sync: repoSync ?? null, delivery, orchestrator })
       v1.register(catalogRoutes, { db: auth.db, orchestrator })
-      v1.register(chatRoutes, { db: auth.db, bus, orchestrator, ai, models, approvalKey: cardKey, heartbeatMs })
+      v1.register(chatRoutes, {
+        db: auth.db,
+        bus,
+        orchestrator,
+        ai,
+        connections,
+        models,
+        approvalKey: cardKey,
+        heartbeatMs,
+      })
       v1.register(auditRoutes, routeOptions)
       v1.register(eventRoutes, { db: auth.db, bus, heartbeatMs })
     }

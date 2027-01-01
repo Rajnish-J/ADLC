@@ -90,6 +90,7 @@ function Item({ item, details }: { item: ChatItem; details: ReadonlyMap<string, 
       </div>
     )
   }
+  if (item.kind === 'note') return <p className="text-xs text-muted-foreground">{item.text}</p>
   return (
     <div className="max-w-[95%] text-sm">
       <span className="sr-only">Assistant: </span>

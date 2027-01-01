@@ -60,6 +60,8 @@ import {
   type Cause,
   type ChangedFile,
   type ChatAssistant,
+  type ChatAttachment,
+  type ChatMode,
   type ChatRating,
   type ChatToolCall,
   type CheckItem,
@@ -1345,6 +1347,9 @@ export const chatSessions = pgTable(
     /** Text, not an enum, so that a new assistant needs no migration. */
     assistant: text('assistant').$type<ChatAssistant>().notNull().default('default'),
     model: text('model'),
+    mode: text('mode').$type<ChatMode>().notNull().default('normal'),
+    /** Checked again for every message: the person may no longer see them, and they may be gone. */
+    attachments: jsonb('attachments').$type<ChatAttachment[]>().notNull().default([]),
     createdAt,
     updatedAt,
     archivedAt: timestamp('archived_at', { withTimezone: true }),

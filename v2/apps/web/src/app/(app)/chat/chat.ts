@@ -3,6 +3,7 @@ import type {
   ApprovalCard,
   ChatAssistantInfo,
   ChatDraft,
+  ChatOption,
   ChatSessionDetail,
   ChatSessionMessage,
   ChatStreamEvent,
@@ -15,14 +16,19 @@ export type ToolState = 'running' | 'ok' | 'failed' | 'waiting' | 'rejected'
 export type ChatItem =
   | { kind: 'user'; text: string }
   | { kind: 'text'; text: string; interrupted: boolean }
+  | { kind: 'note'; text: string }
   | { kind: 'tool'; callId: string; label: string; state: ToolState }
 
 /** The names people know the tools by. */
-export const toolLabels = (assistants: readonly ChatAssistantInfo[]) =>
-  new Map(assistants.flatMap(({ tools }) => tools.map(({ name, label }) => [name, label] as const)))
+export const toolLabels = (assistants: readonly ChatAssistantInfo[], options: readonly ChatOption[] = []) =>
+  new Map([
+    ...options.flatMap(({ kind, id, name }) => (kind === 'tool' ? [[id, name] as const] : [])),
+    ...assistants.flatMap(({ tools }) => tools.map(({ name, label }) => [name, label] as const)),
+  ])
 
 const MetadataSchema = z.object({
   interrupted: z.boolean().optional().catch(undefined),
+  notes: z.array(z.string()).optional().catch(undefined),
   cards: z
     .record(z.string(), z.object({ label: z.string(), status: z.string() }))
     .optional()
@@ -42,7 +48,7 @@ export function itemsOf(messages: readonly ChatSessionMessage[], labels: Readonl
     const { role, content, toolCalls } = message
     if (role === 'tool') return []
     if (role === 'user') return [{ kind: 'user', text: content }]
-    const { interrupted = false, cards = {} } = metadataOf(message)
+    const { interrupted = false, cards = {}, notes = [] } = metadataOf(message)
     const tools = toolCalls.map(({ id, name }): ChatItem => {
       const card = Object.hasOwn(cards, id) ? cards[id] : undefined
       const result = results.get(id)
@@ -58,7 +64,11 @@ export function itemsOf(messages: readonly ChatSessionMessage[], labels: Readonl
                 : 'failed'
       return { kind: 'tool', callId: id, label: card?.label ?? labels.get(name) ?? name, state }
     })
-    return [...(content ? [{ kind: 'text' as const, text: content, interrupted }] : []), ...tools]
+    return [
+      ...notes.map((text) => ({ kind: 'note' as const, text })),
+      ...(content ? [{ kind: 'text' as const, text: content, interrupted }] : []),
+      ...tools,
+    ]
   })
 }
 
@@ -90,6 +100,8 @@ export function applyEvent(live: Live, event: ChatStreamEvent): Live {
         return { ...live, items: [...items, { kind: 'text', text: event.text, interrupted: false }] }
       return { ...live, items: [...items.slice(0, -1), { ...last, text: last.text + event.text }] }
     }
+    case 'note':
+      return { ...live, items: [...items, { kind: 'note', text: event.text }] }
     case 'tool_call': {
       const { callId, label } = event
       return { ...live, items: [...items, { kind: 'tool', callId, label, state: 'running' }] }

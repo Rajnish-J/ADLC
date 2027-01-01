@@ -6,6 +6,7 @@ import {
   type CreateMcpServerInputSchema,
   type McpServer,
   type McpServerList,
+  type McpTool,
   type UpdateMcpServerInputSchema,
 } from '@adlc/contracts'
 import { redactSecrets } from '@adlc/core'
@@ -37,23 +38,28 @@ type UpdateInput = z.output<typeof UpdateMcpServerInputSchema>
 type Credentials = NonNullable<UpdateInput['credentials']>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
-/** What may leave the API: never a credential, not even encrypted. */
-function present(row: McpServerRow): McpServer {
-  const { slug, foundTools, testedAt, testProblem } = row
+/** The tools that the last test found, as a model and a person see them. */
+export function foundToolsOf({ slug, foundTools }: Pick<McpServerRow, 'slug' | 'foundTools'>): McpTool[] {
   const names = modelNames(
     slug,
     foundTools.map(({ name }) => name),
   )
+  return foundTools.map(({ name, title, description, readOnly }) => ({
+    name: names.get(name)!,
+    tool: name,
+    label: title ?? name,
+    description,
+    readOnly,
+  }))
+}
+
+/** What may leave the API: never a credential, not even encrypted. */
+function present(row: McpServerRow): McpServer {
+  const { testedAt, testProblem } = row
   // The schema drops what the contract does not name, the credentials among it.
   return McpServerSchema.parse({
     ...row,
-    tools: foundTools.map(({ name, title, description, readOnly }) => ({
-      name: names.get(name),
-      tool: name,
-      label: title ?? name,
-      description,
-      readOnly,
-    })),
+    tools: foundToolsOf(row),
     lastTest: testedAt && { at: testedAt.toISOString(), ok: testProblem === null, problem: testProblem },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

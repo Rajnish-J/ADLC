@@ -1,6 +1,7 @@
 import {
   AiModelsSchema,
   ChatAssistantListSchema,
+  ChatOptionListSchema,
   ChatSessionDetailSchema,
   ChatSessionListSchema,
   ProjectListSchema,
@@ -33,16 +34,18 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   // Temporary: data source switch.
   const sessions = sessionsIn(await getDataSource(), ChatSessionListSchema.parse(sessionList).sessions, projects)
   const project = projects.find((one) => one.id === detail.session.projectId)?.key ?? null
-  const { assistants } = ChatAssistantListSchema.parse(
-    await getFromApi(`/chat/assistants${queryOf({ project })}`, path),
-  )
+  const [assistantList, optionList] = await Promise.all([
+    getFromApi(`/chat/assistants${queryOf({ project })}`, path),
+    getFromApi(`/chat/options${queryOf({ project })}`, path),
+  ])
   return (
     <Page crumbs={{ section: 'Chat' }} title={detail.session.title} actions={<NewChatButton />}>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <ChatView
           key={detail.session.id}
           initial={detail}
-          assistants={assistants}
+          assistants={ChatAssistantListSchema.parse(assistantList).assistants}
+          options={ChatOptionListSchema.parse(optionList).options}
           projects={projects}
           ai={AiModelsSchema.parse(modelList)}
         />

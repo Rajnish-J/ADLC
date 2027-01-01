@@ -7761,6 +7761,148 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
 
 </details>
 
+### CHAT_MODES
+
+`normal`: the assistant looks things up on its own, and asks before it changes something. `ask`: it also asks before it looks something up. `chat`: it has no tools. A change waits for an approval in every mode.
+
+Values: `normal`, `ask`, `chat`
+
+### ChatModeSchema
+
+Type: `"normal" | "ask" | "chat"`
+
+<details>
+<summary>JSON Schema of ChatModeSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "normal",
+    "ask",
+    "chat"
+  ]
+}
+```
+
+</details>
+
+### CHAT_ATTACHMENT_KINDS
+
+Values: `agent`, `skill`, `mcp`, `tool`
+
+### ChatAttachmentKindSchema
+
+Type: `"agent" | "skill" | "mcp" | "tool"`
+
+<details>
+<summary>JSON Schema of ChatAttachmentKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "agent",
+    "skill",
+    "mcp",
+    "tool"
+  ]
+}
+```
+
+</details>
+
+### ChatAttachmentInputSchema
+
+What a person attaches to a chat.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"agent" \| "skill" \| "mcp" \| "tool"` | yes |  |
+| `id` | `string` | yes | The id of the agent, skill or MCP server, or the name of the tool. |
+
+<details>
+<summary>JSON Schema of ChatAttachmentInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "skill",
+        "mcp",
+        "tool"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    }
+  },
+  "required": [
+    "kind",
+    "id"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatAttachmentSchema
+
+What is attached to a chat. Its name is kept, so that a person knows what is missing when it is gone.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"agent" \| "skill" \| "mcp" \| "tool"` | yes |  |
+| `id` | `string` | yes |  |
+| `name` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatAttachmentSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "skill",
+        "mcp",
+        "tool"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "id",
+    "name"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### ChatSessionSchema
 
 | Field | Type | Required | Description |
@@ -7770,6 +7912,8 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
 | `assistant` | `"default" \| "workflows" \| "projects" \| "agents" \| "skills" \| "stories" \| "memory" \| "runs" \| "portfolio" \| "repos"` | yes | The assistant picked last. |
 | `projectId` | `string (uuid) \| null` | yes | The project the conversation is about. Null for none, or once the project is deleted. |
 | `model` | `string \| null` | yes | The model the person picked. Null for the default one. |
+| `mode` | `"normal" \| "ask" \| "chat"` | yes |  |
+| `attachments` | `object[]` | yes | In the order they were attached. |
 | `createdAt` | `string (date-time)` | yes |  |
 | `updatedAt` | `string (date-time)` | yes |  |
 | `archivedAt` | `string (date-time) \| null` | yes |  |
@@ -7824,6 +7968,45 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
         "null"
       ]
     },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "ask",
+        "chat"
+      ]
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "skill",
+              "mcp",
+              "tool"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
     "createdAt": {
       "type": "string",
       "format": "date-time",
@@ -7865,6 +8048,8 @@ A call the model made. `arguments` is the JSON text it wrote, which is not check
     "assistant",
     "projectId",
     "model",
+    "mode",
+    "attachments",
     "createdAt",
     "updatedAt",
     "archivedAt",
@@ -8048,6 +8233,8 @@ What one request to a model took. It is `usage` in the metadata of the assistant
 | `assistant` | `"default" \| "workflows" \| "projects" \| "agents" \| "skills" \| "stories" \| "memory" \| "runs" \| "portfolio" \| "repos"` | yes |  |
 | `projectId` | `string (uuid) \| null` | yes |  |
 | `model` | `string \| null` | yes |  |
+| `mode` | `"normal" \| "ask" \| "chat"` | yes |  |
+| `attachments` | `object[]` | yes |  |
 
 <details>
 <summary>JSON Schema of CreateChatSessionInputSchema</summary>
@@ -8104,13 +8291,53 @@ What one request to a model took. It is `usage` in the metadata of the assistant
           "type": "null"
         }
       ]
+    },
+    "mode": {
+      "default": "normal",
+      "type": "string",
+      "enum": [
+        "normal",
+        "ask",
+        "chat"
+      ]
+    },
+    "attachments": {
+      "default": [],
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "skill",
+              "mcp",
+              "tool"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
     "title",
     "assistant",
     "projectId",
-    "model"
+    "model",
+    "mode",
+    "attachments"
   ],
   "additionalProperties": false
 }
@@ -8128,6 +8355,8 @@ Fields that are left out do not change.
 | `assistant` | `"default" \| "workflows" \| "projects" \| "agents" \| "skills" \| "stories" \| "memory" \| "runs" \| "portfolio" \| "repos"` | no |  |
 | `projectId` | `string (uuid) \| null` | no |  |
 | `model` | `string \| null` | no |  |
+| `mode` | `"normal" \| "ask" \| "chat"` | no |  |
+| `attachments` | `object[]` | no | Replaces the whole list. |
 | `archived` | `boolean` | no |  |
 | `pinned` | `boolean` | no |  |
 
@@ -8182,6 +8411,42 @@ Fields that are left out do not change.
           "type": "null"
         }
       ]
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "ask",
+        "chat"
+      ]
+    },
+    "attachments": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "skill",
+              "mcp",
+              "tool"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false
+      }
     },
     "archived": {
       "type": "boolean"
@@ -16545,17 +16810,188 @@ The answer of GET /chat/assistants.
 
 </details>
 
+### ChatOptionSchema
+
+Something that can be attached to a chat.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"agent" \| "skill" \| "mcp" \| "tool"` | yes |  |
+| `id` | `string` | yes |  |
+| `name` | `string` | yes |  |
+| `hint` | `string` | yes | What tells it apart from others with the same name, such as its slug or server. |
+| `description` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatOptionSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "skill",
+        "mcp",
+        "tool"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "name": {
+      "type": "string"
+    },
+    "hint": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "id",
+    "name",
+    "hint",
+    "description"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatOptionListSchema
+
+The answer of GET /chat/options: agents, skills, MCP servers and tools, in this order.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `options` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatOptionListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "skill",
+              "mcp",
+              "tool"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "hint",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "options"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChatLeftOutSchema
+
+Something attached that is left out of the answers, and why.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `"agent" \| "skill" \| "mcp" \| "tool"` | yes |  |
+| `id` | `string` | yes |  |
+| `problem` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of ChatLeftOutSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "skill",
+        "mcp",
+        "tool"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "problem": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "id",
+    "problem"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### ApprovalCardSchema
 
-A change an assistant wants to make. It happens only when the person approves it.
+Something an assistant wants to do. It happens only when the person approves it. In the mode `ask`, that is also a tool that only looks something up.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `callId` | `string` | yes |  |
 | `tool` | `string` | yes |  |
 | `label` | `string` | yes | The name of the action, for the card. |
+| `access` | `"read" \| "draft" \| "remember" \| "write"` | yes |  |
+| `server` | `string \| null` | yes | The MCP server that gets the input. Null for a tool of the platform. |
 | `input` | `record<string, any>` | yes | Exactly what will be done. |
-| `projectKey` | `string` | yes | The project it happens in. |
+| `projectKey` | `string \| null` | yes | The project it happens in. Null when no project is picked for the chat. |
 | `expiresAt` | `string (date-time)` | yes | After this it can only be rejected. |
 | `signature` | `string` | yes | Proves that the API made this card for this person and this input. Send it back with the answer. |
 
@@ -16577,6 +17013,21 @@ A change an assistant wants to make. It happens only when the person approves it
     "label": {
       "type": "string"
     },
+    "access": {
+      "type": "string",
+      "enum": [
+        "read",
+        "draft",
+        "remember",
+        "write"
+      ]
+    },
+    "server": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "input": {
       "type": "object",
       "propertyNames": {
@@ -16585,8 +17036,15 @@ A change an assistant wants to make. It happens only when the person approves it
       "additionalProperties": {}
     },
     "projectKey": {
-      "type": "string",
-      "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "expiresAt": {
       "type": "string",
@@ -16602,6 +17060,8 @@ A change an assistant wants to make. It happens only when the person approves it
     "callId",
     "tool",
     "label",
+    "access",
+    "server",
     "input",
     "projectKey",
     "expiresAt",
@@ -16850,6 +17310,45 @@ The answer of GET /chat/sessions.
               "null"
             ]
           },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "ask",
+              "chat"
+            ]
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "agent",
+                    "skill",
+                    "mcp",
+                    "tool"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -16891,6 +17390,8 @@ The answer of GET /chat/sessions.
           "assistant",
           "projectId",
           "model",
+          "mode",
+          "attachments",
           "createdAt",
           "updatedAt",
           "archivedAt",
@@ -16921,6 +17422,7 @@ The answer of GET /chat/sessions/:id.
 | `approvals` | `object[]` | yes | The cards that wait for an answer. |
 | `ratings` | `object[]` | yes |  |
 | `remembered` | `object[]` | yes | What was remembered in this chat and is still there. |
+| `leftOut` | `object[]` | yes | What is attached and cannot be used now. |
 
 <details>
 <summary>JSON Schema of ChatSessionDetailSchema</summary>
@@ -16974,6 +17476,45 @@ The answer of GET /chat/sessions/:id.
             "null"
           ]
         },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "ask",
+            "chat"
+          ]
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "agent",
+                  "skill",
+                  "mcp",
+                  "tool"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -17015,6 +17556,8 @@ The answer of GET /chat/sessions/:id.
         "assistant",
         "projectId",
         "model",
+        "mode",
+        "attachments",
         "createdAt",
         "updatedAt",
         "archivedAt",
@@ -17272,6 +17815,21 @@ The answer of GET /chat/sessions/:id.
           "label": {
             "type": "string"
           },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "draft",
+              "remember",
+              "write"
+            ]
+          },
+          "server": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "input": {
             "type": "object",
             "propertyNames": {
@@ -17280,8 +17838,15 @@ The answer of GET /chat/sessions/:id.
             "additionalProperties": {}
           },
           "projectKey": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "expiresAt": {
             "type": "string",
@@ -17297,6 +17862,8 @@ The answer of GET /chat/sessions/:id.
           "callId",
           "tool",
           "label",
+          "access",
+          "server",
           "input",
           "projectKey",
           "expiresAt",
@@ -17415,6 +17982,37 @@ The answer of GET /chat/sessions/:id.
         ],
         "additionalProperties": false
       }
+    },
+    "leftOut": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "skill",
+              "mcp",
+              "tool"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "problem": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "problem"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
@@ -17423,7 +18021,8 @@ The answer of GET /chat/sessions/:id.
     "drafts",
     "approvals",
     "ratings",
-    "remembered"
+    "remembered",
+    "leftOut"
   ],
   "additionalProperties": false
 }
@@ -17441,7 +18040,7 @@ Values: `complete`, `awaiting_approval`, `step_limit`
 
 One event of the stream that answers a turn or an approval, sent as the `data` of a server-sent event.
 
-Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { type: "approval_required" } | { type: "draft" } | { type: "done" } | { type: "error" }`
+Type: `{ type: "text" } | { type: "note" } | { type: "tool_call" } | { type: "tool_result" } | { type: "approval_required" } | { type: "draft" } | { type: "done" } | { type: "error" }`
 
 <details>
 <summary>JSON Schema of ChatStreamEventSchema</summary>
@@ -17456,6 +18055,23 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
         "type": {
           "type": "string",
           "const": "text"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "note"
         },
         "text": {
           "type": "string"
@@ -17548,6 +18164,21 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
             "label": {
               "type": "string"
             },
+            "access": {
+              "type": "string",
+              "enum": [
+                "read",
+                "draft",
+                "remember",
+                "write"
+              ]
+            },
+            "server": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "input": {
               "type": "object",
               "propertyNames": {
@@ -17556,8 +18187,15 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
               "additionalProperties": {}
             },
             "projectKey": {
-              "type": "string",
-              "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "expiresAt": {
               "type": "string",
@@ -17573,6 +18211,8 @@ Type: `{ type: "text" } | { type: "tool_call" } | { type: "tool_result" } | { ty
             "callId",
             "tool",
             "label",
+            "access",
+            "server",
             "input",
             "projectKey",
             "expiresAt",

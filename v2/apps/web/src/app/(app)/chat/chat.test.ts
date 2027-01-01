@@ -38,6 +38,8 @@ const card = (callId: string, more: Partial<ApprovalCard> = {}): ApprovalCard =>
   callId,
   tool: 'create_story',
   label: 'Create a story',
+  access: 'write',
+  server: null,
   input: { title: 'Login' },
   projectKey: 'DEMO',
   expiresAt: '2099-01-01T00:00:00.000Z',
@@ -50,6 +52,28 @@ const detail = (more: Partial<ChatSessionDetail>) =>
   ({ messages: [], drafts: [], approvals: [], ...more }) as unknown as ChatSessionDetail
 const LABELS = new Map([['list_stories', 'List stories']])
 const play = (events: ChatStreamEvent[], from = startLive('Hi')) => events.reduce(applyEvent, from)
+
+it('shows the notes of an answer before its text, as it is written and when it is saved', () => {
+  const live = play([
+    { type: 'note', text: 'Without X.' },
+    { type: 'text', text: 'Hello' },
+  ])
+  const saved = itemsOf(
+    [message('user', 'Hi'), message('assistant', 'Hello', { metadata: { notes: ['Without X.'] } })],
+    LABELS,
+  )
+  expect(live.items).toEqual(saved)
+  expect(saved.map(({ kind }) => kind)).toEqual(['user', 'note', 'text'])
+})
+
+it('says on a card where the input goes', () => {
+  const html = (more: Partial<ApprovalCard>) =>
+    renderToStaticMarkup(createElement(ApprovalCardView, { card: card('a', more), busy: false, onAnswer: () => {} }))
+  expect(html({})).toContain('In project DEMO.')
+  expect(html({ projectKey: null })).not.toContain('In project')
+  expect(html({ server: 'Notes' })).toContain('Sends this to the MCP server Notes.')
+  expect(html({ access: 'read' })).toContain('It only looks something up.')
+})
 
 it('shows saved messages in order, with how every tool went', () => {
   const messages = [

@@ -246,6 +246,13 @@
       "when": 1798778565367,
       "tag": "0034_mcp_servers",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798779787667,
+      "tag": "0035_chat_attachments",
+      "breakpoints": true
     }
   ]
 }

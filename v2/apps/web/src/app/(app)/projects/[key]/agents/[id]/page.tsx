@@ -19,7 +19,7 @@ export default async function AgentPage({ params }: AgentPageProps) {
   const entry = AgentDetailSchema.parse(await getFromApi(`/projects/${project.key}/agents/${id}`, path))
   return (
     <ProjectFrame project={project} actor={actor} tab="Agents">
-      <EntryView projectKey={project.key} actor={actor} entry={entry} />
+      <EntryView project={project} actor={actor} entry={entry} />
     </ProjectFrame>
   )
 }

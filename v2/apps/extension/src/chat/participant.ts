@@ -172,6 +172,7 @@ class Conversation {
 
   private show(event: ChatStreamEvent): void {
     if (event.type === 'text') this.stream.markdown(event.text)
+    else if (event.type === 'note') this.stream.markdown(`_${plain(event.text)}_\n\n`)
     else if (event.type === 'tool_call') this.stream.progress(event.label)
     else if (event.type === 'approval_required') this.cards.push(event.card)
     else if (event.type === 'draft') {
@@ -188,11 +189,12 @@ class Conversation {
   private async answerCards(sessionId: string, signal: AbortSignal): Promise<void> {
     for (let card = this.cards.shift(); card && !signal.aborted; card = this.cards.shift()) {
       const input = JSON.stringify(card.input, null, 2)
+      const where = card.server ?? card.projectKey
       const choice =
         input.length > CARD_MAX
           ? undefined
           : await vscode.window.showWarningMessage(
-              `${card.label} in ${card.projectKey}?`,
+              `${card.label}${where ? ` in ${where}` : ''}?`,
               { modal: true, detail: input },
               APPROVE,
               REJECT,

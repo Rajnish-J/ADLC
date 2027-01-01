@@ -60,6 +60,14 @@ export class ModelSource {
     }
   }
 
+  /** The id of a model that is known by its plain name, as an agent asks for it. Null when no provider here has it. */
+  async find(orgId: string, name: string, log: FastifyBaseLogger): Promise<string | null> {
+    const stored = this.deps.cipher ? (await this.stored(orgId)).flatMap(modelsOf) : []
+    const found = stored.find(({ id, problem }) => !problem && (id === name || id.endsWith(`/${name}`)))
+    if (found) return found.id
+    return this.fallback && (await fallbackModels(this.fallback, log)).includes(name) ? name : null
+  }
+
   /** The provider and the model behind an id. Null: the default one. Throws when there is none, or it is gone. */
   async choose(orgId: string, id: string | null): Promise<ChosenModel> {
     const [, providerId, model] = (id && STORED.exec(id)) || []

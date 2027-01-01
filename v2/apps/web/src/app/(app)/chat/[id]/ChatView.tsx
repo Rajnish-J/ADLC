@@ -7,18 +7,18 @@ import {
   type AnswerApprovalInput,
   type ChatAssistantInfo,
   type ChatDraft,
+  type ChatOption,
   type ChatSessionDetail,
   type UpdateChatSessionInput,
 } from '@adlc/contracts'
 import { ArrowUp, Bot, Square, Trash2 } from 'lucide-react'
 import Link from 'next/link.js'
 import { useRouter } from 'next/navigation.js'
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ChoiceSelect } from '../../../../components/ChoiceSelect.tsx'
 import { EmptyState } from '../../../../components/EmptyState.tsx'
 import { Button } from '../../../../components/ui/button.tsx'
-import { Textarea } from '../../../../components/ui/textarea.tsx'
 import { callApi, requestApi } from '../../../../lib/callApi.ts'
 import { streamChat } from '../../../../lib/chatStream.ts'
 import {
@@ -36,7 +36,10 @@ import { ApprovalCardView } from '../ApprovalCardView.tsx'
 import { applyEvent, conversationOf, IDLE, isSaved, startLive, toolLabels, withDraft, type Live } from '../chat.ts'
 import { DraftCard } from '../DraftCard.tsx'
 import { modelLabels, problemWith } from '../models.ts'
+import { attach, detach, isSame, MODES } from '../slash.ts'
+import { Attachments } from './Attachments.tsx'
 import { ExportMenu } from './ExportMenu.tsx'
+import { MessageBox } from './MessageBox.tsx'
 import { Messages } from './Messages.tsx'
 import { RatingButtons } from './RatingButtons.tsx'
 import { RememberedLine } from './RememberedLine.tsx'
@@ -53,11 +56,13 @@ const FOLLOW_PX = 120
 interface ChatViewProps {
   initial: ChatSessionDetail
   assistants: ChatAssistantInfo[]
+  /** What can be attached. */
+  options: ChatOption[]
   projects: { id: string; key: string; name: string }[]
   ai: AiModels
 }
 
-export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
+export function ChatView({ initial, assistants, options, projects, ai }: ChatViewProps) {
   const router = useRouter()
   const [detail, setDetail] = useState(initial)
   const [live, setLive] = useState(IDLE)
@@ -76,7 +81,7 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
 
   const { session } = detail
   const path = `/chat/sessions/${session.id}` as const
-  const labels = useMemo(() => toolLabels(assistants), [assistants])
+  const labels = useMemo(() => toolLabels(assistants, options), [assistants, options])
   const { items, cards, drafts } = conversationOf(detail, live, labels)
   const names = useMemo(() => modelLabels(ai), [ai])
   const savedTools = useMemo(() => toolDetails(detail.messages), [detail.messages])
@@ -187,6 +192,11 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
       return
     }
     setDetail((current) => ({ ...current, session: result.data }))
+    if (input.attachments || input.projectId !== undefined) {
+      // What is attached may not work in another project.
+      const saved = await read()
+      if (saved) setDetail(saved)
+    }
     // What the tools may do depends on the project.
     router.refresh()
   }
@@ -202,13 +212,6 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
       setDetail(saved)
       setLive((current) => ({ ...current, drafts: [] }))
     }
-  }
-
-  function press(event: KeyboardEvent<HTMLTextAreaElement>) {
-    // While an input method is composing, Enter picks a word.
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
-    event.preventDefault()
-    void send()
   }
 
   const rememberedFor = (callId: string) => {
@@ -316,15 +319,20 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
             )}
           </div>
         )}
-        <Textarea
-          aria-label="Message"
-          placeholder="Ask something, or describe what you need"
-          className="max-h-48"
-          maxLength={20_000}
-          disabled={!ai.configured}
+        <Attachments
+          attachments={session.attachments}
+          leftOut={detail.leftOut}
+          busy={busy}
+          onRemove={(gone) => void change({ attachments: detach(session.attachments, gone) })}
+        />
+        <MessageBox
           value={text}
-          onChange={({ target }) => setText(target.value)}
-          onKeyDown={press}
+          onChange={setText}
+          onSend={() => void send()}
+          options={options.filter((option) => !session.attachments.some(isSame(option)))}
+          onAttach={(option) => void change({ attachments: attach(session.attachments, option) })}
+          disabled={!ai.configured}
+          busy={busy}
         />
         <div className="flex flex-wrap items-end gap-3">
           <ChoiceSelect
@@ -347,6 +355,15 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
             ]}
             value={projects.some(({ id }) => id === session.projectId) ? session.projectId : null}
             onChange={(projectId) => void change({ projectId })}
+          />
+          <ChoiceSelect
+            id="chat-mode"
+            label="Mode"
+            className="w-28"
+            disabled={busy}
+            choices={MODES}
+            value={session.mode}
+            onChange={(mode) => mode && void change({ mode })}
           />
           {ai.models.length > 0 && (
             <ModelPicker ai={ai} value={session.model} disabled={busy} onChange={(model) => void change({ model })} />
@@ -381,7 +398,12 @@ export function ChatView({ initial, assistants, projects, ai }: ChatViewProps) {
             A new message rejects what is still waiting for your approval.
           </p>
         )}
-        {assistant && <ToolList assistant={assistant} />}
+        {session.mode !== 'normal' && (
+          <p className="text-xs text-muted-foreground">
+            {MODES.find(({ value }) => value === session.mode)?.description}
+          </p>
+        )}
+        {assistant && session.mode !== 'chat' && <ToolList assistant={assistant} />}
       </section>
       <div ref={end} aria-hidden className="max-md:scroll-mb-(--dock-clearance)" />
     </div>

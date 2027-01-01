@@ -7,6 +7,7 @@ import {
   DRAFT_SCHEMAS,
   UpdateChatSessionInputSchema,
   type AppendChatMessage,
+  type ChatAttachment,
   type ChatDraft,
   type ChatRating,
   type ChatSession,
@@ -33,6 +34,8 @@ const toSession = (row: typeof chatSessions.$inferSelect): ChatSession => ({
   assistant: row.assistant,
   projectId: row.projectId,
   model: row.model,
+  mode: row.mode,
+  attachments: row.attachments,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
   archivedAt: row.archivedAt?.toISOString() ?? null,
@@ -67,12 +70,18 @@ async function checkProject(db: Db, me: Me, projectId: string | null | undefined
   if (projectId && !(await canViewProject(db, me, projectId))) throw notFound('There is no such project.')
 }
 
-export async function createSession(db: Db, me: Me, input: CreateChatSessionInput = {}): Promise<ChatSession> {
+/** `attachments` were checked by the caller (attached.ts). The same goes for `updateSession`. */
+export async function createSession(
+  db: Db,
+  me: Me,
+  input: Omit<CreateChatSessionInput, 'attachments'> = {},
+  attachments: ChatAttachment[] = [],
+): Promise<ChatSession> {
   const values = parse(CreateChatSessionInputSchema, input)
   await checkProject(db, me, values.projectId)
   const [row] = await db
     .insert(chatSessions)
-    .values({ ...values, orgId: me.organization.id, userId: me.user.id })
+    .values({ ...values, attachments, orgId: me.organization.id, userId: me.user.id })
     .returning()
   return toSession(row!)
 }
@@ -98,13 +107,20 @@ export async function getSession(db: Db, me: Me, id: string): Promise<ChatSessio
   return toSession(await findSession(db, me, id))
 }
 
-export async function updateSession(db: Db, me: Me, id: string, input: UpdateChatSessionInput): Promise<ChatSession> {
-  const { archived, pinned, ...changes } = parse(UpdateChatSessionInputSchema, input)
+export async function updateSession(
+  db: Db,
+  me: Me,
+  id: string,
+  input: Omit<UpdateChatSessionInput, 'attachments'>,
+  attachments?: ChatAttachment[],
+): Promise<ChatSession> {
+  const { archived, pinned, ...changes } = parse(UpdateChatSessionInputSchema.omit({ attachments: true }), input)
   await checkProject(db, me, changes.projectId)
   const [row] = await db
     .update(chatSessions)
     .set({
       ...changes,
+      ...(attachments && { attachments }),
       ...(changes.projectId === undefined
         ? {}
         : {
@@ -113,7 +129,7 @@ export async function updateSession(db: Db, me: Me, id: string, input: UpdateCha
       ...(archived === undefined ? {} : { archivedAt: archived ? sql`now()` : null }),
       ...(pinned === undefined ? {} : { pinnedAt: pinned ? sql`now()` : null }),
       // Pinning is no use of the chat: without the pin it is back where it was.
-      ...(pinned !== undefined && Object.keys(input).length === 1 ? {} : { updatedAt: sql`now()` }),
+      ...(pinned !== undefined && Object.keys(input).length === 1 && !attachments ? {} : { updatedAt: sql`now()` }),
     })
     .where(owned(me, id))
     .returning()

@@ -8,6 +8,7 @@ import type { Db } from '../../db/client.js'
 import { HttpError } from '../../errors.js'
 import type { EventBus } from '../../events/bus.js'
 import type { OrchestratorClient } from '../../orchestrator/client.js'
+import type { McpConnections } from '../../mcp/connections.js'
 import type { Caller } from '../../projects/service.js'
 
 /** What the tools work with. */
@@ -16,6 +17,7 @@ export interface ChatDeps {
   bus: EventBus
   orchestrator: OrchestratorClient | null
   ai: AiClient | null
+  connections: McpConnections
 }
 
 export interface ToolContext {
@@ -25,6 +27,8 @@ export interface ToolContext {
   sessionId: string
   /** The project the chat is about, or for an approved change the project on its card. */
   access: ProjectAccess | null
+  /** Aborted when the person leaves. */
+  signal?: AbortSignal
   /** Called when a draft was saved. */
   onDraft?: (draft: ChatDraft) => void
 }
@@ -42,6 +46,12 @@ export interface ChatTool {
   input: z.ZodType
   /** The arguments as the model is told to write them, when `input` accepts more than that. */
   shownInput?: z.ZodType
+  /** A JSON Schema to show to the model as it is, for a tool that is not ours. */
+  parameters?: Record<string, unknown>
+  /** The MCP server behind it, and the name that the server knows the tool by. */
+  server?: { id: string; name: string; tool: string }
+  /** Looks at a call before the person is asked, and names the card. It throws when the call cannot work. */
+  cardLabel?(context: ToolContext, input: never): Promise<string>
   run(context: ToolContext, input: never): Promise<unknown>
 }
 
@@ -74,7 +84,8 @@ export function keyOf({ access }: ToolContext, named: string | undefined): strin
 }
 
 /** The tool as the model sees it. */
-export function definitionOf({ name, description, input, shownInput }: ChatTool): ToolDefinition {
+export function definitionOf({ name, description, input, shownInput, parameters: given }: ChatTool): ToolDefinition {
+  if (given) return { name, description, parameters: given }
   const parameters: Record<string, unknown> = {
     ...z.toJSONSchema(shownInput ?? input, { io: 'input', unrepresentable: 'any' }),
   }

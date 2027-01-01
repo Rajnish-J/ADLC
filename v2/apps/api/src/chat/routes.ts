@@ -10,17 +10,20 @@ import {
   UpdateChatDraftInputSchema,
   UpdateChatSessionInputSchema,
   type ChatAssistantList,
+  type ChatOptionList,
   type ChatSessionDetail,
   type ChatSessionList,
   type ChatStreamEvent,
+  type Me,
 } from '@adlc/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { clientOf, recordAudit } from '../audit/record.js'
-import { loadProjectAccess } from '../auth/access.js'
+import { findProjectById, loadProjectAccess } from '../auth/access.js'
 import { describeFailure, HttpError, notFound, parse } from '../errors.js'
 import { listPersonalMemory } from '../memory/personal.js'
 import type { Caller } from '../projects/service.js'
 import { ASSISTANTS } from './assistants.js'
+import { findAttached, listOptions, nameAttachments } from './attached.js'
 import { failureEvent, openCards, startAnswer, startTurn, type EngineDeps, type TurnContext } from './engine.js'
 import {
   changeDraft,
@@ -78,6 +81,9 @@ export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions
   // An answer can take minutes, and closing the server would wait for it.
   app.addHook('preClose', async () => active.forEach(({ controller }) => controller.abort()))
 
+  /** Null without a project, and for one that the person cannot see. */
+  const accessTo = async (me: Me, projectId: string | null) => (projectId ? findProjectById(db, me, projectId) : null)
+
   app.get('/chat/assistants', async (request): Promise<ChatAssistantList> => {
     const { project } = parse(ChatAssistantsQuerySchema, request.query)
     const me = request.me!
@@ -90,30 +96,48 @@ export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions
     }
   })
 
+  app.get('/chat/options', async (request): Promise<ChatOptionList> => {
+    const { project } = parse(ChatAssistantsQuerySchema, request.query)
+    const me = request.me!
+    return { options: await listOptions(db, me, project ? await loadProjectAccess(db, me, project) : null) }
+  })
+
   app.get(SESSIONS, async (request): Promise<ChatSessionList> => ({ sessions: await listSessions(db, request.me!) }))
 
   app.post(SESSIONS, async (request, reply) => {
-    const input = parse(CreateChatSessionInputSchema, request.body ?? {})
-    return reply.code(201).send(await createSession(db, request.me!, input))
+    const { attachments, ...input } = parse(CreateChatSessionInputSchema, request.body ?? {})
+    const me = request.me!
+    const access = await accessTo(me, input.projectId)
+    const named = attachments.length > 0 ? await nameAttachments(db, me, access, attachments) : []
+    return reply.code(201).send(await createSession(db, me, input, named))
   })
 
   app.get<IdRoute>(`${SESSIONS}/:id`, async (request): Promise<ChatSessionDetail> => {
     const sessionId = idOf(request, 'chat')
     const caller = callerOf(request)
     const session = await getSession(db, caller.me, sessionId)
-    const [messages, drafts, ratings, remembered] = await Promise.all([
+    const { attachments } = session
+    const access = attachments.length > 0 ? await accessTo(caller.me, session.projectId) : null
+    const [messages, drafts, ratings, remembered, { leftOut }] = await Promise.all([
       listMessages(db, caller.me, sessionId),
       listDrafts(db, caller.me, sessionId),
       listRatings(db, caller.me, sessionId),
       listPersonalMemory(db, caller.me, { learnedIn: sessionId }),
+      findAttached(db, caller.me, access, attachments),
     ])
     const approvals = openCards({ deps, caller, sessionId }, messages)
-    return { session, messages, drafts, ratings, remembered, approvals }
+    return { session, messages, drafts, ratings, remembered, approvals, leftOut }
   })
 
-  app.patch<IdRoute>(`${SESSIONS}/:id`, (request) => {
-    const input = parse(UpdateChatSessionInputSchema, request.body)
-    return updateSession(db, request.me!, idOf(request, 'chat'), input)
+  app.patch<IdRoute>(`${SESSIONS}/:id`, async (request) => {
+    const { attachments, ...input } = parse(UpdateChatSessionInputSchema, request.body)
+    const me = request.me!
+    const id = idOf(request, 'chat')
+    if (!attachments) return updateSession(db, me, id, input)
+    const session = await getSession(db, me, id)
+    const access = await accessTo(me, input.projectId === undefined ? session.projectId : input.projectId)
+    const named = await nameAttachments(db, me, access, attachments, session.attachments)
+    return updateSession(db, me, id, input, named)
   })
 
   app.delete<IdRoute>(`${SESSIONS}/:id`, async (request, reply) => {
