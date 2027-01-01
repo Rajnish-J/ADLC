@@ -266,12 +266,31 @@ every project.
 | Work on two runs at once                 | **ADLC: Make Environment of Its Own** makes a folder with its own ports. The database stays the same one                              |
 | See CI and what is deployed              | The page has the newest runs of the default branch, and for each environment the commit, the time and the stories                     |
 
-- **The values of variables stay on your computer.** The platform gets only names.
+- **The values of variables stay on your computer.** The check sends only names. A lead can also store values, see below.
 - **Only you see your computers,** not your leads or administrators.
 - **CI and deployments need two more rights** of the GitHub App: _Actions: read_ and _Deployments: read_. Without them, the page
   says so.
 
 The [extension README](../v2/apps/extension/README.md#environment) has the details.
+
+### Store the values that a new developer needs
+
+Under **Stored values** on the same page, leads and owners can store the values of variables for development. Nobody has to:
+a project that uses only names works as before. The server needs `REPO_CREDENTIAL_KEY` for it.
+
+| To                        | Do this                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Store one value           | **Add value**. Leave **It is a secret** ticked when you are not sure                                                                        |
+| Store a whole `.env` file | **Import .env text**, paste it, and read what it does before you store it. Names that are there twice and lines that are left out are named |
+| Get the values            | Developers run **ADLC: Check Environment** and choose **Use the stored values**. VS Code asks before it writes them to the `.env` file      |
+| Get a value that changed  | Delete its line in the `.env` file, and check again. ADLC never replaces a value that is there                                              |
+
+- **A secret is never shown again,** not even to leads. It can only be replaced. Developers see plain values on the page, and
+  viewers see only names.
+- **When someone leaves the project,** they can get no values any more, but keep the ones they have. The page names them and
+  the values. Make new ones where they come from, and store those.
+- **Every time someone gets, changes or deletes a value,** the page **Activity** says so, with the name and never the value.
+- **Keep the values of production somewhere else,** in the secret store of your hosting.
 
 ## Add an AI provider
 

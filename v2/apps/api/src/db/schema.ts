@@ -1966,6 +1966,29 @@ export const environmentChecks = pgTable(
   ],
 )
 
+/** The values of variables that a project stores for its developers (ADR 0018). */
+export const storedVariables = pgTable(
+  'stored_variables',
+  {
+    id,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** A secret one is never shown again. A plain one is encrypted as well. */
+    isSecret: boolean('is_secret').notNull(),
+    valueEnc: text('value_enc').notNull(),
+    /** Who got the value before this does not have the one of now. */
+    valueChangedAt: timestamp('value_changed_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    uniqueIndex('stored_variables_project_id_name_unique').on(t.projectId, t.name),
+    check('stored_variables_value_encrypted', sql`${t.valueEnc} like 'v2:%'`),
+  ],
+)
+
 /** The services that ADLC started in a folder of a computer. */
 export const runEnvironments = pgTable(
   'run_environments',

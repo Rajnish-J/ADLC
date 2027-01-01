@@ -1,4 +1,5 @@
 // The environment as the person meets it: commands, questions, the view and the status bar.
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -120,6 +121,57 @@ describe('the check', () => {
     await run('proposeEnvironment')
     expect(await here.folder.read(ENVIRONMENT_FILE)).toContain('version: 1')
     expect(await here.folder.read('.adlc/.gitignore')).toBe('*\n!environment.yaml\n')
+  })
+})
+
+describe('stored values', () => {
+  const gaps = async () => {
+    await describeProject()
+    await here.folder.write('.env', 'DATABASE_URL=\n')
+    await here.folder.write('.gitignore', '.env\n')
+    execFileSync('git', ['init', '--quiet'], { cwd: here.folder.root })
+    here.platform.variables = { SHOP_KEY: SECRET, UNRELATED: 'other' }
+    here.start()
+  }
+
+  it('are written after a yes that names the variables and the file', async () => {
+    await gaps()
+    here.reply('stored value for SHOP_KEY', 'Use the stored values')
+    await run('checkEnvironment')
+    expect(asked('Write this value to .env?')).toEqual([
+      ['Write this value to .env?', { modal: true, detail: expect.stringContaining('SHOP_KEY') }, 'Write them'],
+    ])
+    // Nothing is fetched before the yes.
+    expect([here.platform.askedValues, await here.folder.read('.env')]).toEqual([[], 'DATABASE_URL=\n'])
+
+    here.reply('stored value for SHOP_KEY', 'Use the stored values')
+    here.reply('Write this value', 'Write them')
+    await run('checkEnvironment')
+    expect(here.platform.askedValues).toEqual([['SHOP_KEY']])
+    expect(await here.folder.read('.env')).toBe(`DATABASE_URL=\nSHOP_KEY=${SECRET}\n`)
+    await here.says('Written to .env: SHOP_KEY.')
+    expect(labels()).toContain('SHOP_KEY: Set')
+    expect(JSON.stringify([here.shown, here.platform.checks, labels()])).not.toContain(SECRET)
+  })
+
+  it('are not fetched for a file that could be committed', async () => {
+    await gaps()
+    await here.folder.write('.gitignore', '')
+    here.reply('stored value for SHOP_KEY', 'Use the stored values')
+    await run('checkEnvironment')
+    await here.says('Git does not ignore .env')
+    expect(here.platform.askedValues).toEqual([])
+  })
+
+  it('are not offered to those who may not use them, and the check works without the platform', async () => {
+    await gaps()
+    const [details] = here.platform.projects
+    here.platform.projects = [{ ...details!, role: 'viewer' }]
+    await run('checkEnvironment')
+    here.platform.isDown = true
+    await run('checkEnvironment')
+    expect(asked('Environment: 2 things to fix.')).toHaveLength(2)
+    expect(JSON.stringify(here.shown)).not.toContain('stored value')
   })
 })
 

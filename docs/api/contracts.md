@@ -51,6 +51,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [runEvents](#runevents)
 - [runs](#runs)
 - [stepPrompt](#stepprompt)
+- [storedVariables](#storedvariables)
 - [stories](#stories)
 - [tasks](#tasks)
 - [testProposals](#testproposals)
@@ -44508,7 +44509,7 @@ The answer of GET /me and PATCH /me.
 | --- | --- | --- | --- |
 | `user` | `object` | yes |  |
 | `organization` | `object` | yes |  |
-| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "environment.configure" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "pull_request.open" \| "pull_request.merge" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
+| `capabilities` | `("org.manage" \| "project.create" \| "project.view" \| "project.update" \| "project.manage_members" \| "board.edit" \| "story.create" \| "story.assign" \| "story.pickup" \| "story.edit" \| "story.transition" \| "agent.configure" \| "workflow.edit" \| "run.start" \| "run.cancel" \| "run.approve" \| "work.report" \| "debug.run" \| "debug.configure" \| "environment.configure" \| "environment.use_values" \| "context.manage" \| "memory.write" \| "memory.curate" \| "code.edit" \| "pull_request.open" \| "pull_request.merge" \| "evidence.read" \| "evidence.delete" \| "quality.view" \| "benchmark.manage" \| "policy.manage" \| "policy.personal" \| "policy.except" \| "repo.manage" \| "audit.view")[]` | yes | What the person may do outside a project. Project permissions depend on their role in each project. |
 | `preferences` | `record<string, any>` | yes | Whatever the clients saved for this person. |
 
 <details>
@@ -44617,6 +44618,7 @@ The answer of GET /me and PATCH /me.
           "debug.run",
           "debug.configure",
           "environment.configure",
+          "environment.use_values",
           "context.manage",
           "memory.write",
           "memory.curate",
@@ -51591,6 +51593,13 @@ Every permission, and what each role may do. The only place that says so.
     "developer": "no",
     "viewer": "no"
   },
+  "environment.use_values": {
+    "org_admin": "yes",
+    "owner": "yes",
+    "lead": "yes",
+    "developer": "yes",
+    "viewer": "no"
+  },
   "context.manage": {
     "org_admin": "yes",
     "owner": "yes",
@@ -51701,7 +51710,7 @@ Every permission, and what each role may do. The only place that says so.
 
 ### PERMISSIONS
 
-Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `environment.configure`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `pull_request.open`, `pull_request.merge`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
+Values: `org.manage`, `project.create`, `project.view`, `project.update`, `project.manage_members`, `board.edit`, `story.create`, `story.assign`, `story.pickup`, `story.edit`, `story.transition`, `agent.configure`, `workflow.edit`, `run.start`, `run.cancel`, `run.approve`, `work.report`, `debug.run`, `debug.configure`, `environment.configure`, `environment.use_values`, `context.manage`, `memory.write`, `memory.curate`, `code.edit`, `pull_request.open`, `pull_request.merge`, `evidence.read`, `evidence.delete`, `quality.view`, `benchmark.manage`, `policy.manage`, `policy.personal`, `policy.except`, `repo.manage`, `audit.view`
 
 ### actorFor()
 
@@ -69702,6 +69711,405 @@ A helper function. See the source for its signature.
 Whether a prompt can name the step.
 
 A helper function. See the source for its signature.
+
+## storedVariables
+
+Source: [`storedVariables.ts`](../../v2/packages/contracts/src/storedVariables.ts)
+
+### STORED_VARIABLES_MAX
+
+```json
+200
+```
+
+### VARIABLE_VALUE_MAX
+
+```json
+32768
+```
+
+### VariableNameSchema
+
+The same names as in `.adlc/environment.yaml`.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of VariableNameSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+}
+```
+
+</details>
+
+### VariableValueSchema
+
+Kept as it is, so a space at its end stays.
+
+Type: `string`
+
+<details>
+<summary>JSON Schema of VariableValueSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 32768
+}
+```
+
+</details>
+
+### StoredVariableSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `isSecret` | `boolean` | yes |  |
+| `value` | `string \| null` | yes | Of a plain one, for those who may use values. Null for a secret, and when it cannot be read any more. |
+| `valueChangedAt` | `string (date-time)` | yes | When the value was last set. |
+
+<details>
+<summary>JSON Schema of StoredVariableSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+    },
+    "isSecret": {
+      "type": "boolean"
+    },
+    "value": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "valueChangedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "name",
+    "isSecret",
+    "value",
+    "valueChangedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### StoredVariablesSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `variables` | `object[]` | yes |  |
+| `canStore` | `boolean` | yes | False when the server has no key to encrypt with. |
+| `lostAccess` | `object[]` | yes | People who got values that were not changed since, and who may not get values any more. Empty for those who may not change values. |
+
+<details>
+<summary>JSON Schema of StoredVariablesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "variables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+          },
+          "isSecret": {
+            "type": "boolean"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valueChangedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "name",
+          "isSecret",
+          "value",
+          "valueChangedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "canStore": {
+      "type": "boolean"
+    },
+    "lostAccess": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+            }
+          }
+        },
+        "required": [
+          "person",
+          "names"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "variables",
+    "canStore",
+    "lostAccess"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AddVariableInputSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes |  |
+| `value` | `string` | yes |  |
+| `isSecret` | `boolean` | yes |  |
+
+<details>
+<summary>JSON Schema of AddVariableInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+    },
+    "value": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32768
+    },
+    "isSecret": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "value",
+    "isSecret"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ChangeVariableInputSchema
+
+A secret becomes plain only together with a new value: otherwise this would show it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `value` | `string` | no |  |
+| `isSecret` | `boolean` | no |  |
+
+<details>
+<summary>JSON Schema of ChangeVariableInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "value": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32768
+    },
+    "isSecret": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### ImportVariablesInputSchema
+
+Several at once. `replaces` is what the person saw before the yes, and it is refused when that is not true any more.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `variables` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of ImportVariablesInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "variables": {
+      "minItems": 1,
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "isSecret": {
+            "type": "boolean"
+          },
+          "replaces": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "isSecret",
+          "replaces"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "variables"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### GetValuesInputSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `names` | `string[]` | yes |  |
+
+<details>
+<summary>JSON Schema of GetValuesInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "names": {
+      "minItems": 1,
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+      }
+    }
+  },
+  "required": [
+    "names"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### VariableValuesSchema
+
+Only for VS Code. One that was deleted in the meantime is not there.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `values` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of VariableValuesSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "values": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "values"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
 
 ## stories
 

@@ -1,4 +1,10 @@
-import { DeliverySchema, EnvironmentSettingsSchema, MyComputersSchema, ProjectEnvironmentSchema } from '@adlc/contracts'
+import {
+  DeliverySchema,
+  EnvironmentSettingsSchema,
+  MyComputersSchema,
+  ProjectEnvironmentSchema,
+  StoredVariablesSchema,
+} from '@adlc/contracts'
 import { unstable_rethrow } from 'next/navigation.js'
 import { Suspense } from 'react'
 import { LiveRefresh } from '../../../../../components/LiveRefresh.tsx'
@@ -13,6 +19,7 @@ import { DeliveryParts } from './DeliveryParts.tsx'
 import { NeedsPart } from './NeedsPart.tsx'
 import { RefreshEveryMinute } from './RefreshEveryMinute.tsx'
 import { SettingsPart } from './SettingsPart.tsx'
+import { VariablesPart } from './VariablesPart.tsx'
 
 export const generateMetadata = projectMetadata('environments')
 
@@ -45,10 +52,11 @@ export default async function EnvironmentsPage({ params, searchParams }: Environ
   const path = await projectPath(params, '/environments')
   const { project, actor } = await openProject(await getMe(path), path)
   const base = `/projects/${project.key}/environment` as const
-  const [described, computers, settings] = await Promise.all([
+  const [described, computers, settings, stored] = await Promise.all([
     getFromApi(`${base}/description`, path),
     getFromApi(`${base}/computers`, path),
     getFromApi(`${base}/settings`, path),
+    getFromApi(`${base}/variables`, path),
   ])
   const mine = MyComputersSchema.parse(computers)
   return (
@@ -60,6 +68,7 @@ export default async function EnvironmentsPage({ params, searchParams }: Environ
           <ComputersPart projectKey={project.key} computers={mine.computers} />
           <RunningPart projectKey={project.key} mine={mine} />
           <NeedsPart projectKey={project.key} environment={ProjectEnvironmentSchema.parse(described)} />
+          <VariablesPart projectKey={project.key} actor={actor} stored={StoredVariablesSchema.parse(stored)} />
         </div>
         <div className="min-w-0 space-y-4">
           <Suspense fallback={deliveryNote('Asking GitHub...')}>

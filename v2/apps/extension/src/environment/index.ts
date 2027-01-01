@@ -1,13 +1,14 @@
 // The environment of the project in VS Code: the commands, the questions before something runs, the view and the status
 // bar.
 import { basename } from 'node:path'
-import { environmentSettingsOf, type EnvironmentDriver, type ThisComputer } from '@adlc/contracts'
+import { actorFor, can, environmentSettingsOf, type EnvironmentDriver, type ThisComputer } from '@adlc/contracts'
 import { ENVIRONMENT_FILE } from '@adlc/core/environment'
 import { PLATFORM_NAME } from '@adlc/core'
 import * as vscode from 'vscode'
 import { COMMANDS } from '../commands.js'
 import { CommandProblem } from '../debug/command.js'
 import { projectKeyOf } from '../discovery/sync.js'
+import { PlatformError } from '../platform/client.js'
 import type { PlatformAccess } from '../signIn.js'
 import {
   EnvironmentDesk,
@@ -30,6 +31,8 @@ const PROJECT_KEY = 'adlc.environmentProject'
 const RUN = 'Run'
 const SAVE = 'Save'
 const SEE = 'See the check'
+const USE_STORED = 'Use the stored values'
+const WRITE = 'Write them'
 const SEE_LOG = 'See the log'
 const STOP = 'Stop them'
 const LEAVE = 'Leave them'
@@ -210,14 +213,62 @@ export function registerEnvironment(access: EnvironmentAccess): Environment {
     shown.show()
   }
 
+  /** The missing variables that the project has a value for. Null without one, and when that cannot be asked now. */
+  const storedForMissing = async () => {
+    const missing = desk.missingVariables
+    if (missing.length === 0) return null
+    try {
+      const key = await project()
+      if (key === null) return null
+      const [{ user }, { projects }, { variables }] = await connection.call((client) =>
+        Promise.all([client.me(), client.projects(), client.storedVariables(key)]),
+      )
+      const role = projects.find(({ project: one }) => one.key === key)?.role ?? null
+      if (!can(actorFor(user, role), 'environment.use_values')) return null
+      const names = variables.map(({ name }) => name).filter((name) => missing.includes(name))
+      return names.length > 0 ? { key, names } : null
+    } catch {
+      // The check is about this computer and works without the platform.
+      return null
+    }
+  }
+
+  const useStored = async ({ key, names }: { key: string; names: string[] }) => {
+    const plan = await desk.planFill(names)
+    if (!plan) throw new CommandProblem(`${ENVIRONMENT_FILE} names no file under envFiles that values could go into.`)
+    const detail = [
+      plan.names.join('\n'),
+      plan.exists
+        ? 'They are added at the end of the file. What is in it stays as it is.'
+        : 'The file is not there yet and is made.',
+      `The project ${key} stores these values. Its audit log keeps that you got them.`,
+    ].join('\n\n')
+    const question = `Write ${plan.names.length === 1 ? 'this value' : `these ${plan.names.length} values`} to ${plan.file}?`
+    if ((await window.showWarningMessage(question, { modal: true, detail }, WRITE)) !== WRITE) return
+    const values = await connection
+      .call((client) => client.variableValues(key, plan.names))
+      .catch((error: unknown) => {
+        throw error instanceof PlatformError ? new CommandProblem(error.message) : error
+      })
+    const written = await desk.fill(plan, values)
+    void window.showInformationMessage(
+      written.length > 0 ? `Written to ${plan.file}: ${written.join(', ')}.` : `Nothing was written to ${plan.file}.`,
+    )
+    await desk.check()
+  }
+
   const check = async () => {
     const { items } = await withNotice('Checking the environment', () => desk.check())
     const summary = checkSummary(items)
     const isFine = !items.some(({ status }) => status === 'missing' || status === 'problem')
     const show = isFine ? window.showInformationMessage : window.showWarningMessage
-    if ((await show(`Environment: ${summary}.`, SEE)) === SEE) {
-      await vscode.commands.executeCommand(`${ENVIRONMENT_VIEW_ID}.focus`)
-    }
+    const stored = await storedForMissing()
+    const text = `Environment: ${summary}.`
+    const answer = stored
+      ? await show(`${text} The project has a stored value for ${stored.names.join(', ')}.`, USE_STORED, SEE)
+      : await show(text, SEE)
+    if (answer === SEE) await vscode.commands.executeCommand(`${ENVIRONMENT_VIEW_ID}.focus`)
+    if (answer === USE_STORED && stored) await useStored(stored)
   }
 
   const startServices = async () => {

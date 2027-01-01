@@ -45,11 +45,15 @@ import {
   StartedBenchmarkTrySchema,
   SkillListSchema,
   SkillSchema,
+  StoredVariablesSchema,
   StoryDetailsSchema,
   StoryListSchema,
   TestReportReceiptSchema,
+  VariableValuesSchema,
   WorkflowDetailSchema,
   WorkflowListSchema,
+  type StoredVariables,
+  type VariableValues,
   type AddBenchmarkTaskInput,
   type AgentDetail,
   type AgentList,
@@ -281,6 +285,17 @@ export class PlatformClient {
   /** Tells what a check of the environment found. A run that waited for it goes on when it passed. */
   async reportCheck(projectKey: string, input: ReportCheckInput): Promise<EnvironmentCheck> {
     return this.send('POST', `${projectPath(projectKey)}/environment/checks`, input, EnvironmentCheckSchema)
+  }
+
+  /** Which variables of a project have a stored value. Of a secret one only the name comes back. */
+  async storedVariables(projectKey: string): Promise<StoredVariables> {
+    return this.read(`${projectPath(projectKey)}/environment/variables`, StoredVariablesSchema)
+  }
+
+  /** The stored values of these variables. The platform records who got them. */
+  async variableValues(projectKey: string, names: string[]): Promise<VariableValues> {
+    const path = `${projectPath(projectKey)}/environment/variables/values`
+    return this.send('POST', path, { names }, VariableValuesSchema)
   }
 
   /** Tells how the services of an environment are now. */

@@ -203,6 +203,11 @@ that another program uses, or a database that does not answer.
 - **The values of variables stay on this computer.** ADLC reads whether a name is set. To see whether a database answers,
   it opens a connection to its address and sends nothing. Logs are shown without the values of `.env` files.
 
+**Stored values:** a project can store values for its developers. When the check finds that one of these variables is missing,
+it offers **Use the stored values**. ADLC shows the names and the file, and gets the values only after your yes. It adds them
+at the end of a `.env` file that git ignores, and never replaces what is there. To take a value that was changed, delete its
+line and check again. The audit log of the project keeps that you got the values.
+
 **ADLC: Make Environment of Its Own** makes a new folder for another run, in `<repository>-adlc/`, with the last commit on a
 new branch. Its services get free ports. ADLC offers it when you start a run while another one works with the same
 repository.

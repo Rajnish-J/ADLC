@@ -74,7 +74,16 @@ describe('migrations', () => {
         'run_steps',
         'runs',
       ],
-      ...['sessions', 'skills', 'step_assignments', 'stories', 'story_activity', 'story_external_links', 'story_tasks'],
+      ...[
+        'sessions',
+        'skills',
+        'step_assignments',
+        'stored_variables',
+        'stories',
+        'story_activity',
+        'story_external_links',
+        'story_tasks',
+      ],
       ...['test_results', 'test_runs', 'users', 'web_access', 'workflows'],
     ])
   })

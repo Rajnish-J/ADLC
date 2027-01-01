@@ -153,7 +153,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(memoryRoutes, { db: auth.db, bus, ai })
       v1.register(runRoutes, { db: auth.db, bus, orchestrator })
       v1.register(debugRoutes, { db: auth.db, bus, orchestrator, ai })
-      v1.register(environmentRoutes, { db: auth.db, bus, orchestrator })
+      v1.register(environmentRoutes, { db: auth.db, bus, orchestrator, cipher: providers.cipher })
       v1.register(recordingRoutes, { db: auth.db, ai })
       v1.register(qualityRoutes, { db: auth.db })
       v1.register(benchmarkRoutes, { db: auth.db, bus, orchestrator, ai })

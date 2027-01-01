@@ -62,6 +62,9 @@ const user = ({ entry, names }: Context) => personOf(names, entry.targetId)
 const pullRequest = (number: unknown) => `the pull request${text(number) ? ` #${text(number)}` : ''}`
 const branch = ({ values }: Context) => (text(values.branch) ? ` on ${text(values.branch)}` : '')
 
+const variable = (values: Values) => text(values.name) || 'a variable'
+const namesIn = (value: unknown) => (Array.isArray(value) ? value.map(text).filter(Boolean) : [])
+
 /** What was changed about the rules: those that are new or different now, and those that are gone. */
 function rulesOf({ entry }: Context): string {
   const read = (values: Values | null) => {
@@ -210,6 +213,25 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
       'memory.accepted': ({ values }) => `accepted the memory${quoted(values.title)}`,
       'memory.rejected': ({ values }) => `rejected the memory${quoted(values.title)}`,
       'memory.archived': ({ values }) => `archived the memory${quoted(values.title)}`,
+    },
+  },
+  stored_variable: {
+    label: 'Stored value',
+    actions: {
+      'environment.variable_added': ({ values }) => `stored a value for ${variable(values)}`,
+      'environment.variable_changed': ({ values }) =>
+        values.valueReplaced === true
+          ? `replaced the stored value of ${variable(values)}`
+          : `made the stored value of ${variable(values)} ${values.isSecret === false ? 'plain' : 'a secret'}`,
+      'environment.variable_deleted': ({ values }) => `deleted the stored value of ${variable(values)}`,
+      'environment.variables_imported': ({ values }) => {
+        const names = [...namesIn(values.added), ...namesIn(values.replaced)]
+        return `imported stored values${names.length > 0 ? `: ${names.join(', ')}` : ''}`
+      },
+      'environment.values_fetched': ({ values }) => {
+        const names = namesIn(values.names)
+        return `got stored values${names.length > 0 ? `: ${names.join(', ')}` : ''}`
+      },
     },
   },
   repository: {

@@ -33,6 +33,7 @@ export const PERMISSION_MATRIX = {
   'debug.run': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'own', viewer: 'no' },
   'debug.configure': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'environment.configure': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
+  'environment.use_values': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'yes', viewer: 'no' },
   'context.manage': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },
   'memory.write': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'own', viewer: 'no' },
   'memory.curate': { org_admin: 'yes', owner: 'yes', lead: 'yes', developer: 'no', viewer: 'no' },

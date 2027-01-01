@@ -20,6 +20,7 @@ import {
   EvidenceBatchSchema,
   evidenceSettingsOf,
   checkPasses,
+  GetValuesInputSchema,
   HarnessWindowInputSchema,
   LinkRepositoryInputSchema,
   isExtendedEvidence,
@@ -190,6 +191,9 @@ export async function startPlatform() {
     changes: [] as ReportChangesInput[],
     /** Each test run that was taken. */
     testRuns: [] as TestReport[],
+    /** The stored values of variables, and the names that were asked for each time. */
+    variables: {} as Record<string, string>,
+    askedValues: [] as string[][],
     /** Each check of the environment, and the latest state of each one that runs. */
     checks: [] as ReportCheckInput[],
     environments: new Map<string, ReportEnvironmentInput>(),
@@ -284,6 +288,8 @@ type FakePlatform = Pick<
   | 'changes'
   | 'testRuns'
   | 'checks'
+  | 'variables'
+  | 'askedValues'
   | 'environments'
   | 'stillRunning'
   | 'computers'
@@ -385,6 +391,21 @@ function workspaceAnswer(
       items,
       checkedAt: TIME,
     }
+  }
+  if (inProject === '/environment/variables') {
+    const variables = Object.keys(platform.variables).map((name) => ({
+      ...{ name, isSecret: true, value: null, valueChangedAt: TIME },
+    }))
+    return { variables, canStore: true, lostAccess: [] }
+  }
+  if (inProject === '/environment/variables/values') {
+    const { names } = GetValuesInputSchema.parse(body)
+    platform.askedValues.push(names)
+    const values = names.flatMap((name) => {
+      const value = platform.variables[name]
+      return value === undefined ? [] : [{ name, value }]
+    })
+    return { values }
   }
   const environmentId = /^\/environment\/running\/([\w-]+)$/.exec(inProject)?.[1]
   if (environmentId) {

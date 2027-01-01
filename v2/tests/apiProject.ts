@@ -29,7 +29,7 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export interface TestApiOptions extends Pick<
   AppOptions,
-  'ai' | 'cipher' | 'allowPrivateAi' | 'allowPrivateMcp' | 'web' | 'githubWebhookSecret' | 'trustedProxies'
+  'ai' | 'cipher' | 'allowPrivateAi' | 'allowPrivateMcp' | 'web' | 'githubWebhookSecret' | 'trustedProxies' | 'logger'
 > {
   /** The repository syncs, on the database and event bus of the test. */
   repoSync?: (db: Db, bus: EventBus) => AppOptions['repoSync']
@@ -49,6 +49,7 @@ export async function openTestApi({
   codeIndex,
   orchestrator,
   trustedProxies,
+  logger,
 }: TestApiOptions = {}) {
   const database = await createTestDatabase()
   const connection = openDb(database.url)
@@ -72,6 +73,7 @@ export async function openTestApi({
       ...(web ? { web } : {}),
       githubWebhookSecret: githubWebhookSecret ?? null,
       trustedProxies: trustedProxies ?? null,
+      ...(logger === undefined ? {} : { logger }),
       ...(sync ? { repoSync: sync } : {}),
       ...(index ? { codeIndex: index } : {}),
       ...(orchestrator ? { orchestrator } : {}),
@@ -100,13 +102,14 @@ export async function openTestApi({
     if (role && projectId) await join(projectId, user!.id, role)
     const actor = { userId: user!.id, orgId, authMethod: 'session' } as const
     const { token } = await createAccessToken(db, actor, { name: 'Test', expiresInDays: 30 })
-    const callWith = (bearer: string) => (method: Method, path: string, payload?: object) =>
-      app.inject({
-        method,
-        url: `/api/v1${path}`,
-        headers: { authorization: `Bearer ${bearer}` },
-        ...(payload ? { payload } : {}),
-      })
+    const callWith =
+      (bearer: string) => (method: Method, path: string, payload?: object, headers?: Record<string, string>) =>
+        app.inject({
+          method,
+          url: `/api/v1${path}`,
+          headers: { ...headers, authorization: `Bearer ${bearer}` },
+          ...(payload ? { payload } : {}),
+        })
     const caller: Caller = {
       me: {
         user: { id: user!.id, email: user!.email, displayName: name, avatarUrl: null, orgRole },
