@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ContextSettingsSchema } from './codeContext.js'
+import { CodeToAiSchema } from './codingAgent.js'
 import { TestSettingsSchema } from './debug.js'
 import { EnvironmentSettingsSchema } from './environments.js'
 import { EVIDENCE_DAYS_MAX, EvidenceSettingsSchema, type EvidenceSettings } from './evidence.js'
@@ -85,6 +86,10 @@ export const UpdateProjectInputSchema = z
           allowedHarnesses === null || AllowedHarnessesSchema.safeParse(allowedHarnesses).success,
         { path: ['allowedHarnesses'], message: 'Give up to 20 harnesses, such as claude-code.' },
       )
+      .refine(({ codeToAi = null }) => codeToAi === null || CodeToAiSchema.safeParse(codeToAi).success, {
+        path: ['codeToAi'],
+        message: 'Say true or false.',
+      })
       .superRefine((settings, context) => {
         for (const [name, schema] of Object.entries(EvidenceSettingsSchema.shape)) {
           const value = settings[name] ?? null

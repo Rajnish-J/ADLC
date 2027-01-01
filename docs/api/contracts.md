@@ -19,6 +19,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [catalogSync](#catalogsync)
 - [chat](#chat)
 - [codeContext](#codecontext)
+- [codingAgent](#codingagent)
 - [debug](#debug)
 - [delivery](#delivery)
 - [environmentReports](#environmentreports)
@@ -22177,6 +22178,571 @@ The answer of GET /projects/:key/context: how the index is, and what is set.
 ```
 
 </details>
+
+## codingAgent
+
+Source: [`codingAgent.ts`](../../v2/packages/contracts/src/codingAgent.ts)
+
+### CodeToAiSchema
+
+Whether the coding agent may send code of the project to an AI provider. A setting of its own, `codeToAi`.
+
+Type: `boolean`
+
+<details>
+<summary>JSON Schema of CodeToAiSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "boolean"
+}
+```
+
+</details>
+
+### codeToAiOf()
+
+What the settings of a project say about it. Without a setting, or with one that cannot be read: no.
+
+A helper function. See the source for its signature.
+
+### AGENT_REQUEST_MAX_BYTES
+
+How large a request to the gateway may be: the whole conversation is sent each time.
+
+```json
+8388608
+```
+
+### AGENT_MESSAGES_MAX
+
+```json
+2000
+```
+
+### AGENT_TOOLS_MAX
+
+```json
+200
+```
+
+### AgentToolCallSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | yes | Joins a call with its result. |
+| `name` | `string` | yes |  |
+| `arguments` | `string` | yes | The JSON text that the model wrote. |
+
+<details>
+<summary>JSON Schema of AgentToolCallSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "arguments": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "arguments"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentMessageSchema
+
+Type: `{ role: "user" } | { role: "assistant" } | { role: "tool" }`
+
+<details>
+<summary>JSON Schema of AgentMessageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "const": "user"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "const": "assistant"
+        },
+        "content": {
+          "type": "string"
+        },
+        "toolCalls": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "arguments": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "const": "tool"
+        },
+        "content": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "role",
+        "content",
+        "toolCallId"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### AskAgentModelInputSchema
+
+One request of the coding agent to a model. The gateway runs no tools and keeps nothing of it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `model` | `string \| null` | yes | An id of GET /ai/models. Null for the default one. |
+| `system` | `string` | yes | The instructions for the model. |
+| `messages` | `({ role: "user" } \| { role: "assistant" } \| { role: "tool" })[]` | yes |  |
+| `tools` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of AskAgentModelInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "model": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "system": {
+      "type": "string",
+      "minLength": 1
+    },
+    "messages": {
+      "minItems": 1,
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "user"
+              },
+              "content": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "role",
+              "content"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "assistant"
+              },
+              "content": {
+                "type": "string"
+              },
+              "toolCalls": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "arguments": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "arguments"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "role",
+              "content"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "tool"
+              },
+              "content": {
+                "type": "string"
+              },
+              "toolCallId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "role",
+              "content",
+              "toolCallId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "tools": {
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,128}$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "parameters": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "parameters"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "model",
+    "system",
+    "messages",
+    "tools"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentUsageSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `promptTokens` | `integer` | yes |  |
+| `completionTokens` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of AgentUsageSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "promptTokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "completionTokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "promptTokens",
+    "completionTokens"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### AgentModelEventSchema
+
+The answer, as it is written. A stream without `done` or `error` at its end was cut off.
+
+Type: `{ type: "text" } | { type: "tool_call" } | { type: "done" } | { type: "error" }`
+
+<details>
+<summary>JSON Schema of AgentModelEventSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "text"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "tool_call"
+        },
+        "call": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "arguments": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "arguments"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "call"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "done"
+        },
+        "model": {
+          "type": "string"
+        },
+        "cut": {
+          "type": "boolean"
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "promptTokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "completionTokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "promptTokens",
+                "completionTokens"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "model",
+        "cut",
+        "usage"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "error"
+        },
+        "error": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "error",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
+### TOOL_CALL_REFUSED
+
+The provider refused the request because of a call that the model made. Another try can work.
+
+```json
+"tool_call_refused"
+```
+
+### CODE_NOT_ALLOWED
+
+The project does not allow that code goes to an AI provider.
+
+```json
+"code_not_allowed"
+```
 
 ## debug
 

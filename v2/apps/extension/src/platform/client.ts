@@ -2,6 +2,8 @@
 import {
   AgentDetailSchema,
   AgentListSchema,
+  AgentModelEventSchema,
+  AiModelsSchema,
   API_BASE_PATH,
   ApiErrorSchema,
   AUDIT_CLIENT_HEADER,
@@ -45,7 +47,10 @@ import {
   type AddBenchmarkTaskInput,
   type AgentDetail,
   type AgentList,
+  type AgentModelEvent,
+  type AiModels,
   type AnswerApprovalInput,
+  type AskAgentModelInput,
   type BenchmarkDetail,
   type BenchmarkList,
   type BenchmarkTask,
@@ -383,6 +388,16 @@ export class PlatformClient {
   async neighbours(projectKey: string, { path, symbol, branch }: CodeNeighboursQuery): Promise<CodeNeighbours> {
     const query = new URLSearchParams({ path, ...(symbol ? { symbol } : {}), ...(branch ? { branch } : {}) })
     return this.read(`${projectPath(projectKey)}/context/neighbours?${query}`, CodeNeighboursSchema)
+  }
+
+  /** The models that the coding agent and the chats can use. */
+  async models(): Promise<AiModels> {
+    return this.read('/ai/models', AiModelsSchema)
+  }
+
+  /** Sends one request of the coding agent to a model, and gives its answer as it is written. */
+  askModel(projectKey: string, input: AskAgentModelInput, signal: AbortSignal): AsyncGenerator<AgentModelEvent> {
+    return this.stream('POST', `${projectPath(projectKey)}/coding-agent/answers`, AgentModelEventSchema, signal, input)
   }
 
   async startChat(input: CreateChatSessionInput): Promise<ChatSession> {

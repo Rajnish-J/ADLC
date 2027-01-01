@@ -4,8 +4,12 @@ import type { AddressInfo } from 'node:net'
 import {
   ACCESS_TOKEN_PREFIX,
   AddBenchmarkTaskInputSchema,
+  AskAgentModelInputSchema,
   DEFAULT_BOARD_COLUMNS,
   type AddBenchmarkTaskInput,
+  type AgentModelEvent,
+  type AiModels,
+  type AskAgentModelInput,
   type AnswerApprovalInput,
   EvidenceBatchSchema,
   evidenceSettingsOf,
@@ -149,6 +153,17 @@ export async function startPlatform() {
       said: { content: string } | AnswerApprovalInput,
     ) => ChatStreamEvent[],
     chats: [] as { projectId: string | null }[],
+    models: {
+      configured: true,
+      models: [{ id: 'small' }, { id: 'large', contextWindow: 400_000 }],
+      defaultModel: 'small',
+      contextWindow: 50_000,
+    } as AiModels,
+    /** What the model says to each request of the coding agent. */
+    onAgent: (() => [
+      { type: 'text', text: 'Done.' },
+      { type: 'done', model: 'small', cut: false, usage: null },
+    ]) as (input: AskAgentModelInput) => AgentModelEvent[],
     /** The MCP servers of the organization. */
     mcpServers: [] as McpServer[],
     /** Each batch of evidence that was taken. */
@@ -237,6 +252,8 @@ type FakePlatform = Pick<
   | 'benchmarkTasks'
   | 'onChat'
   | 'chats'
+  | 'models'
+  | 'onAgent'
   | 'mcpServers'
   | 'evidence'
   | 'changes'
@@ -287,6 +304,7 @@ function workspaceAnswer(
       }),
     }
   }
+  if (route === 'GET /ai/models') return platform.models
   if (route === 'GET /mcp/servers') return { servers: platform.mcpServers, canStoreCredentials: true }
   if (route === 'GET /me/stories') return { stories: stories.filter(({ assignee }) => assignee?.id === ME.user.id) }
   if (route === 'POST /chat/sessions') {
@@ -301,6 +319,7 @@ function workspaceAnswer(
   }
   const inProject = match(/^\w+ \/projects\/DEMO(\/.*)$/)?.[1]
   if (inProject === undefined) return undefined
+  if (inProject === '/coding-agent/answers') return platform.onAgent(AskAgentModelInputSchema.parse(body))
   if (inProject === '/workflows') return { workflows: platform.workflows }
   if (inProject === '/agents') return { agents: [] }
   if (inProject === '/skills') return { skills: [] }

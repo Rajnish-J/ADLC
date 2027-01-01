@@ -100,6 +100,17 @@ export class ModelSource {
     return own && cheap && cheap.price < own.price ? this.choose(orgId, cheap.model) : chosen
   }
 
+  /** Like `choose`, but only a model that `list` has. For ids that come from a program and not from a saved choice. */
+  async chooseListed(orgId: string, id: string | null, log: FastifyBaseLogger): Promise<ChosenModel> {
+    if (id !== null) {
+      const listed = STORED.test(id)
+        ? (await this.stored(orgId)).flatMap(modelsOf).some((model) => model.id === id)
+        : (await this.ownModels(log)).includes(id)
+      if (!listed) throw unavailable('ADLC does not have this model.')
+    }
+    return this.choose(orgId, id)
+  }
+
   /** The provider and the model behind an id. Null: the default one. Throws when there is none, or it is gone. */
   async choose(orgId: string, id: string | null): Promise<ChosenModel> {
     const [, providerId, model] = (id && STORED.exec(id)) || []

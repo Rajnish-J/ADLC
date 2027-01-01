@@ -14,6 +14,8 @@ const MINUTE = 60
 export const ROUTE_LIMITS = {
   /** The AI provider answers, and is paid for it. */
   chat: { max: 30, seconds: 10 * MINUTE },
+  /** The same for the coding agent, which asks again after each of its steps. */
+  codingAgent: { max: 300, seconds: 10 * MINUTE },
   /** git copies a repository. */
   sync: { max: 10, seconds: 10 * MINUTE },
   /** Smaller work of git, GitHub or the catalog. */

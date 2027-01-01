@@ -17,6 +17,7 @@ import {
   type Me,
 } from '@adlc/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { streamAnswer } from '../answerStream.js'
 import { clientOf, recordAudit } from '../audit/record.js'
 import { findProjectById, loadProjectAccess } from '../auth/access.js'
 import { describeFailure, HttpError, notFound, parse } from '../errors.js'
@@ -49,8 +50,6 @@ export interface ChatRouteOptions extends EngineDeps {
   heartbeatMs?: number | undefined
 }
 
-const HEARTBEAT_MS = 15_000
-
 const callerOf = ({ me, authMethod, auditClient }: FastifyRequest): Caller => ({
   me: me!,
   authMethod: authMethod!,
@@ -75,7 +74,7 @@ const RATING = `${SESSIONS}/:id/messages/:messageId/rating`
 const DRAFT = '/chat/drafts/:id'
 
 export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions): Promise<void> {
-  const { heartbeatMs = HEARTBEAT_MS, ...deps } = options
+  const { heartbeatMs, ...deps } = options
   const { db } = deps
   /** The sessions with an answer under way, how to stop it, and when it has ended. */
   const active = new Map<string, { controller: AbortController; ended: Promise<void> }>()
@@ -202,39 +201,25 @@ export async function chatRoutes(app: FastifyInstance, options: ChatRouteOptions
     let end = () => {}
     const ended = new Promise<void>((resolve) => (end = resolve))
     active.set(sessionId, { controller, ended })
-    const response = reply.raw
-    const send = (text: string) => {
-      if (!response.destroyed && !response.writableEnded) response.write(text)
-    }
-    const emit = (event: ChatStreamEvent) => send(`data: ${JSON.stringify(event)}\n\n`)
-    let heartbeat: NodeJS.Timeout | undefined
     try {
-      const context = { deps, caller, sessionId, signal: controller.signal, emit, log: request.log }
-      const work = await start(context)
-      reply.hijack()
-      response.on('close', () => controller.abort())
-      if (response.destroyed) controller.abort()
-      else {
-        response.writeHead(200, {
-          'content-type': 'text/event-stream; charset=utf-8',
-          'cache-control': 'no-store, no-transform',
-          'x-accel-buffering': 'no',
-        })
+      let emit: (event: ChatStreamEvent) => void = () => {}
+      const work = await start({
+        deps,
+        caller,
+        sessionId,
+        signal: controller.signal,
+        emit: (event) => emit(event),
+        log: request.log,
+      })
+      const failed = (error: unknown) => {
+        request.log.error({ failure: describeFailure(error) }, 'A chat answer failed')
+        return failureEvent(error)
       }
-      // Keeps proxies from closing the stream while the model thinks.
-      heartbeat = setInterval(() => send(': keep-alive\n\n'), heartbeatMs)
-      try {
-        await work()
-      } catch (error) {
-        // Someone who left gets no answer, and stopping it is no failure.
-        if (!controller.signal.aborted) {
-          request.log.error({ failure: describeFailure(error) }, 'A chat answer failed')
-          emit(failureEvent(error))
-        }
-      }
-      response.end()
+      await streamAnswer<ChatStreamEvent>(reply, { controller, failed, heartbeatMs }, (send) => {
+        emit = send
+        return work()
+      })
     } finally {
-      clearInterval(heartbeat)
       active.delete(session.id)
       end()
     }

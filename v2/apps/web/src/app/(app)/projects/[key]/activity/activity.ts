@@ -88,7 +88,12 @@ const KINDS: Record<string, { label: string; actions: Record<string, Sentence> }
         const settings = Array.isArray(after.settingsKeys) ? after.settingsKeys : []
         const fields = [
           ...['name', 'description'].filter((name) => name in after),
-          ...settings.map((name) => (name === 'allowedHarnesses' ? 'allowed harnesses' : `setting ${String(name)}`)),
+          ...settings.map((name) => {
+            if (name === 'allowedHarnesses') return 'allowed harnesses'
+            if (name === 'codeToAi')
+              return `whether code may go to the AI provider (now ${after.codeToAi ? 'on' : 'off'})`
+            return `setting ${String(name)}`
+          }),
         ]
         return changed({ fields }, 'the project')
       },

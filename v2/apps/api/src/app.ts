@@ -3,6 +3,7 @@ import type { AiSettings } from '@adlc/core/env'
 import Fastify, { type FastifyInstance, type FastifyLoggerOptions, type FastifyServerOptions } from 'fastify'
 import { createAiClient } from './ai/client.js'
 import { ModelSource } from './ai/models.js'
+import { codingAgentRoutes } from './ai/codingAgentRoutes.js'
 import { aiRoutes } from './ai/routes.js'
 import { auditRoutes } from './audit/routes.js'
 import { approvalKey } from './chat/approvals.js'
@@ -138,6 +139,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.addHook('onRequest', limitUser())
       const routeOptions: RouteOptions = { ...auth, bus, orchestrator }
       v1.register(aiRoutes, { models, providers })
+      v1.register(codingAgentRoutes, { db: auth.db, models, heartbeatMs })
       v1.register(mcpRoutes, mcp)
       v1.register(toolRoutes, mcp)
       v1.register(webRoutes, { db: auth.db, cipher: providers.cipher })

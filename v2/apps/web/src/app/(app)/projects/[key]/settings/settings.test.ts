@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { HarnessSettings } from '../quality/governance/HarnessSettings.tsx'
 import { ArchiveProject } from './ArchiveProject.tsx'
+import { CodingAgentSettings } from './CodingAgentSettings.tsx'
 import { EvidenceSettings } from './EvidenceSettings.tsx'
 import { HarnessesMoved } from './HarnessesMoved.tsx'
 import { ProjectView } from './ProjectView.tsx'
@@ -26,7 +27,12 @@ const actor = (projectRole: Actor['projectRole'], orgRole: Actor['orgRole'] = 'm
   projectRole,
 })
 type Part =
-  typeof ProjectView | typeof HarnessSettings | typeof ArchiveProject | typeof EvidenceSettings | typeof TestSettings
+  | typeof ProjectView
+  | typeof HarnessSettings
+  | typeof ArchiveProject
+  | typeof CodingAgentSettings
+  | typeof EvidenceSettings
+  | typeof TestSettings
 const show = (part: Part, who: Actor, settings?: Project['settings']) =>
   renderToStaticMarkup(createElement(part, { project: project(settings), actor: who }))
 const checked = (html: string) => html.match(/aria-checked="true"/g)?.length ?? 0
@@ -85,6 +91,19 @@ it('records only facts, and sends nothing to the AI provider, until an owner say
   expect(show(EvidenceSettings, viewer)).toContain('Nothing that was recorded is sent')
   expect(show(EvidenceSettings, viewer, on)).toContain('kept for 1 day.')
   expect(show(EvidenceSettings, viewer, on)).toContain('may be sent to the AI provider')
+})
+
+it('sends no code to the AI provider until an owner says so, whatever was said about recordings', () => {
+  const others = { evidenceToAi: true }
+  const isOn = (html: string) =>
+    /role="switch"[^>]*aria-checked="true"|aria-checked="true"[^>]*role="switch"/.test(html)
+  expect(isOn(show(CodingAgentSettings, actor('owner'), others))).toBe(false)
+  expect(isOn(show(CodingAgentSettings, actor('owner'), { codeToAi: true }))).toBe(true)
+  for (const who of [actor('lead'), actor('developer'), actor('viewer')]) {
+    expect(show(CodingAgentSettings, who, others)).toContain('No code is sent')
+    expect(show(CodingAgentSettings, who, { codeToAi: true })).toContain('Code may be sent')
+    expect(show(CodingAgentSettings, who)).not.toContain('role="switch"')
+  }
 })
 
 it('lets owners and leads say how the project is tested, and shows it to everyone', () => {

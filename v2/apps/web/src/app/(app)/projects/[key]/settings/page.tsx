@@ -2,6 +2,7 @@ import { getMe } from '../../../../../server/auth/getMe.ts'
 import { openProject, projectMetadata, projectPath, type ProjectPageProps } from '../openProject.ts'
 import { ProjectFrame } from '../ProjectFrame.tsx'
 import { ArchiveProject } from './ArchiveProject.tsx'
+import { CodingAgentSettings } from './CodingAgentSettings.tsx'
 import { EvidenceSettings } from './EvidenceSettings.tsx'
 import { HarnessesMoved } from './HarnessesMoved.tsx'
 import { ProjectView } from './ProjectView.tsx'
@@ -18,6 +19,7 @@ export default async function SettingsPage({ params }: ProjectPageProps) {
       <HarnessesMoved project={project} />
       <TestSettings project={project} actor={actor} />
       <EvidenceSettings project={project} actor={actor} />
+      <CodingAgentSettings project={project} actor={actor} />
       <ArchiveProject project={project} actor={actor} />
     </ProjectFrame>
   )

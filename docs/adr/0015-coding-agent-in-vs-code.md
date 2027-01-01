@@ -41,6 +41,17 @@ ADLC has many people. Code is worked on in VS Code, with the tools, the credenti
   conversation. It counts the tokens and the model of each request.
 - It never returns the key or the address of a provider, also not in an error.
 - It has a limit on how often a person can call it, apart from the limit for other requests.
+- The request names the model by its id from the catalog. The gateway refuses every other one.
+- The counts go back with each answer and into the log of the API, without any text. A provider that does not count gives
+  no number, and not zero. The recording of a run keeps them ([#229](https://github.com/Rajnish-J/ADLC/issues/229)).
+
+### The loop
+
+- It ends in one of four ways: done, stopped, limit reached or failed. After each of them the conversation can go on.
+- An answer of the model is only kept together with the results of all its calls. Providers refuse a call without a result.
+- A conversation that gets too long loses old results first and old steps after that. What the person said stays.
+- It uses at most 200,000 tokens of a model that takes more, because the whole conversation is paid for again at each step.
+- The instructions go from what never changes to what changes most, so that a provider can reuse the start of a request.
 
 ### In a run
 

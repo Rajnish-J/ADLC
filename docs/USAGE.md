@@ -254,6 +254,17 @@ variables. So does a chat without a picked model.
 An address on a private network is refused, unless the server has `AI_ALLOW_PRIVATE_ADDRESSES=true`. What works with each
 provider is in [ADR 0016](adr/0016-several-ai-providers.md#what-the-providers-say).
 
+## Let the coding agent of ADLC see the code
+
+ADLC has a coding agent of its own, which works in VS Code ([ADR 0015](adr/0015-coding-agent-in-vs-code.md)). It needs an
+AI provider (see above), and the yes of each project, because it sends parts of the code to that provider.
+
+1. Open the project as its **owner**, then **Settings**.
+2. Under **Coding agent of ADLC**, switch on **Code may be sent to the AI provider**.
+
+It is off in every project until then. It has nothing to do with the setting for recordings: neither switches on the other.
+Switching it off counts from the next request on. **Activity** shows who changed it and when.
+
 ## Connect an MCP server
 
 Organization admins can connect MCP servers, so that assistants and agents can use the tools of other systems. Every
