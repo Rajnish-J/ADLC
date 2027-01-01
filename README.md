@@ -62,6 +62,7 @@ npm run dev:api        # then open http://127.0.0.1:4000/health
 | [Architecture decisions](docs/adr/README.md) | Why v2 is built the way it is |
 | [API reference](docs/api/contracts.md) | The shared contracts, generated from `v2/packages/contracts` |
 | [Release notes](docs/RELEASE_NOTES.md) | What each release brings, and what to know when you come from v1 |
+| [What became of Harness](docs/HARNESS_PARITY.md) | Where each feature of the older application is now, and what was left out |
 | [Removed in v2](docs/removed-in-v2.md) | What v1 code tied to one cloud vendor was removed, and why |
 | [Development log](docs/DEVELOPMENT.md) | One row per shipped piece of v2 work |
 | [Wayfinder](docs/wayfinder/README.md) | The v2 plan: map, specs, tasks and what is ready next |

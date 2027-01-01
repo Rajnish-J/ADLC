@@ -69,10 +69,13 @@ interface Message {
   content: string
 }
 
-function answerTo({ role, content }: Message, tools: number): Answer {
-  if (content === 'How many tools do you have?') return { text: `I have ${tools} tools.` }
+function answerTo({ role, content }: Message, tools: string[]): Answer {
+  if (content === 'How many tools do you have?') return { text: `I have ${tools.length} tools.` }
+  const onServer = tools.find((name) => /^mcp__.+__write$/.test(name))
+  if (content === 'Write on the server' && onServer) return { call: [onServer, { text: 'Hello' }] }
   // The result of a tool. Saying it back shows that the model got it.
-  if (role === 'tool') return { text: content.startsWith('{"ok":true') ? 'It worked.' : 'It did not happen.' }
+  if (role === 'tool')
+    return { text: /^\{"ok":true|^\{"text":"Hello"/.test(content) ? 'It worked.' : 'It did not happen.' }
   for (const [pattern, answer] of ANSWERS) {
     const match = content.match(pattern)
     if (match) return answer(match)
@@ -90,8 +93,14 @@ const server = createServer(async (request, response) => {
   }
   let body = ''
   for await (const chunk of request.setEncoding('utf8')) body += chunk
-  const { messages, tools = [] } = JSON.parse(body) as { messages: Message[]; tools?: unknown[] }
-  const { text = '', call } = answerTo(messages.at(-1)!, tools.length)
+  const { messages, tools = [] } = JSON.parse(body) as {
+    messages: Message[]
+    tools?: { function: { name: string } }[]
+  }
+  const { text = '', call } = answerTo(
+    messages.at(-1)!,
+    tools.map((tool) => tool.function.name),
+  )
   const send = (delta: object, finish: string | null = null) =>
     response.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`)
   response.writeHead(200, { 'content-type': 'text/event-stream' })

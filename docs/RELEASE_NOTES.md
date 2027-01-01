@@ -2,10 +2,32 @@
 
 ## Not released yet
 
-What was added after v0.1.0. Every project has it, also those that exist already, below the new tab **Insights**. None of
-it needs an AI provider.
+What was added after v0.1.0, in two parts. None of it has to be set up: without the new settings, ADLC works as before.
 
-### What you can do
+### Chat, models, tools and a coding agent
+
+These features came from Harness, an older application ([#212](https://github.com/Rajnish-J/ADLC/issues/212)). [What became of Harness](HARNESS_PARITY.md) lists all.
+
+- **Several AI providers.** Organization admins add keys in the web app, and each chat picks its model
+  ([#214](https://github.com/Rajnish-J/ADLC/issues/214), [#215](https://github.com/Rajnish-J/ADLC/issues/215)).
+- **A better chat.** Answers with Markdown and code, details of each tool call, tokens and time, copy, download, pin, delete
+  and rate ([#216](https://github.com/Rajnish-J/ADLC/issues/216), [#217](https://github.com/Rajnish-J/ADLC/issues/217)). Attach an agent, skills, MCP servers and tools, and choose what may happen without a
+  question ([#218](https://github.com/Rajnish-J/ADLC/issues/218)).
+- **Tools from outside.** Connect MCP servers, switch each tool on or off, and let assistants read the web
+  ([#219](https://github.com/Rajnish-J/ADLC/issues/219) to [#222](https://github.com/Rajnish-J/ADLC/issues/222)).
+- **Assistants remember,** for you or for one chat, and you can see and change all of it ([#223](https://github.com/Rajnish-J/ADLC/issues/223), [#224](https://github.com/Rajnish-J/ADLC/issues/224)).
+- **A coding agent of ADLC's own in VS Code,** in the chat with `@adlc /code` or as the agent of a run
+  ([#225](https://github.com/Rajnish-J/ADLC/issues/225) to [#229](https://github.com/Rajnish-J/ADLC/issues/229)).
+- **More settings for a workflow step,** and a form for conditions ([#230](https://github.com/Rajnish-J/ADLC/issues/230)).
+- **Pull requests, a list of repositories, ZIP downloads, templates and stored values of variables**
+  ([#231](https://github.com/Rajnish-J/ADLC/issues/231) to [#234](https://github.com/Rajnish-J/ADLC/issues/234)).
+- **Sign in to VS Code once,** through the browser, and open a project, story or run there from a link
+  ([#237](https://github.com/Rajnish-J/ADLC/issues/237), [#238](https://github.com/Rajnish-J/ADLC/issues/238)).
+- **A table of projects, and a status page** for organization admins ([#235](https://github.com/Rajnish-J/ADLC/issues/235)).
+
+### Insights
+
+Every project has this, also those that exist already, below the new tab **Insights**. None of it needs an AI provider.
 
 - **Find out why a test failed.** The page **Debug** names the most likely cause with its evidence, and the coding agent
   gets the same when a gate sends its work back. Known failures and flaky tests are recognized
@@ -23,8 +45,17 @@ The guides are in [USAGE](USAGE.md#the-same-story-with-every-feature).
 
 ### Good to know before you update
 
-- **Run `npm run db:migrate`, then `npm run db:seed`.** The seed adds the new workflow and updates the built-in agents.
-- **Install the new version of the extension.** An older one cannot say what a run changed, so its runs are refused at the
+- **Run `npm ci`, `npm run db:migrate`, then `npm run db:seed`.** The seed adds the new workflow and updates the built-in
+  agents.
+- **Set `REPO_CREDENTIAL_KEY`** before you store a key of an AI provider, credentials of an MCP server or a value of a
+  variable. [INSTALL](INSTALL.md) says how.
+- **Pull requests need more rights.** Give the GitHub App **Pull requests: read and write** and the event **Pull request**.
+  Until then the rest works, and the page says what is missing.
+- **Code goes to an AI provider only when an owner allows it.** The coding agent of ADLC needs the new switch for that in the
+  settings of the project. It is off.
+- **ADLC: Sign In** now opens the browser. To paste a token, use **ADLC: Sign In with an Access Token**. Tokens that are
+  stored already keep working.
+- **Install the new version of the extension.** It brings the coding agent, templates and links. An older one cannot say what a run changed, so its runs are refused at the
   start, with that reason.
 - **A run now needs a folder in a git repository.** Without git nobody can tell what changed, so it does not start.
 - **A secret in what a run added stops the run,** in every project. New packages and risky changes are only noted, until a
