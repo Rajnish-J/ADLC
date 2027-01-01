@@ -1,6 +1,6 @@
 // A little work for the demo project, so that its pages are not empty. Everything in it is made up.
 import { QUICK_FIX } from './catalog.js'
-import type { memoryItems, runs, stories, storyActivity, storyTasks } from './schema.js'
+import type { memoryItems, personalMemories, runs, stories, storyActivity, storyTasks } from './schema.js'
 
 /** Fixed ids, so that adding the rows twice cannot make copies. */
 const idOf = (group: number, n: number) => `7c1e2a90-3b4d-4e5f-8a6b-${group}${String(n).padStart(11, '0')}`
@@ -8,6 +8,7 @@ const STORY = 1
 const TASK = 2
 const MEMORY = 3
 const RUN = 4
+const PERSONAL = 5
 
 const day = (n: number, clock = '09:00') => new Date(`2026-12-${String(n).padStart(2, '0')}T${clock}:00Z`)
 
@@ -48,6 +49,16 @@ const MEMORIES = [
   ['convention', 'Dates are in UTC', 'Dates are saved in UTC and shown in the time zone of the reader.', ['dates']],
 ] as const
 
+/** What is known about some of them, by number: the run or the story they came from, and when that was long ago. */
+const ORIGINS: Record<number, Partial<typeof memoryItems.$inferInsert>> = {
+  2: { storyId: idOf(STORY, 2) },
+  3: { source: 'run', runId: idOf(RUN, 1), storyId: idOf(STORY, 1) },
+  5: { createdAt: new Date('2026-04-06T09:00:00Z'), updatedAt: new Date('2026-04-06T09:00:00Z') },
+}
+
+/** What assistants remember for each person. Nobody else sees it. */
+const PERSONAL_MEMORIES = ['I prefer short answers with an example.', 'I work on payments most of the time.'] as const
+
 /** Finished runs only: nothing is waiting for the orchestrator. The failed one is in debugExample.ts. */
 const RUNS = [
   [1, 'completed', 'Example: store the card token.'],
@@ -63,7 +74,7 @@ export interface DemoPeople {
 }
 
 /** The rows of the example. seed.ts adds them once. */
-export function demoContent(projectId: string, people: DemoPeople) {
+export function demoContent(orgId: string, projectId: string, people: DemoPeople) {
   const storyRows: (typeof stories.$inferInsert)[] = STORIES.map(({ who, labels, ...story }, i) => ({
     ...story,
     id: idOf(STORY, i + 1),
@@ -117,7 +128,20 @@ export function demoContent(projectId: string, people: DemoPeople) {
     createdById: people.owner,
     createdAt: day(i + 1),
     updatedAt: day(i + 1),
+    ...ORIGINS[i + 1],
   }))
+  const personalRows: (typeof personalMemories.$inferInsert)[] = Object.values(people).flatMap((userId, person) =>
+    PERSONAL_MEMORIES.map((text, i) => ({
+      id: idOf(PERSONAL, person * PERSONAL_MEMORIES.length + i + 1),
+      orgId,
+      userId,
+      source: 'manual',
+      text,
+      pinned: i === 0,
+      createdAt: day(i + 1),
+      updatedAt: day(i + 1),
+    })),
+  )
   const runRows: (typeof runs.$inferInsert)[] = RUNS.map(([story, status, prompt], i) => ({
     id: idOf(RUN, i + 1),
     projectId,
@@ -135,5 +159,12 @@ export function demoContent(projectId: string, people: DemoPeople) {
     finishedAt: day(i + 2, '12:04'),
     updatedAt: day(i + 2, '12:04'),
   }))
-  return { stories: storyRows, tasks: taskRows, activity: activityRows, memories: memoryRows, runs: runRows }
+  return {
+    stories: storyRows,
+    tasks: taskRows,
+    activity: activityRows,
+    runs: runRows,
+    memories: memoryRows,
+    personalMemories: personalRows,
+  }
 }

@@ -8,7 +8,7 @@ import { day } from '../../../../../lib/format.ts'
 import { controlsOf, MAX_SHOWN, type StoryRef } from './memory.ts'
 import { MemoryActions } from './MemoryActions.tsx'
 
-const SOURCES: Record<MemorySource, string> = {
+export const SOURCES: Record<MemorySource, string> = {
   manual: 'written by hand',
   run: 'captured from a run',
   story_done: 'written when its story was done',

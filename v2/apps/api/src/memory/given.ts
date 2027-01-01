@@ -1,14 +1,17 @@
 // The memory an assistant gets without a search: what the team pinned in the project, what it remembers about the
 // person, and what it remembers in this chat. Each level has its own share of the room, so that one cannot push out
 // another. Pinned items go first, then the newest.
-import type { ChatRating, Me, MemoryItem, PersonalMemory } from '@adlc/contracts'
+import {
+  GIVEN_LEVELS,
+  type ChatRating,
+  type GivenLevel,
+  type Me,
+  type MemoryItem,
+  type PersonalMemory,
+} from '@adlc/contracts'
 import { and, desc, eq } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
 import { memoryItems } from '../db/schema.js'
-
-/** `note` is what the person wrote with a thumbs-down in this chat. */
-export const GIVEN_LEVELS = ['project', 'personal', 'conversation', 'note'] as const
-export type GivenLevel = (typeof GIVEN_LEVELS)[number]
 
 /** How many characters of each level an assistant gets. */
 export const GIVEN_CHARS: Record<GivenLevel, number> = {

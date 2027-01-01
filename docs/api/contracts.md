@@ -30,6 +30,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [identity](#identity)
 - [mcpServers](#mcpservers)
 - [memory](#memory)
+- [memoryInsights](#memoryinsights)
 - [notifications](#notifications)
 - [org](#org)
 - [personalMemory](#personalmemory)
@@ -35428,6 +35429,848 @@ The query of GET /projects/:key/memory/search. A query string holds text only, s
   "required": [
     "mode",
     "results"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## memoryInsights
+
+Source: [`memoryInsights.ts`](../../v2/packages/contracts/src/memoryInsights.ts)
+
+### MEMORY_LEVELS
+
+Two of a project, and two of one person.
+
+Values: `project`, `story`, `personal`, `conversation`
+
+### MemoryLevelSchema
+
+Type: `"project" | "story" | "personal" | "conversation"`
+
+<details>
+<summary>JSON Schema of MemoryLevelSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "project",
+    "story",
+    "personal",
+    "conversation"
+  ]
+}
+```
+
+</details>
+
+### MEMORY_USES
+
+`always`: every chat that it applies to gets it. `no_room`: it would be given, but what goes first fills the room. `runs`: steps of runs got it. `never`: no run got it so far. `off`: it was rejected or archived.
+
+Values: `always`, `no_room`, `runs`, `never`, `off`
+
+### MemoryUseSchema
+
+Type: `"always" | "no_room" | "runs" | "never" | "off"`
+
+<details>
+<summary>JSON Schema of MemoryUseSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "always",
+    "no_room",
+    "runs",
+    "never",
+    "off"
+  ]
+}
+```
+
+</details>
+
+### OLD_MEMORY_DAYS
+
+After so many days without a change, an item counts as very old.
+
+```json
+180
+```
+
+### MEMORY_ORIGINS
+
+Values: `person`, `chat`, `story`, `run`, `debug`
+
+### MemoryOriginSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `"person" \| "chat" \| "story" \| "run" \| "debug"` | yes |  |
+| `name` | `string \| null` | yes | Null when it was deleted, or when the person may not see it. |
+| `ref` | `string \| null` | yes | For a link: the number of a story, or an id. Null when there is nothing to open. |
+
+<details>
+<summary>JSON Schema of MemoryOriginSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "person",
+        "chat",
+        "story",
+        "run",
+        "debug"
+      ]
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "name",
+    "ref"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MemoryInsightSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string (uuid)` | yes |  |
+| `level` | `"project" \| "story" \| "personal" \| "conversation"` | yes |  |
+| `text` | `string` | yes | The title, or the text of an item of the person. |
+| `kind` | `"note" \| "decision" \| "convention" \| "learning" \| "summary" \| null` | yes | Null for an item of the person, which has neither. |
+| `status` | `"proposed" \| "accepted" \| "rejected" \| "archived" \| null` | yes |  |
+| `source` | `string` | yes | A source of the project (`MEMORY_SOURCES`), or `chat`. |
+| `pinned` | `boolean` | yes |  |
+| `use` | `"always" \| "no_room" \| "runs" \| "never" \| "off"` | yes |  |
+| `runs` | `integer` | yes | How many runs got it. |
+| `isOld` | `boolean` | yes |  |
+| `origins` | `object[]` | yes | Where it came from. The person who wrote it is the last one. |
+| `updatedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of MemoryInsightSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "level": {
+      "type": "string",
+      "enum": [
+        "project",
+        "story",
+        "personal",
+        "conversation"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "note",
+            "decision",
+            "convention",
+            "learning",
+            "summary"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "accepted",
+            "rejected",
+            "archived"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source": {
+      "type": "string"
+    },
+    "pinned": {
+      "type": "boolean"
+    },
+    "use": {
+      "type": "string",
+      "enum": [
+        "always",
+        "no_room",
+        "runs",
+        "never",
+        "off"
+      ]
+    },
+    "runs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "isOld": {
+      "type": "boolean"
+    },
+    "origins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "person",
+              "chat",
+              "story",
+              "run",
+              "debug"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "ref"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "id",
+    "level",
+    "text",
+    "kind",
+    "status",
+    "source",
+    "pinned",
+    "use",
+    "runs",
+    "isOld",
+    "origins",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MEMORY_SHOWN
+
+`unused`: nobody gets it, or it has no room. `old`: nobody changed it for a long time.
+
+Values: `all`, `unused`, `old`
+
+### MemoryShownSchema
+
+Type: `"all" | "unused" | "old"`
+
+<details>
+<summary>JSON Schema of MemoryShownSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "all",
+    "unused",
+    "old"
+  ]
+}
+```
+
+</details>
+
+### MemoryInsightsQuerySchema
+
+The query of GET /projects/:key/memory/insights.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `show` | `"all" \| "unused" \| "old"` | yes |  |
+| `page` | `integer` | yes |  |
+
+<details>
+<summary>JSON Schema of MemoryInsightsQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "show": {
+      "default": "all",
+      "type": "string",
+      "enum": [
+        "all",
+        "unused",
+        "old"
+      ]
+    },
+    "page": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    }
+  },
+  "required": [
+    "show",
+    "page"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MEMORY_INSIGHTS_PAGE
+
+```json
+50
+```
+
+### MemoryInsightsSchema
+
+The items of the project, and those of the person who asks. Never those of anyone else.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `counts` | `object` | yes | Of everything. Values without an item are left out. Items of the person have no kind and no status. |
+| `shown` | `object` | yes | How many items each choice of `show` has. |
+| `items` | `object[]` | yes | One page of them. The newest first, and for `old` the oldest first. |
+| `chats` | `object[]` | yes | The chats of the person about this project, for the preview. |
+
+<details>
+<summary>JSON Schema of MemoryInsightsSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "counts": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "value",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "kind": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "value",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "status": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "value",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "value",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "level",
+        "kind",
+        "status",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "shown": {
+      "type": "object",
+      "properties": {
+        "all": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "unused": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "old": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "all",
+        "unused",
+        "old"
+      ],
+      "additionalProperties": false
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "project",
+              "story",
+              "personal",
+              "conversation"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "note",
+                  "decision",
+                  "convention",
+                  "learning",
+                  "summary"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "proposed",
+                  "accepted",
+                  "rejected",
+                  "archived"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "use": {
+            "type": "string",
+            "enum": [
+              "always",
+              "no_room",
+              "runs",
+              "never",
+              "off"
+            ]
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "isOld": {
+            "type": "boolean"
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "chat",
+                    "story",
+                    "run",
+                    "debug"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ref": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "ref"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "text",
+          "kind",
+          "status",
+          "source",
+          "pinned",
+          "use",
+          "runs",
+          "isOld",
+          "origins",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "chats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "assistant": {
+            "type": "string",
+            "enum": [
+              "default",
+              "workflows",
+              "projects",
+              "agents",
+              "skills",
+              "stories",
+              "memory",
+              "runs",
+              "portfolio",
+              "repos"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "assistant"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "counts",
+    "shown",
+    "items",
+    "chats"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### MemoryPreviewQuerySchema
+
+The query of GET /projects/:key/memory/preview. Without a chat, it is for a new one.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `chat` | `string (uuid)` | no |  |
+
+<details>
+<summary>JSON Schema of MemoryPreviewQuerySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "chat": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### GIVEN_LEVELS
+
+`note` is what the person wrote with a thumb down in the chat.
+
+Values: `project`, `personal`, `conversation`, `note`
+
+### GivenLevelSchema
+
+Type: `"project" | "personal" | "conversation" | "note"`
+
+<details>
+<summary>JSON Schema of GivenLevelSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "project",
+    "personal",
+    "conversation",
+    "note"
+  ]
+}
+```
+
+</details>
+
+### MemoryPreviewSchema
+
+What an assistant is told from memory, exactly as it reads it. Every assistant gets the same.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | yes | Empty when there is none. |
+| `levels` | `object[]` | yes |  |
+| `leftOut` | `object[]` | yes | What did not fit, in the order it would have been given. |
+
+<details>
+<summary>JSON Schema of MemoryPreviewSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "project",
+              "personal",
+              "conversation",
+              "note"
+            ]
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "level",
+          "used",
+          "max"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "leftOut": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "project",
+              "personal",
+              "conversation",
+              "note"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "id",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "text",
+    "levels",
+    "leftOut"
   ],
   "additionalProperties": false
 }

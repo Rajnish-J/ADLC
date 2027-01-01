@@ -20,11 +20,12 @@ import { changedOnly, errorsOf, listOf, queryOf, type FormResult } from '../../.
 
 // Views
 
-export type MemoryView = 'mine' | null
-/** The memory of the team, and what assistants remember for the person who looks. */
+export type MemoryView = 'mine' | 'insights' | null
+/** The memory of the team, what assistants remember for the person who looks, and where all of it comes from. */
 export const MEMORY_VIEWS: readonly { value: MemoryView; label: string }[] = [
   { value: null, label: 'Project' },
   { value: 'mine', label: 'Yours' },
+  { value: 'insights', label: 'Insights' },
 ]
 export const viewOf = ({ view }: Record<string, string | string[] | undefined>): MemoryView =>
   MEMORY_VIEWS.find(({ value }) => value === view)?.value ?? null

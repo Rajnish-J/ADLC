@@ -3,7 +3,9 @@ import {
   CreateMemoryInputSchema,
   CreatePersonalMemoryInputSchema,
   DecideMemoryInputSchema,
+  MemoryInsightsQuerySchema,
   MemoryListQuerySchema,
+  MemoryPreviewQuerySchema,
   MemorySearchQuerySchema,
   PersonalMemorySchema,
   UpdateMemoryInputSchema,
@@ -13,6 +15,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { describeFailure, notFound, parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
+import { memoryInsights, previewMemory } from './insights.js'
 import { addPersonalMemory, deletePersonalMemory, listPersonalMemory, updatePersonalMemory } from './personal.js'
 import {
   archiveMemory,
@@ -60,6 +63,16 @@ export async function memoryRoutes(app: FastifyInstance, deps: MemoryDeps): Prom
       onFallback: (error) =>
         request.log.warn({ failure: describeFailure(error) }, 'Memory search fell back to keywords'),
     })
+  })
+
+  app.get<ProjectRoute>(`${MEMORY}/insights`, (request) => {
+    const query = parse(MemoryInsightsQuerySchema, request.query)
+    return memoryInsights(deps.db, request.me!, request.params.key, query)
+  })
+
+  app.get<ProjectRoute>(`${MEMORY}/preview`, (request) => {
+    const { chat } = parse(MemoryPreviewQuerySchema, request.query)
+    return previewMemory(deps.db, request.me!, request.params.key, chat)
   })
 
   app.post<ProjectRoute>(MEMORY, { config: { limit: 'memory' } }, async (request, reply) => {

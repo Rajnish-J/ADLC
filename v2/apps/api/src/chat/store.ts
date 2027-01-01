@@ -104,6 +104,28 @@ export async function listSessions(db: Db, me: Me): Promise<ChatSession[]> {
   return rows.map(toSession)
 }
 
+/** Every chat of the person about a project, the last used first. Only what is needed to name and pick one. */
+export async function listProjectChats(db: Db, me: Me, projectId: string) {
+  return (
+    await db
+      .select({
+        id: chatSessions.id,
+        title: chatSessions.title,
+        assistant: chatSessions.assistant,
+        archivedAt: chatSessions.archivedAt,
+      })
+      .from(chatSessions)
+      .where(
+        and(
+          eq(chatSessions.userId, me.user.id),
+          eq(chatSessions.orgId, me.organization.id),
+          eq(chatSessions.projectId, projectId),
+        ),
+      )
+      .orderBy(desc(chatSessions.updatedAt), desc(chatSessions.id))
+  ).map(({ archivedAt, ...chat }) => ({ ...chat, isArchived: archivedAt !== null }))
+}
+
 export async function getSession(db: Db, me: Me, id: string): Promise<ChatSession> {
   return toSession(await findSession(db, me, id))
 }

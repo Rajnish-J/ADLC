@@ -1,5 +1,8 @@
 import {
+  ChatAssistantListSchema,
+  MemoryInsightsSchema,
   MemoryItemSchema,
+  MemoryPreviewSchema,
   MemorySearchSchema,
   OrgMembersSchema,
   PersonalMemoryListSchema,
@@ -13,6 +16,8 @@ import { getFromApi } from '../../../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../../../server/auth/getMe.ts'
 import { openProject, projectMetadata, projectPath, type ProjectPageProps } from '../openProject.ts'
 import { ProjectFrame } from '../ProjectFrame.tsx'
+import { insightsOf, insightsQuery, type InsightsFilter } from './insights.ts'
+import { InsightsView } from './InsightsView.tsx'
 import { apiPath, filterOf, isFiltered, MEMORY_VIEWS, viewOf, type MemoryFilter } from './memory.ts'
 import { MemoryFilters } from './MemoryFilters.tsx'
 import { NewMemoryDialog } from './MemoryFormDialog.tsx'
@@ -65,6 +70,28 @@ async function Mine({ projectKey }: { projectKey: string }) {
   return <MyMemory items={items} />
 }
 
+async function Insights({ projectKey, filter }: { projectKey: string; filter: InsightsFilter }) {
+  const returnTo = `/projects/${projectKey}/memory${queryOf(insightsQuery(filter))}`
+  const base = `/projects/${projectKey}/memory` as const
+  const { show, page, chat } = filter
+  const insights = MemoryInsightsSchema.parse(await getFromApi(`${base}/insights${queryOf({ show, page })}`, returnTo))
+  // The chat in the address may be deleted by now, or be about another project.
+  const known = insights.chats.some(({ id }) => id === chat) ? chat : null
+  const [preview, list] = await Promise.all([
+    getFromApi(`${base}/preview${queryOf({ chat: known })}`, returnTo),
+    getFromApi(`/chat/assistants?project=${projectKey}`, returnTo),
+  ])
+  return (
+    <InsightsView
+      projectKey={projectKey}
+      insights={insights}
+      preview={MemoryPreviewSchema.parse(preview)}
+      assistants={ChatAssistantListSchema.parse(list).assistants}
+      filter={{ ...filter, chat: known }}
+    />
+  )
+}
+
 interface MemoryPageProps extends ProjectPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
@@ -84,14 +111,10 @@ export default async function MemoryPage({ params, searchParams }: MemoryPagePro
           current: value === view,
         }))}
       />
-      {view === 'mine' ? (
-        <Mine projectKey={project.key} />
-      ) : (
-        <>
-          <LiveRefresh projectKey={project.key} memory />
-          <Memory projectKey={project.key} actor={actor} filter={filterOf(query)} />
-        </>
-      )}
+      {view !== 'mine' && <LiveRefresh projectKey={project.key} memory />}
+      {view === 'mine' && <Mine projectKey={project.key} />}
+      {view === 'insights' && <Insights projectKey={project.key} filter={insightsOf(query)} />}
+      {view === null && <Memory projectKey={project.key} actor={actor} filter={filterOf(query)} />}
     </ProjectFrame>
   )
 }

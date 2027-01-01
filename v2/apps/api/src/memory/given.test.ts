@@ -1,5 +1,6 @@
+import type { GivenLevel } from '@adlc/contracts'
 import { expect, it } from 'vitest'
-import { chooseMemory, fitMemory, GIVEN_CHARS, memoryText, type GivenItem, type GivenLevel } from './given.js'
+import { chooseMemory, fitMemory, GIVEN_CHARS, memoryText, type GivenItem } from './given.js'
 
 const item = (id: string, chars: number, level: GivenLevel = 'personal'): GivenItem => ({
   level,

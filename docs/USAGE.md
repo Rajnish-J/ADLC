@@ -353,6 +353,14 @@ Tell an assistant in the chat to remember something, or state a lasting wish, su
   items win.
 - An assistant cannot write to the memory of a project. It can look into your own other chats about the same project.
 
+When an answer is wrong, open **Memory → Insights** in the project. It shows:
+
+- how many items there are, by level, kind, status and source. Of the personal ones, it counts only yours;
+- where each item came from: a person, a chat of yours, a story, a run or a solved failure, with a link when it still
+  exists;
+- which items no run ever got, and which nobody changed for 180 days;
+- exactly what an assistant is told in a new chat or in one of yours, and what was left out because there is no room.
+
 ## Demo data
 
 `npm run db:seed` adds:

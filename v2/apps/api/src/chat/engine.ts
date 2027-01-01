@@ -290,12 +290,17 @@ const usageOf = (model: string, usage: Usage | null, ms: number): ChatUsage => (
   ms,
 })
 
-/** What an assistant is given in this chat without a search. The caller may see the project. */
-export async function memoryOf(db: Db, me: Me, sessionId: string, projectId: string | null): Promise<GivenMemory> {
+/** What an assistant is given in this chat, or in a new one, without a search. The caller may see the project. */
+export async function memoryOf(
+  db: Db,
+  me: Me,
+  sessionId: string | null,
+  projectId: string | null,
+): Promise<GivenMemory> {
   const [project, own, ratings] = await Promise.all([
     projectId ? pinnedMemoryOf(db, projectId) : [],
     listPersonalMemory(db, me, { usedIn: sessionId }),
-    listRatings(db, me, sessionId),
+    sessionId ? listRatings(db, me, sessionId) : [],
   ])
   return chooseMemory({ project, own, ratings })
 }

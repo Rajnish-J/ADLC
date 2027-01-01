@@ -14,6 +14,7 @@ import {
   diagnoses,
   mcpServers,
   memoryItems,
+  personalMemories,
   organizations,
   projectMembers,
   projects,
@@ -50,7 +51,7 @@ export async function seed(db: Db, cipher: CredentialCipher | null = null): Prom
     await seedCatalog(tx)
     await setUpCatalog(tx, projectId)
     await setUpBoard(tx, projectId)
-    await seedDemoContent(tx, projectId, people)
+    await seedDemoContent(tx, orgId, projectId, people)
     await seedFailedRun(tx, projectId, people.developer)
     if (cipher) await seedProviders(tx, orgId, people.admin, cipher)
     await seedMcpServer(tx, orgId, people.admin)
@@ -94,8 +95,8 @@ async function seedDemoProject(tx: Transaction): Promise<{ orgId: string; projec
 }
 
 /** Only for a project that never had a story, so that nothing a person deleted comes back. */
-async function seedDemoContent(tx: Transaction, projectId: string, people: DemoPeople): Promise<void> {
-  const content = demoContent(projectId, people)
+async function seedDemoContent(tx: Transaction, orgId: string, projectId: string, people: DemoPeople): Promise<void> {
+  const content = demoContent(orgId, projectId, people)
   // Taking the numbers first also makes sure that only one seed adds the stories.
   const [fresh] = await tx
     .update(projects)
@@ -106,8 +107,10 @@ async function seedDemoContent(tx: Transaction, projectId: string, people: DemoP
   await tx.insert(stories).values(content.stories)
   await tx.insert(storyTasks).values(content.tasks)
   await tx.insert(storyActivity).values(content.activity)
-  await tx.insert(memoryItems).values(content.memories)
   await tx.insert(runs).values(content.runs)
+  // Some came from one of the runs.
+  await tx.insert(memoryItems).values(content.memories)
+  await tx.insert(personalMemories).values(content.personalMemories)
 }
 
 /** A failed run with a debug session and its diagnosis. Later runs of the seed leave it as it is. */

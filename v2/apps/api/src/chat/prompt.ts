@@ -85,6 +85,10 @@ const WEB = `## The web
 
 const NO_SETUP: Omit<Setup, 'tools'> = { agent: null, skills: [], servers: [], notes: [] }
 
+/** The part with the memory, also for the page that shows it. */
+export const rememberedText = (memory: Pick<GivenMemory, 'given'>, me: Me, access: ProjectAccess | null): string =>
+  memoryText(memory, { project: access?.project.key ?? null, person: me.user.displayName })
+
 export function systemPrompt(
   assistant: Assistant,
   me: Me,
@@ -107,7 +111,7 @@ export function systemPrompt(
     ...(MODES[mode] ? [MODES[mode]] : []),
     ...(missing.length > 0 ? ['', 'What this person cannot do here, and why:', '', ...missing] : []),
   ].join('\n')
-  const remembered = memoryText(memory, { project: access?.project.key ?? null, person: me.user.displayName })
+  const remembered = rememberedText(memory, me, access)
   const attached = attachedSection(setup)
   const web = tools.some(({ tool, info }) => webTools.includes(tool) && info.available) ? WEB : ''
   return [PREAMBLE, assistant.instructions, web, attached, context, remembered, draftSection(assistant, drafts)]

@@ -22,8 +22,8 @@ const atLevel = (level: PersonalMemoryLevel, sessionId: string | null) =>
 interface PersonalFilter {
   /** Only the items that were remembered in this chat, of both levels. */
   learnedIn?: string
-  /** Only the items that an assistant gets in this chat: the personal ones and those of the chat. */
-  usedIn?: string
+  /** Only the items that an assistant gets in this chat: the personal ones and those of the chat. Null for a new chat. */
+  usedIn?: string | null
 }
 
 /** The pinned items, then the newest first. */
@@ -41,7 +41,9 @@ export async function listPersonalMemory(
       and(
         own(me),
         learnedIn ? eq(personalMemories.learnedInId, learnedIn) : undefined,
-        usedIn ? or(isNull(personalMemories.sessionId), eq(personalMemories.sessionId, usedIn)) : undefined,
+        usedIn === undefined
+          ? undefined
+          : or(isNull(personalMemories.sessionId), usedIn ? eq(personalMemories.sessionId, usedIn) : undefined),
       ),
     )
     .orderBy(desc(personalMemories.pinned), desc(personalMemories.updatedAt), desc(personalMemories.id))
