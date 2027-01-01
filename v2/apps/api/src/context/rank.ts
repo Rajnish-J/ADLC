@@ -2,8 +2,7 @@
 // path, by name and by meaning. Their rankings are joined as in the memory search, and the relations of the best files
 // lead to others.
 import type { ContextPurpose } from '@adlc/contracts'
-import { languageOf } from './reader.js'
-import type { Edge } from './relations.js'
+import { languageOf, type Edge } from '@adlc/code'
 import type { CodeStore, FileHit } from './store.js'
 import type { TaskWords } from './task.js'
 import { wordsOf } from './words.js'

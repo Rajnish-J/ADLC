@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { changedTogether, filesOfCommits } from '../history.js'
 import { memoryStore, readFile, type ReadFile } from '../memoryStore.js'
-import { languageOf } from '../reader.js'
+import { languageOf } from '@adlc/code'
 import type { CodeStore } from '../store.js'
 
 /** An entry of cases.json. */

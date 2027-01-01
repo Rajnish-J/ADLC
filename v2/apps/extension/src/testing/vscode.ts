@@ -498,6 +498,7 @@ export function fakeContext(
     /** That of every window, when a test has more than one. */
     globalState: shared ? mementoOf(shared) : memento,
     globalStorageUri: { fsPath: storage },
+    extensionPath: storage,
     workspaceState: memento,
     /** Everything the extension kept outside secret storage. */
     savedState: state,

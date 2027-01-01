@@ -22,7 +22,7 @@ export class AgentRefused extends Error {
   }
 }
 
-export interface AgentSetup extends Omit<InstructionParts, 'project'> {
+export interface AgentSetup extends Omit<InstructionParts, 'project' | 'tools'> {
   projectKey: string
   tools: readonly AgentTool[]
   /** An id or a name from GET /ai/models. Left out for the default one. */

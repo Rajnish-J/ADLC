@@ -80,7 +80,7 @@ A change that touches a boundary (auth, RBAC, repository tokens, the orchestrato
 | Path | What it is |
 | --- | --- |
 | `v2/apps/` | `api` (gateway), `web` (Next.js) and `extension` (VS Code). |
-| `v2/packages/` | `core` and `contracts`, shared by every app. |
+| `v2/packages/` | `core` and `contracts`, shared by every app, and `code`, which reads source code. |
 | `v2/services/orchestrator/` | The Python orchestrator. |
 | `v2/scripts/` | The env loader, the sign-in key generator, the generators of the API reference and the permission file, and the check for vendor names. |
 | `v2/e2e/` | The browser tests, the smoke path among them. |

@@ -1,7 +1,6 @@
 // What the search asks of the index. The platform answers from Postgres (dbStore.ts). The tests and the measurements
 // answer from memory (memoryStore.ts), with the same rules, so they need no database.
-import type { PieceRead, SymbolRead } from './reader.js'
-import type { Edge } from './relations.js'
+import type { Edge, PieceRead, SymbolRead } from '@adlc/code'
 
 export interface FileHit {
   path: string

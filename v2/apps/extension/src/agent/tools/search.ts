@@ -30,7 +30,7 @@ const where = z
 const LEFT_OUT = 'What git ignores and files that usually hold secrets are left out.'
 
 /** The files in a place, by their path from the open folder. */
-async function filesIn({ folder, git }: Finder, given: string, signal: AbortSignal) {
+export async function filesIn({ folder, git }: Finder, given: string, signal: AbortSignal) {
   const { path, full } = await folder.locate(given)
   const found = await kindOf({ path, full })
   if (!found) throw new ToolError(`There is no file or folder ${path}.`)
@@ -39,7 +39,7 @@ async function filesIn({ folder, git }: Finder, given: string, signal: AbortSign
   return { path, files: path ? files.filter((file) => file.startsWith(`${path}/`)) : files }
 }
 
-const matcher = (pattern: string) => picomatch(pattern.replaceAll('\\', '/').replace(/^\.\//, ''), { dot: true })
+export const matcher = (pattern: string) => picomatch(pattern.replaceAll('\\', '/').replace(/^\.\//, ''), { dot: true })
 
 const searchFiles = (finder: Finder) =>
   defineTool({

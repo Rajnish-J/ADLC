@@ -7,6 +7,7 @@
   "workspaces": [
     "packages/core",
     "packages/contracts",
+    "packages/code",
     "apps/api",
     "apps/web",
     "apps/extension"
@@ -15,7 +16,7 @@
     "node": "^22.13.0 || >=24"
   },
   "scripts": {
-    "build:packages": "tsc -b packages/core packages/contracts",
+    "build:packages": "tsc -b packages/core packages/contracts packages/code",
     "typecheck": "npm run build:packages && tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",

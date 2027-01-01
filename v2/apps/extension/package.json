@@ -403,6 +403,7 @@
     "package": "npx --yes @vscode/vsce@4.1.1 package --no-dependencies --skip-license"
   },
   "dependencies": {
+    "@adlc/code": "*",
     "@adlc/contracts": "*",
     "@adlc/core": "*",
     "@modelcontextprotocol/client": "2.6.0",

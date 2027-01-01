@@ -29,3 +29,12 @@ it('keeps the text of an agent or a skill inside its block', () => {
   expect(text.match(/<\/skill>/g)).toHaveLength(1)
   expect(text).toContain('<agent name="C\\" x=\\"">')
 })
+
+it('explains the code index only to those who have it', () => {
+  const project = { key: 'DEMO', name: 'Demo' }
+  const tools = [{ name: 'find_definition' }]
+  expect(instructionsFor({ project, tools })).not.toContain('adlc_find_code')
+  const found = instructionsFor({ project, tools: [...tools, { name: 'adlc_find_code' }] })
+  expect(found).toContain('adlc_get_dependencies')
+  expect(found).toContain('as it was last pushed')
+})

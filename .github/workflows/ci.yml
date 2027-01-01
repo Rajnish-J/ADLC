@@ -86,7 +86,7 @@ jobs:
           cache-dependency-path: v2/package-lock.json
       - run: npm ci
       - run: npm run build:packages
-      - run: npx vitest run apps/extension packages/core
+      - run: npx vitest run apps/extension packages/core packages/code
 
   e2e:
     name: Browser

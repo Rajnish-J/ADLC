@@ -17,10 +17,10 @@
     "context:eval": "tsx src/context/evaluation/cli.ts"
   },
   "dependencies": {
+    "@adlc/code": "*",
     "@adlc/contracts": "*",
     "@adlc/core": "*",
     "@modelcontextprotocol/client": "2.6.0",
-    "@vscode/tree-sitter-wasm": "^0.3.1",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
     "htmlparser2": "^12.0.0",

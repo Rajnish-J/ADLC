@@ -6,7 +6,7 @@ import { isTestFile } from '@adlc/core'
 import type { CodeCertainty, CodeEdgeKind, CodeSymbolKind } from '@adlc/contracts'
 import { posix } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
-import type { CodeFacts } from '../db/schema.js'
+import type { CodeFacts } from './facts.js'
 
 export interface IndexedFile {
   path: string
@@ -82,7 +82,8 @@ function targetOf(entry: unknown): string | null {
 
 const SCRIPT_ENDINGS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.d.ts']
 
-class Finder {
+/** Finds the file that the text of an import means. */
+export class ImportFinder {
   /** The packages of the repository, by name. */
   private readonly packages = new Map<string, { dir: string; json: Json }>()
   /** The aliases of a folder: what stands before and after the star, and where it leads. */
@@ -214,7 +215,7 @@ export async function relationsOf(
   paths: ReadonlySet<string>,
   configs: ReadonlyMap<string, string>,
 ): Promise<Edge[]> {
-  const finder = new Finder(paths, configs)
+  const finder = new ImportFinder(paths, configs)
   const byPath = new Map(files.map((file) => [file.path, file]))
   const lookups = new Map<string, Lookup>()
   for (const { path, symbols, facts } of files) {

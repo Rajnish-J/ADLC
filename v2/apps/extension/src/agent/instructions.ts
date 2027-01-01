@@ -35,7 +35,14 @@ export interface InstructionParts {
   skills?: readonly { name: string; content: string }[] | undefined
   /** The MCP servers whose tools it has. */
   servers?: readonly string[] | undefined
+  /** What it can call. */
+  tools?: readonly { name: string }[] | undefined
 }
+
+/** The platform has an index of the default branch. It knows more about how files are related than the folder says. */
+const INDEX = `## The code index of the project
+
+\`adlc_find_code\` searches the code by words and meaning, \`adlc_get_dependencies\` says what calls, tests and uses a place, and \`adlc_get_context\` collects what belongs to a task. Use them to find your way, and when you do not know a name. They know the code as it was last pushed. For a name that you know, and for files that changed here, use find_definition, find_references, find_importers and read_symbol: they read the files as they are now.`
 
 /** Text from people cannot end the block it stands in. */
 const block = (tag: string, name: string, text: string) =>
@@ -44,7 +51,7 @@ const block = (tag: string, name: string, text: string) =>
 const byName = <T extends { name: string }>(list: readonly T[]) =>
   [...list].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 
-export function instructionsFor({ project, agent, skills = [], servers = [] }: InstructionParts): string {
+export function instructionsFor({ project, agent, skills = [], servers = [], tools = [] }: InstructionParts): string {
   const parts = [BASE]
   if (agent) parts.push(`## How you work\n\n${block('agent', agent.name, agent.instructions)}`)
   if (skills.length > 0) {
@@ -57,6 +64,7 @@ export function instructionsFor({ project, agent, skills = [], servers = [] }: I
       `## Connected servers\n\nSome tools belong to these MCP servers: ${names}. They are signed in already, so never ask for a password or a token for them.`,
     )
   }
+  if (tools.some(({ name }) => name.endsWith('adlc_find_code'))) parts.push(INDEX)
   parts.push(`## The project\n\nYou work on ${project.name} (${project.key}).`)
   return parts.join('\n\n')
 }

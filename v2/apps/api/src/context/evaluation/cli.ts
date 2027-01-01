@@ -7,7 +7,7 @@ import { createAiClient } from '../../ai/client.js'
 import { textToEmbed } from '../indexer.js'
 import type { ReadFile } from '../memoryStore.js'
 import { TUNING } from '../rank.js'
-import { nameOf } from '../relations.js'
+import { nameOf } from '@adlc/code'
 import sources from './cases.json' with { type: 'json' }
 import { loadCases, type CaseSource } from './cases.js'
 import { differences, KEYWORDS_ONLY, measure, tableOf, tuningFrom } from './measure.js'

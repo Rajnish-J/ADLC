@@ -38,8 +38,8 @@ uv sync
 cd ../..
 ```
 
-`npm install` covers every TypeScript workspace: `packages/core`, `packages/contracts`, `apps/api`, `apps/web` and
-`apps/extension`. `uv sync` creates `services/orchestrator/.venv` from `uv.lock`.
+`npm install` covers every TypeScript workspace: `packages/core`, `packages/contracts`, `packages/code`, `apps/api`,
+`apps/web` and `apps/extension`. `uv sync` creates `services/orchestrator/.venv` from `uv.lock`.
 
 ## 3. Create your settings file
 

@@ -1,6 +1,7 @@
 # Only what is named here goes into the VSIX.
 **
 !dist/extension.cjs
+!dist/grammars/*.wasm
 !media/adlc.svg
 !package.json
 !README.md

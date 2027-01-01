@@ -10,7 +10,8 @@ import {
 } from '@adlc/contracts'
 import treeSitter, { type Node, type Parser as TreeParser, type Tree } from '@vscode/tree-sitter-wasm'
 import { createRequire } from 'node:module'
-import type { CodeFacts } from '../db/schema.js'
+import { dirname, join } from 'node:path'
+import type { CodeFacts } from './facts.js'
 
 /** Raise it when this file gives another result for the same text. Every file is then read again. */
 export const READER_VERSION = 1
@@ -65,15 +66,29 @@ export function languageOf(path: string): CodeLanguage | null {
 const parsers = new Map<string, Promise<TreeParser>>()
 let started: Promise<void> | null = null
 
+let grammars: string | null = null
+/** Where the files of the parser are, for a program that is bundled into one file. Call it before the first file. */
+export function useGrammars(folder: string): void {
+  grammars = folder
+}
+const grammarFile = (name: string) => {
+  grammars ??= dirname(createRequire(import.meta.url).resolve('@vscode/tree-sitter-wasm/wasm/tree-sitter.wasm'))
+  return join(grammars, name)
+}
+/** What a program that is bundled has to bring along. */
+export const GRAMMAR_FILES: readonly string[] = [
+  'tree-sitter.wasm',
+  ...new Set(Object.values(GRAMMARS).map(({ grammar }) => `tree-sitter-${grammar}.wasm`)),
+]
+
 /** One parser for each grammar, made when the first file needs it. */
 function parserFor(grammar: string): Promise<TreeParser> {
   let parser = parsers.get(grammar)
   if (!parser) {
     parser = (async () => {
-      await (started ??= treeSitter.Parser.init())
-      const file = createRequire(import.meta.url).resolve(`@vscode/tree-sitter-wasm/wasm/tree-sitter-${grammar}.wasm`)
+      await (started ??= treeSitter.Parser.init({ locateFile: grammarFile }))
       const made = new treeSitter.Parser()
-      made.setLanguage(await treeSitter.Language.load(file))
+      made.setLanguage(await treeSitter.Language.load(grammarFile(`tree-sitter-${grammar}.wasm`)))
       return made
     })()
     parsers.set(grammar, parser)

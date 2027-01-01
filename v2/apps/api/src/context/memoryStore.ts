@@ -1,8 +1,7 @@
 // The index in memory, for the tests and for measuring how good the search is (evaluation/). It ranks as Postgres does.
 import type { CodeStore, FileContent, FileHit } from './store.js'
 import { MIN_SIMILARITY, NAME_WEIGHT, OTHER_PIECES, PIECES_PER_FILE, TEXT_WEIGHT } from './store.js'
-import { readCode } from './reader.js'
-import { isConfigFile, relationsOf, type Edge } from './relations.js'
+import { isConfigFile, readCode, relationsOf, type Edge } from '@adlc/code'
 import { vectorOf } from './words.js'
 
 /** A file that was read, with the words of its pieces. It belongs to the text, so it can be used for many commits. */

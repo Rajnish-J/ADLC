@@ -1,5 +1,7 @@
 // Entry point VS Code loads: the connection to the platform and everything that uses it.
+import { useGrammars } from '@adlc/code'
 import { PLATFORM_NAME } from '@adlc/core'
+import { join } from 'node:path'
 import * as vscode from 'vscode'
 import { registerChat } from './chat/participant.js'
 import { registerCommands } from './commands.js'
@@ -24,6 +26,7 @@ let runs: Runs | undefined
 let localMcp: LocalMcpServers | undefined
 
 export function activate(context: vscode.ExtensionContext): ExtensionApi {
+  useGrammars(join(context.extensionPath, 'dist', 'grammars'))
   const item = vscode.window.createStatusBarItem('adlc.connection', vscode.StatusBarAlignment.Left)
   item.name = `${PLATFORM_NAME} connection`
   const followers: { update(state: ConnectionState): void }[] = []

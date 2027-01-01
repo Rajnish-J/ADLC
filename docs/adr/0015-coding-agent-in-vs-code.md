@@ -64,6 +64,17 @@ ADLC has many people. Code is worked on in VS Code, with the tools, the credenti
   written without the editor, which would make them the same. There is no undo for it.
 - Searches run in a thread of their own with a time limit. A model can write a pattern that never ends.
 
+### Code
+
+- The parser of the code index moved from the API to the package `@adlc/code`, so that both read code in the same way. Its
+  grammars are WebAssembly files. They come with the extension and add about half a megabyte to the packed file.
+- The tools read the folder as it is now, with what is not saved or committed. The index knows the code as it was last
+  pushed, and knows more about how files are related. The agent gets both and is told when to use which.
+- What was read is kept until a file changes. In a repository of the size of ADLC (1,200 files with code), the first
+  question takes about two seconds and later ones less than half a second.
+- Languages without a grammar are searched as text, line by line. The answer says so. More grammars would be 1 to 5
+  megabytes each.
+
 ### In a run
 
 - The agent is one more entry in the list of coding agents. The list knew two ways to connect, `mcp` and `files`. This is

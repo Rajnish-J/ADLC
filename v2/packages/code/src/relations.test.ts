@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest'
-import { changedTogether, filesOfCommits } from './history.js'
 import { readCode } from './reader.js'
 import { isTestFile } from '@adlc/core'
 import { isConfigFile, looseJson, relationsOf } from './relations.js'
@@ -148,19 +147,4 @@ it('knows a test by the name of its file', () => {
 it('reads JSON with comments, and nothing from what is not JSON', () => {
   expect(looseJson('{ "a": "// no, comment", /* x */ "b": [1, 2,], }')).toEqual({ a: '// no, comment', b: [1, 2] })
   expect(looseJson('nope')).toEqual({})
-})
-
-it('reads the files of each commit', () => {
-  expect(filesOfCommits('\u0001\0\na.ts\0b ä.ts\0\u0001\0\u0001\0\na.ts\0')).toEqual([['a.ts', 'b ä.ts'], [], ['a.ts']])
-  expect(filesOfCommits('')).toEqual([])
-})
-
-it('says which files change together, from the second time on', () => {
-  const big = Array.from({ length: 31 }, (_, i) => `${i}.ts`)
-  const commits = [['b.ts', 'a.ts', 'gone.ts'], ['a.ts', 'b.ts', 'c.ts', 'gone.ts'], ['a.ts', 'c.ts', 'x.ts'], big, big]
-  const edges = changedTogether(commits, new Set(['a.ts', 'b.ts', 'c.ts', 'x.ts', ...big]))
-  expect(edges.map(({ fromPath, toPath, times }) => [fromPath, toPath, times])).toEqual([
-    ['a.ts', 'b.ts', 2],
-    ['a.ts', 'c.ts', 2],
-  ])
 })

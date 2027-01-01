@@ -12,6 +12,7 @@ import {
   type CodeProblem,
 } from '@adlc/contracts'
 import { redactSecrets } from '@adlc/core'
+import { isConfigFile, languageOf, readCode, READER_VERSION, relationsOf, type Edge, type FileRead } from '@adlc/code'
 import { and, asc, eq, gte, inArray, ne, notExists, sql, type SQL } from 'drizzle-orm'
 import { setImmediate } from 'node:timers/promises'
 import type { AiClient } from '../ai/client.js'
@@ -33,8 +34,6 @@ import { repositoryToken } from '../repos/connections.js'
 import { GitError } from '../repos/git.js'
 import { remoteUrlOf, type RepositoryRow, type SyncDeps } from '../repos/sync.js'
 import { changedTogether, readHistory } from './history.js'
-import { languageOf, readCode, READER_VERSION, type FileRead } from './reader.js'
-import { isConfigFile, relationsOf, type Edge } from './relations.js'
 import { vectorOf } from './words.js'
 
 export interface IndexerDeps extends SyncDeps {
