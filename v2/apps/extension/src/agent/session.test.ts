@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { AskAgentModelInput } from '@adlc/contracts'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { PlatformClient } from '../platform/client.js'
@@ -6,6 +7,7 @@ import { CredentialStore } from '../platform/credentials.js'
 import { projectWith, startPlatform, TOKEN, WEB_URL } from '../testing/platform.js'
 import { FakeSecrets } from '../testing/vscode.js'
 import { AgentSession } from './session.js'
+import { defineTool, type AgentTool } from './tool.js'
 
 let platform: Awaited<ReturnType<typeof startPlatform>>
 let connection: Connection<PlatformClient>
@@ -101,4 +103,54 @@ it('can go on after the platform was away, and after the sign-in ended', async (
   platform.tokens.add(TOKEN)
   expect(await session.run(turn())).toMatchObject({ status: 'done' })
   expect(asked[0]!.messages).toEqual([{ role: 'user', content: 'Hello' }])
+})
+
+it('asks once for a command that was allowed for the session, and again for another one', async () => {
+  let wanted: { command: string; folder: string }[] = []
+  const command: AgentTool = defineTool({
+    name: 'run',
+    description: 'Runs a command.',
+    input: z.object({ at: z.number() }),
+    changes: true,
+    prepare: async ({ at }) => ({
+      label: 'Run',
+      question: { kind: 'command', title: 'Run?', ...wanted[at]! },
+      run: async () => 'ok',
+    }),
+  })
+  const session = await start({ tools: [command] })
+  const questions: string[] = []
+  const ask = async (always: boolean, ...commands: typeof wanted) => {
+    wanted = commands
+    let hasCalled = false
+    platform.onAgent = (input) => {
+      asked.push(input)
+      const call = { id: 'c', name: 'run', arguments: '' }
+      const done = { type: 'done', model: 'small', cut: false, usage: null } as const
+      if (hasCalled) return [{ type: 'text', text: 'Done.' }, done]
+      hasCalled = true
+      return [
+        ...commands.map((_, at) => ({
+          type: 'tool_call' as const,
+          call: { ...call, id: `c${at}`, arguments: `{"at":${at}}` },
+        })),
+        done,
+      ]
+    }
+    await session.run({
+      ...turn('Go'),
+      approve: async (question) => {
+        if (question.kind === 'command') questions.push(`${question.folder}: ${question.command}`)
+        return { yes: true, always }
+      },
+    })
+    return questions.splice(0)
+  }
+  const test = { command: 'npm test', folder: '' }
+  expect(await ask(false, test, test)).toEqual([': npm test', ': npm test'])
+  expect(await ask(true, test, test)).toEqual([': npm test'])
+  expect(await ask(false, test, { ...test, folder: 'web' }, { ...test, command: 'npm test ' })).toEqual([
+    'web: npm test',
+    ': npm test ',
+  ])
 })

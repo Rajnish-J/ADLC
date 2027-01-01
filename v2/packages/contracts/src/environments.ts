@@ -61,6 +61,11 @@ export const EnvironmentDescriptionSchema = z.object({
     setup: z.array(DescribedCommandSchema),
     seed: z.array(DescribedCommandSchema),
     cleanup: z.array(DescribedCommandSchema),
+    test: z.array(DescribedCommandSchema).optional(),
+    lint: z.array(DescribedCommandSchema).optional(),
+    build: z.array(DescribedCommandSchema).optional(),
+    typecheck: z.array(DescribedCommandSchema).optional(),
+    format: z.array(DescribedCommandSchema).optional(),
   }),
 })
 export type DescribedEnvironment = z.infer<typeof EnvironmentDescriptionSchema>

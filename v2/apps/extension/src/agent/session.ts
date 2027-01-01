@@ -43,6 +43,8 @@ const TRUST_FIRST = 'The coding agent works only in a folder that you trust. Tru
 export class AgentSession {
   private readonly conversation = new Conversation()
   private isBusy = false
+  /** Commands that the person allowed for the rest of the session, each with its folder. */
+  private readonly allowed = new Set<string>()
 
   private constructor(
     private readonly access: AgentAccess,
@@ -83,7 +85,7 @@ export class AgentSession {
         model: model.id,
         contextWindow: model.contextWindow,
         ask: (input, stop) => this.ask(input, stop),
-        approve,
+        approve: (question, stop) => this.approve(question, stop, approve),
         signal,
         ...(on ? { on } : {}),
         ...(limits ? { limits } : {}),
@@ -91,6 +93,16 @@ export class AgentSession {
     } finally {
       this.isBusy = false
     }
+  }
+
+  /** Asks once for a command that the person allowed for the session. A command that differs in one letter is another one. */
+  private async approve(question: Question, signal: AbortSignal, ask: Turn['approve']): Promise<Answer> {
+    if (question.kind !== 'command') return ask(question, signal)
+    const key = JSON.stringify([question.folder, question.command])
+    if (this.allowed.has(key)) return { yes: true }
+    const answer = await ask(question, signal)
+    if (answer.yes && answer.always) this.allowed.add(key)
+    return answer
   }
 
   /** The stream of one request. The connection learns when the platform no longer takes the sign-in. */

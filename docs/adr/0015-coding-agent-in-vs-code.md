@@ -75,6 +75,18 @@ ADLC has many people. Code is worked on in VS Code, with the tools, the credenti
 - Languages without a grammar are searched as text, line by line. The answer says so. More grammars would be 1 to 5
   megabytes each.
 
+### Commands and git
+
+- The commands for tests, linter, build, types and format are in the description of the environment
+  ([ADR 0014](0014-environments-of-a-project.md)), under `commands`. Without them, they are proposed from the scripts of
+  `package.json` and the tools in `pyproject.toml`. The person sees where a command comes from.
+- A command is one line without signs that nobody can see. It runs as it was shown. Allowing it for the session counts for
+  the same text in the same folder.
+- Git has tools of its own with fixed arguments. A name of a commit is turned into its hash first, so it can be no option.
+  A diff leaves out files that the path guard keeps closed.
+- A commit is refused when something else is staged than what was shown. It has the name that git knows for the person.
+- `git stash pop` deletes an entry, so there is only `apply`.
+
 ### In a run
 
 - The agent is one more entry in the list of coding agents. The list knew two ways to connect, `mcp` and `files`. This is

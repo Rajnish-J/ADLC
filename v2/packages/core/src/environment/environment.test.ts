@@ -97,6 +97,19 @@ describe('a description', () => {
     ])
   })
 
+  it('knows the commands that check a change, and has only the kinds that are described', () => {
+    const { description } = parseEnvironment(
+      'version: 1\ncommands:\n  test:\n    - npm test\n  typecheck:\n    - command: mypy .\n      folder: api\n',
+    )
+    expect(description!.commands).toEqual({
+      setup: [],
+      seed: [],
+      cleanup: [],
+      test: [{ command: 'npm test', folder: '' }],
+      typecheck: [{ command: 'mypy .', folder: 'api' }],
+    })
+  })
+
   it('needs no more than its version', () => {
     expect(parseEnvironment('version: 1\n').description).toMatchObject({ services: [], variables: [] })
   })

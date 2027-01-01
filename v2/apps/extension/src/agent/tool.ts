@@ -13,16 +13,19 @@ export interface FileChange {
 export type Question =
   | { kind: 'files'; title: string; files: FileChange[] }
   /** Exactly what would run. A person can allow one command for the rest of the session. */
-  | { kind: 'command'; title: string; command: string; note?: string }
+  | { kind: 'command'; title: string; command: string; folder: string; note?: string }
   | { kind: 'other'; title: string; detail: string }
 
-export type Answer = { yes: true } | { yes: false; reason?: string }
+/** `always`: the same command in the same folder may run again in this session without a question. */
+export type Answer = { yes: true; always?: boolean } | { yes: false; reason?: string }
 
 export interface PreparedCall {
   /** What it does, for the person, such as "Read src/app.ts". */
   label: string
   /** Left out when nothing changes. */
   question?: Question
+  /** This very call changes nothing, although its tool can. Then it needs no question. */
+  isReading?: boolean
   /** Gives the text for the model. It has to stop when the signal says so. */
   run(signal: AbortSignal): Promise<string>
 }

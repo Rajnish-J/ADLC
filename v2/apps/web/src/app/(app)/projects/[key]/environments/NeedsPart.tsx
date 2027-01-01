@@ -118,6 +118,11 @@ function Description({
     ['Set up', commands.setup],
     ['Fill the database', commands.seed],
     ['Clean up', commands.cleanup],
+    ['Test', commands.test ?? []],
+    ['Lint', commands.lint ?? []],
+    ['Build', commands.build ?? []],
+    ['Check types', commands.typecheck ?? []],
+    ['Format', commands.format ?? []],
   ] as const
   const groups: [string, ReactNode[]][] = [
     ['Tools', tools.map(({ name, version }) => <Line key={name} name={name} detail={version} />)],

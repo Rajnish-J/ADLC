@@ -257,9 +257,9 @@ class Loop {
   }
 
   /** What the model is told when the call may not run. Null when it may. */
-  private async refusal(tool: AgentTool, { question }: PreparedCall): Promise<string | null> {
+  private async refusal(tool: AgentTool, { question, isReading }: PreparedCall): Promise<string | null> {
     if (!question) {
-      if (tool.changes) throw new ToolError('This tool did not ask the person, so it did not run.')
+      if (tool.changes && !isReading) throw new ToolError('This tool did not ask the person, so it did not run.')
       return null
     }
     const { approve, signal } = this.work

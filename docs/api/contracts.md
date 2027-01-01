@@ -29151,6 +29151,101 @@ The answer of GET /projects/:key/environment/description, from the default branc
                     ],
                     "additionalProperties": false
                   }
+                },
+                "test": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "lint": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "build": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "typecheck": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "format": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "folder"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
@@ -29539,6 +29634,101 @@ A helper function. See the source for its signature.
           }
         },
         "cleanup": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "test": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "lint": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "build": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "typecheck": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "folder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "format": {
           "type": "array",
           "items": {
             "type": "object",
@@ -43340,6 +43530,26 @@ Source: [`policyMatch.ts`](../../v2/packages/contracts/src/policyMatch.ts)
 ### matchesPath()
 
 Whether a pattern of PathPatternSchema is about a path from the root of the repository.
+
+A helper function. See the source for its signature.
+
+### SHELLS
+
+They run the text that they are given.
+
+```json
+{}
+```
+
+### commandsIn()
+
+The commands in a line of a shell, each as its words without quotes.
+
+A helper function. See the source for its signature.
+
+### programOf()
+
+The name of a program without its folder and ending.
 
 A helper function. See the source for its signature.
 

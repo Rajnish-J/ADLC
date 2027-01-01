@@ -222,14 +222,15 @@ and whom to ask. After an exception, you can try again from that step.
 The page **Insights → Environments** says what a project needs to run, and what is missing on your computers. It is there in
 every project.
 
-| To                                       | Do this                                                                                                           |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Describe what the project needs          | In VS Code, run **ADLC: Propose Environment**, correct the file `.adlc/environment.yaml`, save it and commit it   |
-| See what is missing                      | Run **ADLC: Check Environment**. Each problem says what to do                                                     |
-| Start and stop the services              | **ADLC: Start Services** and **ADLC: Stop Services**. You agree to the exact commands first                       |
-| Make runs wait until everything is there | Owners and leads tick **Check the computer before each run** on the page. A workflow can decide it for itself     |
-| Work on two runs at once                 | **ADLC: Make Environment of Its Own** makes a folder with its own ports. The database stays the same one          |
-| See CI and what is deployed              | The page has the newest runs of the default branch, and for each environment the commit, the time and the stories |
+| To                                       | Do this                                                                                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Describe what the project needs          | In VS Code, run **ADLC: Propose Environment**, correct the file `.adlc/environment.yaml`, save it and commit it                       |
+| Say how a change is checked              | In that file, add `test`, `lint`, `build`, `typecheck` or `format` under `commands`, like `setup`. The coding agent of ADLC runs them |
+| See what is missing                      | Run **ADLC: Check Environment**. Each problem says what to do                                                                         |
+| Start and stop the services              | **ADLC: Start Services** and **ADLC: Stop Services**. You agree to the exact commands first                                           |
+| Make runs wait until everything is there | Owners and leads tick **Check the computer before each run** on the page. A workflow can decide it for itself                         |
+| Work on two runs at once                 | **ADLC: Make Environment of Its Own** makes a folder with its own ports. The database stays the same one                              |
+| See CI and what is deployed              | The page has the newest runs of the default branch, and for each environment the commit, the time and the stories                     |
 
 - **The values of variables stay on your computer.** The platform gets only names.
 - **Only you see your computers,** not your leads or administrators.

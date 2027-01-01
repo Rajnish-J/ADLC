@@ -51,10 +51,10 @@ const isOption = (word: string) => /^--?[A-Za-z]/.test(word)
 /** They run the command that comes after them. */
 const RUNNERS = new Set(['sudo', 'env', 'command', 'nohup', 'time', 'exec', 'xargs', 'nice', 'doas'])
 /** They run the text that they are given. */
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'eval', 'cmd', 'powershell', 'pwsh'])
+export const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'eval', 'cmd', 'powershell', 'pwsh'])
 
 /** The commands in a line of a shell, each as its words without quotes. */
-function commandsIn(line: string): string[][] {
+export function commandsIn(line: string): string[][] {
   const commands: string[][] = []
   let words: string[] = []
   let word: string | null = null
@@ -75,7 +75,8 @@ function commandsIn(line: string): string[][] {
       word = (word ?? '') + text
       // A command in a command runs in double quotes too.
       if (letter === '"')
-        for (const [, inner = ''] of text.matchAll(/\$\(([^)]*)|`([^`]*)/g)) commands.push(...commandsIn(inner))
+        for (const [, inner, old] of text.matchAll(/\$\(([^)]*)|`([^`]*)/g))
+          commands.push(...commandsIn(inner ?? old ?? ''))
       at = end < 0 ? line.length : end
     } else if (letter === '\\' && at + 1 < line.length) {
       // At the end of a line, it only makes the line go on. In a path of Windows, it is a part of it.
@@ -90,7 +91,7 @@ function commandsIn(line: string): string[][] {
 }
 
 /** The name of a program without its folder and ending. */
-const programOf = (word: string) =>
+export const programOf = (word: string) =>
   word
     .replace(/^.*[\\/]/, '')
     .replace(/\.(exe|cmd|bat|ps1)$/i, '')
