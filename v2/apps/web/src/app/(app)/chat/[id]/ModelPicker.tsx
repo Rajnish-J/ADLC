@@ -37,7 +37,7 @@ export function ModelPicker({ ai, value, disabled, onChange }: ModelPickerProps)
         <Combobox.Trigger
           id={ID}
           aria-invalid={problemWith(ai, value) !== null || undefined}
-          className="flex h-8 w-44 items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent pr-2 pl-2.5 text-sm outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50"
+          className="flex h-8 w-44 items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent pr-2 pl-2.5 text-sm outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50"
         >
           <span className="min-w-0 truncate">{picked?.label ?? (value === null ? 'Pick a model' : nameOf(value))}</span>
           <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -90,7 +90,7 @@ function Option({ option }: { option: ModelOption }) {
     <Combobox.Item
       value={option}
       disabled={problem !== null}
-      className="relative cursor-default rounded-md py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+      className="relative rounded-md py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
     >
       <span className={`block break-words ${problem ? 'text-muted-foreground' : 'font-medium'}`}>{label}</span>
       {description && <span className="block text-xs text-muted-foreground">{description}</span>}

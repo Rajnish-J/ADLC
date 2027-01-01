@@ -172,7 +172,7 @@ function Tasks({
           const isPicked = taskIds.includes(id)
           return (
             <li key={id}>
-              <Label className="flex cursor-pointer items-start gap-3 px-3 py-3 font-normal">
+              <Label className="flex items-start gap-3 px-3 py-3 font-normal">
                 <Checkbox
                   className="mt-0.5"
                   checked={isPicked}

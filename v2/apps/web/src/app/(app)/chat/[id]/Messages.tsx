@@ -107,7 +107,7 @@ function Selection({ selection }: { selection: ChatSelection }) {
   const { by, picked, reason, ms } = selection
   return (
     <details className="text-xs text-muted-foreground">
-      <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <summary className="w-fit rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         <span className="ml-1 inline-flex items-center gap-2 align-middle">
           <ListFilter aria-hidden className="size-3.5 shrink-0" />
           <span className="tabular-nums">
@@ -149,7 +149,7 @@ function ToolCall({ item, detail }: { item: Extract<ChatItem, { kind: 'tool' }>;
   }
   return (
     <details className="text-xs text-muted-foreground">
-      <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <summary className="w-fit rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         {/* In a flex box the marker, which shows that it opens, would be gone. */}
         <span className="ml-1 inline-flex items-center gap-2 align-middle">{line}</span>
       </summary>

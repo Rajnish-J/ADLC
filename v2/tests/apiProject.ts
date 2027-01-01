@@ -29,7 +29,15 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export interface TestApiOptions extends Pick<
   AppOptions,
-  'ai' | 'cipher' | 'allowPrivateAi' | 'allowPrivateMcp' | 'web' | 'githubWebhookSecret' | 'trustedProxies' | 'logger'
+  | 'ai'
+  | 'cipher'
+  | 'allowPrivateAi'
+  | 'allowPrivateMcp'
+  | 'web'
+  | 'githubWebhookSecret'
+  | 'trustedProxies'
+  | 'logger'
+  | 'signIn'
 > {
   /** The repository syncs, on the database and event bus of the test. */
   repoSync?: (db: Db, bus: EventBus) => AppOptions['repoSync']
@@ -50,6 +58,7 @@ export async function openTestApi({
   orchestrator,
   trustedProxies,
   logger,
+  signIn,
 }: TestApiOptions = {}) {
   const database = await createTestDatabase()
   const connection = openDb(database.url)
@@ -73,6 +82,7 @@ export async function openTestApi({
       ...(web ? { web } : {}),
       githubWebhookSecret: githubWebhookSecret ?? null,
       trustedProxies: trustedProxies ?? null,
+      ...(signIn ? { signIn } : {}),
       ...(logger === undefined ? {} : { logger }),
       ...(sync ? { repoSync: sync } : {}),
       ...(index ? { codeIndex: index } : {}),

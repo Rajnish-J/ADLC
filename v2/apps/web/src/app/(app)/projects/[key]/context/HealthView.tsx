@@ -154,7 +154,7 @@ function Missing({ status }: { status: ContextStatus }) {
         <p className="text-sm">Every other file could be read.</p>
       ) : (
         <details className="text-sm">
-          <summary className="cursor-pointer">
+          <summary>
             {counted(count, 'file')} could not be read as code. {count === 1 ? 'It is' : 'They are'} still found by
             words.
           </summary>

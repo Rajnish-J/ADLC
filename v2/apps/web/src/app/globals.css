@@ -133,6 +133,30 @@ html[data-font='poppins'] {
   a:focus-visible {
     @apply ring-3 ring-ring/50;
   }
+
+  /* The only place that decides about the hand: on everything that can be clicked, and not on what is switched off. */
+  :is(
+    a[href],
+    button,
+    summary,
+    select,
+    input:is([type='checkbox'], [type='radio'], [type='file']),
+    label:has(:is([type='checkbox'], [type='radio'], [role='checkbox'], [role='radio'], [role='switch'])),
+    [role='button'],
+    [role='tab'],
+    [role='option'],
+    [role='treeitem'],
+    [role='checkbox'],
+    [role='radio'],
+    [role='switch'],
+    [role='combobox']:not(input),
+    [role^='menuitem']
+  ) {
+    cursor: pointer;
+  }
+  :is(:disabled, [aria-disabled='true'], [data-disabled], label:has(:is(:disabled, [data-disabled]))) {
+    cursor: default;
+  }
 }
 
 /* The sign-in page only: soft rays of light from the top. */

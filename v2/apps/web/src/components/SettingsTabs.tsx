@@ -11,10 +11,11 @@ const TABS = [
   { label: 'AI providers', href: '/settings/providers' },
   { label: 'MCP servers', href: '/settings/mcp' },
   { label: 'Tools', href: '/settings/tools' },
+  { label: 'Status', href: '/settings/status' },
 ] as const
 
 /** These belong to the organization, so only its admins get them. */
-const FOR_ADMINS: readonly string[] = ['/settings/connections', '/settings/providers']
+const FOR_ADMINS: readonly string[] = ['/settings/connections', '/settings/providers', '/settings/status']
 
 export function SettingsTabs({ current }: { current: (typeof TABS)[number]['href'] }) {
   const { user } = useSession()

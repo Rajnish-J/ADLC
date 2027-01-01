@@ -68,7 +68,7 @@ export function AssistantCards({
             type="button"
             disabled={busy}
             onClick={() => start({ assistant: name })}
-            className="size-full cursor-pointer rounded-xl bg-card/80 p-4 text-left ring-1 ring-foreground/10 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+            className="size-full rounded-xl bg-card/80 p-4 text-left ring-1 ring-foreground/10 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
           >
             <span className="block text-sm font-medium">{label}</span>
             <span className="mt-1 block text-xs text-muted-foreground">{description}</span>

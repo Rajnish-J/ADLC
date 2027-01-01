@@ -82,7 +82,7 @@ export function Insights({ project, about, insights, help, onPick }: InsightsPro
       )}
       {(facts.length > 0 || others.length > 0) && (
         <details className="rounded-xl border bg-card/80">
-          <summary className="cursor-pointer px-4 py-3 text-sm">
+          <summary className="px-4 py-3 text-sm">
             <span className="font-medium">The run in short</span>{' '}
             <span className="text-muted-foreground">{countsOf(facts, others.length)}</span>
           </summary>

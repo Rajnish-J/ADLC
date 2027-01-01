@@ -1,5 +1,6 @@
 // Starts the API: `node dist/server.js [--host HOST]`. Settings are checked first, so a bad one stops it with a message.
 import { parseArgs } from 'node:util'
+import { SIGN_IN_METHODS } from '@adlc/contracts'
 import { redactSecrets } from '@adlc/core'
 import {
   EnvError,
@@ -76,6 +77,10 @@ try {
       githubWebhookSecret: config.githubWebhookSecret,
       bus,
       trustedProxies,
+      signIn:
+        config.authMode === 'dev'
+          ? ['dev']
+          : SIGN_IN_METHODS.filter((method) => method !== 'dev' && config[method] !== null),
     },
   )
   app.addHook('onClose', close)

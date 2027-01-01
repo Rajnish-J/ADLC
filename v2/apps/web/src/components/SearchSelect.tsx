@@ -70,7 +70,7 @@ export function SearchSelect(props: SearchSelectProps) {
                 <Combobox.Item
                   key={item.value}
                   value={item}
-                  className="relative flex cursor-default items-center rounded-md py-1 pr-8 pl-1.5 text-sm break-words outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                  className="relative flex items-center rounded-md py-1 pr-8 pl-1.5 text-sm break-words outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
                 >
                   <span className="min-w-0">{item.label}</span>
                   <Combobox.ItemIndicator className="absolute right-2">

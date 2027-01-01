@@ -1,4 +1,4 @@
-import { API_BASE_PATH } from '@adlc/contracts'
+import { API_BASE_PATH, type SignInMethod } from '@adlc/contracts'
 import type { AiSettings } from '@adlc/core/env'
 import Fastify, { type FastifyInstance, type FastifyLoggerOptions, type FastifyServerOptions } from 'fastify'
 import { createAiClient } from './ai/client.js'
@@ -72,6 +72,8 @@ export interface AppOptions {
   codeIndex?: CodeIndexRunner
   /** GITHUB_WEBHOOK_SECRET. Without it, or without `repoSync`, there is no webhook route. */
   githubWebhookSecret?: string | null
+  /** How people can sign in, for the status page. */
+  signIn?: SignInMethod[]
   /** How often an open event stream gets a sign of life. */
   heartbeatMs?: number
   /** Who may say, in X-Forwarded-For, which address a request came from. Without it, that is who opened the connection. */
@@ -147,7 +149,16 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
       v1.register(orgRoutes, routeOptions)
       v1.register(tokenRoutes, routeOptions)
       v1.register(notificationRoutes, routeOptions)
-      v1.register(platformRoutes, routeOptions)
+      v1.register(platformRoutes, {
+        db: auth.db,
+        issuer: auth.issuer,
+        health: options.health ?? null,
+        signIn: options.signIn ?? [],
+        ai,
+        github: repoSync?.deps.github ?? null,
+        hasVault: providers.cipher !== null,
+        hasWebhooks: Boolean(options.githubWebhookSecret),
+      })
       v1.register(projectRoutes, routeOptions)
       v1.register(storyRoutes, routeOptions)
       v1.register(memoryRoutes, { db: auth.db, bus, ai })

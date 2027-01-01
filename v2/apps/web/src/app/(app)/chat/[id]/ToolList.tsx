@@ -22,7 +22,7 @@ export function ToolList({ assistant, select, disabled, onSelect }: ToolListProp
   const usable = assistant.tools.filter(({ available }) => available).length
   return (
     <details className="text-xs">
-      <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <summary className="w-fit rounded-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         {usable} of {assistant.tools.length} tools available
       </summary>
       <Label className="mt-2 text-xs font-normal">

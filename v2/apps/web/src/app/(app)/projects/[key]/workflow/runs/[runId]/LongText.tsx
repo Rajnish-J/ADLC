@@ -4,7 +4,7 @@ import { ScrollArea } from '../../../../../../../components/ui/scroll-area.tsx'
 export function LongText({ label, text, open = false }: { label: string; text: string; open?: boolean }) {
   return (
     <details open={open} className="rounded-lg border">
-      <summary className="cursor-pointer rounded-lg px-3 py-2 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <summary className="rounded-lg px-3 py-2 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         {label}
       </summary>
       <ScrollArea className="border-t" viewportClassName="max-h-80">

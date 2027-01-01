@@ -59,7 +59,7 @@ function ServerRow({ server, mayChange }: { server: McpServer; mayChange: boolea
         <p className="text-xs break-words text-muted-foreground tabular-nums">{testText(server)}</p>
         {tools.length > 0 && (
           <details className="text-xs">
-            <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <summary className="w-fit rounded-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
               Show the tools of {name}
             </summary>
             <div className="mt-2">

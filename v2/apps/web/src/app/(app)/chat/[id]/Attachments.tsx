@@ -38,7 +38,7 @@ export function Attachments({ attachments, leftOut, busy, onRemove }: Attachment
               title="Remove"
               disabled={busy}
               onClick={() => onRemove(attachment)}
-              className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
             >
               <X aria-hidden className="size-3.5" />
             </button>

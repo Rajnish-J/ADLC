@@ -69,7 +69,7 @@ export function MeasureView({ projectKey, measure, filter, score, trend, runs, v
       <Part title="How it changed" count={daysText(filter.days)}>
         <TrendChart trend={trend} />
         <details>
-          <summary className="cursor-pointer text-sm">The same as a table</summary>
+          <summary className="text-sm">The same as a table</summary>
           <div className="mt-2 overflow-x-auto">
             <Table>
               <TableHeader>

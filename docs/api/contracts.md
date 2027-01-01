@@ -36,6 +36,7 @@ spec ([#68](https://github.com/Rajnish-J/ADLC/issues/68)) adds the routes.
 - [org](#org)
 - [personalMemory](#personalmemory)
 - [platform](#platform)
+- [platformStatus](#platformstatus)
 - [policies](#policies)
 - [policyMatch](#policymatch)
 - [policyText](#policytext)
@@ -39225,6 +39226,231 @@ The answer of GET /platform.
   },
   "required": [
     "webUrl"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## platformStatus
+
+Source: [`platformStatus.ts`](../../v2/packages/contracts/src/platformStatus.ts)
+
+### PLATFORM_PARTS
+
+Values: `database`, `orchestrator`, `sign_in`, `vault`, `ai`, `embeddings`, `github_app`, `github_webhooks`
+
+### PlatformPartIdSchema
+
+Type: `"database" | "orchestrator" | "sign_in" | "vault" | "ai" | "embeddings" | "github_app" | "github_webhooks"`
+
+<details>
+<summary>JSON Schema of PlatformPartIdSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "database",
+    "orchestrator",
+    "sign_in",
+    "vault",
+    "ai",
+    "embeddings",
+    "github_app",
+    "github_webhooks"
+  ]
+}
+```
+
+</details>
+
+### PART_STATES
+
+`works`: it answered just now. `set_up`: its settings are there, and nothing was tried. `down`: it is set up, and did not answer or refused. `missing`: it has no settings.
+
+Values: `works`, `set_up`, `down`, `missing`
+
+### PartStateSchema
+
+Type: `"works" | "set_up" | "down" | "missing"`
+
+<details>
+<summary>JSON Schema of PartStateSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "works",
+    "set_up",
+    "down",
+    "missing"
+  ]
+}
+```
+
+</details>
+
+### SIGN_IN_METHODS
+
+Values: `google`, `github`, `dev`
+
+### SignInMethodSchema
+
+Type: `"google" | "github" | "dev"`
+
+<details>
+<summary>JSON Schema of SignInMethodSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "google",
+    "github",
+    "dev"
+  ]
+}
+```
+
+</details>
+
+### PlatformStatusSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `parts` | `object[]` | yes |  |
+| `signIn` | `("google" \| "github" \| "dev")[]` | yes | How people can sign in. `dev` means without a password, which is only for development. |
+| `aiProviders` | `object \| null` | yes | The providers that admins added, without the one of the settings. `failed`: of those, whose last test failed. |
+| `limits` | `object[]` | yes | How many requests are allowed in which time. `all` and the named kinds count per person, `failures` per address. |
+| `checkedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of PlatformStatusSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "database",
+              "orchestrator",
+              "sign_in",
+              "vault",
+              "ai",
+              "embeddings",
+              "github_app",
+              "github_webhooks"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "works",
+              "set_up",
+              "down",
+              "missing"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "signIn": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "google",
+          "github",
+          "dev"
+        ]
+      }
+    },
+    "aiProviders": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "added": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "added",
+            "failed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z]+$"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "max",
+          "seconds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "parts",
+    "signIn",
+    "aiProviders",
+    "limits",
+    "checkedAt"
   ],
   "additionalProperties": false
 }

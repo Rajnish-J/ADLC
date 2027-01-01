@@ -344,6 +344,11 @@ export class GitHubClient {
     return Readable.from(arriving(file.body, stop), { objectMode: false })
   }
 
+  /** Asks GitHub for the app itself. Throws when its id and key are not accepted, or GitHub does not answer. */
+  async checkApp(): Promise<void> {
+    await this.read(await this.call('/app', await this.appToken()), z.object({ id: z.number() }))
+  }
+
   /** The JWT that proves the caller is the app. GitHub accepts it for at most 10 minutes. */
   private appToken(): Promise<string> {
     if (!this.key || !this.appId) {

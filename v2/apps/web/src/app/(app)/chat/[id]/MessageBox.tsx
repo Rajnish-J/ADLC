@@ -131,7 +131,7 @@ export function MessageBox({ value, onChange, onSend, options, onAttach, disable
                       onMouseDown={(event) => event.preventDefault()}
                       onMouseMove={() => setMarked(choices.indexOf(option))}
                       onClick={() => pick(option)}
-                      className="cursor-pointer rounded-md px-2 py-1.5 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
+                      className="rounded-md px-2 py-1.5 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
                     >
                       <span className="flex min-w-0 items-baseline gap-2">
                         <span className="truncate font-medium">{option.name}</span>
