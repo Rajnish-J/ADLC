@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { decodeJwt } from 'jose'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { GitHubClient } from './github.js'
 
@@ -217,7 +217,12 @@ describe('archive', () => {
     }
     // Only a few are on their way.
     expect(seen.parts).toBeLessThan(25)
-    expect(seen.stopped).toBe(true)
+    // The end reaches the download a moment after the reader left.
+    await vi.waitFor(() => expect(seen.stopped).toBe(true))
+    // Nothing more is taken from then on.
+    const { parts } = seen
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(seen.parts).toBe(parts)
   })
 
   it('downloads nothing when it only checks', async () => {
