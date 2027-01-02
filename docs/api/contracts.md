@@ -32945,11 +32945,41 @@ Something about the environments of the caller changed: a check, or what runs on
 
 </details>
 
+### AccountChangedEventSchema
+
+The sign-in accounts of the caller or their connection to GitHub changed. Only they get this.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `"account.changed"` | yes |  |
+
+<details>
+<summary>JSON Schema of AccountChangedEventSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "account.changed"
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### PlatformEventSchema
 
 Everything the stream sends. The tasks that add endpoints add their events here.
 
-Type: `{ type: "ready" } | { type: "project.changed" } | { type: "story.changed" } | { type: "memory.changed" } | { type: "run.changed" } | { type: "step.changed" } | { type: "repo.changed" } | { type: "debug.changed" } | { type: "benchmark.changed" } | { type: "environment.changed" }`
+Type: `{ type: "ready" } | { type: "project.changed" } | { type: "story.changed" } | { type: "memory.changed" } | { type: "run.changed" } | { type: "step.changed" } | { type: "repo.changed" } | { type: "debug.changed" } | { type: "benchmark.changed" } | { type: "environment.changed" } | { type: "account.changed" }`
 
 <details>
 <summary>JSON Schema of PlatformEventSchema</summary>
@@ -33352,6 +33382,19 @@ Type: `{ type: "ready" } | { type: "project.changed" } | { type: "story.changed"
         "projectKey",
         "action",
         "actorId"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "account.changed"
+        }
+      },
+      "required": [
+        "type"
       ],
       "additionalProperties": false
     }

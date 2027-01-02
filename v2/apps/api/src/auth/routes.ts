@@ -14,6 +14,7 @@ import type { PublicSigningKey } from '@adlc/core/env'
 import type { FastifyInstance, FastifyReply, onRequestAsyncHookHandler } from 'fastify'
 import type { Db } from '../db/client.js'
 import { describeFailure } from '../errors.js'
+import type { EventBus } from '../events/bus.js'
 import { connectGitHub, type UserTokenDeps } from '../repos/userTokens.js'
 import { GitHubSignInFailed, LINK_CALLBACK_PATH, readGitHubAccount } from './github.js'
 import { linkAccount, LinkRefused, unlinkAccount } from './identities.js'
@@ -23,6 +24,7 @@ import { signIn, SignInRefused } from './signIn.js'
 
 export interface InternalAuthOptions {
   db: Db
+  bus?: EventBus | undefined
   publicKeys: readonly PublicSigningKey[]
   /** The web app's address (WEB_URL), which its tokens carry as `iss`. */
   issuer: string
@@ -79,6 +81,7 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
       const github = 'code' in proof ? await readGitHubAccount(options, proof) : null
       const claims = 'code' in proof ? github!.claims : proof
       const result = await signIn(options.db, claims)
+      if (result.outcome === 'linked') options.bus?.accountChanged(result.userId)
       const details = { provider: claims.provider, outcome: result.outcome }
       const sessionId = await startSession(options.db, result.userId, details, previousSid)
       if (github) {
@@ -104,6 +107,7 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
       const github = 'code' in proof ? await readGitHubAccount(options, proof, LINK_CALLBACK_PATH) : null
       const claims = 'code' in proof ? github!.claims : proof
       const linked = await linkAccount(options.db, asker, claims)
+      if (linked.outcome === 'linked') options.bus?.accountChanged(asker.userId)
       const account = { id: claims.providerAccountId, login: github?.login ?? '' }
       const connectProblem = github
         ? await connectGitHub(options.github!, asker.userId, account, github.grant, 'link')
@@ -123,6 +127,7 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
     try {
       const sessionId = await unlinkAccount(options.db, asker, provider)
       if (provider === 'github') options.github?.github.forgetUserToken(asker.userId)
+      options.bus?.accountChanged(asker.userId)
       return { sessionId }
     } catch (error) {
       return refuseLink(reply, error)

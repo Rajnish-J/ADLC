@@ -18,7 +18,7 @@ import {
   users,
 } from '../db/schema.js'
 import { createTestDatabase } from '../db/testDatabase.js'
-import { EventBus } from '../events/bus.js'
+import { EventBus, type BusItem } from '../events/bus.js'
 import { CredentialCipher } from '../repos/cipher.js'
 import { GitHubClient } from '../repos/github.js'
 import { RepoSyncRunner } from '../repos/jobs.js'
@@ -37,6 +37,8 @@ let orgId: string
 /** The account that GitHub says the code is for. */
 let account: { id: number; email: string }
 let redirects: (string | null)[]
+/** Who was told that their accounts changed. */
+let told: BusItem[] = []
 const fakeGitHub: typeof fetch = async (input, init) => {
   const url = String(input)
   if (url === 'https://github.com/login/oauth/access_token') {
@@ -62,14 +64,16 @@ beforeAll(async () => {
   const [org] = await db.insert(organizations).values({ name: 'Test', slug: 'test' }).returning()
   orgId = org!.id
   await db.insert(organizationEmailDomains).values({ domain: 'example.com', orgId })
+  const bus = new EventBus()
+  bus.subscribe((item) => told.push(item))
   const deps = {
     db,
-    bus: new EventBus(),
+    bus,
     github: new GitHubClient({ fetch: fakeGitHub }),
     cipher: new CredentialCipher(Buffer.alloc(32, 1).toString('base64')),
     userAuth: { client: { clientId: 'id', clientSecret: 'secret' }, redirectUri: `${ISSUER}/cb` },
   }
-  app = buildApp({ db, publicKeys: [key], issuer: ISSUER }, { repoSync: new RepoSyncRunner(deps) })
+  app = buildApp({ db, publicKeys: [key], issuer: ISSUER }, { bus, repoSync: new RepoSyncRunner(deps) })
 })
 afterAll(async () => {
   await app?.close()
@@ -80,6 +84,7 @@ beforeEach(async () => {
   await db.delete(users)
   account = { id: 583231, email: 'ada@private.test' }
   redirects = []
+  told = []
 })
 
 async function internal(path: string, payload: object) {
@@ -144,6 +149,7 @@ const makeOld = (sid: string) =>
 async function expectRefused(response: Awaited<ReturnType<typeof link>>, status: number, error: string, who: Person) {
   expect([response.statusCode, response.json()]).toEqual([status, { error, message: expect.any(String) }])
   expect(await auditOf(who.userId)).toEqual([])
+  expect(told.filter(({ userId }) => userId === who.userId)).toEqual([])
 }
 
 describe('linking', () => {
@@ -165,6 +171,8 @@ describe('linking', () => {
     expect(await db.select().from(notifications)).toMatchObject([
       { userId: ada.userId, kind: 'identity.linked', data: { provider: 'github' } },
     ])
+    expect(told.length).toBeGreaterThan(0)
+    for (const item of told) expect(item).toEqual({ userId: ada.userId, event: { type: 'account.changed' } })
     // The session goes on under another id.
     const sid = hashSessionId(response.json<{ sessionId: string }>().sessionId)
     expect([await isLive(ada.sid), await isLive(sid)]).toEqual([false, true])
@@ -176,6 +184,7 @@ describe('linking', () => {
   it('links Google to an account made with GitHub', async () => {
     const ada = await person('ada@example.com', 'github')
     expect((await link(ada, google())).json()).toMatchObject({ outcome: 'linked', connectProblem: null })
+    expect(told).toEqual([{ userId: ada.userId, event: { type: 'account.changed' } }])
     expect((await internal('sign-in', google())).json()).toMatchObject({ userId: ada.userId, outcome: 'returning' })
   })
 

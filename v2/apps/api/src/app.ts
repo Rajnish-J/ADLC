@@ -120,10 +120,10 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
     app.register(githubWebhookRoutes, { sync: repoSync, delivery, secret: options.githubWebhookSecret, failures })
   }
   if (auth) {
-    app.register(internalAuthRoutes, { ...auth, github: repoSync?.deps ?? null })
+    const { bus = new EventBus(), heartbeatMs } = options
+    app.register(internalAuthRoutes, { ...auth, bus, github: repoSync?.deps ?? null })
     if (auth.devSignIn) app.register(devAuthRoutes, auth)
 
-    const { bus = new EventBus(), heartbeatMs } = options
     const orchestrator = options.orchestrator ? new OrchestratorClient(options.orchestrator) : null
     if (options.orchestrator) {
       app.register(orchestratorRoutes, { db: auth.db, bus, token: options.orchestrator.token })

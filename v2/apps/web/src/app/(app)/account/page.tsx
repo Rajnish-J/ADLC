@@ -2,6 +2,7 @@
 import { GitHubAuthorizationSchema, IdentityListSchema } from '@adlc/contracts'
 import { loadWebConfig } from '@adlc/core/env'
 import type { Metadata } from 'next'
+import { LiveRefresh } from '../../../components/LiveRefresh.tsx'
 import { Page } from '../../../components/Page.tsx'
 import { SettingsTabs } from '../../../components/SettingsTabs.tsx'
 import { Button } from '../../../components/ui/button.tsx'
@@ -37,6 +38,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
       description="Your account."
       tabs={<SettingsTabs current="/account" />}
     >
+      <LiveRefresh account />
       {outcome && <LinkNotice outcome={outcome} />}
       <Card className="max-w-2xl">
         <CardHeader>

@@ -89,6 +89,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     stories.tree.onEvent(event)
     started.manager.onEvent(event)
     started.benchmarks.onEvent(event)
+    gitHub.onEvent(event)
   })
   followers.push(live, stories.tree, started.manager, started.benchmarks, started.environment.reporter)
   context.subscriptions.push(

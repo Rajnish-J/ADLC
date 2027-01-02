@@ -291,6 +291,7 @@ describe('a GitHub token of the person', () => {
     const [row] = await api.db.select().from(githubUserTokens)
     expect(row).toMatchObject({ kind: 'pat', refreshTokenEnc: null, tokenEnc: expect.stringMatching(/^v2:/) })
     expect(await audited(/^github\./)).toEqual(['github.token_saved'])
+    expect(api.events).toContainEqual({ userId: people.developer.id, event: { type: 'account.changed' } })
     const told = await api.db.select().from(notifications).where(eq(notifications.kind, 'github.token_saved'))
     expect(told).toMatchObject([
       { userId: people.developer.id, kind: 'github.token_saved', data: { login: 'ada', hint: 'WXYZ' } },

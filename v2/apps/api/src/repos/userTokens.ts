@@ -12,6 +12,7 @@ import { and, eq, ne, sql } from 'drizzle-orm'
 import { recordAudit } from '../audit/record.js'
 import type { Db } from '../db/client.js'
 import { githubUserTokens, oauthIdentities, users } from '../db/schema.js'
+import type { EventBus } from '../events/bus.js'
 import { describeFailure, HttpError, parse } from '../errors.js'
 import { notify } from '../notifications/service.js'
 import type { Caller, Transaction } from '../projects/service.js'
@@ -28,6 +29,8 @@ export interface UserTokenDeps {
   db: Db
   github: GitHubClient
   cipher: CredentialCipher | null
+  /** Tells the person in every place they have open. */
+  bus?: EventBus | undefined
   /** Null without GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET. */
   userAuth?: UserAuthSettings | null | undefined
 }
@@ -148,7 +151,10 @@ export async function connectGitHub(
       }
       return true
     })
-    if (isKept) deps.github.cacheUserToken(userId, grant)
+    if (isKept) {
+      deps.github.cacheUserToken(userId, grant)
+      deps.bus?.accountChanged(userId)
+    }
     return null
   } catch (error) {
     if (error instanceof HttpError) return error.code
@@ -201,6 +207,7 @@ export async function saveGitHubToken(
   })
   // What the app gave before is not used any more.
   deps.github.forgetUserToken(userId)
+  deps.bus?.accountChanged(userId)
   return present(row)
 }
 
@@ -222,6 +229,7 @@ export async function getGitHubAuthorization(db: Db, me: Me): Promise<GitHubAuth
 export async function removeGitHubAuthorization(deps: UserTokenDeps, caller: Caller): Promise<void> {
   await deps.db.transaction((tx) => dropGitHub(tx, ownerOf(caller)))
   deps.github.forgetUserToken(caller.me.user.id)
+  deps.bus?.accountChanged(caller.me.user.id)
 }
 
 /** What acts as the user on GitHub: their own token, or one of the app, refreshed when needed. Throws 409 `github_authorization_required` without one. */
@@ -271,7 +279,10 @@ export async function userAccessToken(deps: UserTokenDeps, userId: string): Prom
     deps.github.cacheUserToken(userId, grant)
     return grant.accessToken
   })
-  if (!token) throw authorizationRequired()
+  if (!token) {
+    deps.bus?.accountChanged(userId)
+    throw authorizationRequired()
+  }
   return token
 }
 

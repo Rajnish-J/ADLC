@@ -346,6 +346,15 @@ describe('GitHub', () => {
     expect(JSON.stringify([kept, shown, statusBarItem.tooltip])).not.toContain(GITHUB_TOKEN)
   })
 
+  it('shows what the person changed in the web app', async () => {
+    platform.gitHub = null
+    await signedIn()
+    await vi.waitFor(() => expect(statusBarItem.tooltip).toContain('GitHub: not connected'))
+    platform.gitHub = gitHubAccount({ login: 'ada' })
+    platform.tell({ type: 'account.changed' })
+    await vi.waitFor(() => expect(statusBarItem.tooltip).toContain('GitHub: @ada'))
+  })
+
   it('says why a token was not taken', async () => {
     platform.gitHub = null
     await signedIn()

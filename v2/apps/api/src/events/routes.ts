@@ -52,13 +52,14 @@ export async function eventRoutes(app: FastifyInstance, options: EventRouteOptio
     }
 
     // The database is asked every time: a session, token, role or membership can end while the stream is open.
-    const unsubscribe = bus.subscribe(({ orgId, projectId, userId, event }) => {
-      if (orgId !== request.me!.organization.id) return
-      if (userId !== undefined && userId !== request.me!.user.id) return
+    const unsubscribe = bus.subscribe((item) => {
+      if (item.projectId !== undefined && item.orgId !== request.me!.organization.id) return
+      if (item.userId !== undefined && item.userId !== request.me!.user.id) return
       enqueue(async () => {
         const me = await currentCaller(db, request)
         if (!me) return void end()
-        if ((await canViewProject(db, me, projectId)) && open) send(event)
+        const isForThem = item.projectId === undefined || (await canViewProject(db, me, item.projectId))
+        if (isForThem && open) send(item.event)
       })
     })
     // Also keeps proxies from closing a quiet stream.

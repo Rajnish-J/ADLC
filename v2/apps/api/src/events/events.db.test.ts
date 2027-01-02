@@ -234,6 +234,15 @@ it('says nothing when a change is refused or changes nothing', async () => {
   expect(eventsOf(stream)).toEqual([READY])
 })
 
+it('tells only the person that their accounts changed', async () => {
+  const [ada, admin] = [await person('developer'), await person('owner', { orgRole: 'org_admin' })]
+  const [hers, hersToo, other] = [await listen(ada.bearer), await listen(ada.bearer), await listen(admin.bearer)]
+  bus.accountChanged(ada.userId)
+  await settled(other)
+  for (const stream of [hers, hersToo]) expect(eventsOf(stream)).toEqual([READY, { type: 'account.changed' }])
+  expect(eventsOf(other)).toEqual([READY])
+})
+
 it('keeps the order in which events were published', async () => {
   const stream = await listen((await person('viewer')).bearer)
   const actions = Array.from({ length: 20 }, (_, i) => `step-${i}`)

@@ -1,6 +1,6 @@
 // Which GitHub account the platform has for the person, for the status bar. Knows nothing about VS Code. The platform keeps
 // it, so the web app and every window show the same one (#245).
-import type { GitHubAuthorization } from '@adlc/contracts'
+import type { GitHubAuthorization, PlatformEvent } from '@adlc/contracts'
 import type { PlatformClient } from './client.js'
 import type { Connection, ConnectionState } from './connection.js'
 
@@ -25,14 +25,18 @@ export class GitHubAccount {
       if (this.who === who) return
       this.who = who
       this.account = undefined
-      void this.refresh()
     } else if (state.status === 'signedOut' || state.status === 'refused') {
       this.who = null
       this.account = undefined
     }
   }
 
-  async refresh(): Promise<void> {
+  /** `ready` comes with every connection to the live events, the first one too. */
+  onEvent({ type }: PlatformEvent): void {
+    if (type === 'ready' || type === 'account.changed') void this.refresh()
+  }
+
+  private async refresh(): Promise<void> {
     const { who } = this
     if (!who) return
     try {
