@@ -25,6 +25,8 @@ These features came from Harness, an older application ([#212](https://github.co
   ([#231](https://github.com/Rajnish-J/ADLC/issues/231) to [#234](https://github.com/Rajnish-J/ADLC/issues/234)).
 - **Sign in to VS Code once,** through the browser, and open a project, story or run there from a link
   ([#237](https://github.com/Rajnish-J/ADLC/issues/237), [#238](https://github.com/Rajnish-J/ADLC/issues/238)).
+- **One GitHub account for the web app and VS Code.** Sign in to VS Code with GitHub, link Google and GitHub to one account, or
+  commit with a GitHub token of your own ([#245](https://github.com/Rajnish-J/ADLC/issues/245)).
 - **A table of projects, and a status page** for organization admins ([#235](https://github.com/Rajnish-J/ADLC/issues/235)).
 
 ### Insights
@@ -51,6 +53,8 @@ The guides are in [USAGE](USAGE.md#the-same-story-with-every-feature).
   agents.
 - **Set `REPO_CREDENTIAL_KEY`** before you store a key of an AI provider, credentials of an MCP server or a value of a
   variable. [INSTALL](INSTALL.md) says how.
+- **The GitHub App needs both callback addresses,** and Google a second one to link accounts.
+  [INSTALL](INSTALL.md#google-and-github) lists them. Nobody is signed out, and GitHub accounts stay connected.
 - **Pull requests need more rights.** Give the GitHub App **Pull requests: read and write** and the event **Pull request**.
   Until then the rest works, and the page says what is missing.
 - **Code goes to an AI provider only when an owner allows it.** The coding agent of ADLC needs the new switch for that in the

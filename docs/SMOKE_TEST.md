@@ -61,9 +61,10 @@ Two tests go through the features that came from [Harness](HARNESS_PARITY.md). N
 | --- | --- |
 | [`e2e/new-features.spec.ts`](../v2/e2e/new-features.spec.ts) | In the browser: add an AI provider and an MCP server, attach an agent and the server to a chat, pick a model, approve a tool, rate the answer, and find what was remembered |
 | [`journey.test.ts`](../v2/apps/extension/src/journey.test.ts) of the extension | With a stand-in for VS Code: sign in through the browser, restart, make a project from a template, open a story from a link, change a file with `@adlc /code`, and run the story with the agent of ADLC up to a branch on the remote |
+| [`e2e/github-account.spec.ts`](../v2/e2e/github-account.spec.ts) | With a stand-in for GitHub: link GitHub on the way from VS Code, sign the computer in, and see a change in the web app and in VS Code |
 
 ```bash
-npm run test:e2e -- new-features
+npm run test:e2e -- new-features github-account
 npx vitest run apps/extension/src/journey.test.ts
 ```
 
@@ -114,7 +115,7 @@ uses its own account.
 | 1 | Open `http://localhost:3000` and select **Continue as Asha Admin** | The dashboard |
 | 2 | Create a project, and in it a story "Add a greeting" with the criterion "README.md says hello" | The story is on the board, in Draft |
 | 3 | Open the story, select **Mark ready**, then **Pick up** | It is in progress and assigned to Asha Admin |
-| 4 | In VS Code, run **ADLC: Sign In** with `http://127.0.0.1:4000` | The browser asks whether this computer may sign in, with its name |
+| 4 | In VS Code, run **ADLC: Sign In** with `http://127.0.0.1:4000`, and choose **Continue in the browser** | The browser asks whether this computer may sign in, with its name |
 | 5 | Say yes, and let the browser open VS Code | The status bar says **ADLC: Connected**, also after a restart of VS Code |
 | 6 | Open the ADLC view in the activity bar | The Stories view lists the story |
 | 7 | Select the play button of the story, then **Quick fix**, then **Claude Code** if you are asked | Claude Code opens with a first message that names the run |
@@ -126,6 +127,20 @@ uses its own account.
 | 13 | Look at the story in the browser | Its activity says "started a run" and "finished a run: completed" |
 | 14 | Run `git status` in the folder | Only `README.md` has changed. `.mcp.json` and `.claude/settings.local.json` have no ADLC entries, or are gone |
 | 15 | Run **ADLC: Sign Out** | The status bar asks to sign in, and the computer is gone from **Access tokens** |
+
+### Script: GitHub
+
+This needs a GitHub App ([INSTALL](INSTALL.md#google-and-github)) and a small repository of yours that it is installed on.
+Steps 1 to 4 also work with `AUTH_MODE=dev`.
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 1 | Open **Settings → Account** and select **Connect with GitHub** | GitHub asks whether you allow it. Then the page says that GitHub is connected, with your login |
+| 2 | Look at the tooltip of the status bar in VS Code, without a restart | It shows the same GitHub account |
+| 3 | In the web app, change a file of the linked repository and commit it | The commit is on GitHub, with you as its author |
+| 4 | In VS Code, run **ADLC: Connect GitHub** and paste a fine-grained token | The page **Account** shows its last 4 characters without a reload. Disconnect it there, and the tooltip says that GitHub is not connected |
+| 5 | With `AUTH_MODE=oauth`, run **ADLC: Sign Out**, then **ADLC: Sign In**, and choose **Continue with GitHub** | The browser asks about this computer, and VS Code is signed in to the same account |
+| 6 | Sign out of the web app, sign in with Google as somebody without GitHub, and repeat step 5 | ADLC asks once to link GitHub, and then about the computer |
 
 ### Script: every feature
 

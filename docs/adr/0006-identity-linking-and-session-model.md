@@ -68,15 +68,23 @@ decision settled first.
      provider was linked and when. Email notifications are not built; v2 sends no mail.
 - **Later sign-ins** find the identity by account id and update `oauth_identities.email` when the provider now
   reports another address. They never move an identity to another user, and never change `users.email` on their own.
-- **Linking from Settings:** a signed-in user starts the provider's flow. It succeeds only if the callback returns to
+- **Linking from Settings** ([#241](https://github.com/Rajnish-J/ADLC/issues/241)): a signed-in user starts the provider's flow on the page **Account**, or on the way from
+  VS Code. It is never done because two addresses match. It needs a sign-in within the last 10 minutes. It succeeds only if the callback returns to
   the same live session that started it. It is rejected when:
   - the provider account already belongs to a different user (an identity is never moved);
   - the verified email belongs to a different user;
-  - the user already has an identity of that provider.
+  - the user already has another identity of that provider;
+  - the user saved a GitHub token of another GitHub account ([0009](0009-github-integration.md)).
+
+  The link is audited, the user is notified, and the session goes on under a new id. Two users who already have an account
+  each are not merged: the link says so and changes nothing.
 - **Unlinking** is allowed only while the user keeps at least one other identity. It runs in one transaction that
-  locks the user's row, so two unlinks can't race to zero identities.
-- **Provider tokens are not kept.** The token from the sign-in flow is used once to read the profile and emails, then
-  dropped. Research [#49](https://github.com/Rajnish-J/ADLC/issues/49) decides two things:
+  locks the user's row, so two unlinks can't race to zero identities. It needs a sign-in within the last 10 minutes too, and
+  taking GitHub off also drops what the platform got to act there as the user.
+- **Provider tokens do not reach the web app, and one thing of GitHub is kept** ([#240](https://github.com/Rajnish-J/ADLC/issues/240)). The web app passes the code of GitHub
+  on, and the API trades it. The access token reads the profile and the emails. What renews it is kept encrypted, so that a
+  sign-in with GitHub also connects GitHub for commits ([0009](0009-github-integration.md)). Without a vault, or when the
+  account is connected to somebody else, the sign-in works all the same, without that. Nothing of Google is kept. Research [#49](https://github.com/Rajnish-J/ADLC/issues/49) decides two things:
   - which GitHub mechanism signs people in (GitHub App user authorization or an OAuth App);
   - every repository-access token.
 
@@ -207,7 +215,14 @@ decision settled first.
 ### Other clients and modes
 
 - **VS Code extension:** signs in through the browser ([#237](https://github.com/Rajnish-J/ADLC/issues/237)), or with a
-  personal access token that the person copies. Never with a Google or GitHub token.
+  personal access token that the person copies. Never with a Google or GitHub token: the platform could not tell for which
+  app such a token was made, so the GitHub sign-in of VS Code itself is not used.
+- **The choices in VS Code** ([#243](https://github.com/Rajnish-J/ADLC/issues/243)): **Continue with GitHub**, or paste an access token of ADLC. `GET /api/v1/sign-in` says
+  which ways the server has. The browser alone is offered only in dev mode, and for servers that do not say it.
+  - With GitHub, `/connect` makes sure that GitHub is linked before it asks about the computer. Somebody who is signed in
+    without it is asked once to link it. Somebody who is not signed in can say that they use Google in ADLC, so that they do
+    not get a second account by accident.
+  - Linking and the yes to the computer are two clicks, because reading a page must not change anything.
 - **Sign-in through the browser:** the person says yes in the web app, and nobody copies a token.
   - The window makes two random values of 32 bytes: a secret that never leaves it, and a `state`. It opens `/connect` in
     the web app with the SHA-256 of the secret (the S256 method of PKCE), the `state` and the name of the computer.
@@ -258,7 +273,7 @@ decision settled first.
 
 - **#10 and #11:**
   - implement the verified-email, sign-up, authority and linking rules through the API's internal auth routes;
-  - write no provider tokens to the database;
+  - write no provider tokens to the database (changed by [#240](https://github.com/Rajnish-J/ADLC/issues/240) for GitHub);
   - add a unique constraint on `oauth_identities (user_id, provider)`.
 - **#12:**
   - adds the `sessions` table, the cookie, rotation, revocation and the CSRF middleware;
@@ -279,10 +294,9 @@ decision settled first.
 
 ## Not built yet
 
-As of 2026-12-28. The decisions above still hold, and whoever builds these follows them.
+As of 2027-01-02. The decisions above still hold, and whoever builds these follows them.
 
-- **Linking and unlinking from Settings.** Only the automatic link at sign-in exists. The API has `rotateSession()` ready
-  for both.
+- **Merging two accounts** that one person already has.
 - **Account deletion.** `users.deleted_at` exists, and sign-in, sessions and access tokens respect it, but nothing sets it.
 - **Managing sign-up.** Sign-in accepts invitations, but nothing creates them. An org admin can change the allowed domains
   with `PATCH /api/v1/org/settings`; the web app has no page for it.

@@ -6,8 +6,12 @@ platform's assistants, and sync the agents and skills your project defines.
 ## Sign in
 
 1. Run **ADLC: Sign In** from the Command Palette and enter the platform URL, which is the address of the API.
-2. Your browser opens the web app. Sign in there when you have to, check the name of the computer, and say yes.
-3. The browser opens VS Code again, which is now signed in.
+2. Choose **Continue with GitHub**, or paste an access token of ADLC. You see only what your platform has: a platform in
+   development mode has **Continue in the browser** instead of GitHub.
+3. Your browser opens the web app. Sign in there when you have to, check the name of the computer, and say yes.
+4. The browser opens VS Code again, which is now signed in.
+
+If you use Google in the web app, choose **I use Google in ADLC** there. ADLC asks once to link GitHub to your account.
 
 You do this once. VS Code stays signed in after a restart and after an update, also when you do not use it for a long time.
 It ends when you run **ADLC: Sign Out**, or remove the computer in the web app under **Settings → Access tokens**. Do that
@@ -15,6 +19,10 @@ when you lose or sell a computer. Without a connection, ADLC tries again every m
 
 On a computer without a browser, or in an editor that links cannot open, create a personal access token under **Settings →
 Access tokens** and run **ADLC: Sign In with an Access Token**. Such a token has an end date.
+
+**ADLC: Connect GitHub** connects the GitHub account that ADLC commits with, in the browser or with a fine-grained access token
+of GitHub. ADLC checks the token and keeps it encrypted. VS Code does not keep it. The web app shows the same account, and so
+does the tooltip of the status bar.
 
 The URL must use `https`, except for an address on your own computer. The status bar shows the connection. VS Code keeps
 the URL and the sign-in in its secret storage, not in your settings. On Linux, that needs a keyring. Without one, VS Code
@@ -341,7 +349,8 @@ Problems panel. When two files define an agent or a skill of the same name, the 
 | **ADLC: Refresh Stories**                          | Reads the stories again                                                                      |
 | **ADLC: Sync Agents and Skills**                   | Sends the agents and skills of the open folder to a project                                  |
 | **ADLC: Refresh Agents and Skills**                | Reads the files again                                                                        |
-| **ADLC: Sign In**                                  | Signs in with a yes in your browser                                                          |
+| **ADLC: Sign In**                                  | Signs in with GitHub in your browser, or with an access token of ADLC                        |
+| **ADLC: Connect GitHub**                           | Connects the GitHub account that ADLC commits with                                           |
 | **ADLC: Sign In with an Access Token**             | Signs in with a personal access token, for a computer without a browser                      |
 | **ADLC: Sign Out**                                 | Revokes the token and removes it from VS Code                                                |
 | **ADLC: Open Web App**                             | Opens the web app in your browser                                                            |

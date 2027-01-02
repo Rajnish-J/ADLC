@@ -57,7 +57,7 @@ cp .env.example .env
 | Service URLs | `API_URL`, `WEB_URL` | Links between the services |
 | Reverse proxy | `TRUSTED_PROXIES` | Only behind a proxy: see [DEPLOYMENT](DEPLOYMENT.md#reverse-proxy) (optional) |
 | Sign-in | `NODE_ENV`, `AUTH_MODE`, `AUTH_SESSION_SECRET`, `AUTH_SIGNING_KEY`, `AUTH_JWKS` | Signing in to the web app: see [below](#sign-in) |
-| Sign-in providers | `GOOGLE_CLIENT_*`, `GITHUB_CLIENT_*` | Signing in with Google or GitHub (optional with `AUTH_MODE=dev`). Commits to GitHub need the second pair too |
+| Sign-in providers | `GOOGLE_CLIENT_*`, `GITHUB_CLIENT_*` | Signing in with Google or GitHub, and linking one to the other (optional with `AUTH_MODE=dev`). The API reads both too. See [Google and GitHub](#google-and-github) |
 | AI | `AI_BASE_URL`, `AI_API_KEY`, `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL`, `AI_CONTEXT_WINDOW` | Chat, quality gates, and search by meaning in the memory and, where a project allows it, in its code, with any OpenAI-compatible provider. Organization admins can add more in the web app (optional) |
 | More AI providers | `AI_ALLOW_PRIVATE_ADDRESSES` | `true` lets organization admins add a provider on a private network, such as a model server of your own (optional) |
 | Quality gates | `GATE_POLICY_FILE` | Other evaluators or thresholds than the defaults, or the checks of the [rules](adr/0013-quality-measures-and-policies.md#what-the-security-checks-look-at) (optional) |
@@ -86,6 +86,31 @@ The services start with the defaults, but nobody can sign in to the web app unti
 
 `AUTH_MODE=dev`, the default in `.env.example`, then lets you pick a user of the demo data, without Google or GitHub. It
 only starts on your own computer.
+
+### Google and GitHub
+
+With `AUTH_MODE=oauth`, people sign in with Google, GitHub or both. Each address starts with your `WEB_URL`, such as
+`http://localhost:3000`.
+
+**GitHub** needs a GitHub App, not an OAuth App. Create it at GitHub under **Settings → Developer settings → GitHub Apps**:
+
+1. Add two callback URLs: `<WEB_URL>/api/auth/github/callback` and `<WEB_URL>/api/auth/github/connect/callback`. The first is
+   for signing in, the second for linking GitHub to an account.
+2. Keep **Expire user authorization tokens** switched on. Without it people can sign in, but not commit.
+3. Under **Account permissions**, set **Email addresses** to read-only.
+4. Under **Repository permissions**, set **Contents** and **Pull requests** to read and write.
+5. Create a client secret. Put it in `GITHUB_CLIENT_SECRET`, and the client ID in `GITHUB_CLIENT_ID`.
+6. Set `REPO_CREDENTIAL_KEY` to the output of `openssl rand -base64 32`, or nobody can commit.
+7. Install the app on the repositories that people work on.
+
+**Google** needs an OAuth client with two redirect URIs: `<WEB_URL>/api/auth/google/callback` and
+`<WEB_URL>/api/auth/google/connect/callback`. Its values go in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+Restart the API and the web app after a change. VS Code offers **Continue with GitHub** only when the GitHub values are set
+and `AUTH_MODE` is `oauth`. With `AUTH_MODE=dev`, GitHub can still be linked on the page **Account**.
+
+Without a GitHub App, a person can commit with a GitHub access token of their own: see
+[USAGE](USAGE.md#connect-github).
 
 ## 4. Fill the database
 
