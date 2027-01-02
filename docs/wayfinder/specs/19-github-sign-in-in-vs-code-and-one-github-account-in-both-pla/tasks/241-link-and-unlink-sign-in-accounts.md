@@ -28,12 +28,12 @@ As a person who uses Google in the web app and GitHub elsewhere, I want to link 
 
 ## Acceptance criteria
 
-- [ ] A person links GitHub to an account made with Google, and Google to one made with GitHub, and both then sign in to the same account.
-- [ ] Linking is refused when the provider account or its email belongs to another person, or the person has one of that provider already, with tests.
-- [ ] Linking and unlinking need a sign-in from the last 10 minutes and the session that started it, with tests.
-- [ ] Nothing is linked only because emails match, beyond the rule for Google that ADR 0006 has today.
-- [ ] The last sign-in account cannot be removed, also with two requests at the same time, with a test.
-- [ ] Linking and unlinking are in the audit log, the person is notified, and the session gets a new id.
+- [x] A person links GitHub to an account made with Google, and Google to one made with GitHub, and both then sign in to the same account.
+- [x] Linking is refused when the provider account or its email belongs to another person, or the person has one of that provider already, with tests.
+- [x] Linking and unlinking need a sign-in from the last 10 minutes and the session that started it, with tests.
+- [x] Nothing is linked only because emails match, beyond the rule for Google that ADR 0006 has today.
+- [x] The last sign-in account cannot be removed, also with two requests at the same time, with a test.
+- [x] Linking and unlinking are in the audit log, the person is notified, and the session gets a new id.
 
 ## Notes
 

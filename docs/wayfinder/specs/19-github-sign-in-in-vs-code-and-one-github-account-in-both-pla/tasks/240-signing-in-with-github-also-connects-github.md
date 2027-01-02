@@ -28,11 +28,11 @@ As a developer, I want signing in with GitHub to connect my GitHub account too s
 
 ## Acceptance criteria
 
-- [ ] After a sign-in with GitHub, a commit works without another visit to GitHub.
-- [ ] No GitHub token is in an answer to the web app, in a log or in the audit log, with a test.
-- [ ] The sign-in works without `REPO_CREDENTIAL_KEY`, and with an app whose tokens do not expire, with tests.
-- [ ] Every error code of today is kept, and a rate limit still says how long to wait, with tests.
-- [ ] Sign-in with Google works as before.
+- [x] After a sign-in with GitHub, a commit works without another visit to GitHub.
+- [x] No GitHub token is in an answer to the web app, in a log or in the audit log, with a test.
+- [x] The sign-in works without `REPO_CREDENTIAL_KEY`, and with an app whose tokens do not expire, with tests.
+- [x] Every error code of today is kept, and a rate limit still says how long to wait, with tests.
+- [x] Sign-in with Google works as before.
 
 ## Notes
 

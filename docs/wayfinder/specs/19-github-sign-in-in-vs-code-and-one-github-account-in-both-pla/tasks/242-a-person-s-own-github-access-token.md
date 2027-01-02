@@ -27,13 +27,13 @@ As a developer who signs in with Google, I want to give ADLC a GitHub access tok
 
 ## Acceptance criteria
 
-- [ ] With a token, commits, new branches, pull requests and the list of repositories work, with tests. None of it needs the GitHub App.
-- [ ] Only fine-grained tokens (`github_pat_`) that GitHub accepts are kept.
-- [ ] The token is encrypted in the database and never in an answer, a log, the audit log or a notification, with a test.
-- [ ] A token of a GitHub account that belongs to another person in ADLC is refused, and so is one of another account than the linked one, with tests.
-- [ ] When GitHub does not take the token any more, the person is asked to connect again.
-- [ ] Saving and removing it is in the audit log, and the person is notified of a new one.
-- [ ] Connections from before this change keep working.
+- [x] With a token, commits, new branches, pull requests and the list of repositories work, with tests. None of it needs the GitHub App.
+- [x] Only fine-grained tokens (`github_pat_`) that GitHub accepts are kept.
+- [x] The token is encrypted in the database and never in an answer, a log, the audit log or a notification, with a test.
+- [x] A token of a GitHub account that belongs to another person in ADLC is refused, and so is one of another account than the linked one, with tests.
+- [x] When GitHub does not take the token any more, the person is asked to connect again.
+- [x] Saving and removing it is in the audit log, and the person is notified of a new one.
+- [x] Connections from before this change keep working.
 
 ## Notes
 

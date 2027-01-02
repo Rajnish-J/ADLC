@@ -26,12 +26,12 @@ As a person with the web app and VS Code open, I want both to show the same GitH
 
 ## Acceptance criteria
 
-- [ ] A change on one side shows on the other without a reload, and nobody else gets the event, with tests.
-- [ ] A browser test saves a token on one side and sees it on the other.
-- [ ] A browser test links GitHub on the way from VS Code.
-- [ ] ADR 0006 and 0009, `docs/THREAT_MODEL.md` and `docs/SECURITY_REVIEW.md` describe linking, the connection at sign-in and the person's token.
-- [ ] `docs/INSTALL.md` says how to set up the GitHub App, with both callback addresses.
-- [ ] `docs/USAGE.md`, the guide of the extension and `docs/SMOKE_TEST.md` describe the two ways to sign in and to connect.
+- [x] A change on one side shows on the other without a reload, and nobody else gets the event, with tests.
+- [x] A browser test saves a token on one side and sees it on the other.
+- [x] A browser test links GitHub on the way from VS Code.
+- [x] ADR 0006 and 0009, `docs/THREAT_MODEL.md` and `docs/SECURITY_REVIEW.md` describe linking, the connection at sign-in and the person's token.
+- [x] `docs/INSTALL.md` says how to set up the GitHub App, with both callback addresses.
+- [x] `docs/USAGE.md`, the guide of the extension and `docs/SMOKE_TEST.md` describe the two ways to sign in and to connect.
 
 ## Notes
 

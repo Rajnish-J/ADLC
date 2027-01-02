@@ -59,10 +59,10 @@ The web app and VS Code always use the same ADLC account, and that account has o
 ## Acceptance criteria
 
 - [ ] GitHub on both sides: one account, and commits work without another step.
-- [ ] Google in the web app and GitHub in VS Code: one question links them, and VS Code is signed in to the same account.
-- [ ] Google only: a GitHub token saved on one side works on both.
-- [ ] Nobody gets access to the account of another person, in any of these ways.
-- [ ] Nobody is signed out by this change.
+- [x] Google in the web app and GitHub in VS Code: one question links them, and VS Code is signed in to the same account.
+- [x] Google only: a GitHub token saved on one side works on both.
+- [x] Nobody gets access to the account of another person, in any of these ways.
+- [x] Nobody is signed out by this change.
 
 ## Tasks
 

@@ -28,11 +28,11 @@ As a developer, I want to sign in to VS Code with GitHub, or with a token, and s
 ## Acceptance criteria
 
 - [ ] A person signs in to VS Code with GitHub, without copying a token.
-- [ ] A person who uses Google in the web app links GitHub on the way, and VS Code is then signed in to the same account.
-- [ ] VS Code shows only the ways that the server has.
-- [ ] A GitHub access token pasted in VS Code is saved on the server and is not kept in VS Code, with a test.
-- [ ] Sign-ins from before this change, older extensions and older servers keep working, with tests.
-- [ ] No link contains a token.
+- [x] A person who uses Google in the web app links GitHub on the way, and VS Code is then signed in to the same account.
+- [x] VS Code shows only the ways that the server has.
+- [x] A GitHub access token pasted in VS Code is saved on the server and is not kept in VS Code, with a test.
+- [x] Sign-ins from before this change, older extensions and older servers keep working, with tests.
+- [x] No link contains a token.
 
 ## Notes
 
