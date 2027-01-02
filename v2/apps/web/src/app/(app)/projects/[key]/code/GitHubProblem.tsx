@@ -20,12 +20,19 @@ export function GitHubProblem({ problem, code, paths = [], returnTo }: GitHubPro
         </ul>
       )}
       {code === 'github_authorization_required' && (
-        <a
-          href={`/api/auth/github/connect/start?${new URLSearchParams({ returnTo })}`}
-          className="font-medium underline underline-offset-4"
-        >
-          Connect GitHub
-        </a>
+        <p>
+          <a
+            href={`/api/auth/github/connect/start?${new URLSearchParams({ returnTo })}`}
+            className="font-medium underline underline-offset-4"
+          >
+            Connect GitHub
+          </a>
+          , or save a GitHub token under{' '}
+          <a href="/account" className="font-medium underline underline-offset-4">
+            Account
+          </a>
+          .
+        </p>
       )}
     </div>
   )

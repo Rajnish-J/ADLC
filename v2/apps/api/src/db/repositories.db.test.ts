@@ -228,6 +228,23 @@ describe('github_user_tokens', () => {
     await expect(token({ refreshTokenEnc: 'ghr_plaintexttoken' })).rejects.toMatchObject(
       violates('github_user_tokens_refresh_token_encrypted'),
     )
+    await expect(
+      token({ kind: 'pat', login: 'ada', refreshTokenEnc: null, tokenEnc: 'github_pat_plain', tokenHint: 'lain' }),
+    ).rejects.toMatchObject(violates('github_user_tokens_token_encrypted'))
+  })
+
+  it('hold what belongs to their kind, and nothing of the other', async () => {
+    const pat = { kind: 'pat', login: 'ada', refreshTokenEnc: null, tokenEnc: 'v2:x', tokenHint: 'WXYZ' } as const
+    for (const wrong of [
+      { refreshTokenEnc: null },
+      { tokenEnc: 'v2:x' },
+      { ...pat, tokenEnc: null },
+      { ...pat, login: null },
+      { ...pat, refreshTokenEnc: 'v2:x' },
+    ]) {
+      await expect(token(wrong)).rejects.toMatchObject(violates('github_user_tokens_kind_fields'))
+    }
+    expect(await token(pat)).toHaveLength(1)
   })
 
   it('go with their user', async () => {

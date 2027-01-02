@@ -10,9 +10,9 @@ import {
 import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 import { recordAudit } from '../audit/record.js'
 import type { Db } from '../db/client.js'
-import { oauthIdentities, users } from '../db/schema.js'
+import { githubUserTokens, oauthIdentities, users } from '../db/schema.js'
 import { notify } from '../notifications/service.js'
-import { dropGrant } from '../repos/userTokens.js'
+import { dropGitHub } from '../repos/userTokens.js'
 import { findSession, rotateSession } from './sessions.js'
 import { addIdentity, againWhenTaken, hasUsableEmail, lockEmail, type Transaction } from './signIn.js'
 
@@ -93,6 +93,14 @@ export async function linkAccount(
         .from(users)
         .where(and(eq(users.email, email), ne(users.id, user.id), isNull(users.deletedAt)))
       if (holder) throw new LinkRefused('email_in_use')
+      if (provider === 'github') {
+        // One person is one account at GitHub, for signing in and for commits.
+        const [token] = await tx
+          .select({ accountId: githubUserTokens.githubAccountId })
+          .from(githubUserTokens)
+          .where(and(eq(githubUserTokens.userId, user.id), eq(githubUserTokens.kind, 'pat')))
+        if (token && token.accountId !== providerAccountId) throw new LinkRefused('github_token_of_another_account')
+      }
       if (!recentSignIn) throw new LinkRefused('recent_sign_in_required')
       await addIdentity(tx, user.id, claims)
       await recordAudit(tx, { ...entry(user), action: 'identity.linked', after: { provider, automatic: false } })
@@ -117,8 +125,8 @@ export function unlinkAccount(db: Db, asker: Asker, provider: OAuthProvider): Pr
       .delete(oauthIdentities)
       .where(and(eq(oauthIdentities.provider, provider), eq(oauthIdentities.userId, user.id)))
     await recordAudit(tx, { ...entry(user), action: 'identity.unlinked', after: { provider } })
-    // The platform acted on GitHub as that account.
-    if (provider === 'github') await dropGrant(tx, { userId: user.id, orgId: user.orgId, client: 'web' })
+    // The platform acted on GitHub as that account. A token the person saved has nothing to do with the sign-in.
+    if (provider === 'github') await dropGitHub(tx, { userId: user.id, orgId: user.orgId, client: 'web' }, 'app')
     await notify(tx, user.id, { kind: 'identity.unlinked', data: { provider } })
     return renew(tx, asker.sid)
   })

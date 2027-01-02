@@ -141,7 +141,7 @@ beforeEach(async () => {
 const connect = async (person: Person) => {
   accounts++
   const grant = await runner.deps.github.userGrant({ clientId: 'id', clientSecret: 'secret' }, { code: 'code' })
-  expect(await connectGitHub(runner.deps, person.id, String(accounts), grant, 'link')).toBeNull()
+  expect(await connectGitHub(runner.deps, person.id, { id: String(accounts), login: 'ada' }, grant, 'link')).toBeNull()
   return `ghu_person${accounts}`
 }
 const audited = async () => (await api.audit()).slice(auditedBefore).filter(({ action }) => action.startsWith('pull_'))

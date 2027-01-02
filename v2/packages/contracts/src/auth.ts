@@ -206,6 +206,10 @@ export const LINK_ERROR_DETAILS = {
     status: 409,
     message: 'You sign in with another account of that provider. Remove that one first.',
   },
+  github_token_of_another_account: {
+    status: 409,
+    message: 'You saved a token of another GitHub account for your commits. Disconnect that one first.',
+  },
   not_linked: { status: 404, message: 'That account is not linked.' },
   last_account: { status: 409, message: 'This is your only way to sign in. Link another account first.' },
   provider_error: SIGN_IN_ERROR_DETAILS.provider_error,

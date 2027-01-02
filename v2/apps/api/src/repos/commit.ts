@@ -23,7 +23,7 @@ import { GitError, lsRemote, lsTree, runGit, type GitOptions } from './git.js'
 import type { RepoSyncRunner } from './jobs.js'
 import { requireRepository } from './link.js'
 import { NO_BLOB_SHA, remoteUrlOf, type RepositoryRow } from './sync.js'
-import { userAccessToken } from './userTokens.js'
+import { authorizationRequired, userAccessToken } from './userTokens.js'
 
 type DraftRow = typeof repoFileDrafts.$inferSelect
 
@@ -46,7 +46,11 @@ async function remoteAsUser(sync: RepoSyncRunner, caller: Caller, repository: Re
 }
 
 /** Runs `work` in an empty bare repository that is deleted afterwards. */
-async function inBareRepository<T>(sync: RepoSyncRunner, work: (directory: string) => Promise<T>): Promise<T> {
+async function inBareRepository<T>(
+  sync: RepoSyncRunner,
+  caller: Caller,
+  work: (directory: string) => Promise<T>,
+): Promise<T> {
   const workDir = sync.deps.workDir ?? join(tmpdir(), 'adlc-repos')
   await mkdir(workDir, { recursive: true })
   const directory = await mkdtemp(join(workDir, 'commit-'))
@@ -54,6 +58,11 @@ async function inBareRepository<T>(sync: RepoSyncRunner, work: (directory: strin
     await runGit(['init', '--bare', '--quiet', directory])
     return await work(directory)
   } catch (error) {
+    if (error instanceof GitError && error.unknownToken) {
+      // Taken back at GitHub, or over. The next try asks for a new one, if there is a way to.
+      sync.deps.github.forgetUserToken(caller.me.user.id)
+      throw authorizationRequired()
+    }
     throw gitRefused(error)
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
@@ -295,7 +304,7 @@ export async function commitDrafts(
   // git refuses angle brackets and an empty name.
   const author = { name: user.displayName.replace(/[<>\n]/g, '').trim() || user.email, email: user.email }
 
-  const result = await inBareRepository(sync, async (directory) => {
+  const result = await inBareRepository(sync, caller, async (directory) => {
     for (let attempt = 1; ; attempt++) {
       try {
         return await commitOnTip(remote, directory, branch, drafts, message, author)
@@ -344,7 +353,7 @@ export async function createBranch(
   const { access, repository } = await openAsUser(sync, caller, key)
   const { url, remote } = await remoteAsUser(sync, caller, repository)
 
-  const sha = await inBareRepository(sync, async (directory) => {
+  const sha = await inBareRepository(sync, caller, async (directory) => {
     const { branches } = await lsRemote(url, remote)
     if (branches.has(name)) throw branchExists()
     const tip = await fetchTip(url, remote, directory, from)

@@ -125,6 +125,9 @@ const REJECTED_GRANT = ['bad_verification_code', 'bad_refresh_token', 'invalid_g
 
 const accountType = (type: string): GitHubAccountType => (type === 'Organization' ? 'organization' : 'user')
 
+/** A fine-grained token that a person made. GitHub answers it in another way than a token of the app in some places. */
+export const isPersonalToken = (token: string): boolean => token.startsWith('github_pat_')
+
 const rejected = () =>
   new HttpError(422, 'token_rejected', 'GitHub rejected the token. Check that it was copied completely and is current.')
 
@@ -155,23 +158,29 @@ export class GitHubClient {
    * whether it reaches a repository shows at the first sync.
    */
   async checkToken(token: string, owner: string): Promise<TokenAccount> {
-    // Classic tokens reach everything their user can, so they are never accepted (ADR 0009).
-    if (!token.startsWith('github_pat_')) {
-      throw new HttpError(422, 'token_rejected', 'Use a fine-grained personal access token (github_pat_…).')
-    }
-    const me = await this.call('/user', token)
-    if (me.status === 401) throw rejected()
-    const { login } = await this.read(me, Account)
+    const { account, expiresAt } = await this.checkOwnToken(token, Account)
     const target = await this.call(`/users/${encodeURIComponent(owner)}`, token)
     if (target.status === 404) throw new HttpError(422, 'owner_not_found', `GitHub has no account called ${owner}.`)
     const { type } = await this.read(target, Account)
+    return { account: account.login, accountType: accountType(type), expiresAt }
+  }
+
+  /** Whose token it is, and when it ends. Null for one without an end. */
+  async checkPersonalToken(token: string): Promise<{ id: string; login: string; expiresAt: Date | null }> {
+    const { account, expiresAt } = await this.checkOwnToken(token, UserBody)
+    return { id: String(account.id), login: account.login, expiresAt }
+  }
+
+  private async checkOwnToken<T>(token: string, schema: z.ZodType<T>): Promise<{ account: T; expiresAt: Date | null }> {
+    // Classic tokens reach everything their user can, so they are never accepted (ADR 0009).
+    if (!isPersonalToken(token)) {
+      throw new HttpError(422, 'token_rejected', 'Use a fine-grained personal access token (github_pat_…).')
+    }
+    const me = await this.call('/user', token)
+    const account = await this.read(me, schema)
     // For example "2027-01-31 12:00:00 UTC".
     const expires = Date.parse(me.headers.get('github-authentication-token-expiration') ?? '')
-    return {
-      account: login,
-      accountType: accountType(type),
-      expiresAt: Number.isNaN(expires) ? null : new Date(expires),
-    }
+    return { account, expiresAt: Number.isNaN(expires) ? null : new Date(expires) }
   }
 
   /**

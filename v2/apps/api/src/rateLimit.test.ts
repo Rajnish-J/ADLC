@@ -153,6 +153,7 @@ it('limits the expensive routes', async () => {
     `git: POST ${REPOSITORY}/commits`,
     `git: POST ${REPOSITORY}/pull-requests`,
     `git: POST ${REPOSITORY}/pull-requests/:number/merge`,
+    'git: PUT /api/v1/me/github-authorization/token',
     'memory: GET /api/v1/projects/:key/debug/sessions/:id/similar',
     'memory: GET /api/v1/projects/:key/memory/search',
     'memory: PATCH /api/v1/me/memory/:id',

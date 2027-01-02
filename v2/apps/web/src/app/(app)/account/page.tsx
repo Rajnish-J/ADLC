@@ -65,10 +65,12 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle>GitHub</CardTitle>
-          <CardDescription>Commits and branches you make here are made on GitHub as you.</CardDescription>
+          <CardDescription>
+            Commits, branches and pull requests you make here or in VS Code are made on GitHub as you.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <GitHubAccount authorization={authorization} />
+          <GitHubAccount authorization={authorization} canConnect={available.github} now={Date.now()} />
         </CardContent>
       </Card>
       <Card className="max-w-2xl">

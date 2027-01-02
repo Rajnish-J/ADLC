@@ -3282,6 +3282,10 @@ Why an account was not linked or unlinked: the HTTP status and the message for t
     "status": 409,
     "message": "You sign in with another account of that provider. Remove that one first."
   },
+  "github_token_of_another_account": {
+    "status": 409,
+    "message": "You saved a token of another GitHub account for your commits. Disconnect that one first."
+  },
   "not_linked": {
     "status": 404,
     "message": "That account is not linked."
@@ -39116,6 +39120,45 @@ A sign-in account was taken off.
 
 </details>
 
+### GitHubTokenSavedNotificationDataSchema
+
+A GitHub access token was saved, with which the platform commits as the person.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `login` | `string` | yes | The GitHub account. |
+| `hint` | `string` | yes | The token's last characters. |
+| `client` | `string` | yes | The client the request came from, as the audit log records it. |
+
+<details>
+<summary>JSON Schema of GitHubTokenSavedNotificationDataSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "login": {
+      "type": "string"
+    },
+    "hint": {
+      "type": "string"
+    },
+    "client": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "login",
+    "hint",
+    "client"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
 ### RunWaitingNotificationDataSchema
 
 A run of a project that the person leads did something that a rule needs approval for.
@@ -39164,7 +39207,7 @@ A run of a project that the person leads did something that a rule needs approva
 
 ### NotificationSchema
 
-Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "identity.unlinked" } | { kind: "run.waiting" }`
+Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "identity.unlinked" } | { kind: "github.token_saved" } | { kind: "run.waiting" }`
 
 <details>
 <summary>JSON Schema of NotificationSchema</summary>
@@ -39389,6 +39432,65 @@ Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "identi
         },
         "kind": {
           "type": "string",
+          "const": "github.token_saved"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "login": {
+              "type": "string"
+            },
+            "hint": {
+              "type": "string"
+            },
+            "client": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "login",
+            "hint",
+            "client"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "createdAt",
+        "readAt",
+        "kind",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "readAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string",
           "const": "run.waiting"
         },
         "data": {
@@ -39435,7 +39537,7 @@ Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "identi
 
 ### NOTIFICATION_KINDS
 
-Values: `token.created`, `identity.linked`, `identity.unlinked`, `run.waiting`
+Values: `token.created`, `identity.linked`, `identity.unlinked`, `github.token_saved`, `run.waiting`
 
 ### NotificationListSchema
 
@@ -39443,7 +39545,7 @@ The answer of GET /notifications: the latest, and how many the person has not se
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `notifications` | `({ kind: "token.created" } \| { kind: "identity.linked" } \| { kind: "identity.unlinked" } \| { kind: "run.waiting" })[]` | yes |  |
+| `notifications` | `({ kind: "token.created" } \| { kind: "identity.linked" } \| { kind: "identity.unlinked" } \| { kind: "github.token_saved" } \| { kind: "run.waiting" })[]` | yes |  |
 | `unread` | `integer` | yes |  |
 
 <details>
@@ -39634,6 +39736,65 @@ The answer of GET /notifications: the latest, and how many the person has not se
                 },
                 "required": [
                   "provider"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "readAt",
+              "kind",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "readAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "github.token_saved"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "hint": {
+                    "type": "string"
+                  },
+                  "client": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "login",
+                  "hint",
+                  "client"
                 ],
                 "additionalProperties": false
               }
@@ -59204,15 +59365,58 @@ Type: `{ kind: "app_installation" } | { kind: "pat" }`
 
 </details>
 
+### GITHUB_ACCESS_KINDS
+
+How the platform acts as a person on GitHub: as the GitHub App that they let, or with a fine-grained personal access token of theirs.
+
+Values: `app`, `pat`
+
+### GitHubAccessKindSchema
+
+Type: `"app" | "pat"`
+
+<details>
+<summary>JSON Schema of GitHubAccessKindSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "string",
+  "enum": [
+    "app",
+    "pat"
+  ]
+}
+```
+
+</details>
+
+### GITHUB_TOKEN_PAGE
+
+Where a person makes such a token, and what it must be allowed to do in the repositories.
+
+```json
+"https://github.com/settings/personal-access-tokens/new"
+```
+
+### GITHUB_TOKEN_RIGHTS
+
+```json
+"Contents: read and write, Pull requests: read and write"
+```
+
 ### GitHubAuthorizationSchema
 
-Whether a user let the platform act as them on GitHub, which commits and branches need (#41). Only the refresh token is stored, encrypted; it is never sent back.
+The connection of a person to GitHub, which commits and branches need (#41). A person has one. What signs in there is stored encrypted and never sent back.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `userId` | `string (uuid)` | yes |  |
 | `githubAccountId` | `string` | yes | The id GitHub gives the account. It matches the GitHub identity the user signs in with. |
-| `refreshExpiresAt` | `string (date-time)` | yes | After this the user has to authorize the app again. |
+| `kind` | `"app" \| "pat"` | yes |  |
+| `login` | `string \| null` | yes | The name of the account. Null for connections from before it was kept. |
+| `hint` | `string \| null` | yes | The last characters of a token of the person. |
+| `expiresAt` | `string (date-time) \| null` | yes | After this the person has to connect again. Null for a token without an end. |
 | `createdAt` | `string (date-time)` | yes |  |
 | `updatedAt` | `string (date-time)` | yes |  |
 
@@ -59232,10 +59436,36 @@ Whether a user let the platform act as them on GitHub, which commits and branche
     "githubAccountId": {
       "type": "string"
     },
-    "refreshExpiresAt": {
+    "kind": {
       "type": "string",
-      "format": "date-time",
-      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      "enum": [
+        "app",
+        "pat"
+      ]
+    },
+    "login": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hint": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "expiresAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "createdAt": {
       "type": "string",
@@ -59251,9 +59481,43 @@ Whether a user let the platform act as them on GitHub, which commits and branche
   "required": [
     "userId",
     "githubAccountId",
-    "refreshExpiresAt",
+    "kind",
+    "login",
+    "hint",
+    "expiresAt",
     "createdAt",
     "updatedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SaveGitHubTokenInputSchema
+
+The body of PUT /me/github-authorization/token. Write-only.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `token` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of SaveGitHubTokenInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "token": {
+      "type": "string",
+      "maxLength": 1000,
+      "pattern": "^github_pat_\\w{10,}$"
+    }
+  },
+  "required": [
+    "token"
   ],
   "additionalProperties": false
 }

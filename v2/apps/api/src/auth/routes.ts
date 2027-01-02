@@ -84,7 +84,8 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
       if (github) {
         // The person is signed in whether or not this works. Under Account they see that GitHub is not connected.
         const { userId } = result
-        const problem = await connectGitHub(options.github!, userId, claims.providerAccountId, github.grant, 'sign_in')
+        const account = { id: claims.providerAccountId, login: github.login }
+        const problem = await connectGitHub(options.github!, userId, account, github.grant, 'sign_in')
         if (problem) console.error(`GitHub was not connected at the sign-in: ${problem}`)
       }
       return { ...result, sessionId }
@@ -103,8 +104,9 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
       const github = 'code' in proof ? await readGitHubAccount(options, proof, LINK_CALLBACK_PATH) : null
       const claims = 'code' in proof ? github!.claims : proof
       const linked = await linkAccount(options.db, asker, claims)
+      const account = { id: claims.providerAccountId, login: github?.login ?? '' }
       const connectProblem = github
-        ? await connectGitHub(options.github!, asker.userId, claims.providerAccountId, github.grant, 'link')
+        ? await connectGitHub(options.github!, asker.userId, account, github.grant, 'link')
         : null
       return { ...linked, connectProblem } satisfies LinkResponse
     } catch (error) {

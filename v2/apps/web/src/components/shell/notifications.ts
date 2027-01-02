@@ -19,6 +19,11 @@ export function describeNotification(notification: Notification): string {
       return `Your ${PROVIDERS[notification.data.provider]} account was linked to your account on ${when}.`
     case 'identity.unlinked':
       return `Your ${PROVIDERS[notification.data.provider]} account was removed from your account on ${when}.`
+    case 'github.token_saved': {
+      const { login, hint, client } = notification.data
+      const from = CLIENTS[client.replace(/:chat$/, '')] ?? client
+      return `A GitHub token of @${login} (…${hint}) was saved for your commits from ${from} on ${when}.`
+    }
     case 'run.waiting': {
       const { projectKey, workflowName } = notification.data
       return `A run of “${workflowName}” in ${projectKey} waits for you since ${when}: a rule needs your approval.`

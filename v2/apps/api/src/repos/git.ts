@@ -20,6 +20,8 @@ export class GitError extends Error {
       | 'protected'
       | 'forbidden',
     message: string,
+    /** GitHub does not know the token, so it cannot help to ask for more rights. */
+    readonly unknownToken = false,
   ) {
     super(message)
     this.name = 'GitError'
@@ -103,9 +105,11 @@ function pushFailure(stderr: string): GitError | null {
   return null
 }
 
-function classify(stderr: string): GitError {
+export function classify(stderr: string): GitError {
   if (/Authentication failed|could not read (Username|Password)|terminal prompts disabled|\b40[13]\b/i.test(stderr)) {
-    return new GitError('auth', 'GitHub refused access. Check the Git connection of the repository.')
+    // 403 is a token that GitHub knows, but that may not do this.
+    const unknownToken = !/\b403\b/.test(stderr)
+    return new GitError('auth', 'GitHub refused access. Check the Git connection of the repository.', unknownToken)
   }
   if (/not found|does not appear to be a git repository|\b404\b|does not exist/i.test(stderr)) {
     return new GitError('not_found', 'The repository was not found, or the connection does not reach it.')

@@ -2,9 +2,13 @@
 import {
   isLinkErrorCode,
   LINK_ERROR_DETAILS,
+  SaveGitHubTokenInputSchema,
   UpdateMyProfileInputSchema,
+  type GitHubAuthorization,
+  type SaveGitHubTokenInput,
   type UpdateMyProfileInput,
 } from '@adlc/contracts'
+import { day } from '../../../lib/format.ts'
 import { errorsOf, type FormResult } from '../../../lib/forms.ts'
 
 export interface ProfileValues {
@@ -15,6 +19,27 @@ export function toProfileInput(values: ProfileValues): FormResult<ProfileValues,
   return data
     ? { input: data }
     : { errors: errorsOf(error.issues, { displayName: 'Give a name of up to 200 characters.' }) }
+}
+
+export function toGitHubTokenInput(values: { token: string }): FormResult<{ token: string }, SaveGitHubTokenInput> {
+  const { data, error } = SaveGitHubTokenInputSchema.safeParse(values)
+  return data
+    ? { input: data }
+    : {
+        errors: errorsOf(error.issues, {
+          token: 'Paste the whole fine-grained token. It starts with github_pat_. Classic tokens (ghp_) are not taken.',
+        }),
+      }
+}
+
+/** How a connection to GitHub is shown. */
+export function describeGitHub({ kind, login, hint, expiresAt, createdAt }: GitHubAuthorization, now: number) {
+  const ended = expiresAt !== null && Date.parse(expiresAt) <= now
+  const way = kind === 'pat' ? `Token ending in ${hint ?? '?'}` : 'Through the GitHub App'
+  const end = !expiresAt
+    ? 'no end date'
+    : `${ended ? 'ended' : kind === 'pat' ? 'ends' : 'connect again by'} ${day(expiresAt)}`
+  return { account: login ? `@${login}` : 'GitHub', detail: `${way}, since ${day(createdAt)}, ${end}.`, ended }
 }
 
 export interface Outcome {

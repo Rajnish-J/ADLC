@@ -197,7 +197,10 @@ describe('git connections', () => {
       userId,
       githubAccountId: '583231',
       refreshTokenEnc: 'v1:secret',
-      refreshExpiresAt: now,
+      kind: 'app',
+      login: null,
+      hint: null,
+      expiresAt: now,
       createdAt: now,
       updatedAt: now,
     })

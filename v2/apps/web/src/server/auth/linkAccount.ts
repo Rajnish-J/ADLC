@@ -49,7 +49,8 @@ function signInFirst({ id }: Provider, webUrl: string, returnTo: string, ...cook
 /** GET /api/auth/<provider>/connect/start?returnTo=/path */
 async function start(provider: Provider, request: Request): Promise<Response> {
   const settings = readSettings(provider)
-  if (!settings) return answer('not_configured')
+  // The account page explains it, and offers the way that works without it.
+  if (!settings) return redirect(new URL(`/account?${provider.id}=not_configured`, loadWebConfig(process.env).webUrl))
   const { auth, client, webUrl, redirectUri } = settings
   const asked = new URL(request.url).searchParams.get('returnTo')
   const returnTo = asked ? safeReturnPath(asked) : DEFAULT_RETURN

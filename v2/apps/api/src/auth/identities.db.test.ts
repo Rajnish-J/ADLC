@@ -245,6 +245,23 @@ describe('linking', () => {
     expect(linked).toHaveLength(1)
   })
 
+  it('refuses another account than that of the token the person saved, and keeps a token of the same', async () => {
+    const ada = await person('ada@example.com', 'google')
+    const token = (githubAccountId: string) => ({
+      userId: ada.userId,
+      githubAccountId,
+      kind: 'pat' as const,
+      login: 'ada',
+      tokenEnc: 'v2:x',
+      tokenHint: 'WXYZ',
+    })
+    await db.insert(githubUserTokens).values(token('1'))
+    await expectRefused(await link(ada), 409, 'github_token_of_another_account', ada)
+    await db.update(githubUserTokens).set(token('583231'))
+    expect((await link(ada)).json()).toMatchObject({ outcome: 'linked', connectProblem: null })
+    expect(await db.select().from(githubUserTokens)).toMatchObject([token('583231')])
+  })
+
   it('links without connecting when somebody else connected that GitHub account for commits', async () => {
     const ada = await person('ada@example.com', 'google')
     const other = await person('other@example.com', 'google')
@@ -278,6 +295,20 @@ describe('unlinking', () => {
         .from(notifications)
         .where(and(eq(notifications.userId, ada.userId), eq(notifications.kind, 'identity.unlinked'))),
     ).toHaveLength(1)
+  })
+
+  it('keeps a token that the person saved for their commits', async () => {
+    const ada = await person('ada@example.com', 'google', 'github')
+    await db.insert(githubUserTokens).values({
+      userId: ada.userId,
+      githubAccountId: '583231',
+      kind: 'pat',
+      login: 'ada',
+      tokenEnc: 'v2:x',
+      tokenHint: 'WXYZ',
+    })
+    expect((await unlink(ada, 'github')).statusCode).toBe(200)
+    expect(await db.select().from(githubUserTokens)).toHaveLength(1)
   })
 
   it('never removes the last account, and not one that is not there', async () => {

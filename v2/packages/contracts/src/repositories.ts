@@ -166,19 +166,46 @@ export const CreateGitConnectionInputSchema = z.discriminatedUnion('kind', [
 export type CreateGitConnectionInput = z.input<typeof CreateGitConnectionInputSchema>
 
 /**
- * Whether a user let the platform act as them on GitHub, which commits and branches need (#41). Only the refresh token
- * is stored, encrypted; it is never sent back.
+ * How the platform acts as a person on GitHub: as the GitHub App that they let, or with a fine-grained personal access
+ * token of theirs.
+ */
+export const GITHUB_ACCESS_KINDS = ['app', 'pat'] as const
+export const GitHubAccessKindSchema = z.enum(GITHUB_ACCESS_KINDS)
+
+/** Where a person makes such a token, and what it must be allowed to do in the repositories. */
+export const GITHUB_TOKEN_PAGE = 'https://github.com/settings/personal-access-tokens/new'
+export const GITHUB_TOKEN_RIGHTS = 'Contents: read and write, Pull requests: read and write'
+
+/**
+ * The connection of a person to GitHub, which commits and branches need (#41). A person has one. What signs in there is
+ * stored encrypted and never sent back.
  */
 export const GitHubAuthorizationSchema = z.object({
   userId: z.uuid(),
   /** The id GitHub gives the account. It matches the GitHub identity the user signs in with. */
   githubAccountId: z.string(),
-  /** After this the user has to authorize the app again. */
-  refreshExpiresAt: z.iso.datetime(),
+  kind: GitHubAccessKindSchema,
+  /** The name of the account. Null for connections from before it was kept. */
+  login: z.string().nullable(),
+  /** The last characters of a token of the person. */
+  hint: z.string().nullable(),
+  /** After this the person has to connect again. Null for a token without an end. */
+  expiresAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 })
 export type GitHubAuthorization = z.infer<typeof GitHubAuthorizationSchema>
+
+/** The body of PUT /me/github-authorization/token. Write-only. */
+export const SaveGitHubTokenInputSchema = z.strictObject({
+  // Classic tokens reach everything their owner can, so they are not taken (ADR 0009).
+  token: z
+    .string()
+    .trim()
+    .max(1_000)
+    .regex(/^github_pat_\w{10,}$/),
+})
+export type SaveGitHubTokenInput = z.infer<typeof SaveGitHubTokenInputSchema>
 
 // Repositories
 

@@ -111,7 +111,7 @@ beforeEach(async () => {
 /** The person connects their own GitHub account. */
 const connect = async (person: Person) => {
   const grant = await runner.deps.github.userGrant({ clientId: 'id', clientSecret: 'secret' }, { code: 'code' })
-  expect(await connectGitHub(runner.deps, person.id, String(account), grant, 'link')).toBeNull()
+  expect(await connectGitHub(runner.deps, person.id, { id: String(account), login: 'ada' }, grant, 'link')).toBeNull()
 }
 
 /** An org admin connects the organization. */
@@ -206,6 +206,39 @@ describe('the repositories of an installation', () => {
     // Nothing is asked about a repository that is not in the list.
     expect((await owner.call('GET', `${CHOICES}/branches?owner=acme&name=hidden`)).statusCode).toBe(404)
     expect(asked).toEqual([])
+  })
+})
+
+describe('the repositories of an installation, for somebody with a token of their own', () => {
+  const OWN = 'github_pat_ownToken123'
+  const INSTALLED = 'GET /installation/repositories'
+
+  it('are what both the app and the person reach', async () => {
+    github[INSTALLED] = installed([repository('shop'), repository('hidden'), repository('site', { private: false })])
+    github['GET /user/repos'] = paged([repository('shop'), repository('mine', { owner: { login: 'ada' } })])
+    await connection('app')
+    const saved = await owner.call('PUT', '/me/github-authorization/token', { token: OWN })
+    expect(saved.statusCode).toBe(200)
+    asked = []
+    const found = await list()
+    expect(names(found).sort()).toEqual(['shop', 'site'])
+    expect(found.sources).toMatchObject([{ kind: 'app_installation', problem: null }])
+    expect(JSON.stringify(found)).not.toContain('hidden')
+    // Each list is asked for with the token of its own side.
+    expect(asked.filter(({ what }) => /repos/.test(what))).toEqual([
+      { what: INSTALLED, token: 'ghs_app' },
+      { what: 'GET /user/repos', token: OWN },
+    ])
+  })
+
+  it('are asked for again with another token', async () => {
+    github[INSTALLED] = installed([repository('shop')])
+    github['GET /user/repos'] = ({ token, query }) => paged(token === OWN ? [] : [repository('shop')])({ token, query })
+    await connection('app')
+    await owner.call('PUT', '/me/github-authorization/token', { token: OWN })
+    expect(names(await list())).toEqual([])
+    await owner.call('PUT', '/me/github-authorization/token', { token: `${OWN}4` })
+    expect(names(await list())).toEqual(['shop'])
   })
 })
 
