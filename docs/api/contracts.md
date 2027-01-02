@@ -2218,6 +2218,121 @@ What GitHub sent the web app. Only the API trades it for tokens, so that none of
 
 </details>
 
+### ProviderProofSchema
+
+What proves who somebody is at a provider, after they agreed there.
+
+Type: `{ provider: "github" } | object`
+
+<details>
+<summary>JSON Schema of ProviderProofSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "const": "github"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "codeVerifier": {
+          "type": "string",
+          "minLength": 43,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "provider",
+        "code",
+        "codeVerifier"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "google",
+            "github"
+          ]
+        },
+        "providerAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 320,
+          "format": "email",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "hostedDomain": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "displayName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avatarUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 2048,
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "providerAccountId",
+        "email",
+        "emailVerified",
+        "hostedDomain",
+        "displayName",
+        "avatarUrl"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+</details>
+
 ### SignInCallSchema
 
 The body of POST /internal/auth/sign-in.
@@ -2742,6 +2857,461 @@ The HTTP status and the message for the person, per error.
 ```
 
 </details>
+
+### IdentitySchema
+
+One of the accounts a person signs in with. The answer of GET /me/identities is a list of them.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `provider` | `"google" \| "github"` | yes |  |
+| `email` | `string` | yes | The address the provider reported last. |
+| `linkedAt` | `string (date-time)` | yes |  |
+
+<details>
+<summary>JSON Schema of IdentitySchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "google",
+        "github"
+      ]
+    },
+    "email": {
+      "type": "string"
+    },
+    "linkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    }
+  },
+  "required": [
+    "provider",
+    "email",
+    "linkedAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### IdentityListSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `identities` | `object[]` | yes |  |
+
+<details>
+<summary>JSON Schema of IdentityListSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "identities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google",
+              "github"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "linkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "provider",
+          "email",
+          "linkedAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "identities"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### LinkCallSchema
+
+The body of POST /internal/auth/link.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sid` | `string` | yes |  |
+| `userId` | `string (uuid)` | yes |  |
+| `proof` | `{ provider: "github" } \| object` | yes |  |
+
+<details>
+<summary>JSON Schema of LinkCallSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "userId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "proof": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "const": "github"
+            },
+            "code": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "codeVerifier": {
+              "type": "string",
+              "minLength": 43,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "provider",
+            "code",
+            "codeVerifier"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "google",
+                "github"
+              ]
+            },
+            "providerAccountId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "email": {
+              "type": "string",
+              "maxLength": 320,
+              "format": "email",
+              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+            },
+            "emailVerified": {
+              "type": "boolean"
+            },
+            "hostedDomain": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "displayName": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "avatarUrl": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "provider",
+            "providerAccountId",
+            "email",
+            "emailVerified",
+            "hostedDomain",
+            "displayName",
+            "avatarUrl"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "sid",
+    "userId",
+    "proof"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### LinkResponseSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `outcome` | `"linked" \| "known"` | yes | `known` when the person had this account already. |
+| `sessionId` | `string \| null` | yes | The session goes on under this id. Null when the old one stays. |
+| `connectProblem` | `string \| null` | yes | For GitHub: the code of why the platform cannot commit as the person. Null when it can. |
+
+<details>
+<summary>JSON Schema of LinkResponseSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "linked",
+        "known"
+      ]
+    },
+    "sessionId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[\\w-]{43}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "connectProblem": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "outcome",
+    "sessionId",
+    "connectProblem"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UnlinkInputSchema
+
+The body of POST /internal/auth/unlink, and what a browser sends the web app for it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `provider` | `"google" \| "github"` | yes |  |
+
+<details>
+<summary>JSON Schema of UnlinkInputSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "google",
+        "github"
+      ]
+    }
+  },
+  "required": [
+    "provider"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UnlinkCallSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sid` | `string` | yes |  |
+| `userId` | `string (uuid)` | yes |  |
+| `provider` | `"google" \| "github"` | yes |  |
+
+<details>
+<summary>JSON Schema of UnlinkCallSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "userId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "google",
+        "github"
+      ]
+    }
+  },
+  "required": [
+    "sid",
+    "userId",
+    "provider"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### UnlinkResponseSchema
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sessionId` | `string` | yes |  |
+
+<details>
+<summary>JSON Schema of UnlinkResponseSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sessionId": {
+      "type": "string",
+      "pattern": "^[\\w-]{43}$"
+    }
+  },
+  "required": [
+    "sessionId"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### LINK_ERROR_DETAILS
+
+Why an account was not linked or unlinked: the HTTP status and the message for the person.
+
+```json
+{
+  "session_ended": {
+    "status": 401,
+    "message": "Your session has ended. Sign in again."
+  },
+  "recent_sign_in_required": {
+    "status": 403,
+    "message": "Sign in again, then change your sign-in accounts."
+  },
+  "email_unverified": {
+    "status": 403,
+    "message": "Verify your email address with your provider, then sign in again."
+  },
+  "account_in_use": {
+    "status": 409,
+    "message": "That account belongs to somebody else in ADLC, so it was not linked."
+  },
+  "email_in_use": {
+    "status": 409,
+    "message": "Somebody else in ADLC has the email address of that account, so it was not linked."
+  },
+  "other_account_linked": {
+    "status": 409,
+    "message": "You sign in with another account of that provider. Remove that one first."
+  },
+  "not_linked": {
+    "status": 404,
+    "message": "That account is not linked."
+  },
+  "last_account": {
+    "status": 409,
+    "message": "This is your only way to sign in. Link another account first."
+  },
+  "provider_error": {
+    "status": 502,
+    "message": "The sign-in provider did not confirm your account. Try again."
+  },
+  "provider_rate_limited": {
+    "status": 429,
+    "message": "The sign-in provider is limiting requests. Wait a little, then try again."
+  },
+  "not_configured": {
+    "status": 503,
+    "message": "This sign-in method is not configured."
+  },
+  "link_failed": {
+    "status": 502,
+    "message": "That did not work. Try again."
+  }
+}
+```
+
+### isLinkErrorCode()
+
+A helper function. See the source for its signature.
 
 ## boards
 
@@ -38482,7 +39052,7 @@ A personal access token was created for the person, or VS Code was signed in on 
 
 ### IdentityLinkedNotificationDataSchema
 
-Another sign-in account was linked to the person automatically, at sign-in.
+Another sign-in account was linked to the person, by themselves or automatically at a sign-in.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -38490,6 +39060,39 @@ Another sign-in account was linked to the person automatically, at sign-in.
 
 <details>
 <summary>JSON Schema of IdentityLinkedNotificationDataSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "google",
+        "github"
+      ]
+    }
+  },
+  "required": [
+    "provider"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### IdentityUnlinkedNotificationDataSchema
+
+A sign-in account was taken off.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `provider` | `"google" \| "github"` | yes |  |
+
+<details>
+<summary>JSON Schema of IdentityUnlinkedNotificationDataSchema</summary>
 
 ```json
 {
@@ -38561,7 +39164,7 @@ A run of a project that the person leads did something that a rule needs approva
 
 ### NotificationSchema
 
-Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "run.waiting" }`
+Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "identity.unlinked" } | { kind: "run.waiting" }`
 
 <details>
 <summary>JSON Schema of NotificationSchema</summary>
@@ -38731,6 +39334,61 @@ Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "run.wa
         },
         "kind": {
           "type": "string",
+          "const": "identity.unlinked"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "google",
+                "github"
+              ]
+            }
+          },
+          "required": [
+            "provider"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "createdAt",
+        "readAt",
+        "kind",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "readAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string",
           "const": "run.waiting"
         },
         "data": {
@@ -38777,7 +39435,7 @@ Type: `{ kind: "token.created" } | { kind: "identity.linked" } | { kind: "run.wa
 
 ### NOTIFICATION_KINDS
 
-Values: `token.created`, `identity.linked`, `run.waiting`
+Values: `token.created`, `identity.linked`, `identity.unlinked`, `run.waiting`
 
 ### NotificationListSchema
 
@@ -38785,7 +39443,7 @@ The answer of GET /notifications: the latest, and how many the person has not se
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `notifications` | `({ kind: "token.created" } \| { kind: "identity.linked" } \| { kind: "run.waiting" })[]` | yes |  |
+| `notifications` | `({ kind: "token.created" } \| { kind: "identity.linked" } \| { kind: "identity.unlinked" } \| { kind: "run.waiting" })[]` | yes |  |
 | `unread` | `integer` | yes |  |
 
 <details>
@@ -38907,6 +39565,61 @@ The answer of GET /notifications: the latest, and how many the person has not se
               "kind": {
                 "type": "string",
                 "const": "identity.linked"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "google",
+                      "github"
+                    ]
+                  }
+                },
+                "required": [
+                  "provider"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "readAt",
+              "kind",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "readAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "identity.unlinked"
               },
               "data": {
                 "type": "object",
@@ -58541,44 +59254,6 @@ Whether a user let the platform act as them on GitHub, which commits and branche
     "refreshExpiresAt",
     "createdAt",
     "updatedAt"
-  ],
-  "additionalProperties": false
-}
-```
-
-</details>
-
-### AuthorizeGitHubInputSchema
-
-The body of POST /me/github-authorization: what GitHub sent the web app after the user agreed.
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `code` | `string` | yes |  |
-| `codeVerifier` | `string` | yes | The PKCE verifier of the flow the code belongs to. |
-
-<details>
-<summary>JSON Schema of AuthorizeGitHubInputSchema</summary>
-
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "type": "object",
-  "properties": {
-    "code": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 500
-    },
-    "codeVerifier": {
-      "type": "string",
-      "minLength": 43,
-      "maxLength": 128
-    }
-  },
-  "required": [
-    "code",
-    "codeVerifier"
   ],
   "additionalProperties": false
 }

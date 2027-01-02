@@ -17,6 +17,8 @@ export function describeNotification(notification: Notification): string {
     }
     case 'identity.linked':
       return `Your ${PROVIDERS[notification.data.provider]} account was linked to your account on ${when}.`
+    case 'identity.unlinked':
+      return `Your ${PROVIDERS[notification.data.provider]} account was removed from your account on ${when}.`
     case 'run.waiting': {
       const { projectKey, workflowName } = notification.data
       return `A run of “${workflowName}” in ${projectKey} waits for you since ${when}: a rule needs your approval.`

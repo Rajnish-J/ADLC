@@ -16,10 +16,12 @@ const NAMES: Record<OAuthProvider, string> = { google: 'Google', github: 'GitHub
 interface Query {
   returnTo?: string | string[]
   error?: string | string[]
+  /** `link` when somebody has to sign in again before an account can be linked. */
+  reason?: string | string[]
 }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Query> }) {
-  const { returnTo, error } = await searchParams
+  const { returnTo, error, reason } = await searchParams
   const path = safeReturnPath(typeof returnTo === 'string' ? returnTo : null)
   const query = new URLSearchParams({ returnTo: path })
   // Only a known code is shown, never text from the address.
@@ -43,6 +45,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {code && (
           <p role="alert" className="rounded-2xl bg-rose-500/15 px-4 py-3 text-sm text-rose-300">
             {SIGN_IN_ERROR_DETAILS[code].message}
+          </p>
+        )}
+        {!code && reason === 'link' && (
+          <p role="status" className="rounded-2xl bg-white/5 px-4 py-3 text-sm text-muted-foreground">
+            To link another account, first sign in again the way you did before.
           </p>
         )}
         {loadWebConfig(process.env).authMode === 'dev' ? (

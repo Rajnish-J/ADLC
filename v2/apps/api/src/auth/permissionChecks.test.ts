@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 const SRC = fileURLToPath(new URL('..', import.meta.url))
 
 /**
- * They write only the caller's own account, chats, personal memory, notifications or computers, run without a caller, or, for audit/record.ts, only write the entry of a
+ * They write only the caller's own account, sign-in accounts, chats, personal memory, notifications or computers, run without a caller, or, for audit/record.ts, only write the entry of a
  * change its caller has checked. The repository syncs and the code index run in the background: the caller of `enqueue()` checks
  * first.
  * Adding a file here needs a reason in ADR 0010.
@@ -14,6 +14,7 @@ const SRC = fileURLToPath(new URL('..', import.meta.url))
 const EXEMPT = [
   'audit/record.ts',
   'auth/computers.ts',
+  'auth/identities.ts',
   'auth/sessions.ts',
   'auth/signIn.ts',
   'auth/tokens.ts',

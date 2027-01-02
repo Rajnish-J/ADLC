@@ -14,6 +14,8 @@ describe('NotificationSchema', () => {
     expect(NotificationSchema.parse({ ...base, kind: 'identity.linked', data: { provider: 'google' } })).toMatchObject({
       kind: 'identity.linked',
     })
+    const unlinked = { ...base, kind: 'identity.unlinked', data: { provider: 'github' } }
+    expect(NotificationSchema.parse(unlinked)).toEqual(unlinked)
   })
 
   it('drops anything else in the data, such as a token', () => {

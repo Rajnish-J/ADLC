@@ -34,7 +34,7 @@ export function GitHubAccount({ authorization }: { authorization: GitHubAuthoriz
           </Button>
         }
         title="Disconnect GitHub?"
-        description="You can no longer commit or create branches here until you connect again. To take the access back on GitHub too, revoke the app in your GitHub settings."
+        description="You can no longer commit or create branches here until you connect again. Signing in with GitHub connects it too. To take the access back on GitHub too, revoke the app in your GitHub settings."
         confirm="Disconnect"
         onConfirm={() => run({ method: 'DELETE', path: '/me/github-authorization', success: 'GitHub disconnected' })}
       />

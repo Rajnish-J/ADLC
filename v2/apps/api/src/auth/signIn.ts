@@ -13,7 +13,7 @@ import type { Db } from '../db/client.js'
 import { invitations, oauthIdentities, organizationEmailDomains, users } from '../db/schema.js'
 import { notify } from '../notifications/service.js'
 
-type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
+export type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 type User = typeof users.$inferSelect
 
 /** GitHub's private addresses. Nobody receives mail there, so they never match or create a user. */
@@ -30,16 +30,27 @@ export class SignInRefused extends Error {
 
 export async function signIn(db: Db, request: SignInRequest): Promise<SignInResult> {
   const claims = { ...request, email: normalizeEmail(request.email) }
-  if (!claims.emailVerified || emailDomain(claims.email) === NOREPLY_DOMAIN) throw new SignInRefused('email_unverified')
-  const attempt = () => db.transaction((tx) => resolveUser(tx, claims))
+  if (!hasUsableEmail(claims)) throw new SignInRefused('email_unverified')
+  return againWhenTaken(() => db.transaction((tx) => resolveUser(tx, claims)))
+}
+
+/** Another sign-in can add the same row first. The second attempt sees it. */
+export async function againWhenTaken<T>(attempt: () => Promise<T>): Promise<T> {
   try {
     return await attempt()
   } catch (error) {
-    // Another sign-in added the same row first. The second attempt sees it.
     if (!isUniqueViolation(error)) throw error
     return await attempt()
   }
 }
+
+/** Whether the provider gave an address that somebody reads. */
+export const hasUsableEmail = ({ emailVerified, email }: SignInRequest): boolean =>
+  emailVerified && emailDomain(normalizeEmail(email)) !== NOREPLY_DOMAIN
+
+/** Until the transaction ends, nobody else signs in for the first time with this address, or links it. */
+export const lockEmail = (tx: Transaction, email: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`sign-in:${email}`}, 0))`)
 
 function isUniqueViolation(error: unknown): boolean {
   const cause = error instanceof Error ? error.cause : undefined
@@ -47,8 +58,7 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 async function resolveUser(tx: Transaction, claims: SignInRequest): Promise<SignInResult> {
-  // First sign-ins with one address run one after the other.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`sign-in:${claims.email}`}, 0))`)
+  await lockEmail(tx, claims.email)
 
   const isIdentity = and(
     eq(oauthIdentities.provider, claims.provider),
@@ -136,7 +146,7 @@ async function findByDomain(tx: Transaction, email: string): Promise<Place | nul
   return row ? { orgId: row.orgId, orgRole: 'member', via: 'domain' } : null
 }
 
-async function addIdentity(tx: Transaction, userId: string, claims: SignInRequest): Promise<void> {
+export async function addIdentity(tx: Transaction, userId: string, claims: SignInRequest): Promise<void> {
   const { provider, providerAccountId, email } = claims
   await tx.insert(oauthIdentities).values({ provider, providerAccountId, email, userId })
 }

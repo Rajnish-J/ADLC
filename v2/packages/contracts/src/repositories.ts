@@ -180,14 +180,6 @@ export const GitHubAuthorizationSchema = z.object({
 })
 export type GitHubAuthorization = z.infer<typeof GitHubAuthorizationSchema>
 
-/** The body of POST /me/github-authorization: what GitHub sent the web app after the user agreed. */
-export const AuthorizeGitHubInputSchema = z.strictObject({
-  code: z.string().min(1).max(500),
-  /** The PKCE verifier of the flow the code belongs to. */
-  codeVerifier: z.string().min(43).max(128),
-})
-export type AuthorizeGitHubInput = z.infer<typeof AuthorizeGitHubInputSchema>
-
 // Repositories
 
 export const ProjectRepositorySchema = z.object({

@@ -3,8 +3,8 @@ import 'server-only'
 import {
   SIGN_IN_ERROR_DETAILS,
   SignInRequestSchema,
-  type GitHubCode,
   type OAuthProvider,
+  type ProviderProof,
   type SignInError,
   type SignInRequest,
 } from '@adlc/contracts'
@@ -24,9 +24,8 @@ export interface Provider {
   name: string
   authorizationUrl(client: OAuthClient, redirectUri: string, state: string, codeVerifier: string): URL
   /** What the API needs to know who the person is: what the provider says, verified, or a code only the API may trade. */
-  prove(client: OAuthClient, redirectUri: string, code: string, codeVerifier: string): Promise<Proof>
+  prove(client: OAuthClient, redirectUri: string, code: string, codeVerifier: string): Promise<ProviderProof>
 }
-export type Proof = SignInRequest | GitHubCode
 
 interface Settings extends WebAuth {
   client: OAuthClient

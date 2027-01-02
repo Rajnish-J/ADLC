@@ -1,5 +1,10 @@
-// The profile page, without React: its form, and how connecting GitHub went.
-import { UpdateMyProfileInputSchema, type UpdateMyProfileInput } from '@adlc/contracts'
+// The profile page, without React: its form, and how linking an account went.
+import {
+  isLinkErrorCode,
+  LINK_ERROR_DETAILS,
+  UpdateMyProfileInputSchema,
+  type UpdateMyProfileInput,
+} from '@adlc/contracts'
 import { errorsOf, type FormResult } from '../../../lib/forms.ts'
 
 export interface ProfileValues {
@@ -17,21 +22,35 @@ export interface Outcome {
   message: string
 }
 
-const PROBLEMS: Record<string, string> = {
-  state_expired: 'That took too long. Connect GitHub again.',
-  state_invalid: 'GitHub answered another attempt. Connect GitHub again.',
-  consent_denied: 'You did not allow it on GitHub, so nothing was connected.',
-  github_code_rejected: 'GitHub did not accept the sign-in. Try again.',
-  github_account_mismatch: 'Use the GitHub account you sign in with, not another one.',
-  github_account_in_use: 'That GitHub account belongs to someone else on the platform.',
-  github_sign_in_not_configured: 'GitHub is not set up on the server. Ask whoever runs it.',
-  repo_vault_not_configured: 'The server cannot store GitHub access yet. Ask whoever runs it.',
+type ProviderName = 'GitHub' | 'Google'
+
+const PROBLEMS: Record<string, (name: ProviderName) => string> = {
+  state_expired: (name) => `That took too long. Link ${name} again.`,
+  state_invalid: (name) => `${name} answered another attempt. Link ${name} again.`,
+  consent_denied: (name) => `You did not allow it on ${name}, so nothing was linked.`,
+  // The account is linked, and only commits do not work.
+  github_account_mismatch: () => 'You can sign in with GitHub, but another GitHub account is connected for commits.',
+  github_account_in_use: () =>
+    'You can sign in with GitHub, but somebody else connected that account, so you cannot commit with it.',
+  github_tokens_not_expiring: () =>
+    'You can sign in with GitHub, but not commit: the GitHub App has no expiring user tokens. Ask whoever runs the server.',
+  repo_vault_not_configured: () =>
+    'You can sign in with GitHub, but not commit: the server cannot store GitHub access yet. Ask whoever runs it.',
 }
 
-/** What the `github` value means that the connect flow leaves in the address. Null without one. */
-export function connectOutcome(value: string | string[] | undefined): Outcome | null {
+/** What the value means that linking leaves in the address. Null without one. */
+export function linkOutcome(name: ProviderName, value: string | string[] | undefined): Outcome | null {
   if (typeof value !== 'string') return null
-  if (value === 'connected') return { ok: true, message: 'GitHub is connected. You can commit and create branches.' }
-  const known = Object.hasOwn(PROBLEMS, value) ? PROBLEMS[value] : undefined
-  return { ok: false, message: known ?? 'GitHub could not be connected. Try again.' }
+  if (value === 'connected') {
+    return {
+      ok: true,
+      message:
+        name === 'GitHub'
+          ? 'GitHub is connected. You can sign in with it, commit and create branches.'
+          : 'Google is linked. You can sign in with it.',
+    }
+  }
+  const known = Object.hasOwn(PROBLEMS, value) ? PROBLEMS[value]!(name) : undefined
+  const rule = isLinkErrorCode(value) ? LINK_ERROR_DETAILS[value].message : undefined
+  return { ok: false, message: known ?? rule ?? `${name} could not be linked. Try again.` }
 }

@@ -19,8 +19,11 @@ export const TokenCreatedNotificationDataSchema = z.object({
   client: z.string(),
 })
 
-/** Another sign-in account was linked to the person automatically, at sign-in. */
+/** Another sign-in account was linked to the person, by themselves or automatically at a sign-in. */
 export const IdentityLinkedNotificationDataSchema = z.object({ provider: OAuthProviderSchema })
+
+/** A sign-in account was taken off. */
+export const IdentityUnlinkedNotificationDataSchema = z.object({ provider: OAuthProviderSchema })
 
 /** A run of a project that the person leads did something that a rule needs approval for. */
 export const RunWaitingNotificationDataSchema = z.object({
@@ -41,6 +44,7 @@ const common = {
 export const NotificationSchema = z.discriminatedUnion('kind', [
   z.object({ ...common, kind: z.literal('token.created'), data: TokenCreatedNotificationDataSchema }),
   z.object({ ...common, kind: z.literal('identity.linked'), data: IdentityLinkedNotificationDataSchema }),
+  z.object({ ...common, kind: z.literal('identity.unlinked'), data: IdentityUnlinkedNotificationDataSchema }),
   z.object({ ...common, kind: z.literal('run.waiting'), data: RunWaitingNotificationDataSchema }),
 ])
 export type Notification = z.infer<typeof NotificationSchema>
@@ -48,6 +52,7 @@ export type NotificationKind = Notification['kind']
 export const NOTIFICATION_KINDS = [
   'token.created',
   'identity.linked',
+  'identity.unlinked',
   'run.waiting',
 ] as const satisfies NotificationKind[]
 

@@ -120,7 +120,7 @@ describe('migrations', () => {
       'memory_scope: story, project',
       'memory_source: manual, run, story_done, promotion, profile, debug',
       'memory_status: proposed, accepted, rejected, archived',
-      'notification_kind: token.created, identity.linked, run.waiting',
+      'notification_kind: token.created, identity.linked, identity.unlinked, run.waiting',
       'oauth_provider: google, github',
       'org_role: org_admin, member',
       'project_role: owner, lead, developer, viewer',

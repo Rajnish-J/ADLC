@@ -12,7 +12,7 @@ import { CredentialCipher } from './cipher.js'
 import { GitHubClient } from './github.js'
 import { RepoSyncRunner } from './jobs.js'
 import { createTestRepository } from './testRepository.js'
-import { authorizeGitHub, userAccessToken } from './userTokens.js'
+import { connectGitHub, userAccessToken } from './userTokens.js'
 
 type Api = Awaited<ReturnType<typeof openTestApi>>
 type Person = Awaited<ReturnType<Api['person']>>
@@ -21,7 +21,6 @@ type Person = Awaited<ReturnType<Api['person']>>
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 })
 
 const PROJECT = '/projects/ONE/repository'
-const VERIFIER = 'v'.repeat(43)
 const KEY = Buffer.alloc(32, 1)
 const cipher = new CredentialCipher(KEY.toString('base64'))
 
@@ -127,7 +126,13 @@ afterEach(async () => {
 
 async function connect(person: Person) {
   githubAccount = ++accounts
-  await authorizeGitHub(runner.deps, person.caller, { code: 'code', codeVerifier: VERIFIER })
+  expect(await connectAs(person)).toBeNull()
+}
+
+/** What happens after a sign-in with GitHub, or when it is linked. */
+async function connectAs(person: Person) {
+  const grant = await runner.deps.github.userGrant({ clientId: 'id', clientSecret: 'secret' }, { code: 'code' })
+  return connectGitHub(runner.deps, person.id, String(githubAccount), grant, 'link')
 }
 
 const file = async (path: string, branch = 'main') =>
@@ -159,7 +164,6 @@ async function onPush(script: string) {
 describe('connecting GitHub', () => {
   it('stores the refresh token encrypted and never shows a token', async () => {
     await connect(people.developer)
-    expect(grants[0]!.get('code_verifier')).toBe(VERIFIER)
 
     const status = await people.developer.call('GET', '/me/github-authorization')
     expect(status.json()).toMatchObject({ githubAccountId: String(githubAccount) })
@@ -173,23 +177,16 @@ describe('connecting GitHub', () => {
     expect(await audited(/^github\./)).toEqual(['github.authorized'])
   })
 
-  it('is only for a browser session', async () => {
-    const response = await people.developer.call('POST', '/me/github-authorization', {
-      code: 'code',
-      codeVerifier: VERIFIER,
-    })
-    expect(response.statusCode).toBe(403)
-  })
-
   it('refuses another account than the one the user signs in with, and one that is taken', async () => {
     await api.db
       .insert(oauthIdentities)
       .values({ provider: 'github', providerAccountId: '7', email: 'a@example.com', userId: people.developer.id })
-    await expect(connect(people.developer)).rejects.toMatchObject({ code: 'github_account_mismatch' })
+    githubAccount = 8
+    expect(await connectAs(people.developer)).toBe('github_account_mismatch')
 
     githubAccount = 7
-    const taken = authorizeGitHub(runner.deps, people.other.caller, { code: 'code', codeVerifier: VERIFIER })
-    await expect(taken).rejects.toMatchObject({ code: 'github_account_in_use' })
+    expect(await connectAs(people.other)).toBe('github_account_in_use')
+    expect(await api.db.select().from(githubUserTokens)).toEqual([])
   })
 
   it('refreshes once for requests at the same time, and replaces the stored token', async () => {

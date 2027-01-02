@@ -147,7 +147,6 @@ it('limits the expensive routes', async () => {
     `git: GET ${REPOSITORY}/archive`,
     `git: GET ${REPOSITORY}/choices/branches`,
     'git: POST /api/v1/git-connections',
-    'git: POST /api/v1/me/github-authorization',
     'git: POST /api/v1/projects/:key/catalog/sync',
     `git: POST ${REPOSITORY}/branches`,
     `git: POST ${REPOSITORY}/branches/index`,

@@ -7,8 +7,7 @@ import { finishSignIn, startSignIn, type Provider } from './oauthFlow.ts'
 
 const AUTHORIZE_URL = 'https://github.com/login/oauth/authorize'
 
-/** Where a flow starts. Connecting GitHub uses the same app and PKCE; only the callback differs. */
-export const gitHubAuthorizationUrl = (
+const gitHubAuthorizationUrl = (
   { clientId, clientSecret }: OAuthClient,
   redirectUri: string,
   state: string,
@@ -22,7 +21,7 @@ export const gitHubAuthorizationUrl = (
     [],
   )
 
-const github: Provider = {
+export const github: Provider = {
   id: 'github',
   name: 'GitHub',
   authorizationUrl: gitHubAuthorizationUrl,

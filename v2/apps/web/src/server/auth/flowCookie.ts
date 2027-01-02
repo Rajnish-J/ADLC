@@ -19,8 +19,8 @@ const FlowSchema = z.object({
 export type Flow = z.infer<typeof FlowSchema>
 
 const NAME = 'adlc_oauth'
-/** Connecting GitHub for commits has a cookie of its own, so that neither flow can be finished as the other. */
-export const CONNECT_COOKIE = 'adlc_github_connect'
+/** Linking an account has a cookie of its own, so that neither flow can be finished as the other. */
+export const LINK_COOKIE = 'adlc_link'
 
 export function flowCookie(webUrl: string, flow: Flow, name = NAME): string {
   const value = Buffer.from(JSON.stringify(flow)).toString('base64url')

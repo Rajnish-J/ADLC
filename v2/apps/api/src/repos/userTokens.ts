@@ -1,17 +1,12 @@
 // Acting as a user on GitHub, which commits and branches need (ADR 0009). Only the refresh token is stored, encrypted.
 // Access tokens live in memory. A refresh token works once, so refreshes of one user are serialized by a lock on
 // their row, and the new one is saved in the same transaction.
-import {
-  AuthorizeGitHubInputSchema,
-  GitHubAuthorizationSchema,
-  type GitHubAuthorization,
-  type Me,
-} from '@adlc/contracts'
+import { GitHubAuthorizationSchema, type GitHubAuthorization, type Me } from '@adlc/contracts'
 import { and, eq, ne } from 'drizzle-orm'
 import { recordAudit } from '../audit/record.js'
 import type { Db } from '../db/client.js'
 import { githubUserTokens, oauthIdentities, users } from '../db/schema.js'
-import { forbidden, HttpError, parse } from '../errors.js'
+import { describeFailure, HttpError } from '../errors.js'
 import type { Caller, Transaction } from '../projects/service.js'
 import type { CredentialBinding, CredentialCipher } from './cipher.js'
 import type { GitHubClient, OAuthCredentials, UserGrant } from './github.js'
@@ -111,76 +106,52 @@ async function assertOwnAccount(tx: Transaction, userId: string, githubAccountId
   }
 }
 
-/** Finishes the flow the web app started: keeps the user's refresh token. Only a signed-in browser may do this. */
-export async function authorizeGitHub(
-  deps: UserTokenDeps,
-  caller: Caller,
-  data: unknown,
-): Promise<GitHubAuthorization> {
-  if (caller.authMethod !== 'session') throw forbidden('Connect GitHub from the web app.')
-  const { code, codeVerifier } = parse(AuthorizeGitHubInputSchema, data)
-  const { cipher, userAuth } = configured(deps)
-  const grant = await deps.github.userGrant(userAuth.client, {
-    code,
-    code_verifier: codeVerifier,
-    redirect_uri: userAuth.redirectUri,
-  })
-  if (!grant) throw new HttpError(422, 'github_code_rejected', 'GitHub did not accept the sign-in. Try again.')
-  const { id: githubAccountId } = await deps.github.user(grant.accessToken)
-  const owner = ownerOf(caller)
-  const row = await deps.db.transaction(async (tx) => {
-    const row = await keepGrant(tx, cipher, owner.userId, githubAccountId, grant)
-    await audit(tx, owner, 'github.authorized')
-    return row
-  })
-  deps.github.cacheUserToken(owner.userId, grant)
-  return present(row)
-}
-
-async function keepGrant(
-  tx: Transaction,
-  cipher: CredentialCipher,
-  userId: string,
-  githubAccountId: string,
-  grant: UserGrant,
-): Promise<TokenRow> {
-  await assertOwnAccount(tx, userId, githubAccountId)
-  const values = {
-    githubAccountId,
-    refreshTokenEnc: cipher.encrypt(grant.refreshToken, bindingOf(userId)),
-    refreshExpiresAt: grant.refreshExpiresAt,
-  }
-  const [row] = await tx
-    .insert(githubUserTokens)
-    .values({ userId, ...values })
-    .onConflictDoUpdate({ target: githubUserTokens.userId, set: { ...values, updatedAt: new Date() } })
-    .returning()
-  return row!
-}
-
 /**
- * Keeps what GitHub gave at a sign-in, so that the person does not have to connect the same account again. Without a
- * vault nothing is kept.
+ * Keeps what GitHub gave at a sign-in or when the account was linked, so that the platform can act as the person. Returns
+ * the code of what was wrong, or null: neither a sign-in nor a link fails because of it.
  */
-export async function connectAtSignIn(
+export async function connectGitHub(
   deps: UserTokenDeps,
   userId: string,
   githubAccountId: string,
-  grant: UserGrant,
-): Promise<void> {
+  grant: UserGrant | null,
+  via: 'sign_in' | 'link',
+): Promise<string | null> {
   const { cipher } = deps
-  if (!cipher) return
-  await deps.db.transaction(async (tx) => {
-    const [user] = await tx.select({ orgId: users.orgId }).from(users).where(eq(users.id, userId)).for('update')
-    const [before] = await tx
-      .select({ userId: githubUserTokens.userId })
-      .from(githubUserTokens)
-      .where(eq(githubUserTokens.userId, userId))
-    await keepGrant(tx, cipher, userId, githubAccountId, grant)
-    // The sign-in itself is recorded each time. This says when the platform could act as the person from.
-    if (!before) await audit(tx, { userId, orgId: user!.orgId, client: 'web' }, 'github.authorized', { via: 'sign_in' })
-  })
+  if (!cipher) return 'repo_vault_not_configured'
+  if (!grant) return 'github_tokens_not_expiring'
+  try {
+    await deps.db.transaction(async (tx) => {
+      const [user] = await tx.select({ orgId: users.orgId }).from(users).where(eq(users.id, userId)).for('update')
+      const [before] = await tx.select().from(githubUserTokens).where(eq(githubUserTokens.userId, userId))
+      await assertOwnAccount(tx, userId, githubAccountId)
+      const values = {
+        githubAccountId,
+        refreshTokenEnc: cipher.encrypt(grant.refreshToken, bindingOf(userId)),
+        refreshExpiresAt: grant.refreshExpiresAt,
+      }
+      await tx
+        .insert(githubUserTokens)
+        .values({ userId, ...values })
+        .onConflictDoUpdate({ target: githubUserTokens.userId, set: { ...values, updatedAt: new Date() } })
+      // Each sign-in is recorded anyway. This says since when the platform can act as the person.
+      if (!before || via === 'link') {
+        await audit(tx, { userId, orgId: user!.orgId, client: 'web' }, 'github.authorized', { via })
+      }
+    })
+  } catch (error) {
+    if (error instanceof HttpError) return error.code
+    console.error('GitHub was not connected:', describeFailure(error))
+    return 'connect_failed'
+  }
   deps.github.cacheUserToken(userId, grant)
+  return null
+}
+
+/** Forgets what the GitHub App gave for the person. */
+export async function dropGrant(tx: Transaction, owner: Owner): Promise<void> {
+  const removed = await tx.delete(githubUserTokens).where(eq(githubUserTokens.userId, owner.userId)).returning()
+  if (removed.length > 0) await audit(tx, owner, 'github.authorization_removed')
 }
 
 export async function getGitHubAuthorization(db: Db, me: Me): Promise<GitHubAuthorization | null> {
@@ -190,12 +161,8 @@ export async function getGitHubAuthorization(db: Db, me: Me): Promise<GitHubAuth
 
 /** Forgets the stored token. It does not revoke the grant at GitHub, which the user can do there. */
 export async function removeGitHubAuthorization(deps: UserTokenDeps, caller: Caller): Promise<void> {
-  const userId = caller.me.user.id
-  await deps.db.transaction(async (tx) => {
-    const removed = await tx.delete(githubUserTokens).where(eq(githubUserTokens.userId, userId)).returning()
-    if (removed.length > 0) await audit(tx, ownerOf(caller), 'github.authorization_removed')
-  })
-  deps.github.forgetUserToken(userId)
+  await deps.db.transaction((tx) => dropGrant(tx, ownerOf(caller)))
+  deps.github.forgetUserToken(caller.me.user.id)
 }
 
 /** An access token of the user, refreshed when needed. Throws 409 `github_authorization_required` without one. */

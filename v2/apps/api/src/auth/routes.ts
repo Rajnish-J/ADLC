@@ -1,16 +1,22 @@
 // Internal auth routes. Only the web app calls them, with its own signed token.
 import {
+  isLinkErrorCode,
+  LINK_ERROR_DETAILS,
+  LinkCallSchema,
   SIGN_IN_ERROR_DETAILS,
   SignInCallSchema,
   SignOutEverywhereRequestSchema,
   SignOutRequestSchema,
+  UnlinkCallSchema,
+  type LinkResponse,
 } from '@adlc/contracts'
 import type { PublicSigningKey } from '@adlc/core/env'
 import type { FastifyInstance, FastifyReply, onRequestAsyncHookHandler } from 'fastify'
 import type { Db } from '../db/client.js'
-import { describeFailure, HttpError } from '../errors.js'
-import { connectAtSignIn, type UserTokenDeps } from '../repos/userTokens.js'
-import { GitHubSignInFailed, readGitHubAccount } from './github.js'
+import { describeFailure } from '../errors.js'
+import { connectGitHub, type UserTokenDeps } from '../repos/userTokens.js'
+import { GitHubSignInFailed, LINK_CALLBACK_PATH, readGitHubAccount } from './github.js'
+import { linkAccount, LinkRefused, unlinkAccount } from './identities.js'
 import { internalTokenVerifier } from './internalToken.js'
 import { signOut, signOutEverywhere, startSession } from './sessions.js'
 import { signIn, SignInRefused } from './signIn.js'
@@ -49,6 +55,16 @@ function refuse(reply: FastifyReply, error: unknown): FastifyReply {
   return reply.code(status).send({ error: code, message })
 }
 
+/** Answers with a code of `LINK_ERROR_DETAILS`. */
+function refuseLink(reply: FastifyReply, error: unknown): FastifyReply {
+  const known = error instanceof LinkRefused || error instanceof GitHubSignInFailed
+  const code = known && isLinkErrorCode(error.code) ? error.code : 'link_failed'
+  if (code === 'link_failed') console.error('Changing the sign-in accounts failed:', describeFailure(error))
+  if (error instanceof GitHubSignInFailed) console.error(`Linking GitHub failed: ${code} (${error.detail})`)
+  const { status, message } = LINK_ERROR_DETAILS[code]
+  return reply.code(status).send({ error: code, message })
+}
+
 export async function internalAuthRoutes(app: FastifyInstance, options: InternalAuthOptions): Promise<void> {
   // Runs before the body is read.
   app.addHook('onRequest', requireWebApp(options))
@@ -65,18 +81,49 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
       const result = await signIn(options.db, claims)
       const details = { provider: claims.provider, outcome: result.outcome }
       const sessionId = await startSession(options.db, result.userId, details, previousSid)
-      if (github?.grant) {
-        // The person is signed in whether or not this works. They can still connect GitHub under Account.
-        await connectAtSignIn(options.github!, result.userId, claims.providerAccountId, github.grant).catch(
-          (error: unknown) => {
-            const reason = error instanceof HttpError ? error.code : describeFailure(error)
-            console.error('GitHub was not connected at the sign-in:', reason)
-          },
-        )
+      if (github) {
+        // The person is signed in whether or not this works. Under Account they see that GitHub is not connected.
+        const { userId } = result
+        const problem = await connectGitHub(options.github!, userId, claims.providerAccountId, github.grant, 'sign_in')
+        if (problem) console.error(`GitHub was not connected at the sign-in: ${problem}`)
       }
       return { ...result, sessionId }
     } catch (error) {
       return refuse(reply, error)
+    }
+  })
+
+  app.post('/internal/auth/link', async (request, reply) => {
+    const body = LinkCallSchema.safeParse(request.body)
+    if (!body.success) {
+      return reply.code(400).send({ error: 'invalid_request', message: 'The account details are not valid.' })
+    }
+    const { proof, ...asker } = body.data
+    try {
+      const github = 'code' in proof ? await readGitHubAccount(options, proof, LINK_CALLBACK_PATH) : null
+      const claims = 'code' in proof ? github!.claims : proof
+      const linked = await linkAccount(options.db, asker, claims)
+      const connectProblem = github
+        ? await connectGitHub(options.github!, asker.userId, claims.providerAccountId, github.grant, 'link')
+        : null
+      return { ...linked, connectProblem } satisfies LinkResponse
+    } catch (error) {
+      return refuseLink(reply, error)
+    }
+  })
+
+  app.post('/internal/auth/unlink', async (request, reply) => {
+    const body = UnlinkCallSchema.safeParse(request.body)
+    if (!body.success) {
+      return reply.code(400).send({ error: 'invalid_request', message: 'Say which account to remove.' })
+    }
+    const { provider, ...asker } = body.data
+    try {
+      const sessionId = await unlinkAccount(options.db, asker, provider)
+      if (provider === 'github') options.github?.github.forgetUserToken(asker.userId)
+      return { sessionId }
+    } catch (error) {
+      return refuseLink(reply, error)
     }
   })
 

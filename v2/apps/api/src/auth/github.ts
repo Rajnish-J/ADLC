@@ -6,6 +6,8 @@ import { GitHubRateLimited, type UserGrant } from '../repos/github.js'
 import type { InternalAuthOptions } from './routes.js'
 
 const CALLBACK_PATH = '/api/auth/github/callback'
+/** The one of a person who is signed in already and links their account. */
+export const LINK_CALLBACK_PATH = '/api/auth/github/connect/callback'
 
 /** GitHub did not say who the person is. */
 export class GitHubSignInFailed extends Error {

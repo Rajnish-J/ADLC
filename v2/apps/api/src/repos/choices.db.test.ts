@@ -10,7 +10,7 @@ import { CredentialCipher } from './cipher.js'
 import { createGitConnection } from './connections.js'
 import { GitHubClient } from './github.js'
 import { RepoSyncRunner } from './jobs.js'
-import { authorizeGitHub } from './userTokens.js'
+import { connectGitHub } from './userTokens.js'
 
 const CHOICES = '/projects/DEMO/repository/choices'
 const ARCHIVE = '/projects/DEMO/repository/archive'
@@ -109,8 +109,10 @@ beforeEach(async () => {
 })
 
 /** The person connects their own GitHub account. */
-const connect = (person: Person) =>
-  authorizeGitHub(runner.deps, person.caller, { code: 'code', codeVerifier: 'v'.repeat(43) })
+const connect = async (person: Person) => {
+  const grant = await runner.deps.github.userGrant({ clientId: 'id', clientSecret: 'secret' }, { code: 'code' })
+  expect(await connectGitHub(runner.deps, person.id, String(account), grant, 'link')).toBeNull()
+}
 
 /** An org admin connects the organization. */
 async function connection(kind: 'app' | 'pat') {

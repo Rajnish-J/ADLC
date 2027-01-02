@@ -1,1 +1,1 @@
-export { startGitHubConnect as GET } from '../../../../../../server/auth/githubConnect.ts'
+export { startGitHubLink as GET } from '../../../../../../server/auth/linkAccount.ts'

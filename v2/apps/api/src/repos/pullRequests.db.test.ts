@@ -8,7 +8,7 @@ import { CredentialCipher } from './cipher.js'
 import { createGitConnection } from './connections.js'
 import { GitHubClient } from './github.js'
 import { RepoSyncRunner } from './jobs.js'
-import { authorizeGitHub } from './userTokens.js'
+import { connectGitHub } from './userTokens.js'
 
 const SECRET = 'webhook-secret'
 const REPO = '/repos/acme/shop'
@@ -140,7 +140,8 @@ beforeEach(async () => {
 
 const connect = async (person: Person) => {
   accounts++
-  await authorizeGitHub(runner.deps, person.caller, { code: 'code', codeVerifier: 'v'.repeat(43) })
+  const grant = await runner.deps.github.userGrant({ clientId: 'id', clientSecret: 'secret' }, { code: 'code' })
+  expect(await connectGitHub(runner.deps, person.id, String(accounts), grant, 'link')).toBeNull()
   return `ghu_person${accounts}`
 }
 const audited = async () => (await api.audit()).slice(auditedBefore).filter(({ action }) => action.startsWith('pull_'))

@@ -36,7 +36,7 @@ async function verifyIdToken(
   }
 }
 
-const google: Provider = {
+export const google: Provider = {
   id: 'google',
   name: 'Google',
   authorizationUrl: (oauth, redirectUri, state, codeVerifier) =>
