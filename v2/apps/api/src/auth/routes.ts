@@ -6,9 +6,11 @@ import {
   SignOutRequestSchema,
 } from '@adlc/contracts'
 import type { PublicSigningKey } from '@adlc/core/env'
-import type { FastifyInstance, onRequestAsyncHookHandler } from 'fastify'
+import type { FastifyInstance, FastifyReply, onRequestAsyncHookHandler } from 'fastify'
 import type { Db } from '../db/client.js'
-import { describeFailure } from '../errors.js'
+import { describeFailure, HttpError } from '../errors.js'
+import { connectAtSignIn, type UserTokenDeps } from '../repos/userTokens.js'
+import { GitHubSignInFailed, readGitHubAccount } from './github.js'
 import { internalTokenVerifier } from './internalToken.js'
 import { signOut, signOutEverywhere, startSession } from './sessions.js'
 import { signIn, SignInRefused } from './signIn.js'
@@ -20,6 +22,8 @@ export interface InternalAuthOptions {
   issuer: string
   /** AUTH_MODE is dev: the routes that sign in as a seeded user exist. */
   devSignIn?: boolean
+  /** Without it, nobody can sign in with GitHub. */
+  github?: UserTokenDeps | null
 }
 
 /** An `onRequest` hook that answers 401 unless the web app's own token is on the request. */
@@ -29,6 +33,20 @@ export function requireWebApp({ publicKeys, issuer }: InternalAuthOptions): onRe
     if (await isWebApp(request.headers.authorization)) return
     return reply.code(401).send({ error: 'unauthorized', message: 'This route only answers the web app.' })
   }
+}
+
+/** Answers with a code of `SIGN_IN_ERRORS`. */
+function refuse(reply: FastifyReply, error: unknown): FastifyReply {
+  const known = error instanceof SignInRefused || error instanceof GitHubSignInFailed
+  const code = known ? error.code : 'sign_in_failed'
+  // The message of a database error can hold the person's email, so only its cause is logged.
+  if (!known) console.error('Sign-in failed:', describeFailure(error))
+  if (error instanceof GitHubSignInFailed) {
+    console.error(`GitHub sign-in failed: ${code} (${error.detail})`)
+    if (error.retryAfterSeconds !== null) reply.header('retry-after', String(error.retryAfterSeconds))
+  }
+  const { status, message } = SIGN_IN_ERROR_DETAILS[code]
+  return reply.code(status).send({ error: code, message })
 }
 
 export async function internalAuthRoutes(app: FastifyInstance, options: InternalAuthOptions): Promise<void> {
@@ -41,16 +59,24 @@ export async function internalAuthRoutes(app: FastifyInstance, options: Internal
       return reply.code(400).send({ error: 'invalid_request', message: 'The sign-in details are not valid.' })
     }
     try {
-      const { previousSid, ...claims } = body.data
+      const { previousSid, ...proof } = body.data
+      const github = 'code' in proof ? await readGitHubAccount(options, proof) : null
+      const claims = 'code' in proof ? github!.claims : proof
       const result = await signIn(options.db, claims)
       const details = { provider: claims.provider, outcome: result.outcome }
-      return { ...result, sessionId: await startSession(options.db, result.userId, details, previousSid) }
+      const sessionId = await startSession(options.db, result.userId, details, previousSid)
+      if (github?.grant) {
+        // The person is signed in whether or not this works. They can still connect GitHub under Account.
+        await connectAtSignIn(options.github!, result.userId, claims.providerAccountId, github.grant).catch(
+          (error: unknown) => {
+            const reason = error instanceof HttpError ? error.code : describeFailure(error)
+            console.error('GitHub was not connected at the sign-in:', reason)
+          },
+        )
+      }
+      return { ...result, sessionId }
     } catch (error) {
-      const code = error instanceof SignInRefused ? error.code : 'sign_in_failed'
-      // The message of a database error can hold the person's email, so only its cause is logged.
-      if (code === 'sign_in_failed') console.error('Sign-in failed:', describeFailure(error))
-      const { status, message } = SIGN_IN_ERROR_DETAILS[code]
-      return reply.code(status).send({ error: code, message })
+      return refuse(reply, error)
     }
   })
 

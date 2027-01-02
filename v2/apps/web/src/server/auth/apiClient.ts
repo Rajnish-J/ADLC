@@ -70,9 +70,12 @@ async function callInternal(access: ApiAccess, path: string, body?: unknown): Pr
 export async function signInAtApi(access: ApiAccess, call: SignInCall): Promise<SignInResponse> {
   let status: number
   let body: unknown
+  let retryAfter: number | undefined
   try {
     const response = await callInternal(access, '/internal/auth/sign-in', call)
     status = response.status
+    const wait = response.headers.get('retry-after')
+    retryAfter = wait === null ? undefined : Number(wait)
     body = await response.json()
   } catch {
     throw new SignInFailure('sign_in_failed', 'the API did not answer')
@@ -83,7 +86,7 @@ export async function signInAtApi(access: ApiAccess, call: SignInCall): Promise<
   }
   const refusal = SignInErrorSchema.safeParse(body)
   throw refusal.success
-    ? new SignInFailure(refusal.data.error)
+    ? new SignInFailure(refusal.data.error, undefined, retryAfter)
     : new SignInFailure('sign_in_failed', `the API answered ${status}`)
 }
 

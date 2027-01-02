@@ -61,7 +61,7 @@ const fakeGitHub: typeof fetch = async (input, init) => {
       refresh_token_expires_in: 15_000_000,
     })
   }
-  return Response.json({ id: githubAccount })
+  return Response.json({ id: githubAccount, login: 'ada' })
 }
 
 const orchestrator = {

@@ -3,6 +3,7 @@ import 'server-only'
 import {
   SIGN_IN_ERROR_DETAILS,
   SignInRequestSchema,
+  type GitHubCode,
   type OAuthProvider,
   type SignInError,
   type SignInRequest,
@@ -22,9 +23,10 @@ export interface Provider {
   /** As people write it, for the server log. */
   name: string
   authorizationUrl(client: OAuthClient, redirectUri: string, state: string, codeVerifier: string): URL
-  /** Trades the code for what the provider says about the person, verified. Provider tokens are not kept. */
-  verify(client: OAuthClient, redirectUri: string, code: string, codeVerifier: string): Promise<SignInRequest>
+  /** What the API needs to know who the person is: what the provider says, verified, or a code only the API may trade. */
+  prove(client: OAuthClient, redirectUri: string, code: string, codeVerifier: string): Promise<Proof>
 }
+export type Proof = SignInRequest | GitHubCode
 
 interface Settings extends WebAuth {
   client: OAuthClient
@@ -64,10 +66,10 @@ export async function finishSignIn(provider: Provider, request: Request): Promis
   try {
     const settings = readSettings(provider)
     const { code, codeVerifier, returnTo } = readCallback(provider, request, webUrl)
-    const claims = await provider.verify(settings.client, settings.redirectUri, code, codeVerifier)
+    const proof = await provider.prove(settings.client, settings.redirectUri, code, codeVerifier)
     const previous = await requestSession(settings, request.headers.get('cookie'))
     const previousSid = previous ? sessionHash(previous.sessionId) : undefined
-    const { userId, sessionId } = await signInAtApi(settings, { ...claims, previousSid })
+    const { userId, sessionId } = await signInAtApi(settings, { ...proof, previousSid })
     const session = await sessionCookie(webUrl, settings.sessionSecret, { sessionId, userId })
     return redirect(new URL(returnTo, webUrl), cookie, session)
   } catch (error) {

@@ -10,7 +10,7 @@ import {
 import { and, eq, ne } from 'drizzle-orm'
 import { recordAudit } from '../audit/record.js'
 import type { Db } from '../db/client.js'
-import { githubUserTokens, oauthIdentities } from '../db/schema.js'
+import { githubUserTokens, oauthIdentities, users } from '../db/schema.js'
 import { forbidden, HttpError, parse } from '../errors.js'
 import type { Caller, Transaction } from '../projects/service.js'
 import type { CredentialBinding, CredentialCipher } from './cipher.js'
@@ -60,14 +60,27 @@ function configured({ cipher, userAuth }: UserTokenDeps) {
   return { cipher, userAuth }
 }
 
-const audit = (tx: Transaction, caller: Caller, action: string) =>
+/** Whose connection changes, and where they changed it. */
+interface Owner {
+  userId: string
+  orgId: string
+  client: NonNullable<Caller['client']>
+}
+const ownerOf = ({ me, client }: Caller): Owner => ({
+  userId: me.user.id,
+  orgId: me.organization.id,
+  client: client ?? 'web',
+})
+
+const audit = (tx: Transaction, { userId, orgId, client }: Owner, action: string, after?: Record<string, unknown>) =>
   recordAudit(tx, {
-    orgId: caller.me.organization.id,
-    actorId: caller.me.user.id,
-    client: caller.client ?? 'web',
+    orgId,
+    actorId: userId,
+    client,
     action,
     targetType: 'user',
-    targetId: caller.me.user.id,
+    targetId: userId,
+    ...(after ? { after } : {}),
   })
 
 /** The account has to be the one the user signs in with, when they sign in with GitHub, and nobody else's. */
@@ -113,25 +126,61 @@ export async function authorizeGitHub(
     redirect_uri: userAuth.redirectUri,
   })
   if (!grant) throw new HttpError(422, 'github_code_rejected', 'GitHub did not accept the sign-in. Try again.')
-  const githubAccountId = await deps.github.userId(grant.accessToken)
-  const userId = caller.me.user.id
+  const { id: githubAccountId } = await deps.github.user(grant.accessToken)
+  const owner = ownerOf(caller)
   const row = await deps.db.transaction(async (tx) => {
-    await assertOwnAccount(tx, userId, githubAccountId)
-    const values = {
-      githubAccountId,
-      refreshTokenEnc: cipher.encrypt(grant.refreshToken, bindingOf(userId)),
-      refreshExpiresAt: grant.refreshExpiresAt,
-    }
-    const [row] = await tx
-      .insert(githubUserTokens)
-      .values({ userId, ...values })
-      .onConflictDoUpdate({ target: githubUserTokens.userId, set: { ...values, updatedAt: new Date() } })
-      .returning()
-    await audit(tx, caller, 'github.authorized')
-    return row!
+    const row = await keepGrant(tx, cipher, owner.userId, githubAccountId, grant)
+    await audit(tx, owner, 'github.authorized')
+    return row
+  })
+  deps.github.cacheUserToken(owner.userId, grant)
+  return present(row)
+}
+
+async function keepGrant(
+  tx: Transaction,
+  cipher: CredentialCipher,
+  userId: string,
+  githubAccountId: string,
+  grant: UserGrant,
+): Promise<TokenRow> {
+  await assertOwnAccount(tx, userId, githubAccountId)
+  const values = {
+    githubAccountId,
+    refreshTokenEnc: cipher.encrypt(grant.refreshToken, bindingOf(userId)),
+    refreshExpiresAt: grant.refreshExpiresAt,
+  }
+  const [row] = await tx
+    .insert(githubUserTokens)
+    .values({ userId, ...values })
+    .onConflictDoUpdate({ target: githubUserTokens.userId, set: { ...values, updatedAt: new Date() } })
+    .returning()
+  return row!
+}
+
+/**
+ * Keeps what GitHub gave at a sign-in, so that the person does not have to connect the same account again. Without a
+ * vault nothing is kept.
+ */
+export async function connectAtSignIn(
+  deps: UserTokenDeps,
+  userId: string,
+  githubAccountId: string,
+  grant: UserGrant,
+): Promise<void> {
+  const { cipher } = deps
+  if (!cipher) return
+  await deps.db.transaction(async (tx) => {
+    const [user] = await tx.select({ orgId: users.orgId }).from(users).where(eq(users.id, userId)).for('update')
+    const [before] = await tx
+      .select({ userId: githubUserTokens.userId })
+      .from(githubUserTokens)
+      .where(eq(githubUserTokens.userId, userId))
+    await keepGrant(tx, cipher, userId, githubAccountId, grant)
+    // The sign-in itself is recorded each time. This says when the platform could act as the person from.
+    if (!before) await audit(tx, { userId, orgId: user!.orgId, client: 'web' }, 'github.authorized', { via: 'sign_in' })
   })
   deps.github.cacheUserToken(userId, grant)
-  return present(row)
 }
 
 export async function getGitHubAuthorization(db: Db, me: Me): Promise<GitHubAuthorization | null> {
@@ -144,7 +193,7 @@ export async function removeGitHubAuthorization(deps: UserTokenDeps, caller: Cal
   const userId = caller.me.user.id
   await deps.db.transaction(async (tx) => {
     const removed = await tx.delete(githubUserTokens).where(eq(githubUserTokens.userId, userId)).returning()
-    if (removed.length > 0) await audit(tx, caller, 'github.authorization_removed')
+    if (removed.length > 0) await audit(tx, ownerOf(caller), 'github.authorization_removed')
   })
   deps.github.forgetUserToken(userId)
 }

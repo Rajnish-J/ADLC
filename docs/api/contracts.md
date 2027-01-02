@@ -2174,23 +2174,18 @@ Values: `returning`, `created`, `linked`
 
 </details>
 
-### SignInCallSchema
+### GitHubCodeSchema
 
-The body of POST /internal/auth/sign-in.
+What GitHub sent the web app. Only the API trades it for tokens, so that none of them reaches the web app. Google's answer is a signed token that the web app checks itself, and the API gets what it says.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `provider` | `"google" \| "github"` | yes |  |
-| `providerAccountId` | `string` | yes |  |
-| `email` | `string (email)` | yes |  |
-| `emailVerified` | `boolean` | yes |  |
-| `hostedDomain` | `string \| null` | yes |  |
-| `displayName` | `string \| null` | yes |  |
-| `avatarUrl` | `string (uri) \| null` | yes |  |
-| `previousSid` | `string` | no | The session this browser had before. It is revoked. |
+| `provider` | `"github"` | yes |  |
+| `code` | `string` | yes |  |
+| `codeVerifier` | `string` | yes | The PKCE verifier of the flow the code belongs to. |
 
 <details>
-<summary>JSON Schema of SignInCallSchema</summary>
+<summary>JSON Schema of GitHubCodeSchema</summary>
 
 ```json
 {
@@ -2199,75 +2194,148 @@ The body of POST /internal/auth/sign-in.
   "properties": {
     "provider": {
       "type": "string",
-      "enum": [
-        "google",
-        "github"
-      ]
+      "const": "github"
     },
-    "providerAccountId": {
+    "code": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 255
+      "maxLength": 500
     },
-    "email": {
+    "codeVerifier": {
       "type": "string",
-      "maxLength": 320,
-      "format": "email",
-      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-    },
-    "emailVerified": {
-      "type": "boolean"
-    },
-    "hostedDomain": {
-      "anyOf": [
-        {
-          "type": "string",
-          "maxLength": 255
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "displayName": {
-      "anyOf": [
-        {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "avatarUrl": {
-      "anyOf": [
-        {
-          "type": "string",
-          "maxLength": 2048,
-          "format": "uri"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "previousSid": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "minLength": 43,
+      "maxLength": 128
     }
   },
   "required": [
     "provider",
-    "providerAccountId",
-    "email",
-    "emailVerified",
-    "hostedDomain",
-    "displayName",
-    "avatarUrl"
+    "code",
+    "codeVerifier"
   ],
   "additionalProperties": false
+}
+```
+
+</details>
+
+### SignInCallSchema
+
+The body of POST /internal/auth/sign-in.
+
+Type: `{ provider: "github" } | object`
+
+<details>
+<summary>JSON Schema of SignInCallSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "const": "github"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "codeVerifier": {
+          "type": "string",
+          "minLength": 43,
+          "maxLength": 128
+        },
+        "previousSid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "provider",
+        "code",
+        "codeVerifier"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "google",
+            "github"
+          ]
+        },
+        "providerAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 320,
+          "format": "email",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "hostedDomain": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "displayName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avatarUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 2048,
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "previousSid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "provider",
+        "providerAccountId",
+        "email",
+        "emailVerified",
+        "hostedDomain",
+        "displayName",
+        "avatarUrl"
+      ],
+      "additionalProperties": false
+    }
+  ]
 }
 ```
 

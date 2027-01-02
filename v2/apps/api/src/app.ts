@@ -120,7 +120,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
     app.register(githubWebhookRoutes, { sync: repoSync, delivery, secret: options.githubWebhookSecret, failures })
   }
   if (auth) {
-    app.register(internalAuthRoutes, auth)
+    app.register(internalAuthRoutes, { ...auth, github: repoSync?.deps ?? null })
     if (auth.devSignIn) app.register(devAuthRoutes, auth)
 
     const { bus = new EventBus(), heartbeatMs } = options

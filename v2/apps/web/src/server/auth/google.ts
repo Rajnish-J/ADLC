@@ -41,7 +41,7 @@ const google: Provider = {
   name: 'Google',
   authorizationUrl: (oauth, redirectUri, state, codeVerifier) =>
     client(oauth, redirectUri).createAuthorizationURL(state, codeVerifier, SCOPES),
-  async verify(oauth, redirectUri, code, codeVerifier): Promise<SignInRequest> {
+  async prove(oauth, redirectUri, code, codeVerifier): Promise<SignInRequest> {
     const token = await verifyIdToken(oauth, redirectUri, code, codeVerifier)
     if (token.email_verified !== true) throw new SignInFailure('email_unverified')
     return toSignInRequest({

@@ -60,11 +60,28 @@ export const SignInResultSchema = z.object({
 })
 export type SignInResult = z.infer<typeof SignInResultSchema>
 
-/** The body of POST /internal/auth/sign-in. */
-export const SignInCallSchema = SignInRequestSchema.extend({
+/**
+ * What GitHub sent the web app. Only the API trades it for tokens, so that none of them reaches the web app. Google's
+ * answer is a signed token that the web app checks itself, and the API gets what it says.
+ */
+export const GitHubCodeSchema = z.object({
+  provider: z.literal('github'),
+  code: z.string().min(1).max(500),
+  /** The PKCE verifier of the flow the code belongs to. */
+  codeVerifier: z.string().min(43).max(128),
+})
+export type GitHubCode = z.infer<typeof GitHubCodeSchema>
+
+const PreviousSessionSchema = z.object({
   /** The session this browser had before. It is revoked. */
   previousSid: SessionHashSchema.optional(),
 })
+
+/** The body of POST /internal/auth/sign-in. */
+export const SignInCallSchema = z.union([
+  GitHubCodeSchema.extend(PreviousSessionSchema.shape),
+  SignInRequestSchema.extend(PreviousSessionSchema.shape),
+])
 export type SignInCall = z.infer<typeof SignInCallSchema>
 
 /** Its answer: who signed in, and the new session. */
