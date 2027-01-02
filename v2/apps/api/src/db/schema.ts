@@ -21,6 +21,7 @@ import {
   EXECUTION_TARGETS,
   GIT_CONNECTION_KINDS,
   GIT_PROVIDERS,
+  GITHUB_ACCESS_KINDS,
   GITHUB_ACCOUNT_TYPES,
   GITHUB_REPOSITORY_SELECTIONS,
   ISSUE_PROVIDERS,
@@ -162,6 +163,7 @@ export const memorySource = pgEnum('memory_source', MEMORY_SOURCES)
 export const notificationKind = pgEnum('notification_kind', NOTIFICATION_KINDS)
 export const gitProvider = pgEnum('git_provider', GIT_PROVIDERS)
 export const gitConnectionKind = pgEnum('git_connection_kind', GIT_CONNECTION_KINDS)
+export const githubAccessKind = pgEnum('github_access_kind', GITHUB_ACCESS_KINDS)
 export const githubAccountType = pgEnum('github_account_type', GITHUB_ACCOUNT_TYPES)
 export const githubRepositorySelection = pgEnum('github_repository_selection', GITHUB_REPOSITORY_SELECTIONS)
 export const repoStatus = pgEnum('repo_status', REPO_STATUSES)
@@ -1609,9 +1611,19 @@ export const githubUserTokens = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     /** The id GitHub gives the account, as in `oauth_identities.provider_account_id`. */
     githubAccountId: text('github_account_id').notNull(),
-    refreshTokenEnc: text('refresh_token_enc').notNull(),
+    kind: githubAccessKind('kind').notNull().default('app'),
+    /** The name of the account, which can change there. Null for rows from before it was kept. */
+    login: text('login'),
+    /** For the app. */
+    refreshTokenEnc: text('refresh_token_enc'),
     /** GitHub refresh tokens last 6 months. After this the user has to authorize the app again. */
-    refreshExpiresAt: timestamp('refresh_expires_at', { withTimezone: true }).notNull(),
+    refreshExpiresAt: timestamp('refresh_expires_at', { withTimezone: true }),
+    /** For a personal access token. */
+    tokenEnc: text('token_enc'),
+    /** Its last characters, to tell it apart. */
+    tokenHint: text('token_hint'),
+    /** Null when it has no end. */
+    tokenExpiresAt: timestamp('token_expires_at', { withTimezone: true }),
     createdAt,
     updatedAt,
   },
@@ -1619,6 +1631,14 @@ export const githubUserTokens = pgTable(
     check(
       'github_user_tokens_refresh_token_encrypted',
       sql`${t.refreshTokenEnc} like 'v1:%' or ${t.refreshTokenEnc} like 'v2:%'`,
+    ),
+    check('github_user_tokens_token_encrypted', sql`${t.tokenEnc} like 'v2:%'`),
+    check(
+      'github_user_tokens_kind_fields',
+      sql`case ${t.kind}
+        when 'app' then ${t.refreshTokenEnc} is not null and ${t.refreshExpiresAt} is not null and ${t.tokenEnc} is null
+        else ${t.tokenEnc} is not null and ${t.tokenHint} is not null and ${t.login} is not null and ${t.refreshTokenEnc} is null
+      end`,
     ),
   ],
 )

@@ -31,7 +31,7 @@ import {
 } from './link.js'
 import { getPullRequest, listPullRequests, mergePullRequest, openPullRequest } from './pullRequests.js'
 import { listRepositoryBranches, listRepositorySyncs } from './service.js'
-import { authorizeGitHub, getGitHubAuthorization, removeGitHubAuthorization } from './userTokens.js'
+import { getGitHubAuthorization, removeGitHubAuthorization, saveGitHubToken } from './userTokens.js'
 
 /** A file of 1 MiB grows when it is written as JSON. */
 const DRAFT_BODY_LIMIT = 2 * 1024 * 1024
@@ -93,8 +93,8 @@ export async function repoRoutes(
 
   app.get('/me/github-authorization', (request) => getGitHubAuthorization(db, request.me!))
 
-  app.post('/me/github-authorization', { config: { limit: 'git' } }, (request) =>
-    authorizeGitHub(syncs().deps, callerOf(request), request.body),
+  app.put('/me/github-authorization/token', { config: { limit: 'git' } }, (request) =>
+    saveGitHubToken(syncs().deps, callerOf(request), request.body),
   )
 
   app.delete('/me/github-authorization', async (request, reply) => {

@@ -6,18 +6,26 @@ import {
   DevUsersSchema,
   INTERNAL_AUTH_AUDIENCE,
   INTERNAL_TOKEN_SECONDS,
+  isLinkErrorCode,
+  LinkResponseSchema,
   SignInErrorSchema,
   SignInResponseSchema,
   TOKEN_TYPE,
+  UnlinkResponseSchema,
   type DevSignInCall,
   type DevSignInResponse,
   type DevUser,
+  type LinkErrorCode,
+  type LinkResponse,
+  type OAuthProvider,
+  type ProviderProof,
   type SignInCall,
   type SignInResponse,
   type SignOutEverywhereRequest,
 } from '@adlc/contracts'
 import type { SigningKey } from '@adlc/core/env'
 import { importJWK, SignJWT } from 'jose'
+import type { z } from 'zod'
 import { sessionHash, type Session } from './sessionCookie.ts'
 import { SignInFailure } from './signInError.ts'
 
@@ -70,9 +78,12 @@ async function callInternal(access: ApiAccess, path: string, body?: unknown): Pr
 export async function signInAtApi(access: ApiAccess, call: SignInCall): Promise<SignInResponse> {
   let status: number
   let body: unknown
+  let retryAfter: number | undefined
   try {
     const response = await callInternal(access, '/internal/auth/sign-in', call)
     status = response.status
+    const wait = response.headers.get('retry-after')
+    retryAfter = wait === null ? undefined : Number(wait)
     body = await response.json()
   } catch {
     throw new SignInFailure('sign_in_failed', 'the API did not answer')
@@ -83,8 +94,42 @@ export async function signInAtApi(access: ApiAccess, call: SignInCall): Promise<
   }
   const refusal = SignInErrorSchema.safeParse(body)
   throw refusal.success
-    ? new SignInFailure(refusal.data.error)
+    ? new SignInFailure(refusal.data.error, undefined, retryAfter)
     : new SignInFailure('sign_in_failed', `the API answered ${status}`)
+}
+
+/** An account was not linked or unlinked. */
+export class LinkFailure extends Error {
+  constructor(readonly code: LinkErrorCode) {
+    super(code)
+    this.name = 'LinkFailure'
+  }
+}
+
+async function changeAccounts<T>(access: ApiAccess, path: string, call: unknown, schema: z.ZodType<T>): Promise<T> {
+  let body: unknown
+  try {
+    const response = await callInternal(access, path, call)
+    body = await response.json()
+    if (response.ok) return schema.parse(body)
+  } catch {
+    throw new LinkFailure('link_failed')
+  }
+  const code = (body as { error?: unknown } | null)?.error
+  throw new LinkFailure(isLinkErrorCode(code) ? code : 'link_failed')
+}
+
+const asking = ({ sessionId, userId }: Session) => ({ sid: sessionHash(sessionId), userId })
+
+/** Links an account to the person of this session. Throws a LinkFailure when that is refused. */
+export function linkAtApi(access: ApiAccess, session: Session, proof: ProviderProof): Promise<LinkResponse> {
+  return changeAccounts(access, '/internal/auth/link', { ...asking(session), proof }, LinkResponseSchema)
+}
+
+/** Takes an account off, and returns the new id of the session. */
+export async function unlinkAtApi(access: ApiAccess, session: Session, provider: OAuthProvider): Promise<string> {
+  const call = { ...asking(session), provider }
+  return (await changeAccounts(access, '/internal/auth/unlink', call, UnlinkResponseSchema)).sessionId
 }
 
 /** Revokes the session at the API. Throws when the API did not confirm it. */

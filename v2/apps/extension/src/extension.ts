@@ -8,6 +8,7 @@ import { vscodeEditor } from './agent/editor.js'
 import { CodingChat } from './chat/coding.js'
 import { registerChat } from './chat/participant.js'
 import { registerCommands } from './commands.js'
+import { registerConnectGitHub } from './connectGitHub.js'
 import { gitPath } from './discovery/branch.js'
 import { registerDiscovery } from './discovery/index.js'
 import { registerLinks } from './linkHandler.js'
@@ -19,6 +20,7 @@ import { BrowserSignIn } from './platform/browserSignIn.js'
 import { PlatformClient } from './platform/client.js'
 import { Connection, type ConnectionState } from './platform/connection.js'
 import { CREDENTIALS_KEY, CredentialStore } from './platform/credentials.js'
+import { GitHubAccount } from './platform/gitHubAccount.js'
 import { LiveEvents } from './platform/liveEvents.js'
 import { registerRuns, type Runs } from './runs/index.js'
 import { RefusedNotice } from './signIn.js'
@@ -44,10 +46,13 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     new CredentialStore(context.secrets),
     ({ url, token }) => new PlatformClient(url, token),
     (state) => {
-      showState(item, state)
+      // First, so that the status bar never shows the GitHub account of somebody else.
+      gitHub.update(state)
+      showState(item, state, gitHub.current)
       for (const follower of followers) follower.update(state)
     },
   )
+  const gitHub = new GitHubAccount(connection, () => showState(item, connection.state, gitHub.current))
   showState(item, connection.state)
 
   // Resolves later than everything below runs, so nobody misses the first state.
@@ -84,6 +89,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     stories.tree.onEvent(event)
     started.manager.onEvent(event)
     started.benchmarks.onEvent(event)
+    gitHub.onEvent(event)
   })
   followers.push(live, stories.tree, started.manager, started.benchmarks, started.environment.reporter)
   context.subscriptions.push(
@@ -97,6 +103,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     coding,
     registerChat({ ...access, startRun: started.startRun, memento: context.workspaceState, coding }),
     registerNewProject({ ...access, extensionPath: context.extensionPath }),
+    registerConnectGitHub(access, gitHub),
     ...registerCommands({ connection, ready, memento: context.globalState, browser }),
     ...registerDiscovery({ connection, ready, memento: context.workspaceState }),
     ...open.disposables,

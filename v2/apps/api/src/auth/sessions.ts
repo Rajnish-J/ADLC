@@ -84,7 +84,7 @@ async function recordSessionChange(
  * A new id for a live session, for when the user's privileges change. The sign-in time stays, so rotating does not
  * extend the absolute limit. Null when the session is no longer live.
  */
-export function rotateSession(db: Db, sid: string): Promise<string | null> {
+export function rotateSession(db: Pick<Db, 'transaction'>, sid: string): Promise<string | null> {
   return db.transaction(async (tx) => {
     const [old] = await tx
       .update(sessions)

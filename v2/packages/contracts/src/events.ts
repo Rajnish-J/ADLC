@@ -115,6 +115,9 @@ export const EnvironmentChangedEventSchema = z.object({
   actorId: z.uuid().nullable(),
 })
 
+/** The sign-in accounts of the caller or their connection to GitHub changed. Only they get this. */
+export const AccountChangedEventSchema = z.object({ type: z.literal('account.changed') })
+
 /** Everything the stream sends. The tasks that add endpoints add their events here. */
 export const PlatformEventSchema = z.discriminatedUnion('type', [
   ReadyEventSchema,
@@ -127,8 +130,9 @@ export const PlatformEventSchema = z.discriminatedUnion('type', [
   DebugChangedEventSchema,
   BenchmarkChangedEventSchema,
   EnvironmentChangedEventSchema,
+  AccountChangedEventSchema,
 ])
 export type PlatformEvent = z.infer<typeof PlatformEventSchema>
 
 /** An event about one project. Only people who may see the project get it. */
-export type ProjectEvent = Exclude<PlatformEvent, { type: 'ready' }>
+export type ProjectEvent = Exclude<PlatformEvent, { type: 'ready' | 'account.changed' }>

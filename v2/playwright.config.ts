@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import { FAKE_AI_PORT, FAKE_MODEL } from './e2e/fakeAiSettings.ts'
+import { GITHUB_CLIENT } from './e2e/fakeGitHub.ts'
 
 const CI = Boolean(process.env.CI)
 const FAKE_AI = `http://127.0.0.1:${FAKE_AI_PORT}/v1`
@@ -42,13 +43,15 @@ export default defineConfig({
       url: 'http://127.0.0.1:4000/health',
       reuseExistingServer: !CI,
       // A test adds the fake provider a second time, as an organization admin would.
-      env: { ...AI_ENV, AI_ALLOW_PRIVATE_ADDRESSES: 'true' },
+      env: { ...AI_ENV, ...GITHUB_CLIENT, AI_ALLOW_PRIVATE_ADDRESSES: 'true' },
     },
     {
       name: 'web',
       command: 'npm run dev -w @adlc/web',
       url: 'http://localhost:3000/login',
       reuseExistingServer: !CI,
+      // Only with a stand-in for GitHub: the tests never open the real one.
+      env: GITHUB_CLIENT,
     },
   ].map((server) => ({
     ...server,

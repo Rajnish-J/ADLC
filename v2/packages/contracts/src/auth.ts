@@ -60,11 +60,32 @@ export const SignInResultSchema = z.object({
 })
 export type SignInResult = z.infer<typeof SignInResultSchema>
 
-/** The body of POST /internal/auth/sign-in. */
-export const SignInCallSchema = SignInRequestSchema.extend({
+/**
+ * What GitHub sent the web app. Only the API trades it for tokens, so that none of them reaches the web app. Google's
+ * answer is a signed token that the web app checks itself, and the API gets what it says.
+ */
+export const GitHubCodeSchema = z.object({
+  provider: z.literal('github'),
+  code: z.string().min(1).max(500),
+  /** The PKCE verifier of the flow the code belongs to. */
+  codeVerifier: z.string().min(43).max(128),
+})
+export type GitHubCode = z.infer<typeof GitHubCodeSchema>
+
+/** What proves who somebody is at a provider, after they agreed there. */
+export const ProviderProofSchema = z.union([GitHubCodeSchema, SignInRequestSchema])
+export type ProviderProof = z.infer<typeof ProviderProofSchema>
+
+const PreviousSessionSchema = z.object({
   /** The session this browser had before. It is revoked. */
   previousSid: SessionHashSchema.optional(),
 })
+
+/** The body of POST /internal/auth/sign-in. */
+export const SignInCallSchema = z.union([
+  GitHubCodeSchema.extend(PreviousSessionSchema.shape),
+  SignInRequestSchema.extend(PreviousSessionSchema.shape),
+])
 export type SignInCall = z.infer<typeof SignInCallSchema>
 
 /** Its answer: who signed in, and the new session. */
@@ -134,3 +155,68 @@ export const SignInErrorSchema = z.object({
   message: z.string(),
 })
 export type SignInError = z.infer<typeof SignInErrorSchema>
+
+// Linking and unlinking sign-in accounts (ADR 0006, Identities and linking)
+
+/** One of the accounts a person signs in with. The answer of GET /me/identities is a list of them. */
+export const IdentitySchema = z.object({
+  provider: OAuthProviderSchema,
+  /** The address the provider reported last. */
+  email: z.string(),
+  linkedAt: z.iso.datetime(),
+})
+export type Identity = z.infer<typeof IdentitySchema>
+export const IdentityListSchema = z.object({ identities: z.array(IdentitySchema) })
+export type IdentityList = z.infer<typeof IdentityListSchema>
+
+/** The session that asks for it. It has to be live, and that of this person. */
+const AskingSessionSchema = z.object({ sid: SessionHashSchema, userId: z.uuid() })
+
+/** The body of POST /internal/auth/link. */
+export const LinkCallSchema = AskingSessionSchema.extend({ proof: ProviderProofSchema })
+export type LinkCall = z.infer<typeof LinkCallSchema>
+
+export const LinkResponseSchema = z.object({
+  /** `known` when the person had this account already. */
+  outcome: z.enum(['linked', 'known']),
+  /** The session goes on under this id. Null when the old one stays. */
+  sessionId: SessionIdSchema.nullable(),
+  /** For GitHub: the code of why the platform cannot commit as the person. Null when it can. */
+  connectProblem: z.string().nullable(),
+})
+export type LinkResponse = z.infer<typeof LinkResponseSchema>
+
+/** The body of POST /internal/auth/unlink, and what a browser sends the web app for it. */
+export const UnlinkInputSchema = z.object({ provider: OAuthProviderSchema })
+export const UnlinkCallSchema = AskingSessionSchema.extend(UnlinkInputSchema.shape)
+export type UnlinkCall = z.infer<typeof UnlinkCallSchema>
+export const UnlinkResponseSchema = z.object({ sessionId: SessionIdSchema })
+
+/** Why an account was not linked or unlinked: the HTTP status and the message for the person. */
+export const LINK_ERROR_DETAILS = {
+  session_ended: { status: 401, message: 'Your session has ended. Sign in again.' },
+  recent_sign_in_required: { status: 403, message: 'Sign in again, then change your sign-in accounts.' },
+  email_unverified: SIGN_IN_ERROR_DETAILS.email_unverified,
+  account_in_use: { status: 409, message: 'That account belongs to somebody else in ADLC, so it was not linked.' },
+  email_in_use: {
+    status: 409,
+    message: 'Somebody else in ADLC has the email address of that account, so it was not linked.',
+  },
+  other_account_linked: {
+    status: 409,
+    message: 'You sign in with another account of that provider. Remove that one first.',
+  },
+  github_token_of_another_account: {
+    status: 409,
+    message: 'You saved a token of another GitHub account for your commits. Disconnect that one first.',
+  },
+  not_linked: { status: 404, message: 'That account is not linked.' },
+  last_account: { status: 409, message: 'This is your only way to sign in. Link another account first.' },
+  provider_error: SIGN_IN_ERROR_DETAILS.provider_error,
+  provider_rate_limited: SIGN_IN_ERROR_DETAILS.provider_rate_limited,
+  not_configured: SIGN_IN_ERROR_DETAILS.not_configured,
+  link_failed: { status: 502, message: 'That did not work. Try again.' },
+} as const satisfies Record<string, { status: number; message: string }>
+export type LinkErrorCode = keyof typeof LINK_ERROR_DETAILS
+export const isLinkErrorCode = (code: unknown): code is LinkErrorCode =>
+  typeof code === 'string' && Object.hasOwn(LINK_ERROR_DETAILS, code)

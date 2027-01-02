@@ -445,8 +445,8 @@ it('repository rows are valid connection, repository, branch, blob, file, draft 
       .insert(githubUserTokens)
       .values({ userId: user!.id, githubAccountId: '583231', refreshTokenEnc: 'v1:x', refreshExpiresAt: now })
       .returning()
-    const authorizationDto = GitHubAuthorizationSchema.parse(asJson(authorization))
-    expect(authorizationDto).toMatchObject({ userId: user!.id, refreshExpiresAt: now.toISOString() })
+    const authorizationDto = GitHubAuthorizationSchema.parse(asJson({ ...authorization, hint: null, expiresAt: now }))
+    expect(authorizationDto).toMatchObject({ userId: user!.id, kind: 'app', expiresAt: now.toISOString() })
     expect(authorizationDto).not.toHaveProperty('refreshTokenEnc')
 
     const [repository] = await db

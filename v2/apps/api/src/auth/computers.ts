@@ -6,9 +6,10 @@ import {
   SIGN_IN_CODE_SECONDS,
   SignInComputerInputSchema,
   type AllowComputerInput,
-  type Platform,
   type SignedInComputer,
   type SignInComputerInput,
+  type SignInMethod,
+  type SignInPlace,
 } from '@adlc/contracts'
 import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
@@ -65,12 +66,14 @@ interface ComputerRouteOptions {
   db: Db
   /** The address of the web app. */
   issuer: string
+  /** The ways to sign in to the web app that are configured. */
+  signIn: SignInMethod[]
   failures: FailureLimiter
 }
 
-export async function computerRoutes(app: FastifyInstance, { db, issuer, failures }: ComputerRouteOptions) {
-  /** Where the person says yes. VS Code knows only the address of the API. */
-  app.get('/sign-in', async (): Promise<Platform> => ({ webUrl: issuer }))
+export async function computerRoutes(app: FastifyInstance, { db, issuer, signIn, failures }: ComputerRouteOptions) {
+  /** Where the person says yes, and how they can sign in there. VS Code knows only the address of the API. */
+  app.get('/sign-in', async (): Promise<SignInPlace> => ({ webUrl: issuer, signIn }))
 
   app.post('/sign-in/computer', async (request, reply) => {
     const countFailure = failures.check(request)

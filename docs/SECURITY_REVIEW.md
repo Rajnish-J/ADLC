@@ -49,6 +49,9 @@ AI providers, MCP servers, GitHub and VS Code were stand-ins. **Result:** no ope
 | Pull requests | Done with the token of the person. Opening needs a developer, merging a lead. The merge names the commit that the person saw | `apps/api/src/repos/` | `pullRequests.db.test.ts` |
 | Stored values of variables | A secret one never goes to the web app. Only one file of the API can decrypt them | `apps/api/src/environments/variables.ts` | `variables.db.test.ts` |
 | Sign-in of VS Code | The link holds a code that works once, for 5 minutes, and only with a secret of the window that asked. Hashes are stored | `apps/api/src/auth/computers.ts` | `computers.db.test.ts` |
+| Linking sign-in accounts ([#241](https://github.com/Rajnish-J/ADLC/issues/241)) | Only the session that started it, within 10 minutes of a sign-in. Never an account or an address of somebody else, and never the last one off. The session gets a new id. Access tokens cannot do it | `apps/api/src/auth/identities.ts`, `apps/web/src/server/auth/linkAccount.ts` | `identities.db.test.ts`, `linkAccount.test.ts` |
+| GitHub at the sign-in ([#240](https://github.com/Rajnish-J/ADLC/issues/240)) | The API trades the code, so no token of GitHub reaches the web app. Only the refresh token is stored, encrypted for its row | `apps/api/src/auth/github.ts`, `apps/api/src/repos/userTokens.ts` | `githubSignIn.db.test.ts` |
+| A person's own GitHub token ([#242](https://github.com/Rajnish-J/ADLC/issues/242)) | Fine-grained only, checked at GitHub, encrypted, never sent back and not kept in VS Code. It signs nobody in | `apps/api/src/repos/userTokens.ts`, `apps/extension/src/connectGitHub.ts` | `commit.db.test.ts`, `extension.test.ts` |
 | Links into VS Code | They only name things. One for another platform is refused. Nothing is cloned or started before a yes | `apps/extension/src/open/` | `open.test.ts`, `repository.test.ts` |
 
 ## Fixed findings
@@ -101,5 +104,5 @@ proxy limits sign-in.
 
 ## Built later, so not reviewed
 
-ADR 0006 also covers linking and unlinking accounts from Settings, and deleting an account. Neither exists yet. When they
-are built, they must rotate or revoke sessions (`rotateSession`, `revokeUserSessions`) and refuse access tokens.
+ADR 0006 also covers deleting an account, which does not exist yet. When it is built, it must revoke sessions
+(`revokeUserSessions`) and refuse access tokens.

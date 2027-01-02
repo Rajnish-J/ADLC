@@ -94,6 +94,9 @@ it.each<[string, LiveScope, PlatformEvent, boolean]>([
   ['board, a check', BOARD, environment, false],
   ['every repository, one of them', { repo: true }, repo, true],
   ['every repository, a story', { repo: true }, story('DEMO', 1), false],
+  ['account, a change of it', { account: true }, { type: 'account.changed' }, true],
+  ['account, a story', { account: true }, story('DEMO', 1), false],
+  ['dashboard, the account', DASHBOARD, { type: 'account.changed' }, false],
   ['run, a new connection', RUN, { type: 'ready' }, true],
   ['story, a new connection', STORY, { type: 'ready' }, true],
 ])('%s: %#', (_, scope, event, expected) => {

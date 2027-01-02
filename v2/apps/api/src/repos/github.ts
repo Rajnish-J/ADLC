@@ -53,7 +53,13 @@ const InstallationBody = z.object({
   suspended_at: z.string().nullish(),
 })
 const InstallationTokenBody = z.object({ token: z.string(), expires_at: z.string() })
-const UserBody = z.object({ id: z.number().int().positive() })
+const UserBody = z.object({
+  id: z.number().int().positive(),
+  login: z.string().min(1),
+  name: z.string().nullish(),
+  avatar_url: z.string().nullish(),
+})
+const EmailsBody = z.array(z.object({ email: z.string(), primary: z.boolean(), verified: z.boolean() }))
 const UserGrantBody = z.object({
   error: z.string().optional(),
   access_token: z.string().optional(),
@@ -74,6 +80,25 @@ export interface UserGrant {
   /** Single-use: GitHub gives a new one with every refresh. */
   refreshToken: string
   refreshExpiresAt: Date
+}
+
+/** A person at GitHub, as their own token shows them. */
+export interface GitHubUser {
+  /** The login can be renamed and then taken by someone else. The id never changes. */
+  id: string
+  login: string
+  name: string | null
+  avatarUrl: string | null
+}
+
+/** GitHub wants fewer requests. */
+export class GitHubRateLimited extends HttpError {
+  constructor(
+    /** How long to wait, when GitHub says so. */
+    readonly retryAfterSeconds: number | null,
+  ) {
+    super(503, 'github_rate_limited', 'GitHub is limiting requests. Try again later.')
+  }
 }
 
 /** GitHub understood a change and said no. `reasons` are its own words: text to look at or show, never to log. */
@@ -99,6 +124,9 @@ const TOKEN_URL = 'https://github.com/login/oauth/access_token'
 const REJECTED_GRANT = ['bad_verification_code', 'bad_refresh_token', 'invalid_grant', 'unverified_user_email']
 
 const accountType = (type: string): GitHubAccountType => (type === 'Organization' ? 'organization' : 'user')
+
+/** A fine-grained token that a person made. GitHub answers it in another way than a token of the app in some places. */
+export const isPersonalToken = (token: string): boolean => token.startsWith('github_pat_')
 
 const rejected = () =>
   new HttpError(422, 'token_rejected', 'GitHub rejected the token. Check that it was copied completely and is current.')
@@ -130,23 +158,29 @@ export class GitHubClient {
    * whether it reaches a repository shows at the first sync.
    */
   async checkToken(token: string, owner: string): Promise<TokenAccount> {
-    // Classic tokens reach everything their user can, so they are never accepted (ADR 0009).
-    if (!token.startsWith('github_pat_')) {
-      throw new HttpError(422, 'token_rejected', 'Use a fine-grained personal access token (github_pat_…).')
-    }
-    const me = await this.call('/user', token)
-    if (me.status === 401) throw rejected()
-    const { login } = await this.read(me, Account)
+    const { account, expiresAt } = await this.checkOwnToken(token, Account)
     const target = await this.call(`/users/${encodeURIComponent(owner)}`, token)
     if (target.status === 404) throw new HttpError(422, 'owner_not_found', `GitHub has no account called ${owner}.`)
     const { type } = await this.read(target, Account)
+    return { account: account.login, accountType: accountType(type), expiresAt }
+  }
+
+  /** Whose token it is, and when it ends. Null for one without an end. */
+  async checkPersonalToken(token: string): Promise<{ id: string; login: string; expiresAt: Date | null }> {
+    const { account, expiresAt } = await this.checkOwnToken(token, UserBody)
+    return { id: String(account.id), login: account.login, expiresAt }
+  }
+
+  private async checkOwnToken<T>(token: string, schema: z.ZodType<T>): Promise<{ account: T; expiresAt: Date | null }> {
+    // Classic tokens reach everything their user can, so they are never accepted (ADR 0009).
+    if (!isPersonalToken(token)) {
+      throw new HttpError(422, 'token_rejected', 'Use a fine-grained personal access token (github_pat_…).')
+    }
+    const me = await this.call('/user', token)
+    const account = await this.read(me, schema)
     // For example "2027-01-31 12:00:00 UTC".
     const expires = Date.parse(me.headers.get('github-authentication-token-expiration') ?? '')
-    return {
-      account: login,
-      accountType: accountType(type),
-      expiresAt: Number.isNaN(expires) ? null : new Date(expires),
-    }
+    return { account, expiresAt: Number.isNaN(expires) ? null : new Date(expires) }
   }
 
   /**
@@ -213,6 +247,22 @@ export class GitHubClient {
    * sends is never put in an error, because it can hold a token.
    */
   async userGrant(oauth: OAuthCredentials, params: Record<string, string>): Promise<UserGrant | null> {
+    const traded = await this.trade(oauth, params)
+    if (traded && !traded.grant) {
+      throw new HttpError(
+        502,
+        'github_tokens_not_expiring',
+        'The GitHub App must have expiring user tokens switched on.',
+      )
+    }
+    return traded?.grant ?? null
+  }
+
+  /** The same, but the `grant` is null when the tokens of the app do not expire. Then only the access token is there. */
+  async trade(
+    oauth: OAuthCredentials,
+    params: Record<string, string>,
+  ): Promise<{ accessToken: string; grant: UserGrant | null } | null> {
     let response: Response
     try {
       response = await this.fetch(TOKEN_URL, {
@@ -231,25 +281,28 @@ export class GitHubClient {
       if (REJECTED_GRANT.includes(body.error)) return null
       throw new HttpError(502, 'github_error', 'GitHub refused the sign-in of the app.')
     }
-    if (!body.access_token || !body.refresh_token || !body.expires_in || !body.refresh_token_expires_in) {
-      throw new HttpError(
-        502,
-        'github_tokens_not_expiring',
-        'The GitHub App must have expiring user tokens switched on.',
-      )
-    }
-    return {
-      accessToken: body.access_token,
+    const accessToken = body.access_token
+    if (!accessToken) throw new HttpError(502, 'github_error', 'GitHub sent an answer the platform could not read.')
+    if (!body.refresh_token || !body.expires_in || !body.refresh_token_expires_in) return { accessToken, grant: null }
+    const grant = {
+      accessToken,
       expiresAt: this.now() + body.expires_in * 1000,
       refreshToken: body.refresh_token,
       refreshExpiresAt: new Date(this.now() + body.refresh_token_expires_in * 1000),
     }
+    return { accessToken, grant }
   }
 
-  /** The id of the account a user token belongs to. */
-  async userId(token: string): Promise<string> {
-    const { id } = await this.read(await this.call('/user', token), UserBody)
-    return String(id)
+  /** The person a user token belongs to. */
+  async user(token: string): Promise<GitHubUser> {
+    const { id, login, name, avatar_url } = await this.read(await this.call('/user', token), UserBody)
+    return { id: String(id), login, name: name ?? null, avatarUrl: avatar_url ?? null }
+  }
+
+  /** Their primary address, when GitHub verified it. The one on the profile can be private or unverified. */
+  async verifiedEmail(token: string): Promise<string | null> {
+    const emails = await this.read(await this.call('/user/emails?per_page=100', token), EmailsBody)
+    return emails.find(({ primary, verified }) => primary && verified)?.email ?? null
   }
 
   /** Reads something of a repository. Without a token, as everybody can. */
@@ -382,11 +435,16 @@ export class GitHubClient {
     }
   }
 
+  private waitFor({ headers }: Response): number | null {
+    const wait = headers.get('retry-after')
+    if (wait !== null && /^\d+$/.test(wait)) return Number(wait)
+    const reset = Number(headers.get('x-ratelimit-reset'))
+    return reset ? Math.max(0, Math.ceil(reset - this.now() / 1000)) : null
+  }
+
   private async read<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
     if (response.status === 401) throw rejected()
-    if (isLimited(response)) {
-      throw new HttpError(503, 'github_rate_limited', 'GitHub is limiting requests. Try again later.')
-    }
+    if (isLimited(response)) throw new GitHubRateLimited(this.waitFor(response))
     if (!response.ok) throw new HttpError(502, 'github_error', `GitHub answered ${response.status}.`)
     const body = schema.safeParse(await response.json().catch(() => null))
     if (!body.success) throw new HttpError(502, 'github_error', 'GitHub sent an answer the platform could not read.')
@@ -422,8 +480,9 @@ async function* arriving(body: ReadableStream<Uint8Array>, stop: AbortController
   }
 }
 
-const isLimited = ({ status, headers }: Response) =>
-  status === 429 || headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after')
+/** The last request that is allowed is answered as always, and says that none are left. */
+const isLimited = ({ ok, status, headers }: Response) =>
+  !ok && (status === 429 || headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after'))
 
 const missingRights = () => new HttpError(409, 'github_missing_rights', 'The connection to GitHub may not read this.')
 

@@ -7,27 +7,10 @@ vi.mock('server-only', () => ({}))
 
 const WEB = 'https://adlc.example.com'
 const SECRET = 'github-client-secret'
-const ACCESS_TOKEN = 'ghu_access-token'
 const USER = { userId: '7f0c1f0e-3a63-4a39-9f0c-0b7f1c1c2a11', outcome: 'created', sessionId: 's'.repeat(43) }
-const PROFILE = {
-  id: 583231,
-  login: 'ada',
-  name: 'Ada Lovelace',
-  email: null,
-  avatar_url: 'https://avatars.example.com/u/583231',
-}
-const EMAILS = [
-  { email: 'old@example.org', primary: false, verified: true },
-  { email: 'Ada@example.com', primary: true, verified: true },
-]
 
-let tokenResponse: () => Response
-let userResponse: () => Response
-let emailsResponse: () => Response
 let apiResponse: () => Response
 let apiCalls: { headers: Headers; body: unknown }[]
-let gitHubRequests: Request[]
-let tokenRequest: URLSearchParams
 
 beforeEach(() => {
   const { x, d } = generateKeyPairSync('ed25519').privateKey.export({ format: 'jwk' })
@@ -41,25 +24,15 @@ beforeEach(() => {
   vi.stubEnv('GOOGLE_CLIENT_SECRET', 'google-client-secret')
   vi.stubEnv('AUTH_SIGNING_KEY', JSON.stringify({ kty: 'OKP', crv: 'Ed25519', kid: 'web-1', x, d }))
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  tokenResponse = () => Response.json({ access_token: ACCESS_TOKEN, token_type: 'bearer', scope: '' })
-  userResponse = () => Response.json(PROFILE)
-  emailsResponse = () => Response.json(EMAILS)
   apiResponse = () => Response.json(USER)
   apiCalls = []
-  gitHubRequests = []
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const request = new Request(input, init)
     if (request.url === 'http://api.internal:4000/internal/auth/sign-in') {
       apiCalls.push({ headers: request.headers, body: await request.json() })
       return apiResponse()
     }
-    gitHubRequests.push(request)
-    if (request.url === 'https://github.com/login/oauth/access_token') {
-      tokenRequest = new URLSearchParams(await request.text())
-      return tokenResponse()
-    }
-    if (request.url === 'https://api.github.com/user') return userResponse()
-    if (request.url === 'https://api.github.com/user/emails?per_page=100') return emailsResponse()
+    // Above all not to GitHub.
     throw new Error(`Unexpected request to ${request.url}`)
   })
 })
@@ -109,55 +82,14 @@ it('starts with state, PKCE, a protected cookie and no scope', async () => {
   expect(cookie).toMatch(/^__Host-adlc_oauth=[\w-]+; Path=\/; Max-Age=600; HttpOnly; SameSite=Lax; Secure$/)
 })
 
-it('signs in for the first time: exchanges the code, reads the account and returns to the path', async () => {
+it('gives the code to the API, which alone talks to GitHub, and returns to the path', async () => {
   const response = await signIn('?returnTo=/projects/1')
   expect(response.status).toBe(302)
   expect(response.headers.get('location')).toBe(`${WEB}/projects/1`)
   expect(response.headers.get('set-cookie')).toMatch(/Max-Age=0/)
-  expect(Object.fromEntries(tokenRequest)).toEqual({
-    client_id: 'client-id',
-    client_secret: SECRET,
-    code: 'the-code',
-    redirect_uri: `${WEB}/api/auth/github/callback`,
-    code_verifier: expect.stringMatching(/^[\w-]{43}$/),
-  })
-  for (const request of gitHubRequests.slice(1)) {
-    expect(request.headers.get('authorization')).toBe(`Bearer ${ACCESS_TOKEN}`)
-    expect(request.headers.get('user-agent')).toBe('adlc')
-  }
   expect(apiCalls.map((call) => call.body)).toEqual([
-    {
-      provider: 'github',
-      providerAccountId: '583231',
-      email: 'Ada@example.com',
-      emailVerified: true,
-      hostedDomain: null,
-      displayName: 'Ada Lovelace',
-      avatarUrl: PROFILE.avatar_url,
-    },
+    { provider: 'github', code: 'the-code', codeVerifier: expect.stringMatching(/^[\w-]{43}$/) },
   ])
-})
-
-it('takes the primary verified address, not the public one on the profile', async () => {
-  userResponse = () => Response.json({ ...PROFILE, email: 'public@example.net' })
-  expect((await signIn()).status).toBe(302)
-  expect(apiCalls[0]!.body).toMatchObject({ email: 'Ada@example.com' })
-})
-
-it('uses the login when there is no name, and drops an unusable picture', async () => {
-  userResponse = () => Response.json({ ...PROFILE, name: null, avatar_url: 'data:text/html,x' })
-  expect((await signIn()).status).toBe(302)
-  expect(apiCalls[0]!.body).toMatchObject({ displayName: 'ada', avatarUrl: null })
-})
-
-it.each([
-  ['no address', []],
-  ['an unverified primary address', [{ email: 'a@example.com', primary: true, verified: false }]],
-  ['only a verified secondary address', [{ email: 'a@example.com', primary: false, verified: true }]],
-])('refuses an account with %s', async (_name, emails) => {
-  emailsResponse = () => Response.json(emails)
-  await expectError(await signIn(), 403, 'email_unverified')
-  expect(apiCalls).toEqual([])
 })
 
 it('reports denied consent', async () => {
@@ -177,52 +109,18 @@ it('refuses a wrong state, an expired flow and a flow started with Google', asyn
 
   vi.useFakeTimers({ now: Date.now() + 601_000, toFake: ['Date'] })
   await expectError(await callback(cookie, { state, code: 'c' }), 400, 'state_expired')
-  expect(gitHubRequests).toEqual([])
-})
-
-it.each<[string, () => Response]>([
-  ['an error in a 200 answer', () => Response.json({ error: 'bad_verification_code' })],
-  ['an error status', () => Response.json({ error: 'x' }, { status: 401 })],
-  ['a body that is not JSON', () => new Response('<html>')],
-  ['no answer', () => Response.error()],
-])('reports a code exchange with %s', async (_name, response) => {
-  tokenResponse = response
-  await expectError(await signIn(), 502, 'provider_error')
-  expect(gitHubRequests).toHaveLength(1)
   expect(apiCalls).toEqual([])
 })
 
-it.each<[string, () => void]>([
-  ['the profile is refused', () => (userResponse = () => new Response(null, { status: 401 }))],
-  ['the app may not read addresses', () => (emailsResponse = () => new Response(null, { status: 403 }))],
-  ['the profile has no id', () => (userResponse = () => Response.json({ login: 'ada' }))],
-  ['the addresses are not a list', () => (emailsResponse = () => Response.json({ message: 'x' }))],
-])('reports a provider error when %s', async (_name, breakIt) => {
-  breakIt()
-  await expectError(await signIn(), 502, 'provider_error')
-  expect(apiCalls).toEqual([])
-})
-
-const limited = (status: number, headers: Record<string, string>) => () => new Response(null, { status, headers })
-
-it.each<[string, () => Response, string | null]>([
-  ['429 with a wait time', limited(429, { 'retry-after': '30' }), '30'],
-  ['429 alone', limited(429, {}), null],
-  ['403 from a secondary limit', limited(403, { 'retry-after': '60' }), '60'],
-  [
-    '403 with no requests left',
-    limited(403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '2000000120' }),
-    '120',
-  ],
-])('reports a rate limit: %s', async (_name, response, retryAfter) => {
-  vi.useFakeTimers({ now: 2_000_000_000_000, toFake: ['Date'] })
-  for (const breakIt of [() => (tokenResponse = response), () => (emailsResponse = response)]) {
-    breakIt()
-    const result = await signIn()
-    expect(result.headers.get('retry-after')).toBe(retryAfter)
-    await expectError(result, 429, 'provider_rate_limited')
-  }
-  expect(apiCalls).toEqual([])
+it.each(['30', null])('passes on a rate limit of GitHub, with a wait of %s', async (wait) => {
+  apiResponse = () =>
+    Response.json(
+      { error: 'provider_rate_limited', message: 'x' },
+      { status: 429, headers: wait ? { 'retry-after': wait } : {} },
+    )
+  const response = await signIn()
+  expect(response.headers.get('retry-after')).toBe(wait)
+  await expectError(response, 429, 'provider_rate_limited')
 })
 
 it('passes on a refusal from the API', async () => {
@@ -244,7 +142,7 @@ it.each([
   expect(await response.json()).toMatchObject({ error: 'not_configured' })
 })
 
-it('never gives the browser or the log a secret or a token', async () => {
+it('never gives the browser or the log a secret', async () => {
   const seen: string[] = []
   const keep = async (response: Response) => {
     const cookies = response.headers.get('set-cookie') ?? ''
@@ -254,13 +152,11 @@ it('never gives the browser or the log a secret or a token', async () => {
   await keep((await start()).response)
   await keep(await signIn())
   const internalToken = apiCalls[0]!.headers.get('authorization')!.replace('Bearer ', '')
-  emailsResponse = () => Response.json({ message: ACCESS_TOKEN }, { status: 500 })
-  await keep(await signIn())
-  tokenResponse = () => Response.json({ error: ACCESS_TOKEN, error_description: SECRET })
+  apiResponse = () => Response.json({ error: SECRET }, { status: 500 })
   await keep(await signIn())
   const log = JSON.stringify(vi.mocked(console.error).mock.calls)
   const signingKey = JSON.parse(process.env.AUTH_SIGNING_KEY!).d
-  for (const secret of [SECRET, ACCESS_TOKEN, internalToken, signingKey]) {
+  for (const secret of [SECRET, internalToken, signingKey]) {
     expect(seen.join('\n') + log).not.toContain(secret)
   }
 })

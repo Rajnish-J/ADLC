@@ -36,7 +36,10 @@ const LOGGER = {
  * Throws an EnvError when a setting is missing or wrong.
  * @param more What no setting decides. Only the browser tests give something.
  */
-export async function startApi(host: string, more: Pick<AppOptions, 'allowPrivateMcp'> = {}): Promise<void> {
+export async function startApi(
+  host: string,
+  { githubFetch, ...more }: Pick<AppOptions, 'allowPrivateMcp'> & { githubFetch?: typeof fetch } = {},
+): Promise<void> {
   const config = loadApiConfig(process.env)
   requireOauthSecrets(process.env, 'api')
   const publicKeys = loadPublicKeys(process.env)
@@ -50,7 +53,7 @@ export async function startApi(host: string, more: Pick<AppOptions, 'allowPrivat
   const provider = {
     db,
     bus,
-    github: new GitHubClient({ app: config.githubApp }),
+    github: new GitHubClient({ app: config.githubApp, ...(githubFetch ? { fetch: githubFetch } : {}) }),
     cipher: config.repoCredentialKey ? new CredentialCipher(config.repoCredentialKey) : null,
   }
   const codeIndex = new CodeIndexRunner({ ...provider, ai: createAiClient(config.ai) })

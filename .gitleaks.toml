@@ -10,6 +10,7 @@ useDefault = true
 description = "Made-up tokens in tests that check how tokens are parsed and redacted, and in examples in the docs"
 regexes = [
   '''^ghp_01234567(89)?$''',
+  '''^ghp_0123456789abcdef$''',
   '''^sdlc_pat_abc-DEF_123$''',
   '''^(x-access-token:)?ghp_SECRET123456$''',
   '''^adlc_wrong$''',

@@ -31,6 +31,15 @@ describe('describeNotification', () => {
   it('says which account was linked and when', () => {
     const linked: Notification = { ...base, kind: 'identity.linked', data: { provider: 'github' } }
     expect(describeNotification(linked)).toBe('Your GitHub account was linked to your account on 2026-12-28 10:05 UTC.')
+    const removed: Notification = { ...linked, kind: 'identity.unlinked' }
+    expect(describeNotification(removed)).toBe(
+      'Your GitHub account was removed from your account on 2026-12-28 10:05 UTC.',
+    )
+    expect(notificationHref(removed)).toBe('/account')
+    const data = { login: 'ada', hint: 'WXYZ', client: 'extension' }
+    expect(describeNotification({ ...base, kind: 'github.token_saved', data })).toBe(
+      'A GitHub token of @ada (…WXYZ) was saved for your commits from VS Code on 2026-12-28 10:05 UTC.',
+    )
     expect(notificationHref(linked)).toBe('/account')
   })
 

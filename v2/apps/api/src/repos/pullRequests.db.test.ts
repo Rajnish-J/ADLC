@@ -8,7 +8,7 @@ import { CredentialCipher } from './cipher.js'
 import { createGitConnection } from './connections.js'
 import { GitHubClient } from './github.js'
 import { RepoSyncRunner } from './jobs.js'
-import { authorizeGitHub } from './userTokens.js'
+import { connectGitHub, saveGitHubToken } from './userTokens.js'
 
 const SECRET = 'webhook-secret'
 const REPO = '/repos/acme/shop'
@@ -140,7 +140,8 @@ beforeEach(async () => {
 
 const connect = async (person: Person) => {
   accounts++
-  await authorizeGitHub(runner.deps, person.caller, { code: 'code', codeVerifier: 'v'.repeat(43) })
+  const grant = await runner.deps.github.userGrant({ clientId: 'id', clientSecret: 'secret' }, { code: 'code' })
+  expect(await connectGitHub(runner.deps, person.id, { id: String(accounts), login: 'ada' }, grant, 'link')).toBeNull()
   return `ghu_person${accounts}`
 }
 const audited = async () => (await api.audit()).slice(auditedBefore).filter(({ action }) => action.startsWith('pull_'))
@@ -150,6 +151,18 @@ const refusalOf = (response: { statusCode: number; json: () => unknown }) => {
   return { status: response.statusCode, error, message }
 }
 const INPUT = { title: 'Fix the login', body: 'Closes DEMO-4', head: 'fix/login', base: 'main' }
+
+it('are opened and merged with a token that the person saved (#242)', async () => {
+  const token = `github_pat_${'x'.repeat(20)}`
+  accounts++
+  await saveGitHubToken(runner.deps, people.lead.caller, { token })
+  asked = []
+  expect((await people.lead.call('POST', PULLS, INPUT)).statusCode).toBe(201)
+  expect((await people.lead.call('POST', `${PULLS}/7/merge`, { sha: SEEN, method: 'squash' })).statusCode).toBe(200)
+  const writes = asked.filter(({ what }) => !what.startsWith('GET'))
+  expect(writes.map(({ what }) => what)).toEqual([`POST ${REPO}/pulls`, `PUT ${REPO}/pulls/7/merge`])
+  for (const write of writes) expect(write.token).toBe(token)
+})
 
 describe('the open pull requests', () => {
   it('are there for every member, with the state of their checks', async () => {

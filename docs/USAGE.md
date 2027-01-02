@@ -27,7 +27,7 @@ What stays off without its settings:
 | The orchestrator      | Start or continue runs, or change agents, skills and workflows. Those answer 503 or 502                                                                                           |
 | The `AI_*` variables  | Pass a quality gate, or chat unless an organization admin added an AI provider. Memory search uses keywords only                                                                  |
 | `REPO_CREDENTIAL_KEY` | Save a GitHub token or authorization, so only public repositories can be read, and nobody can commit. Add an AI provider, a key for web search, or an MCP server with credentials |
-| `GITHUB_CLIENT_*`     | Commit or create branches as yourself                                                                                                                                             |
+| `GITHUB_CLIENT_*`     | Sign in with GitHub, or link it. To commit, save a GitHub token of your own instead                                                                                                                                             |
 
 ### See what is set up
 
@@ -60,8 +60,13 @@ or later.
 
 1. Run **ADLC: Sign In** in VS Code. Enter the address of the API (`http://127.0.0.1:4000` in development). An address that
    is not on your own computer needs `https`.
-2. Your browser opens the web app. Check the name of the computer there and say yes. The browser opens VS Code again.
-3. The status bar shows the connection. **ADLC: Open Web App** opens the web app.
+2. Choose **Continue with GitHub**, or paste an access token of ADLC, which you make under **Settings → Access tokens**. VS
+   Code shows only what the server has. With `AUTH_MODE=dev` there is **Continue in the browser** instead of GitHub.
+3. Your browser opens the web app. Check the name of the computer there and say yes. The browser opens VS Code again.
+4. The status bar shows the connection, and in its tooltip your GitHub account. **ADLC: Open Web App** opens the web app.
+
+If you use Google in the web app, choose **I use Google in ADLC** there. ADLC then asks once to link GitHub. Both lead to the
+same account from then on.
 
 You sign in once: it holds after a restart and has no end date. It ends with **ADLC: Sign Out**, or when you remove the
 computer in the web app under **Settings → Access tokens**. Do that for a computer that you lost or sold. That page also
@@ -75,6 +80,19 @@ The ADLC view in the activity bar then shows your **Stories**, and the **Agents 
 `@adlc` in the chat of VS Code talks to the platform's assistants. The [guide of the
 extension](../v2/apps/extension/README.md) has all commands, the supported coding agents, and what a run changes on your
 computer.
+
+#### Connect GitHub
+
+ADLC commits, creates branches and opens pull requests on GitHub as you. So it needs your GitHub account, once for the web app
+and VS Code together:
+
+- **You sign in with GitHub, or linked it:** nothing to do. Under **Account → Sign-in accounts** you link GitHub or Google.
+- **With an access token of GitHub:** choose **Use a personal access token** under **Account**, or run **ADLC: Connect GitHub**
+  in VS Code. Make a fine-grained token with _Contents_ and _Pull requests: read and write_ for your repositories. It is for
+  repositories only and does not sign you in. This works without a GitHub App.
+
+What you change in one place shows in the other at once. A token stays until you take it away, also when you sign in with
+GitHub later. ADLC shows the last 4 characters and the end date, and never the token.
 
 ## Take a story through a run
 

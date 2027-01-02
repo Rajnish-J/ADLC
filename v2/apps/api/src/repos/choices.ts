@@ -13,10 +13,12 @@ import {
 } from '@adlc/contracts'
 import { z } from 'zod'
 import { assertCan, loadProjectAccess } from '../auth/access.js'
+import { hashToken } from '../auth/tokens.js'
 import { HttpError, notFound, parse } from '../errors.js'
 import type { Caller } from '../projects/service.js'
 import { connectionToken, usableConnections, type ConnectionRow, type ProviderDeps } from './connections.js'
 import { attempt, pathOf } from './delivery.js'
+import { isPersonalToken } from './github.js'
 import { asOwner, userAccessToken, type UserTokenDeps } from './userTokens.js'
 
 const PER_PAGE = 100
@@ -136,7 +138,8 @@ export class RepositoryChooser {
     const userId = caller.me.user.id
     // Before anything that is kept: somebody who took their account away gets nothing more.
     const token = await userAccessToken(this.deps, userId)
-    const key = JSON.stringify([userId, connections.map(({ id }) => id)])
+    // Another token can reach other repositories.
+    const key = JSON.stringify([userId, hashToken(token), connections.map(({ id }) => id)])
     const known = this.kept.get(key)
     if (known && known.until > this.now()) return known.answer
     const answer = this.ask(userId, token, connections)
@@ -167,6 +170,21 @@ export class RepositoryChooser {
         const { id, kind, owner, account } = connection
         const nothing = { found: [] as GitHubRepository[], cut: false, hidden: false, notReached: false }
         const work = async () => {
+          /** Without the private ones that the person does not reach. */
+          const forPerson = async (all: GitHubRepository[], cut: boolean, isTheirs: boolean) => {
+            const reached = isTheirs || all.every((one) => !one.private) ? null : await ofPerson()
+            const found = reached ? all.filter((one) => !one.private || reached.has(nameOf(one))) : all
+            return { found, cut, hidden: found.length < all.length, notReached: found.length === 0 }
+          }
+          if (kind === 'app_installation' && isPersonalToken(token)) {
+            // GitHub does not show a personal token what an app is installed for, so the app is asked, and then the person.
+            const secret = await connectionToken(this.deps, connection)
+            const { repositories, cut } = await allOf(
+              async (query) =>
+                (await github.get(`/installation/repositories?${query}`, secret, InstallationBody)).repositories,
+            )
+            return forPerson(repositories, cut, false)
+          }
           if (kind === 'app_installation') {
             const path = `/user/installations/${connection.installationId}/repositories`
             // GitHub's own list of what the person and the installation both reach.
@@ -181,10 +199,7 @@ export class RepositoryChooser {
           )
           const ofOwner = repositories.filter((one) => one.owner.login.toLowerCase() === owner.toLowerCase())
           // A token never reaches more than its own account does. Of somebody else's, the person has to reach it too.
-          const isTheirs = account?.toLowerCase() === login.toLowerCase()
-          const reached = isTheirs || ofOwner.every((one) => !one.private) ? null : await ofPerson()
-          const found = reached ? ofOwner.filter((one) => !one.private || reached.has(nameOf(one))) : ofOwner
-          return { found, cut, hidden: found.length < ofOwner.length, notReached: found.length === 0 }
+          return forPerson(ofOwner, cut, account?.toLowerCase() === login.toLowerCase())
         }
         const { found, cut, hidden, notReached, problem } = await attempt(work, nothing)
         // For an installation that the person cannot see, GitHub says that it is not there, or that it is forbidden.

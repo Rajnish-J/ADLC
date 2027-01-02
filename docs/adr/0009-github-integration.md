@@ -28,10 +28,11 @@ The deciding facts:
 
 | Use | Token | Stored? |
 | --- | --- | --- |
-| Sign-in | User access token from the app's web flow, with `state` and PKCE `S256` | No. Used once to read `/user` and the verified primary email, then dropped. |
+| Sign-in | User access token from the app's web flow, with `state` and PKCE `S256` | The access token is not. It reads `/user` and the verified primary email. Its refresh token is kept for commits, see the third row |
 | Read and sync repositories | Installation token (1 hour), minted on demand with the app's JWT | No. Kept in memory only. |
 | Commit and branch as the user | User access token (8 hours), refreshed from the stored refresh token | Only the refresh token, encrypted |
 | Fallback (development, or an owner who will not install the app) | Fine-grained PAT, one owner per token | Yes, encrypted |
+| Commit and branch as a user without the app | Fine-grained PAT of that user | Yes, encrypted |
 
 - **Permissions:** Account → Email addresses (read), Repository → Metadata (read) and Contents (read and write).
   Nothing else until a feature needs it.
@@ -62,6 +63,17 @@ The deciding facts:
 - **Writes use the user's token.** GitHub then enforces the user's own repository rights and branch protection, and
   commits are attributed to the user. When refresh fails, the user re-authorizes. There is no fallback to the
   installation token for writes.
+- **One connection for each person, in every client** ([#245](https://github.com/Rajnish-J/ADLC/issues/245)). `github_user_tokens` has one row for a user, and the web app and
+  VS Code both show it. A change is told to both with the live event `account.changed`, which only that person gets.
+  - **Signing in with GitHub connects it** ([#240](https://github.com/Rajnish-J/ADLC/issues/240)), and so does linking GitHub. There is no second consent.
+  - **A person can save a fine-grained PAT instead** ([#242](https://github.com/Rajnish-J/ADLC/issues/242)), in the web app or in VS Code, which does not keep it. It is for
+    repositories only and never signs anybody in. GitHub says whose it is before it is stored. It has to be the GitHub
+    account that is linked, if one is, and nobody else's. Clients only see the login, the last 4 characters and the end date.
+  - A PAT works without the app. It is not replaced by a later sign-in with GitHub: only the person takes it away.
+  - When GitHub does not know a PAT any more, or its end date has passed, the person is asked to connect again. It stays in
+    the list until then, so that they see why.
+  - GitHub does not tell a PAT which installations of the app it reaches. So for such a person the list of repositories is
+    what the installation reaches and the PAT reaches too.
 - **Storage:** refresh tokens and PATs are encrypted with AES-256-GCM, with a random IV per value and a format prefix,
   under `REPO_CREDENTIAL_KEY`. Since [#136](https://github.com/Rajnish-J/ADLC/issues/136) the prefix is `v2:`. The table
   and the id of the row are authenticated with the value, so a value copied to another row does not decrypt. `v1:`

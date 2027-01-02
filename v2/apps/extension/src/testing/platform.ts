@@ -37,6 +37,7 @@ import {
   type EvidenceBatch,
   type McpServer,
   type PlatformEvent,
+  type GitHubAuthorization,
   type ProjectRole,
   type ReportChangesInput,
   type ReportCheckInput,
@@ -69,6 +70,18 @@ export const ME = {
   },
   organization: { id: '3f0f3c58-6a3c-4e0b-9d5c-0a4d1a6f6f02', name: 'Demo', slug: 'demo' },
 }
+
+export const gitHubAccount = (more: Partial<GitHubAuthorization> = {}): GitHubAuthorization => ({
+  userId: ME.user.id,
+  githubAccountId: '583231',
+  kind: 'pat',
+  login: 'octocat',
+  hint: 'abcd',
+  expiresAt: null,
+  createdAt: '2026-12-01T08:00:00.000Z',
+  updatedAt: '2026-12-01T08:00:00.000Z',
+  ...more,
+})
 
 export const projectWith = (key: string, name: string, role: ProjectRole) => ({
   project: {
@@ -143,6 +156,11 @@ export async function startPlatform() {
     /** The codes for the browser sign-in, with the challenge that each belongs to. */
     codes: new Map<string, string>(),
     requests,
+    /** The ways to sign in. Undefined is a server from before #243. */
+    signIn: undefined as string[] | undefined,
+    /** The GitHub account of the person, and each token of GitHub that was saved. Undefined is an older server. */
+    gitHub: undefined as GitHubAuthorization | null | undefined,
+    gitHubTokens: [] as string[],
     projects: [projectWith('DEMO', 'Demo', 'lead')],
     /** Every sync the platform took. */
     synced: [] as { key: string; input: SyncCatalogInput }[],
@@ -230,7 +248,7 @@ export async function startPlatform() {
     }
     const token = headers.authorization?.replace('Bearer ', '') ?? ''
     if (platform.isDown) send(503, { error: 'unavailable', message: 'The database is away.' })
-    else if (method === 'GET' && path === '/api/v1/sign-in') send(200, { webUrl: WEB_URL })
+    else if (method === 'GET' && path === '/api/v1/sign-in') send(200, { webUrl: WEB_URL, signIn: platform.signIn })
     else if (method === 'POST' && path === '/api/v1/sign-in/computer') {
       const { code, verifier } = JSON.parse(text) as SignInComputerInput
       if (platform.codes.get(code) !== createHash('sha256').update(verifier).digest('base64url')) {
@@ -244,7 +262,16 @@ export async function startPlatform() {
     } else if (!tokens.has(token)) send(401, { error: 'unauthorized', message: 'Sign in again.' })
     else if (method === 'GET' && path === '/api/v1/me') send(200, { ...ME, capabilities: ['new:one'], preferences: {} })
     else if (method === 'GET' && path === '/api/v1/platform') send(200, { webUrl: WEB_URL })
-    else if (method === 'GET' && path === '/api/v1/projects') send(200, { projects: platform.projects })
+    else if (path === '/api/v1/me/github-authorization' && platform.gitHub !== undefined) {
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(platform.gitHub))
+    } else if (method === 'PUT' && path === '/api/v1/me/github-authorization/token') {
+      const { token } = JSON.parse(text) as { token: string }
+      if (token.endsWith('bad'))
+        return send(422, { error: 'github_token_refused', message: 'GitHub does not know it.' })
+      platform.gitHubTokens.push(token)
+      platform.gitHub = gitHubAccount({ hint: token.slice(-4) })
+      send(200, platform.gitHub)
+    } else if (method === 'GET' && path === '/api/v1/projects') send(200, { projects: platform.projects })
     else if (method === 'POST' && path.endsWith('/catalog/sync')) {
       if (platform.syncRefusal) {
         const { status, ...body } = platform.syncRefusal

@@ -1,6 +1,6 @@
 // Sign in, sign out and open web.
 import { hostname } from 'node:os'
-import { ACCESS_TOKEN_PREFIX, EXTENSION_ID } from '@adlc/contracts'
+import { ACCESS_TOKEN_PREFIX, EXTENSION_ID, type ComputerRequest, type SignInPlace } from '@adlc/contracts'
 import { PLATFORM_NAME } from '@adlc/core'
 import * as vscode from 'vscode'
 import { computerName, type BrowserAnswer, type BrowserSignIn } from './platform/browserSignIn.js'
@@ -13,6 +13,8 @@ export const COMMANDS = {
   signInWithToken: 'adlc.signInWithToken',
   signOut: 'adlc.signOut',
   openWeb: 'adlc.openWeb',
+  // Registered in connectGitHub.ts.
+  connectGitHub: 'adlc.connectGitHub',
   // Registered in discovery/index.ts.
   refreshDefinitions: 'adlc.refreshDefinitions',
   syncCatalog: 'adlc.syncCatalog',
@@ -99,13 +101,49 @@ async function finish({ connection, memento }: CommandDeps, url: string, token: 
 const reasonOf = (error: unknown) =>
   error instanceof PlatformError ? error.message : 'VS Code could not store the access token.'
 
-/** Through the browser, so that nobody copies a token. */
+type Way = 'github' | 'browser' | 'token'
+
+/**
+ * The ways that the server has, or null when the person closed the list. VS Code has GitHub and a token (#245). The
+ * browser alone is for servers in dev mode, which have no GitHub sign-in, and for those that do not name their ways.
+ */
+async function askWay(methods: SignInPlace['signIn']): Promise<Way | null> {
+  if (!methods) return 'browser'
+  const ways: (vscode.QuickPickItem & { way: Way })[] = []
+  if (methods.includes('github')) {
+    ways.push({
+      way: 'github',
+      label: '$(github) Continue with GitHub',
+      detail: `Opens the browser. If you use Google in ${PLATFORM_NAME}, you link GitHub there once.`,
+    })
+  }
+  if (methods.includes('dev')) {
+    ways.push({
+      way: 'browser',
+      label: '$(globe) Continue in the browser',
+      detail: 'This server is in development mode, without a GitHub sign-in.',
+    })
+  }
+  ways.push({
+    way: 'token',
+    label: `$(key) Paste an ${PLATFORM_NAME} access token`,
+    detail: 'You create one in the web app under Settings, Access tokens.',
+  })
+  if (ways.length === 1) return 'token'
+  const choice = await vscode.window.showQuickPick(ways, { title: TITLE, placeHolder: 'How do you want to sign in?' })
+  return choice?.way ?? null
+}
+
 async function signIn(deps: CommandDeps): Promise<void> {
   const url = await askUrl(deps.memento.get<string>(LAST_URL_KEY, DEFAULT_URL))
   if (url === null) return
   let problem: string | null
   try {
-    problem = await signInByBrowser(deps, url)
+    const { webUrl, signIn: methods } = await new PlatformClient(url, null).signInPlace()
+    const way = await askWay(methods)
+    if (way === null) return
+    if (way === 'token') return await signInWithToken(deps, url)
+    problem = await signInByBrowser(deps, { url, webUrl, method: way === 'github' ? 'github' : undefined })
   } catch (error) {
     problem = reasonOf(error)
   }
@@ -114,12 +152,17 @@ async function signIn(deps: CommandDeps): Promise<void> {
   if (choice) await vscode.commands.executeCommand(choice === 'Try again' ? COMMANDS.signIn : COMMANDS.signInWithToken)
 }
 
-/** What went wrong, or null. */
-async function signInByBrowser(deps: CommandDeps, url: string): Promise<string | null> {
+interface BrowserWay {
+  url: string
+  webUrl: string
+  method: ComputerRequest['method']
+}
+
+/** So that nobody copies a token. Says what went wrong, or null. */
+async function signInByBrowser(deps: CommandDeps, { url, webUrl, method }: BrowserWay): Promise<string | null> {
   const client = new PlatformClient(url, null)
-  const { webUrl } = await client.signInPlace()
   const { uriScheme } = vscode.env
-  const from = { name: computerName(hostname()), editor: uriScheme, window: await windowNumber(uriScheme) }
+  const from = { name: computerName(hostname()), editor: uriScheme, window: await windowNumber(uriScheme), method }
   const asked = deps.browser.ask(webUrl, from)
   if (!asked) return 'The browser cannot come back to this editor.'
   if (!(await openPage(asked.page))) {
@@ -165,12 +208,16 @@ async function windowNumber(scheme: string): Promise<string | undefined> {
   }
 }
 
-/** For computers without a browser. The token keeps its end date. */
-async function signInWithToken(deps: CommandDeps): Promise<void> {
+/**
+ * The token keeps its end date.
+ * @param known The address, when the person gave it already.
+ */
+async function signInWithToken(deps: CommandDeps, known?: string): Promise<void> {
   let enteredUrl = deps.memento.get<string>(LAST_URL_KEY, DEFAULT_URL)
   for (;;) {
-    const url = await askUrl(enteredUrl)
+    const url = known ?? (await askUrl(enteredUrl))
     if (url === null) return
+    known = undefined
     const token = await vscode.window.showInputBox({
       title: TITLE,
       prompt: 'Personal access token. Create one in the web app under Settings, Access tokens',

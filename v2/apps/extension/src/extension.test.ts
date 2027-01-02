@@ -3,7 +3,7 @@ import type { ExtensionContext } from 'vscode'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import manifest from '../package.json' with { type: 'json' }
 import { activate, deactivate } from './extension.js'
-import { startPlatform, TOKEN, WEB_URL } from './testing/platform.js'
+import { gitHubAccount, startPlatform, TOKEN, WEB_URL } from './testing/platform.js'
 import * as vscode from './testing/vscode.js'
 
 let platform: Awaited<ReturnType<typeof startPlatform>>
@@ -20,6 +20,7 @@ afterEach(async () => {
   vi.clearAllMocks()
   // Answers a test did not use.
   window.showInputBox.mockReset().mockResolvedValue(undefined)
+  window.showQuickPick.mockReset().mockResolvedValue(undefined)
   window.showErrorMessage.mockReset().mockResolvedValue(undefined)
   window.showInformationMessage.mockReset().mockResolvedValue(undefined)
 })
@@ -164,6 +165,70 @@ describe('sign in through the browser', () => {
     }
   })
 
+  /** Chooses the way with this label, and remembers what was offered. */
+  const choose = (label: string) => {
+    const offered: string[] = []
+    window.showQuickPick.mockImplementationOnce(async (items) => {
+      offered.push(...items.map((item) => item.label))
+      return items.find((item) => item.label.includes(label))
+    })
+    return offered
+  }
+
+  it('offers GitHub and a token, and tells the web app that the person chose GitHub', async () => {
+    platform.signIn = ['google', 'github']
+    start()
+    const offered = choose('GitHub')
+    const { done, page } = await begin()
+    expect(offered).toEqual([expect.stringContaining('Continue with GitHub'), expect.stringContaining('access token')])
+    expect(requestOf(page).method).toBe('github')
+    await sayYes(CODE, requestOf(page))
+    await done
+    await shows('Connected')
+    expect(page.href).not.toMatch(/sdlc_pat_|github_pat_/)
+  })
+
+  it('takes a token without asking for the address again', async () => {
+    platform.signIn = ['github']
+    start()
+    choose('access token')
+    answer(platform.url, TOKEN)
+    await commands.executeCommand('adlc.signIn')
+    await shows('Connected')
+    expect(window.showInputBox).toHaveBeenCalledTimes(2)
+    expect(env.openExternal).not.toHaveBeenCalled()
+  })
+
+  it('offers the browser alone in dev mode, and no way that the server does not have', async () => {
+    platform.signIn = ['dev']
+    start()
+    const offered = choose('browser')
+    const { done, page } = await begin()
+    expect(offered).toEqual([expect.stringContaining('in the browser'), expect.stringContaining('access token')])
+    expect(requestOf(page).method).toBeUndefined()
+    vscode.cancelProgress()
+    await done
+  })
+
+  it('asks for a token at once when the server has nothing else for VS Code', async () => {
+    platform.signIn = ['google']
+    start()
+    answer(platform.url, TOKEN)
+    await commands.executeCommand('adlc.signIn')
+    await shows('Connected')
+    expect(window.showQuickPick).not.toHaveBeenCalled()
+  })
+
+  it('does nothing when the person closes the list', async () => {
+    platform.signIn = ['github']
+    start()
+    answer(platform.url)
+    await commands.executeCommand('adlc.signIn')
+    expect(env.openExternal).not.toHaveBeenCalled()
+    expect(window.showErrorMessage).not.toHaveBeenCalled()
+    await shows('Sign in')
+  })
+
   it('takes no code that this window did not ask for, and none twice', async () => {
     start()
     await vscode.openLink(`vscode://adlc.adlc-extension/signed-in?code=${CODE}&state=${CODE}`)
@@ -250,6 +315,70 @@ describe('sign out', () => {
     await commands.executeCommand('adlc.signOut')
     expect(window.showInformationMessage).toHaveBeenCalledWith(expect.stringContaining('not signed in'))
     expect(platform.requests).toEqual([])
+  })
+})
+
+describe('GitHub', () => {
+  const GITHUB_TOKEN = `github_pat_${'x'.repeat(20)}`
+  const pick = (label: string) =>
+    window.showQuickPick.mockImplementationOnce(async (items) => items.find((item) => item.label.includes(label)))
+
+  it('shows the connected account', async () => {
+    platform.gitHub = gitHubAccount()
+    await signedIn()
+    await vi.waitFor(() => expect(statusBarItem.tooltip).toContain('GitHub: @octocat'))
+  })
+
+  it('takes a token for the platform, and keeps nothing of it', async () => {
+    platform.gitHub = null
+    await signedIn()
+    await vi.waitFor(() => expect(statusBarItem.tooltip).toContain('GitHub: not connected'))
+    pick('Paste')
+    answer(` ${GITHUB_TOKEN} `)
+    await commands.executeCommand('adlc.connectGitHub')
+    expect(platform.gitHubTokens).toEqual([GITHUB_TOKEN])
+    expect(statusBarItem.tooltip).toContain('GitHub: @octocat')
+    const box = window.showInputBox.mock.lastCall![0]
+    expect(box).toMatchObject({ password: true })
+    expect(box!.validateInput!('ghp_classic')).toContain('github_pat_')
+    const kept = [...context.secrets.values.values(), ...context.savedState]
+    const shown = [window.showInformationMessage, window.showErrorMessage].flatMap((show) => show.mock.calls)
+    expect(JSON.stringify([kept, shown, statusBarItem.tooltip])).not.toContain(GITHUB_TOKEN)
+  })
+
+  it('shows what the person changed in the web app', async () => {
+    platform.gitHub = null
+    await signedIn()
+    await vi.waitFor(() => expect(statusBarItem.tooltip).toContain('GitHub: not connected'))
+    platform.gitHub = gitHubAccount({ login: 'ada' })
+    platform.tell({ type: 'account.changed' })
+    await vi.waitFor(() => expect(statusBarItem.tooltip).toContain('GitHub: @ada'))
+  })
+
+  it('says why a token was not taken', async () => {
+    platform.gitHub = null
+    await signedIn()
+    pick('Paste')
+    answer(`${GITHUB_TOKEN}bad`)
+    await commands.executeCommand('adlc.connectGitHub')
+    expect(window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+      'Could not connect GitHub. GitHub does not know it.',
+    )
+  })
+
+  it('opens the account page', async () => {
+    await signedIn()
+    pick('in the browser')
+    await commands.executeCommand('adlc.connectGitHub')
+    expect(String(env.openExternal.mock.lastCall![0])).toBe(`${WEB_URL}/account`)
+  })
+
+  it('says nothing about GitHub when the server is older', async () => {
+    await signedIn()
+    await vi.waitFor(() =>
+      expect(platform.requests.some(({ path }) => path.endsWith('/me/github-authorization'))).toBe(true),
+    )
+    expect(statusBarItem.tooltip).not.toContain('GitHub')
   })
 })
 

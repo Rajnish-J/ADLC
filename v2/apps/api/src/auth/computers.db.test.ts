@@ -7,7 +7,7 @@ import { FAILURE_LIMIT } from '../rateLimit.js'
 
 let api: Awaited<ReturnType<typeof openTestApi>>
 beforeAll(async () => {
-  api = await openTestApi()
+  api = await openTestApi({ signIn: ['github'] })
 })
 afterAll(() => api?.close())
 
@@ -42,9 +42,9 @@ const meWith = (token: string) =>
 const change = (id: string, values: Record<string, unknown>) =>
   api.db.update(personalAccessTokens).set(values).where(eq(personalAccessTokens.id, id))
 
-it('tells where the web app is before anybody is signed in', async () => {
+it('tells where the web app is and how to sign in there, before anybody is signed in', async () => {
   const response = await api.app.inject({ method: 'GET', url: '/api/v1/sign-in' })
-  expect([response.statusCode, Object.keys(response.json())]).toEqual([200, ['webUrl']])
+  expect([response.statusCode, response.json()]).toEqual([200, { webUrl: 'http://localhost:3000', signIn: ['github'] }])
 })
 
 it('signs a computer in without an end date, listed with its name', async () => {

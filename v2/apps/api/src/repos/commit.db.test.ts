@@ -6,13 +6,13 @@ import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openTestApi } from '../../../../tests/apiProject.js'
-import { gitConnections, githubUserTokens, oauthIdentities } from '../db/schema.js'
+import { gitConnections, githubUserTokens, notifications, oauthIdentities } from '../db/schema.js'
 import type { OrchestratorClient } from '../orchestrator/client.js'
 import { CredentialCipher } from './cipher.js'
 import { GitHubClient } from './github.js'
 import { RepoSyncRunner } from './jobs.js'
 import { createTestRepository } from './testRepository.js'
-import { authorizeGitHub, userAccessToken } from './userTokens.js'
+import { connectGitHub, saveGitHubToken, userAccessToken } from './userTokens.js'
 
 type Api = Awaited<ReturnType<typeof openTestApi>>
 type Person = Awaited<ReturnType<Api['person']>>
@@ -21,7 +21,6 @@ type Person = Awaited<ReturnType<Api['person']>>
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 })
 
 const PROJECT = '/projects/ONE/repository'
-const VERIFIER = 'v'.repeat(43)
 const KEY = Buffer.alloc(32, 1)
 const cipher = new CredentialCipher(KEY.toString('base64'))
 
@@ -44,6 +43,10 @@ let people: Record<'owner' | 'developer' | 'other' | 'viewer', Person>
 let grants: URLSearchParams[]
 let githubAccount: number
 let refreshRejected: boolean
+let asked: (string | null)[]
+let tokenRefused: boolean
+/** As GitHub writes the end of a token. */
+let tokenEnds: string | null
 let imported: Record<string, unknown>[]
 let orchestratorDown: boolean
 
@@ -61,7 +64,12 @@ const fakeGitHub: typeof fetch = async (input, init) => {
       refresh_token_expires_in: 15_000_000,
     })
   }
-  return Response.json({ id: githubAccount })
+  asked.push(new Headers(init?.headers).get('authorization'))
+  if (tokenRefused) return new Response(null, { status: 401 })
+  return Response.json(
+    { id: githubAccount, login: 'ada' },
+    { headers: tokenEnds ? { 'github-authentication-token-expiration': tokenEnds } : {} },
+  )
 }
 
 const orchestrator = {
@@ -97,6 +105,9 @@ beforeEach(async () => {
   grants = []
   imported = []
   refreshRejected = false
+  asked = []
+  tokenRefused = false
+  tokenEnds = null
   orchestratorDown = false
   remote = await createTestRepository()
   // The stand-in for GitHub is not bare. A push moves the branch and leaves its files, which no test reads.
@@ -127,7 +138,13 @@ afterEach(async () => {
 
 async function connect(person: Person) {
   githubAccount = ++accounts
-  await authorizeGitHub(runner.deps, person.caller, { code: 'code', codeVerifier: VERIFIER })
+  expect(await connectAs(person)).toBeNull()
+}
+
+/** What happens after a sign-in with GitHub, or when it is linked. */
+async function connectAs(person: Person) {
+  const grant = await runner.deps.github.userGrant({ clientId: 'id', clientSecret: 'secret' }, { code: 'code' })
+  return connectGitHub(runner.deps, person.id, { id: String(githubAccount), login: 'ada' }, grant, 'link')
 }
 
 const file = async (path: string, branch = 'main') =>
@@ -159,7 +176,6 @@ async function onPush(script: string) {
 describe('connecting GitHub', () => {
   it('stores the refresh token encrypted and never shows a token', async () => {
     await connect(people.developer)
-    expect(grants[0]!.get('code_verifier')).toBe(VERIFIER)
 
     const status = await people.developer.call('GET', '/me/github-authorization')
     expect(status.json()).toMatchObject({ githubAccountId: String(githubAccount) })
@@ -167,29 +183,22 @@ describe('connecting GitHub', () => {
     const [row] = await api.db.select().from(githubUserTokens)
     expect(row!.refreshTokenEnc).not.toContain('ghr_')
     expect(row!.refreshTokenEnc).toMatch(/^v2:/)
-    expect(cipher.decrypt(row!.refreshTokenEnc, { table: 'github_user_tokens', rowId: row!.userId })).toBe(
+    expect(cipher.decrypt(row!.refreshTokenEnc!, { table: 'github_user_tokens', rowId: row!.userId })).toBe(
       'ghr_refresh1',
     )
     expect(await audited(/^github\./)).toEqual(['github.authorized'])
-  })
-
-  it('is only for a browser session', async () => {
-    const response = await people.developer.call('POST', '/me/github-authorization', {
-      code: 'code',
-      codeVerifier: VERIFIER,
-    })
-    expect(response.statusCode).toBe(403)
   })
 
   it('refuses another account than the one the user signs in with, and one that is taken', async () => {
     await api.db
       .insert(oauthIdentities)
       .values({ provider: 'github', providerAccountId: '7', email: 'a@example.com', userId: people.developer.id })
-    await expect(connect(people.developer)).rejects.toMatchObject({ code: 'github_account_mismatch' })
+    githubAccount = 8
+    expect(await connectAs(people.developer)).toBe('github_account_mismatch')
 
     githubAccount = 7
-    const taken = authorizeGitHub(runner.deps, people.other.caller, { code: 'code', codeVerifier: VERIFIER })
-    await expect(taken).rejects.toMatchObject({ code: 'github_account_in_use' })
+    expect(await connectAs(people.other)).toBe('github_account_in_use')
+    expect(await api.db.select().from(githubUserTokens)).toEqual([])
   })
 
   it('refreshes once for requests at the same time, and replaces the stored token', async () => {
@@ -201,7 +210,7 @@ describe('connecting GitHub', () => {
     expect(new Set(tokens)).toEqual(new Set(['ghu_access2']))
     expect(grants).toHaveLength(2)
     const [row] = await api.db.select().from(githubUserTokens)
-    expect(cipher.decrypt(row!.refreshTokenEnc, { table: 'github_user_tokens', rowId: row!.userId })).toBe(
+    expect(cipher.decrypt(row!.refreshTokenEnc!, { table: 'github_user_tokens', rowId: row!.userId })).toBe(
       'ghr_refresh2',
     )
   })
@@ -246,6 +255,140 @@ describe('connecting GitHub', () => {
     refreshRejected = false
     await connect(people.developer)
     expect((await people.developer.call('DELETE', '/me/github-authorization')).statusCode).toBe(204)
+    await expect(userAccessToken(runner.deps, people.developer.id)).rejects.toMatchObject({
+      code: 'github_authorization_required',
+    })
+  })
+})
+
+describe('a GitHub token of the person', () => {
+  const TOKEN = 'github_pat_11AAAAAAA0abcdefWXYZ'
+  const PATH = '/me/github-authorization'
+  const save = (person: Person, token = TOKEN) => person.call('PUT', `${PATH}/token`, { token })
+
+  it('is checked at GitHub, kept encrypted and never shown', async () => {
+    githubAccount = ++accounts
+    tokenEnds = '2099-01-31 12:00:00 UTC'
+    // From VS Code, which has an access token of ADLC and no session.
+    const saved = await save(people.developer)
+    expect([saved.statusCode, saved.json()]).toEqual([
+      200,
+      {
+        userId: people.developer.id,
+        githubAccountId: String(githubAccount),
+        kind: 'pat',
+        login: 'ada',
+        hint: 'WXYZ',
+        expiresAt: '2099-01-31T12:00:00.000Z',
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      },
+    ])
+    expect(asked).toEqual([`Bearer ${TOKEN}`])
+    const shown = await people.developer.call('GET', PATH)
+    expect(shown.json()).toEqual(saved.json())
+
+    const [row] = await api.db.select().from(githubUserTokens)
+    expect(row).toMatchObject({ kind: 'pat', refreshTokenEnc: null, tokenEnc: expect.stringMatching(/^v2:/) })
+    expect(await audited(/^github\./)).toEqual(['github.token_saved'])
+    expect(api.events).toContainEqual({ userId: people.developer.id, event: { type: 'account.changed' } })
+    const told = await api.db.select().from(notifications).where(eq(notifications.kind, 'github.token_saved'))
+    expect(told).toMatchObject([
+      { userId: people.developer.id, kind: 'github.token_saved', data: { login: 'ada', hint: 'WXYZ' } },
+    ])
+    const everything = JSON.stringify([saved.body, shown.body, row, told, await api.audit()])
+    expect(everything).not.toContain(TOKEN)
+    expect(everything).not.toContain('abcdef')
+  })
+
+  it('commits and creates branches, without the GitHub App', async () => {
+    githubAccount = ++accounts
+    await saveGitHubToken(runner.deps, people.developer.caller, { token: TOKEN })
+    const { userAuth } = runner.deps
+    runner.deps.userAuth = null
+    try {
+      expect(await userAccessToken(runner.deps, people.developer.id)).toBe(TOKEN)
+      await draft(people.developer, 'export const a = 2\n')
+      expect((await commit(people.developer)).statusCode).toBe(201)
+      const made = await people.developer.call('POST', `${PROJECT}/branches`, { name: 'next', from: 'main' })
+      expect(made.statusCode).toBe(201)
+    } finally {
+      runner.deps.userAuth = userAuth
+    }
+    expect(grants).toEqual([])
+  })
+
+  it('takes the place of the app, and a later sign-in with GitHub does not replace it', async () => {
+    await connect(people.developer)
+    expect((await save(people.developer)).statusCode).toBe(200)
+    expect(await userAccessToken(runner.deps, people.developer.id)).toBe(TOKEN)
+    expect(await connectAs(people.developer)).toBeNull()
+    expect(await userAccessToken(runner.deps, people.developer.id)).toBe(TOKEN)
+  })
+
+  it.each(['ghp_0123456789abcdefghij', 'github_pat_', 'github_pat_11AAAAAAA0 WXYZ', 'x'])(
+    'is not taken when it looks like %s',
+    async (token) => {
+      const response = await save(people.developer, token)
+      expect([response.statusCode, response.json().error]).toEqual([400, 'invalid_request'])
+      expect(response.body).not.toContain(`"${token}"`)
+      expect(asked).toEqual([])
+    },
+  )
+
+  it('is not taken when GitHub refuses it', async () => {
+    tokenRefused = true
+    const response = await save(people.developer)
+    expect([response.statusCode, response.json().error]).toEqual([422, 'token_rejected'])
+    expect(await api.db.select().from(githubUserTokens)).toEqual([])
+  })
+
+  it('has to be of the GitHub account of the person, and of nobody else', async () => {
+    githubAccount = 7
+    await api.db
+      .insert(oauthIdentities)
+      .values({ provider: 'github', providerAccountId: '7', email: 'a@example.com', userId: people.developer.id })
+    expect((await save(people.other)).json().error).toBe('github_account_in_use')
+    githubAccount = 8
+    expect((await save(people.developer)).json().error).toBe('github_account_mismatch')
+    expect((await save(people.other)).statusCode).toBe(200)
+    expect((await save(people.owner)).json().error).toBe('github_account_in_use')
+    expect(await api.db.select().from(githubUserTokens)).toMatchObject([{ userId: people.other.id }])
+  })
+
+  it('goes to one of two people who save it at once', async () => {
+    githubAccount = ++accounts
+    const answers = await Promise.all([save(people.developer), save(people.other)])
+    expect(answers.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409])
+  })
+
+  it('asks to connect again after its end, and still shows it', async () => {
+    githubAccount = ++accounts
+    await save(people.developer)
+    await api.db.update(githubUserTokens).set({ tokenExpiresAt: new Date(Date.now() - 1000) })
+    await draft(people.developer, 'export const a = 2\n')
+    const refused = await commit(people.developer)
+    expect([refused.statusCode, refused.json().error]).toEqual([409, 'github_authorization_required'])
+    expect((await people.developer.call('GET', PATH)).json()).toMatchObject({ kind: 'pat', login: 'ada' })
+  })
+
+  it('asks to connect again when GitHub does not know it any more', async () => {
+    githubAccount = ++accounts
+    await save(people.developer)
+    await draft(people.developer, 'export const a = 2\n')
+    const { url } = remote
+    // git names the address in its error, so this one reads like the answer of GitHub to a token that was deleted.
+    remote.url = 'file:///could not read Username'
+    const refused = await commit(people.developer).finally(() => (remote.url = url))
+    expect([refused.statusCode, refused.json().error]).toEqual([409, 'github_authorization_required'])
+  })
+
+  it('is deleted when the person disconnects', async () => {
+    githubAccount = ++accounts
+    await save(people.developer)
+    expect((await people.developer.call('DELETE', PATH)).statusCode).toBe(204)
+    expect(await api.db.select().from(githubUserTokens)).toEqual([])
+    expect(await audited(/^github\./)).toEqual(['github.token_saved', 'github.authorization_removed'])
     await expect(userAccessToken(runner.deps, people.developer.id)).rejects.toMatchObject({
       code: 'github_authorization_required',
     })
