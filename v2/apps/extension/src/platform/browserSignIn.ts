@@ -1,7 +1,13 @@
 // Signing in through the browser: what this window asked for, and the answer that a link brings back (ADR 0006; #237).
 // Knows nothing about VS Code. The secret stays in the memory of this window, so a link is no use to anybody else.
 import { createHash, randomBytes } from 'node:crypto'
-import { ComputerNameSchema, ComputerRequestSchema, signInPageFor, type SignInComputerInput } from '@adlc/contracts'
+import {
+  ComputerNameSchema,
+  ComputerRequestSchema,
+  signInPageFor,
+  type ComputerRequest,
+  type SignInComputerInput,
+} from '@adlc/contracts'
 
 /** How long a window waits. The person may have to sign in to the web app first. */
 export const WAIT_MS = 15 * 60_000
@@ -36,8 +42,12 @@ export class BrowserSignIn {
    * A new request, which ends the one before. Null when links cannot come back to this editor.
    * @param editor How links to this editor start, for example `vscode`.
    * @param window The number of this window, when the editor told it.
+   * @param method Set when the person chose GitHub.
    */
-  ask(webUrl: string, from: { name: string; editor: string; window?: string | undefined }) {
+  ask(
+    webUrl: string,
+    from: { name: string; editor: string; window?: string | undefined; method?: ComputerRequest['method'] },
+  ) {
     const [state, verifier] = [newKey(), newKey()]
     const challenge = createHash('sha256').update(verifier).digest('base64url')
     const request = ComputerRequestSchema.safeParse({ ...from, challenge, state })

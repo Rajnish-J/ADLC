@@ -1,4 +1,5 @@
 // The status bar: the connection, and whether a run is recorded.
+import type { GitHubAuthorization } from '@adlc/contracts'
 import { PLATFORM_NAME } from '@adlc/core'
 import * as vscode from 'vscode'
 import { COMMANDS } from './commands.js'
@@ -13,7 +14,16 @@ export interface StatusBarContent {
   isWarning: boolean
 }
 
-export function statusBarContent(state: ConnectionState): StatusBarContent {
+/** Undefined while the platform did not say, or cannot. */
+type GitHubAccount = GitHubAuthorization | null | undefined
+
+function gitHubLine(account: GitHubAccount): string {
+  if (account === undefined) return ''
+  if (account === null) return `\nGitHub: not connected. Run "${PLATFORM_NAME}: Connect GitHub"`
+  return `\nGitHub: ${account.login ? `@${account.login}` : 'connected'}`
+}
+
+export function statusBarContent(state: ConnectionState, account?: GitHubAccount): StatusBarContent {
   switch (state.status) {
     case 'signedOut':
       return {
@@ -32,7 +42,9 @@ export function statusBarContent(state: ConnectionState): StatusBarContent {
     case 'connected':
       return {
         text: `$(pass) ${PLATFORM_NAME}: Connected`,
-        tooltip: `${state.me.user.displayName}, ${state.me.organization.name}\n${state.url}\nClick to open the web app`,
+        tooltip:
+          `${state.me.user.displayName}, ${state.me.organization.name}\n${state.url}` +
+          `${gitHubLine(account)}\nClick to open the web app`,
         command: COMMANDS.openWeb,
         isWarning: false,
       }
@@ -53,8 +65,8 @@ export function statusBarContent(state: ConnectionState): StatusBarContent {
   }
 }
 
-export function showState(item: vscode.StatusBarItem, state: ConnectionState): void {
-  const { text, tooltip, command, isWarning } = statusBarContent(state)
+export function showState(item: vscode.StatusBarItem, state: ConnectionState, account?: GitHubAccount): void {
+  const { text, tooltip, command, isWarning } = statusBarContent(state, account)
   item.text = text
   item.tooltip = tooltip
   item.command = command

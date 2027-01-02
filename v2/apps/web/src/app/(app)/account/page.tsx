@@ -10,6 +10,7 @@ import { getFromApi } from '../../../server/auth/getFromApi.ts'
 import { getMe } from '../../../server/auth/getMe.ts'
 import { linkOutcome } from './account.ts'
 import { GitHubAccount } from './GitHubAccount.tsx'
+import { LinkNotice } from './LinkNotice.tsx'
 import { ProfileForm } from './ProfileForm.tsx'
 import { SignInAccounts } from './SignInAccounts.tsx'
 
@@ -36,14 +37,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
       description="Your account."
       tabs={<SettingsTabs current="/account" />}
     >
-      {outcome && (
-        <p
-          role={outcome.ok ? 'status' : 'alert'}
-          className={`max-w-2xl rounded-lg px-4 py-3 text-sm ${outcome.ok ? 'bg-emerald-500/15' : 'bg-destructive/10 text-destructive'}`}
-        >
-          {outcome.message}
-        </p>
-      )}
+      {outcome && <LinkNotice outcome={outcome} />}
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle className="break-all">{user.email}</CardTitle>

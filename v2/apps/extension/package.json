@@ -45,6 +45,11 @@
         "category": "ADLC"
       },
       {
+        "command": "adlc.connectGitHub",
+        "title": "Connect GitHub",
+        "category": "ADLC"
+      },
+      {
         "command": "adlc.newProject",
         "title": "New Project from Template",
         "category": "ADLC"

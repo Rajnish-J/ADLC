@@ -24317,6 +24317,7 @@ What the window asks for, in the address of the page that asks the person.
 | `state` | `string` | yes | Comes back with the code, so that the window knows its own request. |
 | `editor` | `"vscode" \| "vscode-insiders" \| "vscodium" \| "code-oss" \| "cursor" \| "windsurf"` | yes |  |
 | `window` | `string` | no | The window that VS Code opens the link in. |
+| `method` | `"github"` | no | Set when the person chose GitHub in VS Code. The page then makes sure that GitHub is linked to their account. |
 
 <details>
 <summary>JSON Schema of ComputerRequestSchema</summary>
@@ -24354,6 +24355,12 @@ What the window asks for, in the address of the page that asks the person.
     "window": {
       "type": "string",
       "pattern": "^\\d{1,10}$"
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "github"
+      ]
     }
   },
   "required": [
@@ -40659,6 +40666,43 @@ The answer of GET /platform.
     "webUrl": {
       "type": "string",
       "format": "uri"
+    }
+  },
+  "required": [
+    "webUrl"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### SignInPlaceSchema
+
+The answer of GET /sign-in, which needs no sign-in. Servers from before #243 do not name their ways, and a later one can name a way that this client does not know.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `webUrl` | `string (uri)` | yes |  |
+| `signIn` | `string[]` | no | The ways to sign in to the web app that are configured: SignInMethod values. |
+
+<details>
+<summary>JSON Schema of SignInPlaceSchema</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "webUrl": {
+      "type": "string",
+      "format": "uri"
+    },
+    "signIn": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": [

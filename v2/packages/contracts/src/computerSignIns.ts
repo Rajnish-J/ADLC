@@ -37,6 +37,8 @@ export const ComputerRequestSchema = z.object({
     .string()
     .regex(/^\d{1,10}$/)
     .optional(),
+  /** Set when the person chose GitHub in VS Code. The page then makes sure that GitHub is linked to their account. */
+  method: z.enum(['github']).optional(),
 })
 export type ComputerRequest = z.infer<typeof ComputerRequestSchema>
 

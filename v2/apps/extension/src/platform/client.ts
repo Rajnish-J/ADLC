@@ -26,6 +26,7 @@ import {
   EnvironmentCheckSchema,
   EvidenceDetailSchema,
   EvidenceReceiptSchema,
+  GitHubAuthorizationSchema,
   McpServerListSchema,
   MemoryItemSchema,
   MemorySearchSchema,
@@ -43,6 +44,7 @@ import {
   RunSchema,
   ScorecardSchema,
   SignedInComputerSchema,
+  SignInPlaceSchema,
   StartedBenchmarkTrySchema,
   SkillListSchema,
   SkillSchema,
@@ -85,6 +87,9 @@ import {
   type EvidenceDetail,
   type EvidenceReceipt,
   type FinishBenchmarkTryInput,
+  type GitHubAuthorization,
+  type SaveGitHubTokenInput,
+  type SignInPlace,
   type Me,
   type MakeContextInput,
   type LinkRepositoryInput,
@@ -170,9 +175,9 @@ export class PlatformClient {
     private readonly timeoutMs = TIMEOUT_MS,
   ) {}
 
-  /** Where a person signs in. It can be asked before anybody is signed in. */
-  async signInPlace(): Promise<Platform> {
-    return this.read('/sign-in', PlatformSchema)
+  /** Where and how a person signs in. It can be asked before anybody is signed in. */
+  async signInPlace(): Promise<SignInPlace> {
+    return this.read('/sign-in', SignInPlaceSchema)
   }
 
   /** The access token of this computer, for the code that the browser brought. */
@@ -187,6 +192,16 @@ export class PlatformClient {
 
   async platform(): Promise<Platform> {
     return this.read('/platform', PlatformSchema)
+  }
+
+  /** The GitHub account of the person. Null when none is connected. */
+  async gitHubAccount(): Promise<GitHubAuthorization | null> {
+    return this.read('/me/github-authorization', GitHubAuthorizationSchema.nullable())
+  }
+
+  /** Gives the platform a GitHub access token of the person. Only the platform keeps it. */
+  async saveGitHubToken(input: SaveGitHubTokenInput): Promise<GitHubAuthorization> {
+    return this.send('PUT', '/me/github-authorization/token', input, GitHubAuthorizationSchema)
   }
 
   /** The active projects the person may see, with their role in each. */
@@ -512,7 +527,7 @@ export class PlatformClient {
     return this.understand(schema, await this.call('GET', path))
   }
 
-  private async send<T>(method: 'POST', path: string, body: object, schema: Schema<T>): Promise<T> {
+  private async send<T>(method: 'POST' | 'PUT', path: string, body: object, schema: Schema<T>): Promise<T> {
     return this.understand(schema, await this.call(method, path, { body }))
   }
 

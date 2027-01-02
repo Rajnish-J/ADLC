@@ -137,7 +137,8 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
     const mcp = { db: auth.db, cipher: providers.cipher, connections, allowPrivate: allowPrivateMcp }
     const cardKey = approvalKey(options.orchestrator?.token ?? null)
     // VS Code calls these before anybody is signed in there.
-    app.register(computerRoutes, { prefix: API_BASE_PATH, db: auth.db, issuer: auth.issuer, failures })
+    const signIn = options.signIn ?? []
+    app.register(computerRoutes, { prefix: API_BASE_PATH, db: auth.db, issuer: auth.issuer, signIn, failures })
     const signedIn = async (v1: FastifyInstance) => {
       // Every route below needs a signed-in caller.
       v1.addHook('onRequest', requireUser(auth, failures))
@@ -156,7 +157,7 @@ export function buildApp(auth?: InternalAuthOptions, options: AppOptions = {}): 
         db: auth.db,
         issuer: auth.issuer,
         health: options.health ?? null,
-        signIn: options.signIn ?? [],
+        signIn,
         ai,
         github: repoSync?.deps.github ?? null,
         hasVault: providers.cipher !== null,
